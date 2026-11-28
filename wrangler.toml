@@ -43,13 +43,10 @@ CORS_ALLOWED_ORIGINS = "https://sambasku.com,https://console.sambasku.com,https:
 # sesi console tidak putus saat circuit breaker pindah tier. WAJIB identik di
 # deployment Deno dan Render.
 REFRESH_COOKIE_DOMAIN = ".sambasku.com"
-JWT_ACCESS_TOKEN_TTL = "900"
-JWT_REFRESH_TOKEN_TTL = "2592000"
+# JWT_*_TOKEN_TTL, RAF555_BASE_URL, LEMMA_/SHARE_BACKGROUNDS_CACHE_TTL:
+# pakai default di env.ts / factory (hemat kuota Free: max 64 vars+secrets).
 MAIL_FROM = "SambasKu <no-reply@sambasku.com>"
 KBBI_PROVIDER = "raf555"
-RAF555_BASE_URL = "https://kbbi.raf555.dev"
-LEMMA_DEFINITION_CACHE_TTL_SECONDS = "3600"
-SHARE_BACKGROUNDS_CACHE_TTL_SECONDS = "86400"
 GOOGLE_CLIENT_ID = "497143924506-embip2d0er5te84t6cind855tlmsm0i1.apps.googleusercontent.com"
 FIREBASE_PROJECT_ID = "sambasku-production"
 FIREBASE_CLIENT_EMAIL = "firebase-adminsdk-fbsvc@sambasku-production.iam.gserviceaccount.com"
@@ -69,13 +66,11 @@ OAUTH_REQUIRE_AZP = "true"
 GOOGLE_ANALYTICS_SA_EMAIL="sambasku-analytics-reader@router-501815.iam.gserviceaccount.com"
 GA4_PROPERTY_ID="556164988"
 SEARCH_CONSOLE_SITE_URL="sc-domain:sambasku.com"
-# Statistik Play Console (export CSV GCS). Isi PLAY_STATS_GCS_BUCKET via
-# `npx wrangler secret put PLAY_STATS_GCS_BUCKET` ATAU langsung di sini.
-PLAY_STATS_GCS_PREFIX = ""
+# PLAY_STATS_GCS_BUCKET via secret; prefix opsional (default kosong di kode).
 SUPABASE_URL = "https://qqlksojwaqrydxhqpyqd.supabase.co"
 # LiveKit voice (experimental). API_KEY di vars; API_SECRET via wrangler secret.
+# LIVEKIT_ROOM_NAME default: sambasku-global (mint/summary use-case).
 LIVEKIT_URL = "wss://voice.sambasku.com"
-LIVEKIT_ROOM_NAME = "sambasku-global"
 LIVEKIT_API_KEY = "APItJr9b3pcfr6k"
 MOBILE_GA4_PROPERTY_ID = "555160494"
 # OpenWA: kirim WA. API key lewat secret, bukan di sini.
@@ -83,14 +78,16 @@ OPENWA_BASE_URL="https://wa.iamutaki.com"
 OPENWA_SESSION_ID="38d3dfa7-08c9-47f1-9490-f6ffe0124620"
 OPENWA_GROUP_JID="120363429405087787@g.us"
 GITHUB_CLIENT_ID="Ov23liuhFjUQj3bh5uWE"
-# Lampiran bukti cashflow: batas per file di Workers (memori 128 MB). Node = 100.
-CASHFLOW_FILE_PROVIDER = "r2"
+# Lampiran bukti cashflow. Provider default "r2" bila bucket terisi (lihat factory).
+# Batas per file Workers (memori 128 MB); Node default 100 di env.ts.
 CASHFLOW_R2_BUCKET = "sambasku-bucket"
 CASHFLOW_MAX_FILE_MB = "25"
 
 # #103: blok [limits] pernah dipasang di sini lalu DIHAPUS - akun Free plan
 # menolak config `limits` apa pun (error 100328 "CPU limits are not supported
 # for the Free plan"). Pertahanan tetap: aturan JOIN anti-N+1 (AGENTS.md #26).
+# Kuota env Free = 64 (text vars + secrets). Jangan tambah [vars] tanpa
+# menghapus yang lain / upgrade Workers Paid (128).
 # Upgrade Workers Paid dulu sebelum menambah [limits] lagi.
 [observability]
 enabled = true
@@ -130,15 +127,11 @@ WEB_APP_URL = "https://sambasku-web-staging.ibnuul.workers.dev"
 CORS_ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:5174,https://console-sambasku-staging.iamutaki.com,https://sambasku-web-staging.iamutaki.com,https://sambasku-web-staging.ibnuul.workers.dev,https://import-sambasku.iamutaki.com"
 # Staging belum punya tier cadangan - biarkan host-only (kosong = tidak di-set).
 REFRESH_COOKIE_DOMAIN = ""
-JWT_ACCESS_TOKEN_TTL = "900"
-JWT_REFRESH_TOKEN_TTL = "2592000"
+# JWT/KBBI cache TTL: default di kode (lihat komentar [vars] produksi).
 MAIL_FROM = "SambasKu <no-reply@sambasku.com>"
 # Test deliverability OTP: kirim email nyata di staging (hapus/0 untuk skip lagi).
 STAGING_SEND_EMAIL = "1"
 KBBI_PROVIDER = "raf555"
-RAF555_BASE_URL = "https://kbbi.raf555.dev"
-LEMMA_DEFINITION_CACHE_TTL_SECONDS = "3600"
-SHARE_BACKGROUNDS_CACHE_TTL_SECONDS = "86400"
 GOOGLE_CLIENT_ID = "497143924506-rs7qao9as5jf95r5m1mgp51boc6rdrv7.apps.googleusercontent.com"
 FIREBASE_PROJECT_ID = "sambasku-staging"
 FIREBASE_CLIENT_EMAIL = "firebase-adminsdk-fbsvc@sambasku-staging.iam.gserviceaccount.com"
@@ -158,18 +151,15 @@ OAUTH_REQUIRE_AZP = "true"
 GOOGLE_ANALYTICS_SA_EMAIL="sambasku-analytics-reader@router-501815.iam.gserviceaccount.com"
 GA4_PROPERTY_ID="556164988"
 SEARCH_CONSOLE_SITE_URL="sc-domain:sambasku.com"
-PLAY_STATS_GCS_PREFIX = ""
 SUPABASE_URL = "https://wkhlcrxlncflcztptrmg.supabase.co"
 LIVEKIT_URL = "wss://voice.sambasku.com"
-LIVEKIT_ROOM_NAME = "sambasku-global"
 LIVEKIT_API_KEY = "APItJr9b3pcfr6k"
 MOBILE_GA4_PROPERTY_ID = "555160494"
 OPENWA_BASE_URL = "https://wa.iamutaki.com"
 OPENWA_SESSION_ID = "38d3dfa7-08c9-47f1-9490-f6ffe0124620"
 OPENWA_GROUP_JID = "120363429405087787@g.us"
 GITHUB_CLIENT_ID = "Ov23liEGNkEDuPNAhiTj"
-# Lampiran bukti cashflow: batas per file di Workers (memori 128 MB). Node = 100.
-CASHFLOW_FILE_PROVIDER = "r2"
+# Cashflow: provider default r2 bila bucket ada. Max file Workers = 25.
 CASHFLOW_R2_BUCKET = "sambasku-bucket-staging"
 CASHFLOW_MAX_FILE_MB = "25"
 
