@@ -85,9 +85,9 @@ OPENWA_BASE_URL="https://wa.iamutaki.com"
 OPENWA_SESSION_ID="38d3dfa7-08c9-47f1-9490-f6ffe0124620"
 OPENWA_GROUP_JID="120363429405087787@g.us"
 GITHUB_CLIENT_ID="Ov23liuhFjUQj3bh5uWE"
-CASHFLOW_FILE_PROVIDER=r2
-CASHFLOW_R2_BUCKET=sambasku-bucket
-CASHFLOW_MAX_FILE_MB=25
+CASHFLOW_FILE_PROVIDER = "r2"
+CASHFLOW_R2_BUCKET = "sambasku-bucket"
+CASHFLOW_MAX_FILE_MB = 25
 
 # #103: blok [limits] pernah dipasang di sini lalu DIHAPUS - akun Free plan
 # menolak config `limits` apa pun (error 100328 "CPU limits are not supported
@@ -171,9 +171,9 @@ OPENWA_BASE_URL = "https://wa.iamutaki.com"
 OPENWA_SESSION_ID = "38d3dfa7-08c9-47f1-9490-f6ffe0124620"
 OPENWA_GROUP_JID = "120363429405087787@g.us"
 GITHUB_CLIENT_ID = "Ov23liEGNkEDuPNAhiTj"
-CASHFLOW_FILE_PROVIDER=r2
-CASHFLOW_R2_BUCKET=sambasku-bucket-staging
-CASHFLOW_MAX_FILE_MB=25
+CASHFLOW_FILE_PROVIDER = "r2"
+CASHFLOW_R2_BUCKET = "sambasku-bucket-staging"
+CASHFLOW_MAX_FILE_MB = 25
 
 # [env.staging.limits] DIHAPUS - lihat catatan [limits] di atas (Free plan).
 [env.staging.observability]
