@@ -26,11 +26,14 @@ export class GetPublicActivityUseCase {
   async execute(
     username: string,
     query?: PublicActivityQueryInput,
+    viewerUserId?: string | null,
   ): Promise<PublicActivityPageResult> {
     const user = await this.publicUserRepo.findPublicByUsername(username);
     if (!user) {
       throw new NotFoundError('USER_NOT_FOUND', 'User tidak ditemukan');
     }
+
+    const includeOwnerOnly = Boolean(viewerUserId && viewerUserId === user.id);
 
     // Sumber: activity_events (#86) - timeline dibekukan pada momen kejadian.
     const limit = query?.limit ?? ACTIVITY_LIMIT;
@@ -40,6 +43,7 @@ export class GetPublicActivityUseCase {
         query.kind,
         limit,
         query.cursor,
+        includeOwnerOnly,
       );
       return { items: page.items, nextCursor: page.nextCursor };
     }
@@ -50,6 +54,8 @@ export class GetPublicActivityUseCase {
       user.id,
       'merged',
       limit,
+      undefined,
+      includeOwnerOnly,
     );
     return { items: page.items };
   }

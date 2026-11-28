@@ -32,6 +32,14 @@ import {
 import type { ImageStoragePort } from '@/modules/image/application/ports/image-storage.port';
 import type { PublicImageStoragePort } from '@/modules/public-image/application/ports/public-image-storage.port';
 
+import {
+  extractChildContext,
+  extractSuggestionDetailChanges,
+  formatWordAuditValue,
+  inferChangeKind,
+  wordClassContextFromSuggestion,
+  type SuggestionBaseline,
+} from './word-change-history-formatter';
 import { getUserPublicLabel, getUserPublicLabels } from './suggestion-user-labels';
 import { captureBaseline } from './suggestion-baseline';
 import { assertProposedTargetsCurrent, restoreBaseline } from './suggestion-stale';
@@ -1090,15 +1098,39 @@ export class WordSuggestionRepositoryImpl implements WordSuggestionRepository {
       const classDiff = r.sourceContributionId
         ? classBySuggestion.get(r.sourceContributionId)
         : null;
+      const sugRow = r.sourceContributionId ? suggestionMap[r.sourceContributionId] : undefined;
+      const wordClassCtx = sugRow
+        ? wordClassContextFromSuggestion(
+            asProposed(sugRow.proposedChanges),
+            sugRow.baselineSnapshot as SuggestionBaseline | null,
+          )
+        : null;
       if (classDiff && !changes.some((change) => change.field === 'word_class')) {
         changes.push({
           entity: 'meaning',
           field: 'word_class',
+          context: wordClassCtx,
+          changeKind: inferChangeKind(classDiff.displayOld, classDiff.displayNew),
           oldValue: classDiff.displayOld,
           newValue: classDiff.displayNew,
           displayOld: classDiff.displayOld,
           displayNew: classDiff.displayNew,
         });
+      } else if (wordClassCtx) {
+        for (const ch of changes) {
+          if (ch.field === 'word_class' && !ch.context) ch.context = wordClassCtx;
+        }
+      }
+      // Perkaya diff dari usulan (makna, contoh, pelafalan, label penggunaan)
+      // yang tidak dicatat satu per satu di audit_logs.
+      if (sugRow && r.action.startsWith('suggest_edit_') && r.action !== 'suggest_edit_rejected') {
+        const existingFields = new Set(changes.map((c) => c.field));
+        const extra = extractSuggestionDetailChanges(
+          asProposed(sugRow.proposedChanges),
+          sugRow.baselineSnapshot as SuggestionBaseline | null,
+          existingFields,
+        );
+        changes.push(...extra);
       }
       let source: SuggestionSource | null = null;
       if (r.sourceContributionId && suggestionMap[r.sourceContributionId]) {
@@ -1188,37 +1220,29 @@ export class WordSuggestionRepositoryImpl implements WordSuggestionRepository {
     const oObj = (oldData ?? {}) as Record<string, unknown>;
     const nObj = (newData ?? {}) as Record<string, unknown>;
     const changes: ChangeHistoryItem['changes'] = [];
+    const childContext = extractChildContext(entity, oldData, newData);
     const allKeys = new Set([...Object.keys(oObj), ...Object.keys(nObj)]);
     for (const key of allKeys) {
       const o = oObj[key] ?? null;
       const n = nObj[key] ?? null;
       if (JSON.stringify(o) !== JSON.stringify(n)) {
+        const displayOld = formatWordAuditValue(key, o);
+        const displayNew = formatWordAuditValue(key, n);
+        const attachContext =
+          childContext && key !== 'definition' && key !== 'source_sentence' ? childContext : null;
         changes.push({
           entity,
           field: key,
+          ...(attachContext ? { context: attachContext } : {}),
+          changeKind: inferChangeKind(displayOld, displayNew),
           oldValue: o,
           newValue: n,
-          displayOld: this._display(o),
-          displayNew: this._display(n),
+          displayOld,
+          displayNew,
         });
       }
     }
     return changes;
-  }
-
-  private _display(val: unknown): string {
-    if (val === null || val === undefined) return '-';
-    if (typeof val === 'string') return val;
-    if (typeof val === 'number' || typeof val === 'boolean') return String(val);
-    if (Array.isArray(val)) return `[${val.length} items]`;
-    if (typeof val === 'object') {
-      const obj = val as Record<string, unknown>;
-      if (typeof obj.lemma === 'string') return obj.lemma;
-      if (typeof obj.translation_text === 'string') return obj.translation_text;
-      if (typeof obj.definition === 'string') return obj.definition;
-      return JSON.stringify(val);
-    }
-    return String(val);
   }
 }
 /**

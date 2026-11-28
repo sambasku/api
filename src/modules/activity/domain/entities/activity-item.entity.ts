@@ -30,7 +30,8 @@ export type ActivityKind =
 | 'article'
 | 'jinye'
   | 'chat'
-  | 'leaderboard_rank';
+  | 'leaderboard_rank'
+  | 'avatar_update';
 
 export interface ActivityActor {
   username: string | null;

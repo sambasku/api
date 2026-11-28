@@ -58,6 +58,7 @@ function toEntity(row: UserRow, roles: UserRole[]): User {
     avatarProviderFileId: row.avatarProviderFileId ?? null,
     avatarSha: row.avatarSha ?? null,
     isTeam: row.isTeam ?? false,
+    teamFullName: row.teamFullName ?? null,
     teamAs: row.teamAs ?? null,
     teamNote: row.teamNote ?? null,
     teamSortOrder: row.teamSortOrder ?? null,
@@ -87,7 +88,11 @@ export class UserRepositoryImpl implements UserRepository {
   }
 
   async findByUsername(username: string): Promise<User | null> {
-    const [row] = await this.db.select().from(users).where(eq(users.username, username)).limit(1);
+    const [row] = await this.db
+      .select()
+      .from(users)
+      .where(eq(sql`lower(${users.username})`, username.toLowerCase()))
+      .limit(1);
     if (!row) return null;
     const roles = await loadRolesByUserIds(this.db, [row.id]);
     return toEntity(row, roles.get(row.id) ?? []);
@@ -96,7 +101,8 @@ export class UserRepositoryImpl implements UserRepository {
   async findMentionableByUsernames(
     usernames: string[],
   ): Promise<Array<{ id: string; username: string; displayName: string }>> {
-    if (usernames.length === 0) return [];
+    const lowerUsernames = [...new Set(usernames.map((u) => u.toLowerCase()))];
+    if (lowerUsernames.length === 0) return [];
     const rows = await this.db
       .select({
         id: users.id,
@@ -106,7 +112,7 @@ export class UserRepositoryImpl implements UserRepository {
       .from(users)
       .where(
         and(
-          inArray(users.username, usernames),
+          inArray(sql`lower(${users.username})`, lowerUsernames),
           eq(users.isActive, true),
           isNull(users.deletedAt),
         ),
@@ -218,6 +224,7 @@ export class UserRepositoryImpl implements UserRepository {
       avatarProviderFileId: users.avatarProviderFileId,
       avatarSha: users.avatarSha,
       isTeam: users.isTeam,
+      teamFullName: users.teamFullName,
       teamAs: users.teamAs,
       teamNote: users.teamNote,
       teamSortOrder: users.teamSortOrder,
@@ -505,6 +512,7 @@ otpExpiresAt: r.otpExpiresAt != null ? new Date(r.otpExpiresAt * 1000) : null,
     id: string,
     data: {
       isTeam?: boolean;
+      teamFullName?: string | null;
       teamAs?: string | null;
       teamNote?: string | null;
       teamSortOrder?: number | null;
@@ -515,6 +523,7 @@ otpExpiresAt: r.otpExpiresAt != null ? new Date(r.otpExpiresAt * 1000) : null,
       .update(users)
       .set({
         ...(data.isTeam !== undefined ? { isTeam: data.isTeam } : {}),
+        ...(data.teamFullName !== undefined ? { teamFullName: data.teamFullName } : {}),
         ...(data.teamAs !== undefined ? { teamAs: data.teamAs } : {}),
         ...(data.teamNote !== undefined ? { teamNote: data.teamNote } : {}),
         ...(data.teamSortOrder !== undefined ? { teamSortOrder: data.teamSortOrder } : {}),

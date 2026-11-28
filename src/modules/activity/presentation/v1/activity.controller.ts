@@ -3,7 +3,11 @@ import type { AuthUser } from '@/shared/types';
 import type { ActivityItem } from '../../domain/entities/activity-item.entity';
 import type { ListActivityUseCase } from '../../application/use-cases/list-activity.use-case';
 import type { RecordCardShareUseCase } from '../../application/use-cases/record-card-share.use-case';
-import type { ListActivityQuery } from './validators/activity.validator';
+import type { UpdateActivityEventVisibilityUseCase } from '../../application/use-cases/update-activity-event-visibility.use-case';
+import type {
+  ListActivityQuery,
+  UpdateActivityVisibilityBody,
+} from './validators/activity.validator';
 
 function toWire(item: ActivityItem) {
   return {
@@ -44,7 +48,11 @@ function toWire(item: ActivityItem) {
 
 export class ActivityController {
   constructor(
-    private readonly deps: { list: ListActivityUseCase; recordCardShare: RecordCardShareUseCase },
+    private readonly deps: {
+      list: ListActivityUseCase;
+      recordCardShare: RecordCardShareUseCase;
+      updateVisibility?: UpdateActivityEventVisibilityUseCase;
+    },
   ) {}
 
   async list(c: Context, query: ListActivityQuery) {
@@ -82,5 +90,22 @@ export class ActivityController {
     const user = c.get('user') as AuthUser;
     const { recorded } = await this.deps.recordCardShare.execute(user.user_id, wordId);
     return c.json({ success: true as const, data: { recorded } }, recorded ? 201 : 200);
+  }
+
+  async updateVisibility(
+    c: Context,
+    eventId: string,
+    body: UpdateActivityVisibilityBody,
+  ) {
+    const user = c.get('user') as AuthUser;
+    if (!this.deps.updateVisibility) {
+      throw new Error('updateVisibility use case belum dikonfigurasi');
+    }
+    const updated = await this.deps.updateVisibility.execute(
+      eventId,
+      user.user_id,
+      body.visibility,
+    );
+    return c.json({ success: true as const, data: updated }, 200);
   }
 }

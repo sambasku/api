@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
-import { activityEvents, articleComments, comments, articles, contributions, cuisineComments, cuisines, discussions, eventComments, events, jinye, jinyeComments, karyaComments, karyas, kreators, layanans, pantunReplies, pantuns, placeComments, places, searchMisses, usahaComments, users, usahas, votes, wordImages, words } from '@/shared/database/drizzle/schema';
+import { activityEvents, articleComments, comments, articles, contributions, cuisineComments, cuisines, discussions, eventComments, events, jinye, jinyeComments, karyaComments, karyas, kreators, layanans, pantunReplies, pantuns, photoComments, placeComments, places, searchMisses, usahaComments, users, usahas, votes, wordImages, words } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import type { PublicActivityItem } from '@/modules/user/domain/entities/public-profile.entity';
 import { feedExcludedUsageLabelClauses } from '@/shared/database/drizzle/usage-label-filters';
@@ -79,6 +79,7 @@ vote_meaning: 'vote',
   place_published: 'place_listing',
   place_visited: 'place_listing',
   place_comment_created: 'place_listing',
+  photo_comment_created: 'comment',
   event_published: 'event',
   event_going: 'event',
   event_comment_created: 'event',
@@ -94,6 +95,7 @@ announcement: 'announcement',
   community_proposal_created: 'community',
   community_published: 'community',
   leaderboard_rank_shared: 'leaderboard_rank',
+  user_avatar_updated: 'avatar_update',
 };
 
 /** Label aksi per kind (badan feed; lemma diresolve terpisah). */
@@ -135,6 +137,7 @@ const KIND_BODY: Record<ActivityEventKind, string> = {
   place_published: 'Menambahkan wisata',
   place_visited: 'Pernah singgah di wisata',
   place_comment_created: 'Mengomentari wisata',
+  photo_comment_created: 'Mengomentari foto',
   event_published: 'Menambahkan acara',
   event_going: 'Berencana hadir di acara',
   event_comment_created: 'Mengomentari acara',
@@ -150,6 +153,7 @@ announcement: 'Pengumuman',
   community_proposal_created: 'Mengusulkan komunitas',
   community_published: 'Menambahkan komunitas',
   leaderboard_rank_shared: 'Membagikan posisi papan peringkat',
+  user_avatar_updated: 'Mengubah foto profil',
 };
 
 /** Entity type votes untuk kind event vote (legacy hydration #94). */
@@ -220,6 +224,7 @@ const PROFILE_KIND_SETS: Record<ProfileCategory, ActivityEventKind[]> = {
     'event_comment_created',
     'karya_comment_created',
     'place_comment_created',
+    'photo_comment_created',
     'usaha_comment_created',
     'cuisine_comment_created',
     'jinye_comment_created',
@@ -238,9 +243,11 @@ const MERGED_PROFILE_KINDS: ActivityEventKind[] = [
   ...PROFILE_KIND_SETS.jinye,
   'word_verified',
   'suggestion_selfapply',
+  'user_avatar_updated',
 ];
 
-function profileCategoryOf(kind: ActivityEventKind): ProfileCategory {
+function profileCategoryOf(kind: ActivityEventKind): PublicActivityItem['kind'] {
+  if (kind === 'user_avatar_updated') return 'avatar_update';
   const hit = (Object.keys(PROFILE_KIND_SETS) as ProfileCategory[]).find(
     (cat) => (PROFILE_KIND_SETS[cat] as readonly string[]).includes(kind),
   );
@@ -469,6 +476,7 @@ export class ActivityEventFeedRepositoryImpl {
     category: ProfileCategory | 'merged',
     limit: number,
     cursor?: string,
+    includeOwnerOnly = false,
   ): Promise<{ items: PublicActivityItem[]; nextCursor: string | null; hasMore: boolean }> {
     // 'merged' = 1 query utk semua kategori (use-case profil dulu memanggil
     // method ini 4x paralel -> 4 subrequest tiap kali; #103).
@@ -485,6 +493,7 @@ export class ActivityEventFeedRepositoryImpl {
       undefined,
       true,
       [...PUBLIC_PROFILE_HIDDEN_EVENT_KINDS],
+      includeOwnerOnly,
     );
     const hasMore = rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
@@ -519,6 +528,7 @@ export class ActivityEventFeedRepositoryImpl {
         occurredAt: row.occurredAt,
         wordId: jinyeTargetId ?? row.targetWordId,
         lemma,
+        visibility: row.visibility === 'owner_only' ? 'owner_only' : 'public',
         summary: goingBody
           ? goingBody
           : jinyeCopy
@@ -600,10 +610,14 @@ export class ActivityEventFeedRepositoryImpl {
       return q ? `Pernah singgah di ${q}`.trim() : 'Pernah singgah di wisata';
     case 'place_comment_created':
       return 'Mengomentari wisata';
+    case 'photo_comment_created':
+      return 'Mengomentari foto';
     case 'usaha_comment_created':
       return 'Mengomentari usaha';
     case 'cuisine_comment_created':
       return 'Mengomentari kuliner';
+    case 'user_avatar_updated':
+      return 'Mengubah foto profil';
     case 'event_published':
       return 'Menambahkan acara';
     case 'event_going':
@@ -677,9 +691,13 @@ export class ActivityEventFeedRepositoryImpl {
     excludeSuperseded?: boolean,
     excludePublicHiddenKinds?: boolean,
     hiddenKinds?: readonly ActivityEventKind[],
+    includeOwnerOnly = false,
   ) {
     const occurredAt = activityEvents.occurredAt;
     const conds = this.baseConditions(excludeUserId, actorId);
+    if (!includeOwnerOnly) {
+      conds.push(sql`${activityEvents.visibility} = 'public'`);
+    }
     if (excludeSuperseded) {
       // #56: superseded = cerita lama yang sudah digantikan verifikasi.
       conds.push(sql`${activityEvents.supersededAt} is null`);
@@ -715,6 +733,7 @@ export class ActivityEventFeedRepositoryImpl {
         targetWordId: activityEvents.targetWordId,
         targetId: activityEvents.targetId,
         occurredAt: activityEvents.occurredAt,
+        visibility: activityEvents.visibility,
         // copy beku saat kejadian (#94): null = fallback bodyFor read-time
         payload: activityEvents.payload,
         dedupeKey: activityEvents.dedupeKey,
@@ -845,6 +864,14 @@ articleTitle: articles.title,
           sql`${places.deletedAt} is null`,
         ),
       )
+    .leftJoin(
+      photoComments,
+      and(
+        eq(activityEvents.kind, 'photo_comment_created'),
+        eq(photoComments.id, activityEvents.targetId),
+        eq(photoComments.status, 'published'),
+      ),
+    )
     .leftJoin(
       usahaComments,
       and(
@@ -1082,6 +1109,7 @@ articleTitle: articles.title,
         // Wisata baru hanya tayang selama masih published (visibility read-time).
         sql`(${activityEvents.kind} <> 'place_published' or ${places.id} is not null)`,
         sql`(${activityEvents.kind} <> 'place_visited' or ${places.id} is not null)`,
+        sql`(${activityEvents.kind} <> 'photo_comment_created' or ${photoComments.id} is not null)`,
         sql`(${activityEvents.kind} <> 'place_comment_created' or ${placeComments.id} is not null)`,
         sql`(${activityEvents.kind} <> 'place_comment_created' or ${places.id} is not null)`,
         // Acara baru / berencana datang hanya tayang selama masih published.
@@ -1509,6 +1537,7 @@ case 'cuisine_comment_created':
 case 'place_published':
 case 'place_visited':
 case 'place_comment_created':
+case 'photo_comment_created':
 case 'event_published':
 case 'event_going':
 case 'event_comment_created':
@@ -1671,6 +1700,7 @@ case 'place_comment_created':
           ? { type: 'culinary', id: row.cuisineSlug }
           : null;
       case 'user_joined':
+      case 'user_avatar_updated':
         return row.targetId ? { type: 'user', id: row.targetId! } : null;
 case 'announcement':
 return row.targetId ? { type: 'announcement', id: row.targetId! } : null;

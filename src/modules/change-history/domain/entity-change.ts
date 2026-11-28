@@ -25,7 +25,14 @@ export type EntityChangeAction =
   | 'photo_add'
   | 'photo_remove';
 
-type FieldKind = 'text' | 'status' | 'count' | 'opaque' | 'datetime';
+type FieldKind = 'text' | 'status' | 'count' | 'opaque' | 'area' | 'datetime';
+
+export type ChangeKind = 'added' | 'removed' | 'updated' | 'media_updated';
+
+export interface RegionLabel {
+  name: string;
+  type: string;
+}
 
 interface FieldSpec {
   label: string;
@@ -46,7 +53,7 @@ export const ENTITY_FIELDS: Record<ExploreEntityType, Record<string, FieldSpec>>
     contact: { label: 'Kontak', kind: 'text' },
     maps_url: { label: 'Tautan peta', kind: 'text' },
     coordinates: { label: 'Koordinat', kind: 'text' },
-    area: { label: 'Wilayah', kind: 'opaque' },
+    area: { label: 'Wilayah', kind: 'area' },
     status: { label: 'Status', kind: 'status' },
     photo_count: { label: 'Jumlah foto', kind: 'count' },
   },
@@ -77,7 +84,7 @@ export const ENTITY_FIELDS: Record<ExploreEntityType, Record<string, FieldSpec>>
     whatsapp: { label: 'WhatsApp', kind: 'text' },
     website: { label: 'Situs web', kind: 'text' },
     social_url: { label: 'Media sosial', kind: 'text' },
-    area: { label: 'Wilayah', kind: 'opaque' },
+    area: { label: 'Wilayah', kind: 'area' },
     operational_status: {
       label: 'Status operasional',
       kind: 'text',
@@ -101,7 +108,7 @@ export const ENTITY_FIELDS: Record<ExploreEntityType, Record<string, FieldSpec>>
     maps_url: { label: 'Tautan peta', kind: 'text' },
     organizer: { label: 'Penyelenggara', kind: 'text' },
     source_url: { label: 'Sumber', kind: 'text' },
-    area: { label: 'Wilayah', kind: 'opaque' },
+    area: { label: 'Wilayah', kind: 'area' },
     cancelled: { label: 'Pembatalan', kind: 'text' },
     status: { label: 'Status', kind: 'status' },
     poster_count: { label: 'Jumlah poster', kind: 'count', unit: 'poster' },
@@ -127,7 +134,7 @@ export const ENTITY_FIELDS: Record<ExploreEntityType, Record<string, FieldSpec>>
     address_text: { label: 'Alamat', kind: 'text' },
     maps_url: { label: 'Tautan peta', kind: 'text' },
     coordinates: { label: 'Koordinat', kind: 'text' },
-    area: { label: 'Wilayah', kind: 'opaque' },
+    area: { label: 'Wilayah', kind: 'area' },
     note: { label: 'Catatan', kind: 'text' },
     status: { label: 'Status', kind: 'status' },
   },
@@ -412,10 +419,44 @@ export function actionForStatusChange(
 export interface DisplayChange {
   field: string;
   label: string;
+  context?: string | null;
+  changeKind?: ChangeKind;
   oldValue: unknown;
   newValue: unknown;
   displayOld: string;
   displayNew: string;
+}
+
+/** Ekstrak semua id wilayah (regionId/villageId) dari nilai `area` (`regionId|villageId`). */
+export function collectAreaRegionIds(rows: ReadonlyArray<{ oldData: unknown; newData: unknown }>): string[] {
+  const ids = new Set<string>();
+  for (const row of rows) {
+    for (const data of [row.oldData, row.newData]) {
+      if (!data || typeof data !== 'object') continue;
+      const area = (data as Record<string, unknown>).area;
+      if (typeof area !== 'string' || !area.trim()) continue;
+      for (const part of area.split('|')) {
+        const trimmed = part.trim();
+        if (trimmed) ids.add(trimmed);
+      }
+    }
+  }
+  return [...ids];
+}
+
+function formatArea(raw: unknown, regionNames?: ReadonlyMap<string, RegionLabel>): string | null {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  const [regionId = '', villageId = ''] = raw.split('|').map((s) => s.trim());
+  const parts: string[] = [];
+  if (villageId) {
+    const v = regionNames?.get(villageId);
+    if (v?.name) parts.push(v.name);
+  }
+  if (regionId) {
+    const r = regionNames?.get(regionId);
+    if (r?.name) parts.push(r.type === 'kecamatan' ? `Kec. ${r.name}` : r.name);
+  }
+  return parts.length > 0 ? parts.join(', ') : null;
 }
 
 function formatDateTime(iso: string): string {
@@ -432,9 +473,9 @@ function formatDateTime(iso: string): string {
   }
 }
 
-function show(spec: FieldSpec, v: unknown, side: 'old' | 'new'): string {
+function show(spec: FieldSpec, v: unknown, regionNames?: ReadonlyMap<string, RegionLabel>): string {
   const kind = spec.kind;
-  if (v === null || v === undefined) return side === 'new' && kind === 'opaque' ? 'Dikosongkan' : '-';
+  if (v === null || v === undefined) return '-';
   switch (kind) {
     case 'status':
       return STATUS_LABELS[String(v)] ?? String(v);
@@ -442,8 +483,10 @@ function show(spec: FieldSpec, v: unknown, side: 'old' | 'new'): string {
       return `${v} ${spec.unit ?? 'foto'}`;
     case 'datetime':
       return formatDateTime(String(v));
+    case 'area':
+      return formatArea(v, regionNames) ?? '-';
     case 'opaque':
-      return side === 'old' ? 'Sebelumnya' : 'Diperbarui';
+      return '-';
     default: {
       const s = spec.values?.[String(v)] ?? String(v);
       return s.length > 300 ? `${s.slice(0, 300)}...` : s;
@@ -456,6 +499,7 @@ export function buildDisplayChanges(
   entityType: ExploreEntityType,
   oldData: unknown,
   newData: unknown,
+  regionNames?: ReadonlyMap<string, RegionLabel>,
 ): DisplayChange[] {
   const specs = ENTITY_FIELDS[entityType];
   const o = (oldData ?? {}) as Record<string, unknown>;
@@ -466,13 +510,67 @@ export function buildDisplayChanges(
     const ov = o[field] ?? null;
     const nv = n[field] ?? null;
     if (ov === nv) continue;
+
+    if (spec.kind === 'opaque') {
+      const changeKind: ChangeKind =
+        ov === null ? 'added' : nv === null ? 'removed' : 'media_updated';
+      const displayNew =
+        ov === null
+          ? `${spec.label} ditambahkan`
+          : nv === null
+            ? `${spec.label} dihapus`
+            : `${spec.label} diperbarui`;
+      out.push({
+        field,
+        label: spec.label,
+        changeKind,
+        oldValue: ov,
+        newValue: nv,
+        displayOld: '-',
+        displayNew,
+      });
+      continue;
+    }
+
+    if (spec.kind === 'area') {
+      const oldText = formatArea(ov, regionNames);
+      const newText = formatArea(nv, regionNames);
+      if (oldText === null && newText === null) {
+        out.push({
+          field,
+          label: spec.label,
+          changeKind: 'media_updated',
+          oldValue: ov,
+          newValue: nv,
+          displayOld: '-',
+          displayNew: nv === null ? 'Wilayah dikosongkan' : 'Wilayah diperbarui',
+        });
+        continue;
+      }
+      const changeKind: ChangeKind =
+        oldText === null ? 'added' : newText === null ? 'removed' : 'updated';
+      out.push({
+        field,
+        label: spec.label,
+        changeKind,
+        oldValue: ov,
+        newValue: nv,
+        displayOld: oldText ?? '-',
+        displayNew: newText ?? '-',
+      });
+      continue;
+    }
+
+    const changeKind: ChangeKind =
+      ov === null ? 'added' : nv === null ? 'removed' : 'updated';
     out.push({
       field,
       label: spec.label,
+      changeKind,
       oldValue: ov,
       newValue: nv,
-      displayOld: show(spec, ov, 'old'),
-      displayNew: show(spec, nv, 'new'),
+      displayOld: show(spec, ov, regionNames),
+      displayNew: show(spec, nv, regionNames),
     });
   }
   return out;

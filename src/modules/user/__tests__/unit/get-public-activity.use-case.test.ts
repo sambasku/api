@@ -79,7 +79,13 @@ describe('GetPublicActivityUseCase - dari activity_events (#86)', () => {
     expect(page.nextCursor).toBeUndefined();
     // SATU panggilan 'merged' (dulu 4 kategori paralel = 4 subrequest).
     expect(feed.listPublicByActor).toHaveBeenCalledTimes(1);
-    expect(feed.listPublicByActor).toHaveBeenCalledWith('u1', 'merged', 20);
+    expect(feed.listPublicByActor).toHaveBeenCalledWith('u1', 'merged', 20, undefined, false);
+  });
+
+  it('pemilik profil melihat event owner_only (includeOwnerOnly=true)', async () => {
+    const feed = eventFeed({ merged: [] });
+    await new GetPublicActivityUseCase(userRepo(), feed).execute('budi', undefined, 'u1');
+    expect(feed.listPublicByActor).toHaveBeenCalledWith('u1', 'merged', 20, undefined, true);
   });
 
   it('mode terfilter: teruskan limit + cursor ke repo event, kembalikan meta cursor', async () => {
@@ -95,6 +101,7 @@ describe('GetPublicActivityUseCase - dari activity_events (#86)', () => {
       'comment',
       20,
       '01EVENT0000000000000000000',
+      false,
     );
     expect(result.items).toHaveLength(1);
     expect(result.nextCursor).toBeNull();

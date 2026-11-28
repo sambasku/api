@@ -141,6 +141,59 @@ describe.skipIf(!hasTestDb)('About E2E - team / contributors / verifiers / spons
     });
   });
 
+  it('team: team_full_name jadi nama utama jika terisi, fallback display_name jika kosong', async () => {
+    const email = `teamfn${stamp}@test.com`;
+    const name = `teamfn${stamp}`;
+    const u = await registerVerified(name, email);
+
+    const setRes = await patch(
+      `/api/v1/admin/users/${u.id}/team`,
+      {
+        is_team: true,
+        team_full_name: 'Nama Lengkap Asli',
+        team_as: 'developer',
+      },
+      adminToken,
+    );
+    expect(setRes.status).toBe(200);
+    const setBody = await setRes.json();
+    expect(setBody.data.team_full_name).toBe('Nama Lengkap Asli');
+
+    const res1 = await get('/api/v1/about/team');
+    expect(res1.status).toBe(200);
+    const body1 = await res1.json();
+    const found1 = body1.data.items.find(
+      (i: { username: string }) => i.username === u.username,
+    );
+    expect(found1).toMatchObject({
+      username: u.username,
+      display_name: 'Nama Lengkap Asli',
+      team_full_name: 'Nama Lengkap Asli',
+    });
+
+    // Kosongkan team_full_name -> fallback ke display_name akun
+    const clearRes = await patch(
+      `/api/v1/admin/users/${u.id}/team`,
+      { team_full_name: '' },
+      adminToken,
+    );
+    expect(clearRes.status).toBe(200);
+    const clearBody = await clearRes.json();
+    expect(clearBody.data.team_full_name).toBeNull();
+
+    const res2 = await get('/api/v1/about/team');
+    expect(res2.status).toBe(200);
+    const body2 = await res2.json();
+    const found2 = body2.data.items.find(
+      (i: { username: string }) => i.username === u.username,
+    );
+    expect(found2).toMatchObject({
+      username: u.username,
+      display_name: name,
+      team_full_name: null,
+    });
+  });
+
   it('team: urutan team_sort_order ascending, null di belakang', async () => {
     const { users } = await import('@/shared/database/drizzle/schema');
     const stamp2 = Date.now();
@@ -186,6 +239,33 @@ describe.skipIf(!hasTestDb)('About E2E - team / contributors / verifiers / spons
     expect(body.data.items.some((i: { username: string }) => i.username === u.username)).toBe(
       true,
     );
+  });
+
+  it('verifiers: user yang sudah is_team tidak muncul di verifiers', async () => {
+    const { userRoles, users } = await import('@/shared/database/drizzle/schema');
+    const email = `revteam${stamp}@test.com`;
+    const name = `revteam${stamp}`;
+    const u = await registerVerified(name, email);
+    await db.delete(userRoles).where(eq(userRoles.userId, u.id));
+    await db.insert(userRoles).values({ userId: u.id, role: 'reviewer' });
+    await db
+      .update(users)
+      .set({ isTeam: true, teamAs: 'verifikator inti' })
+      .where(eq(users.id, u.id));
+
+    const teamRes = await get('/api/v1/about/team');
+    expect(teamRes.status).toBe(200);
+    const teamBody = await teamRes.json();
+    expect(
+      teamBody.data.items.some((i: { username: string }) => i.username === u.username),
+    ).toBe(true);
+
+    const verRes = await get('/api/v1/users/verifiers?limit=50');
+    expect(verRes.status).toBe(200);
+    const verBody = await verRes.json();
+    expect(
+      verBody.data.items.some((i: { username: string }) => i.username === u.username),
+    ).toBe(false);
   });
 
   it('contributors: role contributor masuk list', async () => {

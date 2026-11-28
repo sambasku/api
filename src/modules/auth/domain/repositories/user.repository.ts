@@ -70,6 +70,7 @@ export interface UserRepository {
     id: string,
     data: {
       isTeam?: boolean;
+      teamFullName?: string | null;
       teamAs?: string | null;
       teamNote?: string | null;
       teamSortOrder?: number | null;

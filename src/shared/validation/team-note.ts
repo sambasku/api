@@ -54,6 +54,19 @@ export const teamNoteInputSchema = z
   })
   .superRefine((val, ctx) => refineTeamNote(val, ctx, []));
 
+export const teamFullNameInputSchema = z
+  .string()
+  .trim()
+  .max(200)
+  .nullable()
+  .optional()
+  .transform((v) => {
+    if (v === undefined) return undefined;
+    if (v === null) return null;
+    const t = v.trim();
+    return t.length > 0 ? t : null;
+  });
+
 export const teamAsInputSchema = z
   .string()
   .trim()
@@ -72,6 +85,7 @@ export const teamSortOrderInputSchema = z.number().int().min(0).nullable().optio
 export const adminUpdateTeamBodySchema = z
   .object({
     is_team: z.boolean().optional(),
+    team_full_name: teamFullNameInputSchema,
     team_as: teamAsInputSchema,
     team_note: teamNoteInputSchema,
     team_sort_order: teamSortOrderInputSchema,

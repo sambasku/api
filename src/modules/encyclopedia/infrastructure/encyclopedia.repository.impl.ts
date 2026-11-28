@@ -35,6 +35,7 @@ import type {
   EncyclopediaCategory,
   EncyclopediaTag,
 } from '../domain/entities/encyclopedia.entity';
+import { normalizeTag } from '../application/utils/article.utils';
 import type {
   ArticleCommentListFilter,
   ArticleListFilter,
@@ -557,9 +558,14 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
   // ------------------------------------------------------------------ tag
 
   async listTags(q: string | undefined, limit: number): Promise<EncyclopediaTag[]> {
-    const where = q && q.trim().length > 0
-      ? sql`${encyclopediaTags.slug} LIKE ${`%${q.trim().toLowerCase()}%`}`
-      : undefined;
+    const raw = q?.trim();
+    let where: ReturnType<typeof sql> | undefined;
+    if (raw && raw.length > 0) {
+      const qSlug = normalizeTag(raw);
+      // Query hanya punct (`!!!`) → tidak ada slug; jangan jatuh ke "semua tag".
+      if (!qSlug) return [];
+      where = sql`${encyclopediaTags.slug} LIKE ${`%${qSlug}%`}`;
+    }
     const query = this.db
       .select({ id: encyclopediaTags.id, slug: encyclopediaTags.slug, name: encyclopediaTags.name })
       .from(encyclopediaTags)
@@ -570,7 +576,13 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
   }
 
   async ensureTags(slugs: string[]): Promise<Map<string, EncyclopediaTag>> {
-    const unique = [...new Set(slugs.map((s) => s.trim().toLowerCase()).filter(Boolean))];
+    const unique = [
+      ...new Set(
+        slugs
+          .map((s) => normalizeTag(s))
+          .filter((s): s is string => Boolean(s)),
+      ),
+    ];
     const map = new Map<string, EncyclopediaTag>();
     if (unique.length === 0) return map;
     const existing = await this.db

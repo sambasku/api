@@ -51,6 +51,7 @@ export interface UpdateSponsorship {
 export interface TeamMember {
   username: string;
   displayName: string;
+  teamFullName: string | null;
   avatarUrl: string | null;
   teamAs: string | null;
   teamNote: string | null;

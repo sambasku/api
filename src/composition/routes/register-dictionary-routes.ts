@@ -42,6 +42,12 @@ import {
   createPublicAboutRoutes,
   createPublicAboutUserListRoutes,
 } from "@/modules/about/presentation/v1/about.routes";
+import { db } from "@/shared/database/drizzle/client";
+import { CashflowService } from "@/modules/cashflow/application/cashflow.service";
+import { CashflowAttachmentService } from "@/modules/cashflow/application/cashflow-attachment.service";
+import { createCashflowFileStorage } from "@/modules/cashflow/infrastructure/cashflow-file-storage";
+import { env } from "@/shared/config/env";
+import { createAdminCashflowRoutes } from "@/modules/cashflow/presentation/v1/cashflow.routes";
 import {
   createAdminProfileCoverRoutes,
   createPublicProfileCoverRoutes,
@@ -271,7 +277,7 @@ export function registerDictionaryRoutes(app: OpenAPIHono<{ Variables: AppVariab
   );
   app.route(
     "/api/v1/users",
-    createPublicUserRoutes({ controller: di.userController }),
+    createPublicUserRoutes({ controller: di.userController, softAuthenticate: di.softAuthenticate }),
   );
   // Badge profil: GET /api/v1/users/:username/achievements (kontrak mobile/Bruno).
   app.route(
@@ -300,6 +306,19 @@ export function registerDictionaryRoutes(app: OpenAPIHono<{ Variables: AppVariab
       authenticate: di.authenticate,
     }),
   );
+  app.route(
+    "/api/v1/admin/cashflow",
+    createAdminCashflowRoutes({
+      service: new CashflowService(db),
+      attachments: new CashflowAttachmentService(
+        db,
+        createCashflowFileStorage(),
+        env.CASHFLOW_MAX_FILE_MB * 1024 * 1024,
+      ),
+      authenticate: di.authenticate,
+    }),
+  );
+
   app.route(
     "/api/v1/admin/sponsorships",
     createAdminSponsorshipRoutes({

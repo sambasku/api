@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { submitContributionBodySchema } from '../../presentation/v1/validators/encyclopedia.validator';
+import {
+  listArticlesQuerySchema,
+  submitContributionBodySchema,
+} from '../../presentation/v1/validators/encyclopedia.validator';
 
 describe('encyclopedia tags validator', () => {
   const base = {
@@ -26,11 +29,68 @@ describe('encyclopedia tags validator', () => {
     expect(parsed.tags).toEqual(['sejarah']);
   });
 
-  it('tetap tolak karakter selain slug', () => {
+  it('normalisasi spasi underscore titik ampersand bintang', () => {
+    const parsed = submitContributionBodySchema.parse({
+      ...base,
+      tags: [
+        'tokoh sejarah',
+        'ulama_sambas',
+        'ulama.sambas',
+        'toko & ulama',
+        'toko*ulama',
+      ],
+    });
+    expect(parsed.tags).toEqual([
+      'tokoh-sejarah',
+      'ulama-sambas',
+      'toko-ulama',
+    ]);
+  });
+
+  it('dedupe lintas bentuk setelah normalisasi', () => {
+    const parsed = submitContributionBodySchema.parse({
+      ...base,
+      tags: ['ulama_sambas', 'ulama.sambas', 'Ulama Sambas'],
+    });
+    expect(parsed.tags).toEqual(['ulama-sambas']);
+  });
+
+  it('tolak tag yang setelah normalisasi kosong', () => {
     const result = submitContributionBodySchema.safeParse({
       ...base,
-      tags: ['ada spasi'],
+      tags: ['!!!'],
     });
     expect(result.success).toBe(false);
+  });
+
+  it('tolak punct-only beruntun', () => {
+    const result = submitContributionBodySchema.safeParse({
+      ...base,
+      tags: ['(((('],
+    });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe('listArticlesQuerySchema.tag', () => {
+  it('normalisasi filter tag ke slug', () => {
+    const parsed = listArticlesQuerySchema.parse({
+      tag: 'tokoh sejarah,ulama_sambas',
+    });
+    expect(parsed.tag).toEqual(['tokoh-sejarah', 'ulama-sambas']);
+  });
+
+  it('dedupe filter setelah normalisasi', () => {
+    const parsed = listArticlesQuerySchema.parse({
+      tag: ['Ulama Sambas', 'ulama_sambas'],
+    });
+    expect(parsed.tag).toEqual(['ulama-sambas']);
+  });
+
+  it('punct-only di filter di-drop', () => {
+    const parsed = listArticlesQuerySchema.parse({
+      tag: '!!!',
+    });
+    expect(parsed.tag).toBeUndefined();
   });
 });

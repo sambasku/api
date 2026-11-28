@@ -152,6 +152,60 @@ describe.skipIf(!hasTestDb)('Vote E2E v1 - toggle + counts + my (08 doc)', () =>
     });
   });
 
+  it('voters publik tanpa token: arah vote, tanpa email, cursor, 400 type, kosong 200', async () => {
+    // Contributor sudah downvote dari kasus ALUR. Tambah admin saja =
+    // dua baris (limit=1 → has_more). Jangan post ulang value yang sama:
+    // toggle searah = batal, baris hilang.
+    expect(
+      (
+        await post(
+          '/api/v1/votes',
+          { target_type: 'meaning', target_id: meaningId, value: 1 },
+          adminToken,
+        )
+      ).status,
+    ).toBe(200);
+
+    const res = await get(`/api/v1/votes/voters?target_type=meaning&target_id=${meaningId}&limit=1`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      success: boolean;
+      data: Array<{
+        id: string;
+        username: string | null;
+        value: number;
+        email?: string;
+        voter_email?: string;
+      }>;
+      meta: { has_more: boolean; next_cursor: string | null; limit: number };
+    };
+    expect(body.success).toBe(true);
+    expect(body.data).toHaveLength(1);
+    expect(body.data[0]!.value === 1 || body.data[0]!.value === -1).toBe(true);
+    expect(body.data[0]).not.toHaveProperty('email');
+    expect(body.data[0]).not.toHaveProperty('voter_email');
+    expect(body.meta.limit).toBe(1);
+    expect(body.meta.has_more).toBe(true);
+    expect(body.meta.next_cursor).toBeTruthy();
+
+    const page2 = await get(
+      `/api/v1/votes/voters?target_type=meaning&target_id=${meaningId}&limit=1&cursor=${encodeURIComponent(body.meta.next_cursor!)}`,
+    );
+    expect(page2.status).toBe(200);
+    const body2 = (await page2.json()) as { data: Array<{ id: string }> };
+    expect(body2.data).toHaveLength(1);
+    expect(body2.data[0]!.id).not.toBe(body.data[0]!.id);
+
+    const bad = await get(`/api/v1/votes/voters?target_type=peribahasa&target_id=${meaningId}`);
+    expect(bad.status).toBe(400);
+
+    const empty = await get(
+      `/api/v1/votes/voters?target_type=meaning&target_id=${ulid26('01EMPTYVOTERS')}`,
+    );
+    expect(empty.status).toBe(200);
+    expect(await empty.json()).toMatchObject({ success: true, data: [] });
+  });
+
   it('my dengan token → vote user terlihat; TANPA token → 401', async () => {
     const res = await get(`/api/v1/votes/my?targets=meaning:${meaningId}`, contributorToken);
     expect(res.status).toBe(200);
@@ -196,6 +250,9 @@ describe.skipIf(!hasTestDb)('Vote E2E v1 - toggle + counts + my (08 doc)', () =>
     expect((await get('/api/v1/votes/my', contributorToken)).status).toBe(400);
     expect((await get('/api/v1/votes/history')).status).toBe(401);
 
+    // Admin mungkin sudah +1 dari kasus voters. Searah = batal; pastikan
+    // upvote lewat ganti arah dulu supaya history filter value=1 tetap ada.
+    await post('/api/v1/votes', { target_type: 'meaning', target_id: meaningId, value: -1 }, adminToken);
     await post('/api/v1/votes', { target_type: 'meaning', target_id: meaningId, value: 1 }, adminToken);
 
     const mine = await get('/api/v1/votes/history', contributorToken);

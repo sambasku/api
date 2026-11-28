@@ -66,12 +66,29 @@ export const activityItemSchema = z.object({
     'contribution',
     'place_listing',
     'event',
+    'avatar_update',
   ]),
   created_at: z.string(),
   actor: activityActorSchema,
   body: z.string(),
   subtitle: z.string().nullable(),
   target: activityTargetSchema,
+});
+
+export const updateActivityVisibilityBodySchema = z.object({
+  visibility: z.enum(['public', 'owner_only']),
+});
+
+export type UpdateActivityVisibilityBody = z.infer<
+  typeof updateActivityVisibilityBodySchema
+>;
+
+export const updateActivityVisibilityResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({
+    id: z.string(),
+    visibility: z.enum(['public', 'owner_only']),
+  }),
 });
 
 export const recordCardShareResponseSchema = z.object({

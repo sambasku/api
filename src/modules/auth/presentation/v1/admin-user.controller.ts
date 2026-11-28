@@ -28,6 +28,7 @@ export class AdminUsersController {
       listAbuseEvents: ListUserAbuseEventsUseCase;
       updateTeam: (id: string, data: {
         isTeam?: boolean;
+        teamFullName?: string | null;
         teamAs?: string | null;
         teamNote?: string | null;
         teamSortOrder?: number | null;
@@ -59,6 +60,7 @@ export class AdminUsersController {
       email_verified: u.emailVerified,
       email_verified_at: u.emailVerifiedAt ? u.emailVerifiedAt.toISOString() : null,
       is_team: u.isTeam,
+      team_full_name: u.teamFullName ?? null,
       team_as: u.teamAs,
       team_note: u.teamNote,
       team_sort_order: u.teamSortOrder,
@@ -207,6 +209,7 @@ export class AdminUsersController {
     targetId: string,
     body: {
       is_team?: boolean;
+      team_full_name?: string | null;
       team_as?: string | null;
       team_note?: string | null;
       team_sort_order?: number | null;
@@ -214,6 +217,7 @@ export class AdminUsersController {
   ) {
     const updated = await this.deps.updateTeam(targetId, {
       isTeam: body.is_team,
+      teamFullName: body.team_full_name,
       teamAs: body.team_as,
       teamNote: body.team_note,
       teamSortOrder: body.team_sort_order,

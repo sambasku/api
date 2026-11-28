@@ -1,6 +1,9 @@
 import { collectMessages } from '@/shared/errors/error-chain';
 import type { ActivityEventRepository } from '../../domain/repositories/activity-event.repository';
-import type { ActivityEventKind } from '../../domain/entities/activity-event.entity';
+import type {
+  ActivityEventKind,
+  ActivityEventVisibility,
+} from '../../domain/entities/activity-event.entity';
 
 export interface RecordActivityEventCommand {
   kind: ActivityEventKind;
@@ -15,6 +18,8 @@ export interface RecordActivityEventCommand {
   hidden?: boolean;
   /** #56: nama pengusul utk copy verifikasi ("Memverifikasi usulan X: ..."). */
   proposedByName?: string | null;
+  /** mobile#402: visibilitas per-item ('public' | 'owner_only'). */
+  visibility?: ActivityEventVisibility;
 }
 
 /**

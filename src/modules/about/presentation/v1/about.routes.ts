@@ -97,7 +97,7 @@ export function createPublicAboutUserListRoutes(deps: {
     method: 'get',
     path: '/verifiers',
     tags: ['Users'],
-    summary: 'Daftar verifikator (role reviewer) untuk apresiasi, cursor',
+    summary: 'Daftar verifikator (role reviewer, non-tim) untuk apresiasi, cursor',
     request: { query: verifiersListQuerySchema },
     responses: {
       200: {

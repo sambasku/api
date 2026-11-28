@@ -8,10 +8,11 @@ import {
   karyas,
   layanans,
   places,
+  regions,
   usahas,
   users,
 } from '@/shared/database/drizzle/schema';
-import type { ExploreEntityType } from '../domain/entity-change';
+import type { ExploreEntityType, RegionLabel } from '../domain/entity-change';
 
 /** Aksi audit yang boleh tampil di riwayat publik (selain itu = catatan internal). */
 const PUBLIC_ACTIONS = [
@@ -45,6 +46,8 @@ export interface ChangeHistoryRepository {
     limit: number;
     cursor?: string;
   }): Promise<{ items: EntityHistoryRow[]; nextCursor: string | null; hasMore: boolean }>;
+  /** 1 batch query: kumpulkan nama wilayah (kecamatan/desa) dari id. */
+  resolveRegionNames(ids: string[]): Promise<Map<string, RegionLabel>>;
 }
 
 export class ChangeHistoryRepositoryImpl implements ChangeHistoryRepository {
@@ -151,5 +154,15 @@ export class ChangeHistoryRepositoryImpl implements ChangeHistoryRepository {
       nextCursor: hasMore && items.length > 0 ? items[items.length - 1]!.id : null,
       hasMore,
     };
+  }
+
+  async resolveRegionNames(ids: string[]): Promise<Map<string, RegionLabel>> {
+    const unique = [...new Set(ids.filter((id) => id.trim().length > 0))];
+    if (unique.length === 0) return new Map();
+    const rows = await this.db
+      .select({ id: regions.id, name: regions.name, type: regions.type })
+      .from(regions)
+      .where(inArray(regions.id, unique));
+    return new Map(rows.map((r) => [r.id, { name: r.name, type: r.type }]));
   }
 }

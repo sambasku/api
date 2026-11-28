@@ -4,6 +4,7 @@ import {
   ARTICLE_REPORT_REASONS,
   ARTICLE_REPORT_TARGETS,
 } from '@/shared/database/drizzle/schema/encyclopedia.schema';
+import { normalizeTag } from '@/modules/encyclopedia/application/utils/article.utils';
 
 /** Kategori artikel = slug katalog `encyclopedia_categories` (bukan ULID). */
 const categoryIdSchema = z
@@ -14,12 +15,14 @@ const categoryIdSchema = z
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Kategori artikel tidak valid');
 
 /**
- * Tag: slug lowercase-hyphen, maks 40 karakter, maks 8 per artikel.
- * Huruf besar dari klien di-lowercase dulu (bukan error) supaya form mobile
- * yang kirim "Sejarah" tetap lolos.
+ * Tag: terima input manusia, normalisasi ke slug lowercase-hyphen.
+ * Spasi / `_` / `.` / `&` / `*` / punct / huruf besar → slug kanonik
+ * (bukan error) supaya form mobile/web tetap lolos. Maks 40 char, maks 8
+ * per artikel. Input yang setelah strip kosong (`!!!`, `((((`) ditolak.
  */
 const tagSchema = z.preprocess(
-  (value) => (typeof value === 'string' ? value.trim().toLowerCase() : value),
+  (value) =>
+    typeof value === 'string' ? (normalizeTag(value) ?? '') : value,
   z
     .string({ error: 'Tag tidak valid' })
     .min(1, 'Tag tidak valid')
@@ -133,7 +136,14 @@ export const listArticlesQuerySchema = z.object({
     .transform((value) => {
       if (!value) return undefined;
       const list = Array.isArray(value) ? value : value.split(',');
-      return list.map((t) => t.trim()).filter(Boolean);
+      const slugs = [
+        ...new Set(
+          list
+            .map((t) => normalizeTag(t))
+            .filter((t): t is string => Boolean(t)),
+        ),
+      ];
+      return slugs.length > 0 ? slugs : undefined;
     }),
   q: z.string().trim().max(100, 'Kata kunci maksimal 100 karakter').optional(),
   cursor: opaqueId.optional(),

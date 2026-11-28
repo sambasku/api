@@ -93,7 +93,14 @@ export class UserController {
   }
 
   async publicActivity(c: Context, username: string, query: PublicActivityQuery) {
-    const result = await this.deps.getPublicActivity.execute(username, query);
+    const viewerUserId =
+      (c as Context<{ Variables: AppVariables }>).get('user')?.user_id ?? null;
+    const result = await this.deps.getPublicActivity.execute(
+      username,
+      query,
+      viewerUserId,
+    );
+    c.header('Vary', 'Authorization');
     return c.json({
       success: true as const,
       data: {
@@ -104,6 +111,7 @@ export class UserController {
           word_id: item.wordId,
           lemma: item.lemma,
           summary: item.summary,
+          visibility: item.visibility ?? 'public',
         })),
       },
       // Mode merge (tanpa filter kind) tidak punya cursor - meta diabaikan.
@@ -224,12 +232,25 @@ export class UserController {
       ]);
     }
 
+    const rawVisibility = body['visibility'];
+    let visibility: 'public' | 'owner_only' = 'public';
+    if (rawVisibility !== undefined) {
+      const visStr = Array.isArray(rawVisibility) ? rawVisibility[0] : rawVisibility;
+      if (visStr !== 'public' && visStr !== 'owner_only') {
+        throw new BadRequestError('VALIDATION_ERROR', 'Nilai visibilitas tidak valid', [
+          { field: 'visibility', message: 'Harus `public` atau `owner_only`' },
+        ]);
+      }
+      visibility = visStr;
+    }
+
     const file = filePart as File;
     const bytes = new Uint8Array(await file.arrayBuffer());
     const result = await this.deps.uploadAvatar.execute(user.user_id, {
       bytes,
       mimeType: file.type || null,
       filename: file.name || null,
+      visibility,
     });
 
     return c.json(

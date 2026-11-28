@@ -1,7 +1,9 @@
 import type {
   ChatMessage,
   ChatMessageKind,
+  ChatMessageModerationSnapshot,
   ChatMessageRevision,
+  ChatModerationSnapshotListItem,
 } from '../entities/chat-message.entity';
 
 export interface CreateChatMessageInput {
@@ -53,6 +55,17 @@ export interface TombstoneChatMessageInput {
   reason?: string | null;
 }
 
+export interface ListChatModerationSnapshotsFilter {
+  limit: number;
+  /** Keyset: ambil salinan dengan id < beforeId (ULID, urut waktu). */
+  beforeId?: string;
+}
+
+export interface ListChatModerationSnapshotsResult {
+  items: ChatModerationSnapshotListItem[];
+  hasMore: boolean;
+}
+
 export interface ChatRepository {
   create(input: CreateChatMessageInput): Promise<ChatMessage>;
   findById(id: string): Promise<ChatMessage | null>;
@@ -62,4 +75,12 @@ export interface ChatRepository {
   listRevisions(messageId: string): Promise<ChatMessageRevision[]>;
   /** Ping terakhir (kind=system, body=PING!!!) di channel. */
   findLatestPing(channel: string): Promise<ChatMessage | null>;
+  /** Salinan moderasi pesan terhapus (admin only). */
+  findModerationSnapshot(
+    messageId: string,
+  ): Promise<ChatMessageModerationSnapshot | null>;
+  /** Daftar salinan moderasi, terbaru dulu (admin only). */
+  listModerationSnapshots(
+    filter: ListChatModerationSnapshotsFilter,
+  ): Promise<ListChatModerationSnapshotsResult>;
 }

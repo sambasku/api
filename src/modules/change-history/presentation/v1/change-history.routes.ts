@@ -25,6 +25,8 @@ export const entityChangeHistoryResponseSchema = z.object({
         z.object({
           field: z.string(),
           label: z.string(),
+          context: z.string().nullable().optional(),
+          change_kind: z.enum(['added', 'removed', 'updated', 'media_updated']).optional(),
           old_value: z.any().nullable(),
           new_value: z.any().nullable(),
           display_old: z.string(),
@@ -106,6 +108,8 @@ export function createEntityChangeHistoryRoutes(deps: {
           changes: i.changes.map((ch) => ({
             field: ch.field,
             label: ch.label,
+            ...(ch.context ? { context: ch.context } : {}),
+            ...(ch.changeKind ? { change_kind: ch.changeKind } : {}),
             old_value: ch.oldValue,
             new_value: ch.newValue,
             display_old: ch.displayOld,

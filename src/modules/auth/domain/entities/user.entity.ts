@@ -80,6 +80,7 @@ export interface User {
   avatarSha: string | null;
   /** Anggota Tim Kami (kurasi). */
   isTeam: boolean;
+  teamFullName?: string | null;
   teamAs: string | null;
   teamNote: string | null;
   teamSortOrder: number | null;

@@ -79,6 +79,7 @@ function toUserEntity(row: UserRow, roles: User['roles']): User {
     avatarProviderFileId: row.avatarProviderFileId ?? null,
     avatarSha: row.avatarSha ?? null,
     isTeam: row.isTeam ?? false,
+    teamFullName: row.teamFullName ?? null,
     teamAs: row.teamAs ?? null,
     teamNote: row.teamNote ?? null,
     teamSortOrder: row.teamSortOrder ?? null,

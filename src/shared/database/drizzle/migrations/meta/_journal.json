@@ -1443,6 +1443,83 @@
       "when": 1801680010000,
       "tag": "0205_uniform_comments_parent_and_audio",
       "breakpoints": true
+    },
+    {
+      "idx": 206,
+      "version": "6",
+      "when": 1801680011000,
+      "tag": "0206_username_allow_uppercase",
+      "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "6",
+      "when": 1801680012000,
+      "tag": "0207_cashflow_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 208,
+      "version": "6",
+      "when": 1801680013000,
+      "tag": "0208_sticker_fork_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 209,
+      "version": "6",
+      "when": 1801680014000,
+      "tag": "0209_cashflow_donatur_ref",
+      "breakpoints": true
+    },
+    {
+      "idx": 210,
+      "version": "6",
+      "when": 1801680015000,
+      "tag": "0210_device_tokens_platform",
+      "breakpoints": true
+    },
+    {
+      "idx": 211,
+      "version": "6",
+      "when": 1801680016000,
+      "tag": "0211_cashflow_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 212,
+      "version": "6",
+      "when": 1801680017000,
+      "tag": "0212_layanan_categories",
+      "breakpoints": true
+    },
+    {
+      "idx": 213,
+      "version": "6",
+      "when": 1801680018000,
+      "tag": "0213_chat_moderation_snapshots",
+      "breakpoints": true
+    },
+    {
+      "idx": 214,
+      "version": "6",
+      "when": 1801680019000,
+      "tag": "0214_photo_comments",
+      "breakpoints": true
+    },
+    {
+      "idx": 215,
+      "version": "6",
+      "when": 1801680020000,
+      "tag": "0215_activity_events_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "6",
+      "when": 1801680021000,
+      "tag": "0216_team_full_name",
+      "breakpoints": true
     }
   ]
 }

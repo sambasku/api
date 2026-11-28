@@ -9,8 +9,9 @@ import type { ListMyVoteHistoryUseCase } from '../../application/use-cases/list-
 import type { GetVoteDeckUseCase } from '../../application/use-cases/get-vote-deck.use-case';
 import type { GetVoteCheckDeckUseCase } from '../../application/use-cases/get-vote-check-deck.use-case';
 import type { SkipVoteDeckWordUseCase } from '../../application/use-cases/skip-vote-deck-word.use-case';
+import type { ListTargetVotersUseCase } from '../../application/use-cases/list-target-voters.use-case';
 import type { VoteTarget } from '../../domain/repositories/vote.repository';
-import type { SkipVoteDeckBody, ToggleVoteBody, VoteDeckQuery, VoteHistoryQuery } from './validators/vote.validator';
+import type { SkipVoteDeckBody, ToggleVoteBody, VoteDeckQuery, VoteHistoryQuery, VoteVotersQuery } from './validators/vote.validator';
 
 // Semua role boleh vote (08-api-upvote-downvote.md) - tidak ada gate role
 // di controller; 401 sudah ditangani middleware authenticate.
@@ -24,6 +25,7 @@ export class VoteController {
       deck: GetVoteDeckUseCase;
       checkDeck: GetVoteCheckDeckUseCase;
       skipDeck: SkipVoteDeckWordUseCase;
+      voters: ListTargetVotersUseCase;
     },
   ) {}
 
@@ -67,6 +69,31 @@ export class VoteController {
         upvotes: i.upvotes,
         downvotes: i.downvotes,
       })),
+    });
+  }
+
+  /** GET /api/v1/votes/voters - daftar pemilih satu target (publik, tanpa email) */
+  async voters(c: Context, query: VoteVotersQuery) {
+    const page = await this.deps.voters.execute({
+      target: { entityType: query.target_type, entityId: query.target_id },
+      limit: query.limit,
+      cursor: query.cursor,
+    });
+    return c.json({
+      success: true as const,
+      data: page.items.map((item) => ({
+        id: item.id,
+        username: item.username,
+        display_name: item.displayName,
+        avatar_url: item.avatarUrl,
+        value: item.value,
+        created_at: item.createdAt.toISOString(),
+      })),
+      meta: {
+        limit: page.meta.limit,
+        next_cursor: page.meta.nextCursor,
+        has_more: page.meta.hasMore,
+      },
     });
   }
 

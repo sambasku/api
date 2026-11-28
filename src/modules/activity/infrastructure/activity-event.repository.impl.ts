@@ -13,11 +13,13 @@ import { isUniqueViolationOn } from '@/shared/database/drizzle/sqlite-errors';
 import { generateId } from '@/shared/utils/ulid';
 import type {
   ActivityEventKind,
+  ActivityEventVisibility,
   AppendActivityEventInput,
 } from '../domain/entities/activity-event.entity';
 import type {
   ActivityEventRepository,
   AppendResult,
+  UpdateVisibilityResult,
 } from '../domain/repositories/activity-event.repository';
 
 /** EntityType kontribusi anak -> wordId induknya. */
@@ -168,6 +170,7 @@ export class ActivityEventRepositoryImpl implements ActivityEventRepository {
       dedupeKey: input.dedupeKey ?? null,
       payload: input.payload ?? null,
       hiddenAt: input.hidden ? new Date() : null,
+      visibility: input.visibility ?? 'public',
     };
     // Re-append event tersembunyi (dedupe key sama) = tampilkan lagi;
     // waktu kejadian TIDAK di-reset (sejarah beku). Payload ikut ditimpa:
@@ -281,5 +284,32 @@ export class ActivityEventRepositoryImpl implements ActivityEventRepository {
           .where(eq(activityEvents.id, ev.id));
       }
     }
+  }
+
+  async updateVisibilityByOwner(
+    eventId: string,
+    actorId: string,
+    visibility: ActivityEventVisibility,
+  ): Promise<UpdateVisibilityResult> {
+    const [row] = await this.db
+      .select({
+        id: activityEvents.id,
+        actorId: activityEvents.actorId,
+        kind: activityEvents.kind,
+        hiddenAt: activityEvents.hiddenAt,
+      })
+      .from(activityEvents)
+      .where(eq(activityEvents.id, eventId))
+      .limit(1);
+
+    if (!row || row.hiddenAt !== null) return 'not_found';
+    if (row.actorId !== actorId) return 'forbidden';
+    if (row.kind !== 'user_avatar_updated') return 'unsupported';
+
+    await this.db
+      .update(activityEvents)
+      .set({ visibility })
+      .where(eq(activityEvents.id, eventId));
+    return 'updated';
   }
 }

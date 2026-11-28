@@ -101,14 +101,14 @@ describe('ListActivityUseCase - kategori feed (#193)', () => {
     expect(repo.listFeed).toHaveBeenCalledWith(21, undefined, undefined, null);
   });
 
-  it('kategori "joined" -> kinds [user_joined]', async () => {
+  it('kategori "joined" -> kinds [user_joined, user_avatar_updated]', async () => {
     const repo = feedRepo([[]]);
     await new ListActivityUseCase(repo).execute({ category: 'joined' });
     expect(repo.listFeed).toHaveBeenCalledWith(
       21,
       undefined,
       undefined,
-      ['user_joined'],
+      ['user_joined', 'user_avatar_updated'],
     );
   });
 
