@@ -52,7 +52,9 @@ export class R2CashflowFileStorage implements CashflowFileStorage {
  * Provider tak dikenal = crash saat boot (fail fast), pola sama dengan createImageStorage.
  */
 export function createCashflowFileStorage(): CashflowFileStorage | null {
-  const provider = (env.CASHFLOW_FILE_PROVIDER ?? '').trim().toLowerCase();
+  // Kosong + bucket terisi → default "r2" (hemat [vars] Workers Free ≤64).
+  const raw = (env.CASHFLOW_FILE_PROVIDER ?? '').trim().toLowerCase();
+  const provider = raw || (env.CASHFLOW_R2_BUCKET?.trim() ? 'r2' : '');
   if (provider === '') return null;
   if (provider !== 'r2') {
     throw new Error(`CASHFLOW_FILE_PROVIDER "${env.CASHFLOW_FILE_PROVIDER}" tidak dikenal - tersedia: r2`);
