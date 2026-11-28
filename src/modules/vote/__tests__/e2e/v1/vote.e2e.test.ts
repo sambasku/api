@@ -153,22 +153,15 @@ describe.skipIf(!hasTestDb)('Vote E2E v1 - toggle + counts + my (08 doc)', () =>
   });
 
   it('voters publik tanpa token: arah vote, tanpa email, cursor, 400 type, kosong 200', async () => {
-    // Dua user = dua baris supaya limit=1 menghasilkan has_more.
+    // Contributor sudah downvote dari kasus ALUR. Tambah admin saja =
+    // dua baris (limit=1 → has_more). Jangan post ulang value yang sama:
+    // toggle searah = batal, baris hilang.
     expect(
       (
         await post(
           '/api/v1/votes',
           { target_type: 'meaning', target_id: meaningId, value: 1 },
           adminToken,
-        )
-      ).status,
-    ).toBe(200);
-    expect(
-      (
-        await post(
-          '/api/v1/votes',
-          { target_type: 'meaning', target_id: meaningId, value: -1 },
-          contributorToken,
         )
       ).status,
     ).toBe(200);
@@ -257,6 +250,9 @@ describe.skipIf(!hasTestDb)('Vote E2E v1 - toggle + counts + my (08 doc)', () =>
     expect((await get('/api/v1/votes/my', contributorToken)).status).toBe(400);
     expect((await get('/api/v1/votes/history')).status).toBe(401);
 
+    // Admin mungkin sudah +1 dari kasus voters. Searah = batal; pastikan
+    // upvote lewat ganti arah dulu supaya history filter value=1 tetap ada.
+    await post('/api/v1/votes', { target_type: 'meaning', target_id: meaningId, value: -1 }, adminToken);
     await post('/api/v1/votes', { target_type: 'meaning', target_id: meaningId, value: 1 }, adminToken);
 
     const mine = await get('/api/v1/votes/history', contributorToken);
