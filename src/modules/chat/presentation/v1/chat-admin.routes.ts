@@ -6,7 +6,12 @@ import { errorResponseSchema } from '@/shared/openapi/error-response.schema';
 import { requireMinRole } from '@/shared/middlewares/authorize-role.middleware';
 import type { AppVariables } from '@/shared/types';
 import type { GetChatModerationSnapshotUseCase } from '../../application/use-cases/chat.use-cases';
-import type { ChatMessageModerationSnapshot } from '../../domain/entities/chat-message.entity';
+import type { ListChatModerationSnapshotsUseCase } from '../../application/use-cases/list-chat-moderation-snapshots.use-case';
+import type {
+  ChatMessageModerationSnapshot,
+  ChatModerationSnapshotListItem,
+} from '../../domain/entities/chat-message.entity';
+import { opaqueId } from '@/shared/validation/id';
 import { chatMessageIdParamSchema } from './validators/chat.validator';
 
 const json = <T extends z.ZodType>(schema: T) => ({
@@ -42,6 +47,25 @@ const moderationSnapshotResponseSchema = z.object({
   data: moderationSnapshotWireSchema,
 });
 
+const listDeletedQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  cursor: opaqueId.optional(),
+});
+
+const deletedListItemWireSchema = moderationSnapshotWireSchema.extend({
+  deleted_by_username: z.string().nullable(),
+});
+
+const deletedListResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.array(deletedListItemWireSchema),
+  meta: z.object({
+    limit: z.number().int(),
+    next_cursor: z.string().nullable(),
+    has_more: z.boolean(),
+  }),
+});
+
 function serializeSnapshot(s: ChatMessageModerationSnapshot) {
   return {
     message_id: s.messageId,
@@ -62,8 +86,16 @@ function serializeSnapshot(s: ChatMessageModerationSnapshot) {
   };
 }
 
+function serializeListItem(s: ChatModerationSnapshotListItem) {
+  return {
+    ...serializeSnapshot(s),
+    deleted_by_username: s.deletedByUsername,
+  };
+}
+
 export interface ChatAdminRoutesDeps {
   getSnapshot: GetChatModerationSnapshotUseCase;
+  listDeleted: ListChatModerationSnapshotsUseCase;
   authenticate: MiddlewareHandler<{ Variables: AppVariables }>;
 }
 
@@ -112,6 +144,52 @@ export function createChatAdminRoutes(deps: ChatAdminRoutesDeps) {
     });
     return c.json(
       { success: true as const, data: serializeSnapshot(snapshot) },
+      200,
+    ) as never;
+  });
+
+  const listDeletedRoute = createRoute({
+    method: 'get',
+    path: '/messages/deleted',
+    tags: ['Admin Chat'],
+    summary: 'Daftar pesan chat terhapus beserta isinya, terbaru dulu (admin/root, diaudit)',
+    request: { query: listDeletedQuerySchema },
+    responses: {
+      200: {
+        description: 'Halaman pesan terhapus',
+        content: json(deletedListResponseSchema),
+      },
+      401: {
+        description: 'Token tidak ada/invalid',
+        content: json(errorResponseSchema),
+      },
+      403: {
+        description: 'Bukan admin/root',
+        content: json(errorResponseSchema),
+      },
+    },
+  });
+
+  routes.openapi(listDeletedRoute, async (c) => {
+    const user = c.get('user')!;
+    const query = c.req.valid('query');
+    const page = await deps.listDeleted.execute({
+      actorId: user.user_id,
+      limit: query.limit,
+      beforeId: query.cursor,
+      requestId: c.get('requestId'),
+    });
+    const last = page.items[page.items.length - 1];
+    return c.json(
+      {
+        success: true as const,
+        data: page.items.map(serializeListItem),
+        meta: {
+          limit: query.limit,
+          next_cursor: page.hasMore && last ? last.snapshotId : null,
+          has_more: page.hasMore,
+        },
+      },
       200,
     ) as never;
   });

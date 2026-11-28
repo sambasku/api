@@ -277,7 +277,7 @@ export function registerDictionaryRoutes(app: OpenAPIHono<{ Variables: AppVariab
   );
   app.route(
     "/api/v1/users",
-    createPublicUserRoutes({ controller: di.userController }),
+    createPublicUserRoutes({ controller: di.userController, softAuthenticate: di.softAuthenticate }),
   );
   // Badge profil: GET /api/v1/users/:username/achievements (kontrak mobile/Bruno).
   app.route(

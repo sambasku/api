@@ -1,4 +1,15 @@
-import type { ActivityEventKind, AppendActivityEventInput } from '../entities/activity-event.entity';
+import type {
+  ActivityEventKind,
+  ActivityEventVisibility,
+  AppendActivityEventInput,
+} from '../entities/activity-event.entity';
+
+/** Hasil update visibilitas event oleh pemilik (mobile#402). */
+export type UpdateVisibilityResult =
+  | 'updated'
+  | 'not_found'
+  | 'forbidden'
+  | 'unsupported';
 
 /** Keyset cursor event: (occurredAt epoch detik, id). */
 export interface ActivityEventCursor {
@@ -37,4 +48,11 @@ syncVoteVisibility(
   targetType: 'word' | 'comment' | 'meaning',
   targetId: string,
 ): Promise<void>;
+
+/** mobile#402: ubah visibilitas event (khusus pemilik & kind yang diizinkan). */
+updateVisibilityByOwner(
+  eventId: string,
+  actorId: string,
+  visibility: ActivityEventVisibility,
+): Promise<UpdateVisibilityResult>;
 }

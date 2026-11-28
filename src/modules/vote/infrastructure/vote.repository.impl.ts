@@ -44,6 +44,8 @@ import type {
   AdminTopVoteTarget,
   WordVotersListFilter,
   WordVotersListResult,
+  TargetVoterListItem,
+  TargetVotersListResult,
   ToggleVoteResult,
   VoteCounts,
   VoteDeckListOptions,
@@ -718,6 +720,58 @@ case 'article_comment': {
     for (const item of items) {
       item.targetPreview = previewMap.get(voteTargetKey(item)) ?? null;
     }
+
+    return {
+      items,
+      meta: { limit, nextCursor, hasMore },
+    };
+  }
+
+  async listVotersByTarget(
+    target: VoteTarget,
+    limit: number,
+    cursor: string | null,
+  ): Promise<TargetVotersListResult> {
+    // Cursor id saja (ULID time-sortable). Compound created_at gagal di
+    // Turso: kolom integer(timestamp) vs Date di sql`` tidak sebanding.
+    const rows = await this.db
+      .select({
+        id: votes.id,
+        username: users.username,
+        displayName: users.displayName,
+        avatarUrl: users.avatarUrl,
+        deletedAt: users.deletedAt,
+        value: votes.value,
+        createdAt: votes.createdAt,
+      })
+      .from(votes)
+      .innerJoin(users, eq(users.id, votes.userId))
+      .where(
+        and(
+          eq(votes.entityType, target.entityType),
+          eq(votes.entityId, target.entityId),
+          cursor ? lt(votes.id, cursor) : undefined,
+        ),
+      )
+      .orderBy(desc(votes.id))
+      .limit(limit + 1);
+
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
+    const last = page[page.length - 1];
+    const nextCursor: string | null = last && hasMore ? last.id : null;
+
+    const items: TargetVoterListItem[] = page.map((row) => {
+      const deleted = row.deletedAt != null;
+      return {
+        id: row.id,
+        username: deleted ? null : publicAccountName(row.username, row.deletedAt),
+        displayName: publicAccountDisplayName(row.displayName, row.username, row.deletedAt),
+        avatarUrl: deleted ? null : row.avatarUrl,
+        value: row.value === 1 ? 1 : -1,
+        createdAt: row.createdAt,
+      };
+    });
 
     return {
       items,

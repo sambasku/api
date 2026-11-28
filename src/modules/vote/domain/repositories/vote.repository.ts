@@ -97,6 +97,25 @@ export interface WordVoterListItem {
   createdAt: Date;
 }
 
+/** Satu pemilih pada satu target. Tanpa email. Akun terhapus: username null. */
+export interface TargetVoterListItem {
+  id: string;
+  username: string | null;
+  displayName: string | null;
+  avatarUrl: string | null;
+  value: 1 | -1;
+  createdAt: Date;
+}
+
+export interface TargetVotersListResult {
+  items: TargetVoterListItem[];
+  meta: {
+    limit: number;
+    nextCursor: string | null;
+    hasMore: boolean;
+  };
+}
+
 export interface WordVotersListFilter {
   meaningId?: string;
   value?: 1 | -1;
@@ -359,6 +378,17 @@ export interface VoteRepository {
     limit: number,
     cursor: AdminVoteCursor | null,
   ): Promise<AdminVoteListResult>;
+
+  /**
+   * Daftar pemilih satu target (JOIN votes↔users), satu query.
+   * Cursor = id vote (ULID, terbaru dulu). Target tanpa vote = items
+   * kosong, bukan null. Akun terhapus tetap masuk via publicAccountName.
+   */
+  listVotersByTarget(
+    target: VoteTarget,
+    limit: number,
+    cursor: string | null,
+  ): Promise<TargetVotersListResult>;
 
   /**
    * Daftar voter makna milik satu kata (JOIN votes↔meanings↔users).

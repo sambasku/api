@@ -84,6 +84,7 @@ export const teamListResponseSchema = z.object({
       z.object({
         username: z.string(),
         display_name: z.string(),
+        team_full_name: z.string().nullable(),
         avatar_url: z.string().nullable(),
         team_as: z.string().nullable(),
         team_note: z.string().nullable(),

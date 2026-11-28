@@ -1,6 +1,7 @@
 import { NotFoundError } from '@/shared/errors/app-error';
 import {
   buildDisplayChanges,
+  collectAreaRegionIds,
   describeEntityAction,
   type DisplayChange,
   type ExploreEntityType,
@@ -48,6 +49,10 @@ export class GetEntityChangeHistoryUseCase {
       limit: input.limit,
       cursor: input.cursor,
     });
+    const diffRows = page.items.filter((r) => r.action !== 'create' && r.action !== 'takedown');
+    const regionIds = collectAreaRegionIds(diffRows);
+    const regionNames =
+      regionIds.length > 0 ? await this.repo.resolveRegionNames(regionIds) : undefined;
     return {
       nextCursor: page.nextCursor,
       hasMore: page.hasMore,
@@ -65,7 +70,7 @@ export class GetEntityChangeHistoryUseCase {
         changes:
           r.action === 'create' || r.action === 'takedown'
             ? []
-            : buildDisplayChanges(input.entityType, r.oldData, r.newData),
+            : buildDisplayChanges(input.entityType, r.oldData, r.newData, regionNames),
         sourceContributionId: r.sourceContributionId,
       })),
     };

@@ -61,9 +61,11 @@ export const ACTIVITY_EVENT_KINDS = [
   'community_proposal_created',
   'community_published',
   'leaderboard_rank_shared',
+  'user_avatar_updated',
 ] as const;
 
 export type ActivityEventKind = (typeof ACTIVITY_EVENT_KINDS)[number];
+export type ActivityEventVisibility = 'public' | 'owner_only';
 
 /** Kind wire feed lama (kontrak `GET /api/v1/activity` tidak berubah). */
 export function wireKind(kind: ActivityEventKind): string {
@@ -155,6 +157,8 @@ case 'announcement':
       return 'chat';
     case 'leaderboard_rank_shared':
       return 'leaderboard_rank';
+    case 'user_avatar_updated':
+      return 'avatar_update';
   }
 }
 
@@ -189,4 +193,6 @@ export interface AppendActivityEventInput {
    * caller - tanpa query ekstra.
    */
   proposedByName?: string | null;
+  /** mobile#402: visibilitas per-item (default 'public'). */
+  visibility?: ActivityEventVisibility;
 }

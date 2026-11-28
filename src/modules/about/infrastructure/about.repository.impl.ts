@@ -60,6 +60,7 @@ export class AboutRepositoryImpl implements AboutRepository {
       .select({
         username: users.username,
         displayName: users.displayName,
+        teamFullName: users.teamFullName,
         avatarUrl: users.avatarUrl,
         teamAs: users.teamAs,
         teamNote: users.teamNote,
@@ -76,17 +77,21 @@ export class AboutRepositoryImpl implements AboutRepository {
       .orderBy(
         sql`CASE WHEN ${users.teamSortOrder} IS NULL THEN 1 ELSE 0 END`,
         asc(users.teamSortOrder),
-        asc(users.displayName),
+        sql`COALESCE(NULLIF(TRIM(${users.teamFullName}), ''), ${users.displayName})`,
         asc(users.id),
       );
 
-    return rows.map((r) => ({
-      username: r.username,
-      displayName: r.displayName || r.username,
-      avatarUrl: r.avatarUrl ?? null,
-      teamAs: r.teamAs ?? null,
-      teamNote: r.teamNote ?? null,
-    }));
+    return rows.map((r) => {
+      const fullName = r.teamFullName?.trim() || null;
+      return {
+        username: r.username,
+        displayName: fullName || r.displayName || r.username,
+        teamFullName: fullName,
+        avatarUrl: r.avatarUrl ?? null,
+        teamAs: r.teamAs ?? null,
+        teamNote: r.teamNote ?? null,
+      };
+    });
   }
 
   async listSponsorships(): Promise<Sponsorship[]> {
@@ -352,6 +357,7 @@ export class AboutRepositoryImpl implements AboutRepository {
     const conds = [
       eq(users.isActive, true),
       isNull(users.deletedAt),
+      eq(users.isTeam, false),
       sql`${users.id} != ${ANONIM_USER_ID}`,
       sql`EXISTS (
         SELECT 1 FROM ${userRoles}

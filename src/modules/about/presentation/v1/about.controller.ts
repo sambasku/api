@@ -63,6 +63,7 @@ export class AboutController {
         items: items.map((m) => ({
           username: m.username,
           display_name: m.displayName,
+          team_full_name: m.teamFullName,
           avatar_url: m.avatarUrl,
           team_as: m.teamAs,
           team_note: m.teamNote,

@@ -34,7 +34,12 @@ export function stripMarkdown(md: string): string {
     .trim();
 }
 
-/** Normalisasi satu nama tag -> slug (lowercase, hyphen). Maks 40 char. */
+/**
+ * Normalisasi satu nama tag -> slug (lowercase, hyphen). Maks 40 char.
+ * Semua non-[a-z0-9] (spasi, _, ., &, *, kurung, punct, ZWSP, dll.) jadi
+ * hyphen lalu di-collapse. Trim hyphen lagi setelah slice supaya truncate
+ * tidak meninggalkan trailing `-`.
+ */
 export function normalizeTag(name: string): string | null {
   const slug = name
     .trim()
@@ -42,7 +47,8 @@ export function normalizeTag(name: string): string | null {
     .normalize('NFKD')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 40);
+    .slice(0, 40)
+    .replace(/^-+|-+$/g, '');
   return slug || null;
 }
 

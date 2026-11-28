@@ -85,7 +85,7 @@ explore: [
 'cuisine_photo_added',
 ],
   announcement: ['announcement'],
-  joined: ['user_joined'],
+  joined: ['user_joined', 'user_avatar_updated'],
   jinye: [
     'jinye_created',
     'jinye_reposted',

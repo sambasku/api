@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, lt, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import {
   chatMessageDeletions,
@@ -6,6 +7,7 @@ import {
   chatMessageRevisions,
   chatMessages,
 } from '@/shared/database/drizzle/schema/chat.schema';
+import { users } from '@/shared/database/drizzle/schema/users.schema';
 import {
   CHAT_PING_BODY,
   CHAT_TOMBSTONE_SNIPPET,
@@ -20,10 +22,38 @@ import type {
   EditChatMessageInput,
   ListChatMessagesFilter,
   ListChatMessagesResult,
+  ListChatModerationSnapshotsFilter,
+  ListChatModerationSnapshotsResult,
   TombstoneChatMessageInput,
 } from '../domain/repositories/chat.repository';
 
 type ChatRow = typeof chatMessages.$inferSelect;
+type ModerationSnapshotRow = typeof chatMessageModerationSnapshots.$inferSelect;
+
+/** Alias users untuk username penghapus (join daftar salinan moderasi). */
+const moderationDeleter = alias(users, 'moderation_deleter');
+
+function toModerationSnapshot(
+  row: ModerationSnapshotRow,
+): ChatMessageModerationSnapshot {
+  return {
+    messageId: row.messageId,
+    userId: row.userId,
+    username: row.username ?? null,
+    displayName: row.displayName ?? null,
+    kind: (row.kind as ChatMessageKind) || 'text',
+    body: row.body ?? null,
+    stickerId: row.stickerId ?? null,
+    replyToId: row.replyToId ?? null,
+    replySnippet: row.replySnippet ?? null,
+    revisions: (row.revisionsJson as ChatMessageModerationSnapshot['revisions']) ?? [],
+    messageCreatedAt: row.messageCreatedAt,
+    deletedAt: row.deletedAt,
+    deletedBy: row.deletedBy,
+    deletionReason: row.deletionReason ?? null,
+    snapshotAt: row.snapshotAt,
+  };
+}
 
 function toDomain(row: ChatRow): ChatMessage {
   return {
@@ -254,23 +284,39 @@ export class ChatRepositoryImpl implements ChatRepository {
       .where(eq(chatMessageModerationSnapshots.messageId, messageId))
       .limit(1);
     if (!row) return null;
-    return {
-      messageId: row.messageId,
-      userId: row.userId,
-      username: row.username ?? null,
-      displayName: row.displayName ?? null,
-      kind: (row.kind as ChatMessageKind) || 'text',
-      body: row.body ?? null,
-      stickerId: row.stickerId ?? null,
-      replyToId: row.replyToId ?? null,
-      replySnippet: row.replySnippet ?? null,
-      revisions: (row.revisionsJson as ChatMessageModerationSnapshot['revisions']) ?? [],
-      messageCreatedAt: row.messageCreatedAt,
-      deletedAt: row.deletedAt,
-      deletedBy: row.deletedBy,
-      deletionReason: row.deletionReason ?? null,
-      snapshotAt: row.snapshotAt,
-    };
+    return toModerationSnapshot(row);
+  }
+
+  async listModerationSnapshots(
+    filter: ListChatModerationSnapshotsFilter,
+  ): Promise<ListChatModerationSnapshotsResult> {
+    const limit = Math.min(Math.max(filter.limit || 20, 1), 100);
+    // Satu query: salinan + username penghapus (LEFT JOIN, tanpa N+1).
+    const rows = await this.db
+      .select({
+        snapshot: chatMessageModerationSnapshots,
+        deletedByUsername: moderationDeleter.username,
+      })
+      .from(chatMessageModerationSnapshots)
+      .leftJoin(
+        moderationDeleter,
+        eq(moderationDeleter.id, chatMessageModerationSnapshots.deletedBy),
+      )
+      .where(
+        filter.beforeId
+          ? lt(chatMessageModerationSnapshots.id, filter.beforeId)
+          : undefined,
+      )
+      .orderBy(desc(chatMessageModerationSnapshots.id))
+      .limit(limit + 1);
+
+    const hasMore = rows.length > limit;
+    const items = (hasMore ? rows.slice(0, limit) : rows).map((r) => ({
+      ...toModerationSnapshot(r.snapshot),
+      snapshotId: r.snapshot.id,
+      deletedByUsername: r.deletedByUsername ?? null,
+    }));
+    return { items, hasMore };
   }
 
   async listRevisions(messageId: string): Promise<ChatMessageRevision[]> {

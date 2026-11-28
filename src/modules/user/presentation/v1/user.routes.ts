@@ -50,9 +50,15 @@ function setCachedSuggest(key: string, data: SuggestCacheEntry['data']): void {
   suggestCache.set(key, { data, expires: Date.now() + SUGGEST_CACHE_TTL_MS });
 }
 
-export function createPublicUserRoutes(deps: { controller: UserController }) {
+export function createPublicUserRoutes(deps: {
+  controller: UserController;
+  softAuthenticate?: MiddlewareHandler<{ Variables: AppVariables }>;
+}) {
   const routes = createOpenApiApp();
   routes.use('*', rateLimit({ points: 100, duration: 60 }));
+  if (deps.softAuthenticate) {
+    routes.use('/:username/activity', deps.softAuthenticate);
+  }
 
   const activityRoute = createRoute({
     method: 'get',

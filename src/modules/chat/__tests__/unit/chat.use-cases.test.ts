@@ -113,6 +113,7 @@ function emptyRepo(overrides: Partial<ChatRepository> = {}): ChatRepository {
     listRevisions: vi.fn(async () => []),
     findLatestPing: vi.fn(async () => null),
     findModerationSnapshot: vi.fn(async () => null),
+    listModerationSnapshots: vi.fn(async () => ({ items: [], hasMore: false })),
     ...overrides,
   };
 }

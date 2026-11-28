@@ -76,7 +76,8 @@ export type PublicProfileActivityFilter =
 export type PublicActivityKind =
   | PublicProfileActivityFilter
   | 'verification'
-  | 'vote';
+  | 'vote'
+  | 'avatar_update';
 
 export interface PublicActivityItem {
   /** ULID sumber - dipakai sebagai cursor keyset (tidak dibocorkan ke response). */
@@ -86,6 +87,8 @@ export interface PublicActivityItem {
   wordId: string | null;
   lemma: string | null;
   summary: string;
+  /** mobile#402: visibilitas per-item ('public' | 'owner_only'). */
+  visibility?: 'public' | 'owner_only';
 }
 
 /** Halaman aktivitas (mode cursor): items + meta keyset. */

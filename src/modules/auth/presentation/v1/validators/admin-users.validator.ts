@@ -48,6 +48,7 @@ const adminUserWireSchema = z.object({
   /** Waktu verifikasi email (ISO); null = belum terverifikasi. */
   email_verified_at: z.string().nullable(),
   is_team: z.boolean(),
+  team_full_name: z.string().nullable(),
   team_as: z.string().nullable(),
   team_note: z.string().nullable(),
   team_sort_order: z.number().int().nullable(),

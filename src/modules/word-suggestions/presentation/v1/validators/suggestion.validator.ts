@@ -645,6 +645,8 @@ export const changeHistoryResponseSchema = z.object({
         z.object({
           entity: z.string(),
           field: z.string(),
+          context: z.string().nullable().optional(),
+          change_kind: z.enum(['added', 'removed', 'updated', 'media_updated']).optional(),
           old_value: z.any().nullable(),
           new_value: z.any().nullable(),
           display_old: z.string(),

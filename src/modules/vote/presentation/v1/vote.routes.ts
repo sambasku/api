@@ -17,6 +17,8 @@ import {
   voteDeckResponseSchema,
   voteHistoryQuerySchema,
   voteHistoryResponseSchema,
+  voteVotersQuerySchema,
+  voteVotersResponseSchema,
   skipVoteDeckParamsSchema,
   skipVoteDeckResponseSchema,
   skipVoteDeckSchema,
@@ -57,6 +59,8 @@ export function createVoteRoutes(deps: VoteRoutesDeps) {
   routes.use('/', ...toggleGuards);
   // Counts: baca publik - tier 100/menit per IP (Section 15)
   routes.use('/counts', rateLimit({ points: 100, duration: 60 }));
+  // Voters: baca publik, sama tier counts. Bukan admin word-voters.
+  routes.use('/voters', rateLimit({ points: 100, duration: 60 }));
   // My: login (semua role), tanpa limit tambahan - baca kecil bermakna user sendiri
   routes.use('/my', deps.authenticate);
   // History: login (semua role) + 100/menit per user_id. Path baru, bukan
@@ -146,6 +150,24 @@ export function createVoteRoutes(deps: VoteRoutesDeps) {
       200: { description: 'Counts per target (target tanpa vote = 0/0)', content: json(voteCountsResponseSchema) },
       400: { description: 'Format targets tidak valid', content: json(errorResponseSchema) },
       429: { description: 'Terlalu banyak permintaan', content: json(errorResponseSchema) },
+    },
+  });
+
+  const votersRoute = createRoute({
+    method: 'get',
+    path: '/voters',
+    tags: ['Votes'],
+    summary: 'Daftar pemilih satu target (publik) - username, nama, avatar, arah vote. Tanpa email.',
+    request: {
+      query: voteVotersQuerySchema,
+    },
+    responses: {
+      200: {
+        description: 'Pemilih terbaru dulu. Target tanpa vote = data kosong.',
+        content: json(voteVotersResponseSchema),
+      },
+      400: { description: 'Query tidak valid', content: json(errorResponseSchema) },
+      429: { description: 'Terlalu banyak permintaan (100/menit per IP)', content: json(errorResponseSchema) },
     },
   });
 
@@ -249,6 +271,7 @@ export function createVoteRoutes(deps: VoteRoutesDeps) {
 
   routes.openapi(toggleRoute, (c) => deps.controller.toggle(c, c.req.valid('json')) as never);
   routes.openapi(countsRoute, (c) => deps.controller.counts(c, c.req.valid('query')) as never);
+  routes.openapi(votersRoute, (c) => deps.controller.voters(c, c.req.valid('query')) as never);
   routes.openapi(historyRoute, (c) => deps.controller.history(c, c.req.valid('query')) as never);
   routes.openapi(deckRoute, (c) => deps.controller.deck(c, c.req.valid('query')) as never);
   routes.openapi(checkDeckRoute, (c) => deps.controller.checkDeck(c, c.req.valid('query')) as never);

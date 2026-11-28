@@ -71,6 +71,7 @@ import {
 import { ChatController } from "@/modules/chat/presentation/v1/chat.controller";
 import { createChatRoutes } from "@/modules/chat/presentation/v1/chat.routes";
 import { createChatAdminRoutes } from "@/modules/chat/presentation/v1/chat-admin.routes";
+import { ListChatModerationSnapshotsUseCase } from "@/modules/chat/application/use-cases/list-chat-moderation-snapshots.use-case";
 import { MintVoiceTokenUseCase } from "@/modules/voice/application/mint-voice-token.use-case";
 import { MintTurnCredentialsUseCase } from "@/modules/voice/application/mint-turn-credentials.use-case";
 import { RecordVoiceRoomEventUseCase } from "@/modules/voice/application/record-voice-room-event.use-case";
@@ -411,6 +412,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     "/api/v1/admin/chat",
     createChatAdminRoutes({
       getSnapshot: new GetChatModerationSnapshotUseCase(chatRepo, di.auditRepo),
+      listDeleted: new ListChatModerationSnapshotsUseCase(chatRepo, di.auditRepo),
       authenticate: di.authenticate,
     }),
   );

@@ -525,6 +525,7 @@ import { ListMyVoteHistoryUseCase } from "@/modules/vote/application/use-cases/l
 import { GetVoteDeckUseCase } from "@/modules/vote/application/use-cases/get-vote-deck.use-case";
 import { GetVoteCheckDeckUseCase } from "@/modules/vote/application/use-cases/get-vote-check-deck.use-case";
 import { SkipVoteDeckWordUseCase } from "@/modules/vote/application/use-cases/skip-vote-deck-word.use-case";
+import { ListTargetVotersUseCase } from "@/modules/vote/application/use-cases/list-target-voters.use-case";
 import { VoteController } from "@/modules/vote/presentation/v1/vote.controller";
 import { AdminVotesController } from "@/modules/vote/presentation/v1/admin-vote.controller";
 import { WordVotersController } from "@/modules/vote/presentation/v1/word-voters.controller";
@@ -1717,6 +1718,7 @@ export const voteController = new VoteController({
   deck: new GetVoteDeckUseCase(voteRepo),
   checkDeck: new GetVoteCheckDeckUseCase(voteRepo),
   skipDeck: new SkipVoteDeckWordUseCase(voteRepo, userSkipRepo),
+  voters: new ListTargetVotersUseCase(voteRepo),
 });
 
 // Panel moderasi vote (hapus vote spam + reset massal anti-brigading) -
@@ -1977,7 +1979,7 @@ export const userController = new UserController({
     activityEventFeedRepo,
   ),
   suggestMention: new SuggestMentionUsersUseCase(publicUserRepo),
-  uploadAvatar: new UploadAvatarUseCase(userRepo, publicImageStorage),
+  uploadAvatar: new UploadAvatarUseCase(userRepo, publicImageStorage, activityEvents),
   deleteAvatar: new DeleteAvatarUseCase(userRepo, publicImageStorage),
   getMyProfile: new GetMyProfileUseCase(
     userRepo,

@@ -11,6 +11,8 @@ import {
   listActivityQuerySchema,
   listActivityResponseSchema,
   recordCardShareResponseSchema,
+  updateActivityVisibilityBodySchema,
+  updateActivityVisibilityResponseSchema,
 } from './validators/activity.validator';
 
 const json = <T extends z.ZodType>(schema: T) => ({
@@ -21,6 +23,7 @@ const json = <T extends z.ZodType>(schema: T) => ({
 export function createActivityRoutes(deps: {
   controller: ActivityController;
   softAuthenticate: MiddlewareHandler<{ Variables: AppVariables }>;
+  authenticate?: MiddlewareHandler<{ Variables: AppVariables }>;
 }) {
   const routes = createOpenApiApp();
   routes.use('*', rateLimit({ points: 100, duration: 60 }));
@@ -58,6 +61,52 @@ export function createActivityRoutes(deps: {
     const q = c.req.valid('query') as z.infer<typeof listActivityQuerySchema>;
     return deps.controller.list(c, q);
   }) as never);
+
+  if (deps.authenticate) {
+    routes.use(
+      '/:id/visibility',
+      deps.authenticate,
+      rateLimit({
+        points: 30,
+        duration: 60,
+        keyFn: (c) => {
+          const user = (c.get('user') as AuthUser | undefined) ?? null;
+          return `activity-visibility:${user?.user_id ?? 'unknown'}`;
+        },
+      }),
+    );
+
+    const visibilityRoute = createRoute({
+      method: 'patch',
+      path: '/:id/visibility',
+      tags: ['Activity'],
+      summary: 'Ubah visibilitas event aktivitas milik sendiri (mobile#402)',
+      description:
+        'Mengubah visibilitas event ubah avatar antara publik (`public`) dan hanya pemilik (`owner_only`).',
+      request: {
+        params: z.object({ id: opaqueId }),
+        body: { content: json(updateActivityVisibilityBodySchema) },
+      },
+      responses: {
+        200: {
+          description: 'Visibilitas diperbarui',
+          content: json(updateActivityVisibilityResponseSchema),
+        },
+        400: { description: 'Body tidak valid / kind tidak didukung', content: json(errorResponseSchema) },
+        401: { description: 'Token tidak ada/invalid', content: json(errorResponseSchema) },
+        403: { description: 'Bukan pemilik aktivitas', content: json(errorResponseSchema) },
+        404: { description: 'Aktivitas tidak ditemukan', content: json(errorResponseSchema) },
+        429: { description: 'Rate limit', content: json(errorResponseSchema) },
+      },
+    });
+
+    routes.openapi(visibilityRoute, ((c: any) =>
+      deps.controller.updateVisibility(
+        c,
+        c.req.valid('param').id,
+        c.req.valid('json'),
+      )) as never);
+  }
 
   return routes;
 }

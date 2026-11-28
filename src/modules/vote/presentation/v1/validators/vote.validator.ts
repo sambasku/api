@@ -140,6 +140,35 @@ export const voteHistoryResponseSchema = z.object({
   }),
 });
 
+export const voteVotersQuerySchema = z.object({
+  target_type: voteTargetTypeEnum,
+  target_id: ulid,
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  /** Id vote halaman sebelumnya (ULID), terbaru dulu. */
+  cursor: opaqueId.optional(),
+});
+
+export type VoteVotersQuery = z.infer<typeof voteVotersQuerySchema>;
+
+export const voteVotersResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.array(
+    z.object({
+      id: z.string(),
+      username: z.string().nullable(),
+      display_name: z.string().nullable(),
+      avatar_url: z.string().nullable(),
+      value: z.union([z.literal(1), z.literal(-1)]),
+      created_at: z.string(),
+    }),
+  ),
+  meta: z.object({
+    limit: z.number().int(),
+    next_cursor: z.string().nullable(),
+    has_more: z.boolean(),
+  }),
+});
+
 export const myVotesResponseSchema = z.object({
   success: z.literal(true),
   data: z.array(

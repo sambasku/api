@@ -94,6 +94,7 @@ import {
   createCardShareRoutes,
 } from "@/modules/activity/presentation/v1/activity.routes";
 import { RecordCardShareUseCase } from "@/modules/activity/application/use-cases/record-card-share.use-case";
+import { UpdateActivityEventVisibilityUseCase } from "@/modules/activity/application/use-cases/update-activity-event-visibility.use-case";
 import { VerifierApplicationRepositoryImpl } from "@/modules/verifier-application/infrastructure/verifier-application.repository.impl";
 import { CreateVerifierApplicationUseCase } from "@/modules/verifier-application/application/use-cases/create-verifier-application.use-case";
 import { GetMyVerifierApplicationUseCase } from "@/modules/verifier-application/application/use-cases/get-my-verifier-application.use-case";
@@ -566,10 +567,15 @@ export function registerCommunityRoutes(app: OpenAPIHono<{ Variables: AppVariabl
   const activityController = new ActivityController({
     list: new ListActivityUseCase(di.activityEventFeedRepo),
     recordCardShare: new RecordCardShareUseCase(activityRepo, di.activityEventRepo),
+    updateVisibility: new UpdateActivityEventVisibilityUseCase(di.activityEventRepo),
   });
   app.route(
     "/api/v1/activity",
-    createActivityRoutes({ controller: activityController, softAuthenticate: di.softAuthenticate }),
+    createActivityRoutes({
+      controller: activityController,
+      softAuthenticate: di.softAuthenticate,
+      authenticate: di.authenticate,
+    }),
   );
   app.route(
     "/api/v1/words",

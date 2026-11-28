@@ -119,6 +119,8 @@ export interface ChangeHistoryItem {
 export interface ChangeRecord {
   entity: string;
   field: string;
+  context?: string | null;
+  changeKind?: 'added' | 'removed' | 'updated' | 'media_updated';
   oldValue: unknown;
   newValue: unknown;
   displayOld: string;

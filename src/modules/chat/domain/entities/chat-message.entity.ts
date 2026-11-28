@@ -71,6 +71,14 @@ export interface ChatMessageModerationSnapshot {
   snapshotAt: Date;
 }
 
+/** Baris daftar pesan terhapus (admin): salinan + username yang menghapus. */
+export interface ChatModerationSnapshotListItem
+  extends ChatMessageModerationSnapshot {
+  /** Id baris salinan (ULID) - dipakai sebagai cursor halaman. */
+  snapshotId: string;
+  deletedByUsername: string | null;
+}
+
 /** Cuplikan reply untuk pita di atas bubble. */
 export function buildReplySnippet(parent: ChatMessage): string {
   if (parent.deletedAt) return CHAT_TOMBSTONE_SNIPPET;

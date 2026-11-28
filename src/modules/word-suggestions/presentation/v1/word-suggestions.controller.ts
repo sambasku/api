@@ -479,6 +479,8 @@ export class WordSuggestionController {
           changes: item.changes.map((ch) => ({
             entity: ch.entity,
             field: ch.field,
+            ...(ch.context ? { context: ch.context } : {}),
+            ...(ch.changeKind ? { change_kind: ch.changeKind } : {}),
             old_value: ch.oldValue,
             new_value: ch.newValue,
             display_old: ch.displayOld,

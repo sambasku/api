@@ -47,6 +47,11 @@ export const activityEvents = sqliteTable(
      * memuat (riwayat kontributor). Bukan hidden/delete - audit tetap.
      */
     supersededAt: integer('superseded_at', { mode: 'timestamp' }),
+    /**
+     * mobile#402: visibilitas per-item. 'public' = tampil di feed & profil publik;
+     * 'owner_only' = hanya tampil untuk pemilik akun di timeline profilnya sendiri.
+     */
+    visibility: text('visibility').notNull().default('public'),
   },
   (t) => [
     index('activity_events_feed_idx').on(t.occurredAt, t.id),
