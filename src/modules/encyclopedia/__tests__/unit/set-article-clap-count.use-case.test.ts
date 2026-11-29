@@ -16,6 +16,7 @@ function makeArticle(overrides: Partial<Article> = {}): Article {
     bodyMd: 'Isi',
     bodyText: 'Isi',
     coverUrl: null,
+    coverOri: null,
     categoryId: 'cat1',
     categoryName: 'Sejarah',
     sourceUrl: null,

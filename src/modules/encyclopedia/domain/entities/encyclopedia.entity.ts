@@ -14,6 +14,8 @@ export interface Article {
   bodyMd: string;
   bodyText: string;
   coverUrl: string | null;
+  /** Foto asli sampul (uncropped); null = data lama / belum ada. */
+  coverOri: string | null;
   categoryId: string;
   categoryName: string | null;
   sourceUrl: string | null;
@@ -68,6 +70,8 @@ export interface ArticlePayload {
   category_id: string;
   tags: string[];
   cover_url?: string | null;
+  /** Foto asli sebelum crop; opsional (legacy tanpa field ini). */
+  cover_ori?: string | null;
   source_url?: string | null;
   references_md?: string | null;
   related?: ArticleRelatedRef[];
