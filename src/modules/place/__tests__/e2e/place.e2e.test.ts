@@ -716,7 +716,8 @@ describe.skipIf(!hasTestDb)("Place E2E - CRUD admin + list publik", () => {
     );
   });
 
-  it("self-review tanpa notifikasi: admin approve usulan sendiri", async () => {
+  it("self-review tanpa notifikasi: admin submit auto-approve usulan sendiri", async () => {
+    // Verifier/admin: submit langsung approve (self-apply). Approve ulang = 409.
     const submit = await post(
       "/api/v1/place-contributions",
       {
@@ -728,7 +729,9 @@ describe.skipIf(!hasTestDb)("Place E2E - CRUD admin + list publik", () => {
       adminToken,
     );
     expect(submit.status).toBe(200);
-    const id = (await submit.json()).data.id as string;
+    const body = (await submit.json()).data as Record<string, unknown>;
+    const id = body.id as string;
+    expect(body.status).toBe("approved");
     expect(
       (
         await post(
@@ -737,7 +740,7 @@ describe.skipIf(!hasTestDb)("Place E2E - CRUD admin + list publik", () => {
           adminToken,
         )
       ).status,
-    ).toBe(200);
+    ).toBe(409);
     const notif = await get("/api/v1/notifications?limit=20", adminToken);
     const items = (await notif.json()).data as Array<Record<string, unknown>>;
     expect(
