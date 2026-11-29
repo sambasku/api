@@ -15,7 +15,6 @@ const STOCK_PHOTO_ID = ulid26('01T2ELOVEIMG2');
 describe.skipIf(!hasTestDb)('Love foto E2E', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let app: any;
-  let uploaderToken: string;
   let loverToken: string;
   let uploaderId: string;
 
@@ -59,7 +58,7 @@ describe.skipIf(!hasTestDb)('Love foto E2E', () => {
           await send('POST', '/api/v1/auth/login', { email, password: 'Password123' })
         ).json()
       ).data.access_token as string;
-    uploaderToken = await login('love_up@test.com');
+    await login('love_up@test.com');
     loverToken = await login('love_me@test.com');
 
     await db.insert(places).values({
