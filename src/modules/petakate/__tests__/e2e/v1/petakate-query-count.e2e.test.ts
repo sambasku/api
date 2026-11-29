@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import { config } from 'dotenv';
+import type { Client, InStatement } from '@libsql/client';
 
 const { parsed } = config({ path: '.env.test', quiet: true });
 const hasTestDb = !!parsed?.DATABASE_URL;
@@ -9,21 +10,28 @@ describe.skipIf(!hasTestDb)('Petakate query budget', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let app: any;
   let queryCount = 0;
+  let client: Client;
+  let realExecute: Client['execute'];
 
   beforeAll(async () => {
     const appModule = await import('@/app');
     app = appModule.app;
+    const dbModule = await import('@/shared/database/drizzle/client');
+    client = dbModule.client;
+    realExecute = client.execute.bind(client);
   });
 
-  beforeEach(async () => {
+  beforeEach(() => {
     queryCount = 0;
-    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
-    const client = getTestDb().$client;
-    const realExecute = client.execute.bind(client);
-    client.execute = async (stmt: unknown) => {
+    // Spy client app (bukan getTestDb) supaya app.request terhitung.
+    client.execute = (async (stmt: InStatement) => {
       queryCount += 1;
       return realExecute(stmt);
-    };
+    }) as Client['execute'];
+  });
+
+  afterEach(() => {
+    client.execute = realExecute;
   });
 
   it('GET today seeded ≤3 subrequest', async () => {

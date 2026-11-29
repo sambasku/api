@@ -27,7 +27,9 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
   let app: any;
 
   beforeAll(async () => {
-    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
+    const { getTestDb, getTestClient } = await import(
+      '@/shared/database/drizzle/test-client'
+    );
     const {
       languages,
       words,
@@ -44,7 +46,8 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
     );
 
     const db = getTestDb();
-    await db.$client.executeMultiple(`
+    // AppDatabase tidak expose $client - DDL lewat raw libsql client.
+    await getTestClient().executeMultiple(`
       CREATE TABLE IF NOT EXISTS petakate_history (
         word_id text PRIMARY KEY NOT NULL REFERENCES words(id),
         used_on text NOT NULL,
