@@ -1,11 +1,11 @@
 import type { Context } from 'hono';
+import type { AppVariables } from '@/shared/types';
 import {
   clientIpKey,
   normalizedDeviceId,
 } from '@/shared/middlewares/rate-limit.middleware';
-import type { AppVariables } from '@/shared/types';
 
-/** Kunci dedupe view harian: user login > device id > IP. */
+/** Identitas progress anonim/login: u: > d: > ip: */
 export function viewerKey(c: Context<{ Variables: AppVariables }>): string {
   const userId = c.get('user')?.user_id;
   if (userId) return `u:${userId}`;

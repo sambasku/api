@@ -1,0 +1,254 @@
+import { describe, it, expect, beforeAll } from 'vitest';
+import { config } from 'dotenv';
+
+const { parsed } = config({ path: '.env.test', quiet: true });
+const hasTestDb = !!parsed?.DATABASE_URL;
+if (parsed?.DATABASE_URL) process.env.DATABASE_URL = parsed.DATABASE_URL;
+
+const ulid26 = (prefix: string) => prefix.padEnd(26, '0').slice(0, 26);
+const LANG = ulid26('01PETAKATELANGSMB');
+const IDN = ulid26('01PETAKATELANGIDN');
+const WORD_BUKU = ulid26('01PETAKATEWORDBUKU');
+const WORD_JATI = ulid26('01PETAKATEWORDJATI');
+const MEANING_BUKU = ulid26('01PETAKATEMEANBUKU');
+const MEANING_JATI = ulid26('01PETAKATEMANJATI');
+const TRANS_BUKU = ulid26('01PETAKATETRANBUKU');
+const TRANS_JATI = ulid26('01PETAKATETRANJATI');
+const PUZZLE_ID = ulid26('01PETAKATEPUZZLE01');
+const GUESS_WIN = ulid26('01PETAKATEGUESSWIN1');
+const GUESS_BAD = ulid26('01PETAKATEGUESSBAD1');
+const GUESS_IDEM = ulid26('01PETAKATEGUESSID1');
+const DEVICE_INVALID = 'petakate-e2e-invalid-dv';
+const DEVICE_IDEM = 'petakate-e2e-idem-dev01';
+const DEVICE_WIN = 'petakate-e2e-win-dev-001';
+
+describe.skipIf(!hasTestDb)('Petakate API', () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let app: any;
+
+  beforeAll(async () => {
+    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
+    const {
+      languages,
+      words,
+      meanings,
+      meaningTranslations,
+      appSettings,
+    } = await import('@/shared/database/drizzle/schema');
+    const { truncateAll } = await import('@/shared/database/drizzle/test-utils');
+    const { wibDateString } = await import(
+      '@/modules/word/application/use-cases/get-word-of-day.use-case'
+    );
+    const { petakateDailySettingKey, petakatePuzzleSettingKey } = await import(
+      '@/modules/petakate/domain/petakate-puzzle'
+    );
+
+    const db = getTestDb();
+    await db.$client.executeMultiple(`
+      CREATE TABLE IF NOT EXISTS petakate_history (
+        word_id text PRIMARY KEY NOT NULL REFERENCES words(id),
+        used_on text NOT NULL,
+        round integer NOT NULL DEFAULT 1
+      );
+      CREATE TABLE IF NOT EXISTS petakate_plays (
+        id text PRIMARY KEY NOT NULL,
+        puzzle_id text NOT NULL,
+        viewer_key text NOT NULL,
+        mode text NOT NULL,
+        daily_date text,
+        remaining integer NOT NULL DEFAULT 6,
+        status text NOT NULL DEFAULT 'in_progress',
+        guesses_json text NOT NULL DEFAULT '[]',
+        solution_lemma text,
+        created_at integer NOT NULL,
+        updated_at integer NOT NULL
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS petakate_plays_puzzle_viewer_uidx
+        ON petakate_plays (puzzle_id, viewer_key);
+      CREATE TABLE IF NOT EXISTS petakate_guesses (
+        guess_id text PRIMARY KEY NOT NULL,
+        play_id text NOT NULL REFERENCES petakate_plays(id),
+        created_at integer NOT NULL
+      );
+    `);
+    await truncateAll(db);
+
+    const date = wibDateString(new Date());
+    await db.insert(languages).values([
+      { id: LANG, code: 'smb', name: 'Sambas' },
+      { id: IDN, code: 'id', name: 'Indonesia' },
+    ]);
+    await db.insert(words).values([
+      {
+        id: WORD_BUKU,
+        languageId: LANG,
+        lemma: 'BUKU',
+        status: 'published',
+        isVerified: true,
+        verifiedAt: new Date(),
+        wordType: 'word',
+        lemmaAllowsComma: false,
+      },
+      {
+        id: WORD_JATI,
+        languageId: LANG,
+        lemma: 'JATI',
+        status: 'published',
+        isVerified: true,
+        verifiedAt: new Date(),
+        wordType: 'word',
+        lemmaAllowsComma: false,
+      },
+    ]);
+    await db.insert(meanings).values([
+      {
+        id: MEANING_BUKU,
+        wordId: WORD_BUKU,
+        definition: 'benda untuk baca',
+        status: 'published',
+        isVerified: true,
+        isHaveDefinition: true,
+        isHaveTranslation: true,
+      },
+      {
+        id: MEANING_JATI,
+        wordId: WORD_JATI,
+        definition: 'kayu keras',
+        status: 'published',
+        isVerified: true,
+        isHaveDefinition: true,
+        isHaveTranslation: true,
+      },
+    ]);
+    await db.insert(meaningTranslations).values([
+      {
+        id: TRANS_BUKU,
+        meaningId: MEANING_BUKU,
+        languageId: IDN,
+        translationText: 'tempat menyimpan tulisan',
+      },
+      {
+        id: TRANS_JATI,
+        meaningId: MEANING_JATI,
+        languageId: IDN,
+        translationText: 'jenis kayu keras',
+      },
+    ]);
+
+    const snapshot = {
+      puzzle_id: PUZZLE_ID,
+      word_id: WORD_BUKU,
+      lemma: 'BUKU',
+      letter_count: 4,
+      clue: 'tempat menyimpan tulisan',
+      clue_kind: 'translation',
+      date,
+      mode: 'daily',
+    };
+    const body = JSON.stringify(snapshot);
+    await db.insert(appSettings).values([
+      {
+        key: petakateDailySettingKey(date),
+        value: body,
+        type: 'string',
+        updatedAt: new Date(),
+      },
+      {
+        key: petakatePuzzleSettingKey(PUZZLE_ID),
+        value: body,
+        type: 'string',
+        updatedAt: new Date(),
+      },
+    ]);
+
+    const appModule = await import('@/app');
+    app = appModule.app;
+  });
+
+  it('GET today tanpa lemma di wire', async () => {
+    const res = await app.request('/api/v1/petakate/today', {
+      headers: { 'X-Device-Id': 'petakate-e2e-today-dev01' },
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      data: { puzzle_id: string; lemma?: string; play: { remaining: number } };
+    };
+    expect(body.data.puzzle_id).toBe(PUZZLE_ID);
+    expect(body.data.lemma).toBeUndefined();
+    expect(body.data.play.remaining).toBe(6);
+  });
+
+  it('invalid NOT_IN_DICT tidak mengurangi nyawa', async () => {
+    const res = await app.request('/api/v1/petakate/guess', {
+      method: 'POST',
+      headers: {
+        'X-Device-Id': DEVICE_INVALID,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        puzzle_id: PUZZLE_ID,
+        guess: 'ZZZZ',
+        guess_id: GUESS_BAD,
+      }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      data: { status: string; reason: string; remaining: number };
+    };
+    expect(body.data.status).toBe('invalid');
+    expect(body.data.reason).toBe('NOT_IN_DICT');
+    expect(body.data.remaining).toBe(6);
+  });
+
+  it('guess_id idempotent pada tebakan valid', async () => {
+    const payload = {
+      puzzle_id: PUZZLE_ID,
+      guess: 'JATI',
+      guess_id: GUESS_IDEM,
+    };
+    const headers = {
+      'X-Device-Id': DEVICE_IDEM,
+      'Content-Type': 'application/json',
+    };
+    const res1 = await app.request('/api/v1/petakate/guess', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+    });
+    const res2 = await app.request('/api/v1/petakate/guess', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+    });
+    const body1 = (await res1.json()) as { data: { remaining: number } };
+    const body2 = (await res2.json()) as { data: { remaining: number } };
+    expect(body1.data.remaining).toBe(5);
+    expect(body2.data.remaining).toBe(5);
+  });
+
+  it('POST guess menang mengembalikan solution', async () => {
+    const res = await app.request('/api/v1/petakate/guess', {
+      method: 'POST',
+      headers: {
+        'X-Device-Id': DEVICE_WIN,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        puzzle_id: PUZZLE_ID,
+        guess: 'BUKU',
+        guess_id: GUESS_WIN,
+      }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      data: {
+        play_status: string;
+        solution: string | null;
+        tiles: string[];
+      };
+    };
+    expect(body.data.play_status).toBe('won');
+    expect(body.data.solution).toBe('BUKU');
+    expect(body.data.tiles).toEqual(['correct', 'correct', 'correct', 'correct']);
+  });
+});

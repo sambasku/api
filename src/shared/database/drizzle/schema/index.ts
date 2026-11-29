@@ -138,3 +138,4 @@ export * from "./rekening.schema";
 export * from "./kewajiban.schema";
 export * from "./cash-ledger.schema";
 export * from "./cash-attachment.schema";
+export * from "./petakate.schema";

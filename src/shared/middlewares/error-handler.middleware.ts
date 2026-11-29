@@ -53,7 +53,7 @@ export const errorHandler: ErrorHandler = (err, c) => {
         retry_after: err.retryAfterSeconds,
       };
     }
-    return c.json(body, err.statusCode as 400 | 401 | 403 | 404 | 409 | 429);
+    return c.json(body, err.statusCode as 400 | 401 | 403 | 404 | 409 | 410 | 429);
   }
 
   // ZodError = gagal parsing schema body/query dari route `c.req.valid()`

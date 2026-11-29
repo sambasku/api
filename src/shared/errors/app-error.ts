@@ -89,6 +89,15 @@ export class ConflictError extends AppError {
   }
 }
 
+export class GoneError extends AppError {
+  statusCode = 410;
+  errorCode: string;
+  constructor(errorCode = 'PUZZLE_GONE', message = 'Puzzle ini sudah tidak aktif') {
+    super(message);
+    this.errorCode = errorCode;
+  }
+}
+
 export class RateLimitedError extends AppError {
   statusCode = 429;
   errorCode = 'RATE_LIMITED';

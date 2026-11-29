@@ -118,6 +118,7 @@ import {
   createAuthBalehoRoutes,
   createPublicBalehoRoutes,
 } from "@/modules/baleho/presentation/v1/baleho.routes";
+import { createPublicPetakateRoutes } from "@/modules/petakate/presentation/v1/petakate.routes";
 import {
   createAdminUsahaClaimRoutes,
   createUsahaClaimRoutes,
@@ -624,6 +625,13 @@ export function registerExploreRoutes(app: OpenAPIHono<{ Variables: AppVariables
     "/api/v1/baleho",
     createPublicBalehoRoutes({
       controller: di.balehoController,
+      optionalAuthenticate: di.optionalAuthenticate,
+    }),
+  );
+  app.route(
+    "/api/v1/petakate",
+    createPublicPetakateRoutes({
+      controller: di.petakateController,
       optionalAuthenticate: di.optionalAuthenticate,
     }),
   );
