@@ -22,7 +22,8 @@ describe('authenticate middleware variants', () => {
       headers: { Authorization: 'Bearer expired' },
     });
     expect(res.status).toBe(401);
-    expect((await res.json()).error_code).toBe('TOKEN_EXPIRED');
+    const body = (await res.json()) as { error_code: string };
+    expect(body.error_code).toBe('TOKEN_EXPIRED');
   });
 
   it('softAuth: token expired → lanjut tamu (200, user null)', async () => {
