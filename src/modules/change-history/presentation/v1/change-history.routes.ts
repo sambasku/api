@@ -52,6 +52,7 @@ const TAGS: Record<ExploreEntityType, string> = {
   karya: 'Karya',
   layanan: 'Layanan',
   community: 'Community',
+  article: 'Encyclopedia',
 };
 
 /**

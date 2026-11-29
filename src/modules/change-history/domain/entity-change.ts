@@ -1,5 +1,5 @@
 // Riwayat perubahan entitas eksplorasi (wisata, kuliner, usaha, acara, karya,
-// layanan, komunitas).
+// layanan, komunitas, artikel ensiklopedia).
 //
 // Sumber data: `audit_logs` (entity_type = salah satu ExploreEntityType, old_data/new_data
 // = snapshot field PUBLIK yang berubah). Hanya field yang tampil di detail
@@ -13,6 +13,7 @@ export const EXPLORE_ENTITY_TYPES = [
   'karya',
   'layanan',
   'community',
+  'article',
 ] as const;
 export type ExploreEntityType = (typeof EXPLORE_ENTITY_TYPES)[number];
 
@@ -146,6 +147,19 @@ export const ENTITY_FIELDS: Record<ExploreEntityType, Record<string, FieldSpec>>
     cover: { label: 'Sampul', kind: 'opaque' },
     status: { label: 'Status', kind: 'status' },
   },
+  // Keys selaras payload audit UpdateArticleUseCase (jangan dump body_md penuh).
+  article: {
+    title: { label: 'Judul', kind: 'text' },
+    excerpt: { label: 'Ringkasan', kind: 'text' },
+    category_id: { label: 'Kategori', kind: 'text' },
+    tags: { label: 'Tag', kind: 'text' },
+    source_url: { label: 'Sumber', kind: 'text' },
+    references_md: { label: 'Referensi', kind: 'text' },
+    body_md_len: { label: 'Isi artikel', kind: 'opaque' },
+    cover_url: { label: 'Sampul', kind: 'opaque' },
+    cover_ori: { label: 'Sampul asli', kind: 'opaque' },
+    status: { label: 'Status', kind: 'status' },
+  },
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -164,6 +178,7 @@ const ENTITY_NOUN: Record<ExploreEntityType, string> = {
   karya: 'Karya',
   layanan: 'Layanan',
   community: 'Komunitas',
+  article: 'Artikel',
 };
 
 export type Snapshot = Record<string, string | number | null>;

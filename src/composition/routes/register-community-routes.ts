@@ -59,6 +59,7 @@ import {
   createAdminEncyclopediaRoutes,
   createEncyclopediaRoutes,
 } from "@/modules/encyclopedia/presentation/v1/encyclopedia.routes";
+import { createEntityChangeHistoryRoutes } from "@/modules/change-history/presentation/v1/change-history.routes";
 import {
   GetArticleViewReportUseCase,
   ListArticleViewsUseCase,
@@ -272,6 +273,14 @@ export function registerCommunityRoutes(app: OpenAPIHono<{ Variables: AppVariabl
       optionalAuthenticate: di.optionalAuthenticate,
       requireApprovedClient: di.requireContributeWriteClient,
       requireLegalConsent: di.requireLegalConsent,
+    }),
+  );
+  // Riwayat perubahan publik artikel: GET /articles/:slug/change-history
+  app.route(
+    "/api/v1/encyclopedia/articles",
+    createEntityChangeHistoryRoutes({
+      entityType: "article",
+      useCase: di.getEntityChangeHistoryUseCase,
     }),
   );
   app.route(

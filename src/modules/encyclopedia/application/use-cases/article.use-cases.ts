@@ -284,6 +284,9 @@ export class UpdateArticleUseCase {
     if (!updated) {
       throw new NotFoundError('ARTICLE_NOT_FOUND', 'Artikel tidak ditemukan');
     }
+    // tags di-join supaya diff audit pakai === string (bukan referensi array).
+    const tagsAudit = (tags: string[]) =>
+      [...tags].sort().join(', ') || null;
     await this.auditRepo.record({
       userId: input.editorId,
       action: 'update',
@@ -294,7 +297,7 @@ export class UpdateArticleUseCase {
         excerpt: existing.excerpt,
         body_md_len: existing.bodyMd.length,
         category_id: existing.categoryId,
-        tags: existing.tags,
+        tags: tagsAudit(existing.tags),
         cover_url: existing.coverUrl,
         cover_ori: existing.coverOri,
         source_url: existing.sourceUrl,
@@ -305,13 +308,14 @@ export class UpdateArticleUseCase {
         excerpt: updated.excerpt,
         body_md_len: updated.bodyMd.length,
         category_id: updated.categoryId,
-        tags: updated.tags,
+        tags: tagsAudit(updated.tags),
         cover_url: updated.coverUrl,
         cover_ori: updated.coverOri,
         source_url: updated.sourceUrl,
         references_md: updated.referencesMd,
       },
       requestId: input.requestId ?? null,
+      sourceContributionId: input.contributionId ?? null,
     });
     return updated;
   }

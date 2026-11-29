@@ -73,6 +73,28 @@ describe('buildDisplayChanges (#408)', () => {
       displayNew: 'Sampul ditambahkan',
     });
 
+    const articleBody = buildDisplayChanges(
+      'article',
+      { body_md_len: 10, title: 'Lama' },
+      { body_md_len: 40, title: 'Baru' },
+    );
+    expect(articleBody).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          field: 'title',
+          changeKind: 'updated',
+          displayOld: 'Lama',
+          displayNew: 'Baru',
+        }),
+        expect.objectContaining({
+          field: 'body_md_len',
+          changeKind: 'media_updated',
+          displayOld: '-',
+          displayNew: 'Isi artikel diperbarui',
+        }),
+      ]),
+    );
+
     const removed = buildDisplayChanges('community', { logo: 'https://old.png' }, { logo: null });
     expect(removed[0]).toMatchObject({
       field: 'logo',
