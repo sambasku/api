@@ -127,6 +127,9 @@ export class CreateJinyeUseCase {
       })),
     });
 
+    // Viewers circle persist sampai Jinye baru: reset row views Jinye lama.
+    await this.repo.purgeViewsForAuthorExcept(cmd.userId, created.id);
+
     await this.auditRepo.record({
       userId: cmd.userId,
       action: 'create',

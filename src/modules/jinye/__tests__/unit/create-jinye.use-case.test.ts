@@ -80,6 +80,7 @@ describe('CreateJinyeUseCase', () => {
     listActiveLemmaLinksForTarget: vi.fn(),
     updateLemmaLink: vi.fn(),
     deleteLemmaLink: vi.fn(),
+    purgeViewsForAuthorExcept: vi.fn(async () => 0),
     };
     const uc = new CreateJinyeUseCase(
       repo,
@@ -125,6 +126,7 @@ describe('CreateJinyeUseCase', () => {
     listActiveLemmaLinksForTarget: vi.fn(),
     updateLemmaLink: vi.fn(),
     deleteLemmaLink: vi.fn(),
+    purgeViewsForAuthorExcept: vi.fn(async () => 0),
     };
     const uc = new CreateJinyeUseCase(
       repo,
@@ -173,6 +175,7 @@ describe('CreateJinyeUseCase', () => {
       listActiveLemmaLinksForTarget: vi.fn(),
       updateLemmaLink: vi.fn(),
       deleteLemmaLink: vi.fn(),
+    purgeViewsForAuthorExcept: vi.fn(async () => 0),
     };
     const uc = new CreateJinyeUseCase(
       repo,
@@ -219,6 +222,7 @@ describe('CreateJinyeUseCase', () => {
     listActiveLemmaLinksForTarget: vi.fn(),
     updateLemmaLink: vi.fn(),
     deleteLemmaLink: vi.fn(),
+    purgeViewsForAuthorExcept: vi.fn(async () => 0),
     };
     const uc = new CreateJinyeUseCase(
       repo,
@@ -269,6 +273,7 @@ describe('CreateJinyeUseCase', () => {
     listActiveLemmaLinksForTarget: vi.fn(),
     updateLemmaLink: vi.fn(),
     deleteLemmaLink: vi.fn(),
+    purgeViewsForAuthorExcept: vi.fn(async () => 0),
     };
     const activity = { safe: vi.fn(async () => undefined) };
     const audit = { record: vi.fn(async () => undefined) };
@@ -336,6 +341,7 @@ describe('CreateJinyeUseCase', () => {
       listActiveLemmaLinksForTarget: vi.fn(),
       updateLemmaLink: vi.fn(),
       deleteLemmaLink: vi.fn(),
+    purgeViewsForAuthorExcept: vi.fn(async () => 0),
     };
     const uc = new CreateJinyeUseCase(
       repo,

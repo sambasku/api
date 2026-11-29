@@ -1122,19 +1122,39 @@ export class JinyeRepositoryImpl implements JinyeRepository {
     };
   }
 
+  /**
+   * Viewers persist melewati window circle 24 jam. Cron hanya membersihkan
+   * row yang Jinye-nya sudah tidak `published` (arsip/takedown/hapus).
+   * `cutoff` dipertahankan di signature cron lama, tidak dipakai untuk TTL.
+   */
   async purgeExpiredViews(input: { cutoff: Date }): Promise<number> {
+    void input.cutoff;
     const target = alias(jinye, 'jinye_view_target');
-    const cutoffSec = Math.floor(input.cutoff.getTime() / 1000);
     const deleted = await this.db
       .delete(jinyeViews)
       .where(
         sql`exists (
           select 1 from ${target}
           where ${target.id} = ${jinyeViews.jinyeId}
-            and (
-              ${target.createdAt} < ${cutoffSec}
-              or ${target.status} <> 'published'
-            )
+            and ${target.status} <> 'published'
+        )`,
+      )
+      .returning({ id: jinyeViews.id });
+    return deleted.length;
+  }
+
+  /** Saat author buat Jinye baru: reset viewers Jinye lama miliknya. */
+  async purgeViewsForAuthorExcept(
+    authorId: string,
+    exceptJinyeId: string,
+  ): Promise<number> {
+    const deleted = await this.db
+      .delete(jinyeViews)
+      .where(
+        sql`${jinyeViews.jinyeId} in (
+          select ${jinye.id} from ${jinye}
+          where ${jinye.userId} = ${authorId}
+            and ${jinye.id} <> ${exceptJinyeId}
         )`,
       )
       .returning({ id: jinyeViews.id });

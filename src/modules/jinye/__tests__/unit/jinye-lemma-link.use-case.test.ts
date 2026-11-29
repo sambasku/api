@@ -121,6 +121,7 @@ function repo(overrides: Partial<JinyeRepository> = {}): JinyeRepository {
     listActiveLemmaLinksForTarget: vi.fn(async () => []),
     updateLemmaLink: vi.fn(async () => makeLink({ status: 'pending_correction' })),
     deleteLemmaLink: vi.fn(async () => true),
+    purgeViewsForAuthorExcept: vi.fn(async () => 0),
     ...overrides,
   };
 }
