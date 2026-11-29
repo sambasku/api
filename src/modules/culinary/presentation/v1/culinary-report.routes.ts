@@ -85,17 +85,14 @@ export function createAdminCulinaryReportRoutes(deps: {
     },
   });
 
-  routes.openapi(listRoute, (c) => {
-    const _ = c.req.valid('query');
-    return c.json({
+  routes.openapi(listRoute, (c) =>
+    c.json({
       success: true as const,
       data: { items: [] },
-    });
-  });
+    }),
+  );
 
-  routes.openapi(resolveRoute, (c) => {
-    const _param = c.req.valid('param');
-    const _body = c.req.valid('json');
+  routes.openapi(resolveRoute, (_c) => {
     throw new NotFoundError('REPORT_NOT_FOUND', 'Laporan tidak ditemukan');
   });
 

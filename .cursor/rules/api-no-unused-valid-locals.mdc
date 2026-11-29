@@ -1,0 +1,66 @@
+---
+description: Jangan assign c.req.valid ke lokal unused - noUnusedLocals CI gagal.
+globs: src/**/*.routes.ts
+alwaysApply: false
+---
+
+# API: jangan simpan hasil `c.req.valid` yang tidak dipakai
+
+`api/tsconfig.json` mengaktifkan `noUnusedLocals` + `noUnusedParameters`.
+Assign hasil validasi ke variabel lalu tidak dibaca = CI `tsc`/test gagal.
+
+## Larangan
+
+```ts
+// ❌ BAD - lokal unused, meski diawali `_`
+routes.openapi(listRoute, (c) => {
+  const _ = c.req.valid('query');
+  const _param = c.req.valid('param');
+  const _body = c.req.valid('json');
+  return c.json({ success: true, data: { items: [] } });
+});
+```
+
+Prefix `_` **tidak** mengecualikan `noUnusedLocals` untuk variabel lokal.
+Pola ini pernah bikin CI merah di `culinary-report.routes.ts`.
+
+## Pola benar
+
+1. **Pakai nilainya** - teruskan ke controller (pola standar di `usaha-report`, `pantun-report`, `jinye-report`):
+
+```ts
+routes.openapi(listRoute, (c) =>
+  deps.controller.list(c, c.req.valid('query')) as never,
+);
+routes.openapi(resolveRoute, (c) =>
+  deps.controller.resolve(c, c.req.valid('param').id, c.req.valid('json')) as never,
+);
+```
+
+2. **Handler stub / tidak butuh body query** - jangan panggil `c.req.valid` sama sekali.
+   Schema di `createRoute({ request })` tetap memvalidasi request lewat middleware OpenAPI.
+
+```ts
+routes.openapi(listRoute, (c) =>
+  c.json({ success: true as const, data: { items: [] } }),
+);
+routes.openapi(resolveRoute, (_c) => {
+  throw new NotFoundError('REPORT_NOT_FOUND', 'Laporan tidak ditemukan');
+});
+```
+
+Parameter handler yang tidak dipakai boleh `_c` (`noUnusedParameters` menghormati prefix `_` pada **parameter**, bukan lokal `const`).
+
+## Cek sebelum commit (api)
+
+```bash
+rg -n "const _[A-Za-z0-9]*\s*=\s*c\.req\.valid" api/src -g '*.ts'
+# hasil harus kosong
+
+cd api && pnpm exec tsc --noEmit
+```
+
+## Catatan
+
+Jangan "paksa dipakai" dengan `void c.req.valid(...)` kecuali ada alasan runtime nyata.
+Kalau data tidak dibaca, hapus pemanggilan dari body handler.
