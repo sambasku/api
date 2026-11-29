@@ -18,6 +18,7 @@ export {
   runDueStreakReminder,
   runDueBalehoRelease,
   runDueHotViewedSlotsSync,
+  runDueJinyeCirclePurge,
 } from './composition/cron-jobs';
 
 // ---- HTTP app ----

@@ -187,12 +187,13 @@ export class CulinaryContributionController {
     c: Context<{ Variables: AppVariables }>,
     body: z.infer<typeof submitNewCuisineBodySchema> | z.infer<typeof submitNewUsahaBodySchema>,
   ) {
+    const roles = c.get('user')?.roles;
     const input =
       body.kind === 'new_cuisine'
         ? ({ kind: 'new_cuisine', payload: toNewCuisine(body.payload) } as const)
         : ({ kind: 'new_usaha', payload: toNewUsaha(body.payload) } as const);
     return this.uc
-      .submit(this.actorId(c), input)
+      .submit(this.actorId(c), input, roles)
       .then((r) => c.json({ success: true as const, data: serialize(r) }));
   }
 
@@ -229,6 +230,7 @@ export class CulinaryContributionController {
     c: Context<{ Variables: AppVariables }>,
     body: z.infer<typeof submitCulinaryChangeBodySchema>,
   ) {
+    const roles = c.get('user')?.roles;
     const normalized = normalizeChangePayload(body.kind, body.payload);
     return this.uc
       .submitChange(c.get('user')?.user_id ?? '', {
@@ -238,7 +240,7 @@ export class CulinaryContributionController {
         linkId: body.link_id ?? null,
         payload: normalized.payload as CulinaryContributionPayload,
         fields: body.fields,
-      })
+      }, roles)
       .then((r) => c.json({ success: true as const, data: serialize(r) }));
   }
 

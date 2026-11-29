@@ -294,6 +294,7 @@ export interface SubmitContributionInput {
     category_id: string;
     tags: string[];
     cover_url?: string | null;
+    cover_ori?: string | null;
     source_url?: string | null;
     references_md?: string | null;
     related?: import('../../domain/entities/encyclopedia.entity').ArticleRelatedRef[];
@@ -613,6 +614,7 @@ export class ReviewArticleContributionUseCase {
       categoryId: contribution.payload.category_id,
       tags: contribution.payload.tags,
       coverUrl: contribution.payload.cover_url ?? null,
+      coverOri: contribution.payload.cover_ori ?? null,
       sourceUrl: contribution.payload.source_url ?? null,
       referencesMd: contribution.payload.references_md ?? null,
       authorUserId: contribution.userId,
@@ -678,6 +680,7 @@ export class ReviewArticleContributionUseCase {
       categoryId: contribution.payload.category_id,
       tags: contribution.payload.tags,
       coverUrl: contribution.payload.cover_url ?? null,
+      coverOri: contribution.payload.cover_ori ?? null,
       sourceUrl: contribution.payload.source_url ?? null,
       referencesMd: contribution.payload.references_md ?? null,
       editorId: input.reviewerId,

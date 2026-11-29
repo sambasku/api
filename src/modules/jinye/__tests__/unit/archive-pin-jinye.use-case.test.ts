@@ -67,6 +67,7 @@ function repo(overrides: Partial<JinyeRepository> = {}): JinyeRepository {
     listActiveLemmaLinksForTarget: vi.fn(),
     updateLemmaLink: vi.fn(),
     deleteLemmaLink: vi.fn(),
+    purgeViewsForAuthorExcept: vi.fn(async () => 0),
     ...overrides,
   };
 }

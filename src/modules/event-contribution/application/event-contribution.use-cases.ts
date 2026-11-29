@@ -13,6 +13,7 @@ import {
   ConflictError,
   NotFoundError,
 } from "@/shared/errors/app-error";
+import { isVerifierRole } from "@/modules/word/application/utils/resolve-publication";
 import { composeEventRejectDisplay } from "../domain/event-reject-reason";
 import type {
   EventContribution,
@@ -87,6 +88,7 @@ export class EventContributionUseCases {
   async submit(
     userId: string,
     payload: EventContributionPayload,
+    actorRoles?: string[],
   ): Promise<EventContribution> {
     const normalized = await this.assertPayload(payload);
     const anon = userId === ANONIM_USER_ID;
@@ -98,6 +100,11 @@ export class EventContributionUseCases {
     }
     const created = await this.contrib.create({ userId, payload: normalized });
     await this.notifyGroup(userId, normalized.name);
+    if (actorRoles && isVerifierRole(actorRoles)) {
+      await this.approve(created.id, userId);
+      const approved = await this.contrib.findById(created.id);
+      if (approved) return approved;
+    }
     return created;
   }
 

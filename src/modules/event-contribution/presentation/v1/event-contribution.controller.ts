@@ -78,8 +78,9 @@ export class EventContributionController {
     body: z.infer<typeof submitEventContributionBodySchema>,
   ) {
     const userId = c.get("user")?.user_id ?? ANONIM_USER_ID;
+    const roles = c.get("user")?.roles;
     return this.uc
-      .submit(userId, toPayload(body))
+      .submit(userId, toPayload(body), roles)
       .then((row) => c.json({ success: true as const, data: serialize(row) }));
   }
 

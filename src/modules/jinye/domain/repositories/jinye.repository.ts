@@ -107,4 +107,13 @@ export interface JinyeRepository {
     },
   ): Promise<JinyeLemmaLink | null>;
   deleteLemmaLink(id: string): Promise<boolean>;
+
+  /**
+   * Hapus viewers Jinye lama milik author saat Jinye baru dibuat
+   * (viewers persist sampai Jinye baru, bukan TTL 24 jam).
+   */
+  purgeViewsForAuthorExcept(
+    authorId: string,
+    exceptJinyeId: string,
+  ): Promise<number>;
 }

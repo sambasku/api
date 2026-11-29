@@ -86,6 +86,7 @@ function toPayload(raw: string): ArticlePayload {
     category_id: String(parsed.category_id ?? ''),
     tags: toTags(parsed.tags),
     cover_url: parsed.cover_url ?? null,
+    cover_ori: parsed.cover_ori ?? null,
     source_url: parsed.source_url ?? null,
     references_md: parsed.references_md ?? null,
     related: Array.isArray(parsed.related) ? parsed.related : undefined,
@@ -101,6 +102,7 @@ function toArticle(row: ArticleRow, tags: string[]): Article {
     bodyMd: row.bodyMd,
     bodyText: row.bodyText,
     coverUrl: row.coverUrl,
+    coverOri: row.coverOri ?? null,
     categoryId: row.categoryId,
     categoryName: null,
     sourceUrl: row.sourceUrl,
@@ -200,6 +202,7 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
           bodyMd: input.bodyMd,
           bodyText: input.bodyText,
           coverUrl: input.coverUrl ?? null,
+          coverOri: input.coverOri ?? null,
           categoryId: input.categoryId,
           sourceUrl: input.sourceUrl ?? null,
           referencesMd: input.referencesMd ?? null,
@@ -392,6 +395,7 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
           ...(patch.bodyText !== undefined ? { bodyText: patch.bodyText } : {}),
           ...(patch.categoryId !== undefined ? { categoryId: patch.categoryId } : {}),
           ...(patch.coverUrl !== undefined ? { coverUrl: patch.coverUrl } : {}),
+          ...(patch.coverOri !== undefined ? { coverOri: patch.coverOri } : {}),
           ...(patch.sourceUrl !== undefined ? { sourceUrl: patch.sourceUrl } : {}),
           ...(patch.referencesMd !== undefined
             ? { referencesMd: patch.referencesMd }

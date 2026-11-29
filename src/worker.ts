@@ -185,6 +185,25 @@ export default {
         }),
       );
     }
+
+    try {
+      const result = await m.runDueJinyeCirclePurge();
+      console.log(
+        JSON.stringify({
+          level: 'info',
+          msg: 'jinye circle purge cron done',
+          deleted: result.deleted,
+        }),
+      );
+    } catch (error) {
+      console.error(
+        JSON.stringify({
+          level: 'error',
+          msg: 'jinye circle purge cron failed',
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    }
   },
 };
 

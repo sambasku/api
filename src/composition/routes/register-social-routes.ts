@@ -110,6 +110,9 @@ import { createAdminPantunRoutes } from "@/modules/pantun/presentation/v1/admin-
 import { JinyeRepositoryImpl } from "@/modules/jinye/infrastructure/jinye.repository.impl";
 import { CreateJinyeUseCase } from "@/modules/jinye/application/use-cases/create-jinye.use-case";
 import { ListPublishedJinyeUseCase } from "@/modules/jinye/application/use-cases/list-published-jinye.use-case";
+import { ListJinyeCirclesUseCase } from "@/modules/jinye/application/use-cases/list-jinye-circles.use-case";
+import { RecordJinyeViewUseCase } from "@/modules/jinye/application/use-cases/record-jinye-view.use-case";
+import { ListJinyeViewersUseCase } from "@/modules/jinye/application/use-cases/list-jinye-viewers.use-case";
 import { GetJinyeDetailUseCase } from "@/modules/jinye/application/use-cases/get-jinye-detail.use-case";
 import { DeleteJinyeUseCase } from "@/modules/jinye/application/use-cases/delete-jinye.use-case";
 import { UploadPublicImageUseCase } from "@/modules/public-image/application/use-cases/upload-public-image.use-case";
@@ -626,6 +629,9 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       env.IMAGEKIT_URL_ENDPOINT,
     ),
     listPublished: new ListPublishedJinyeUseCase(jinyeRepo, di.userRepo),
+    listCircles: new ListJinyeCirclesUseCase(jinyeRepo),
+    recordView: new RecordJinyeViewUseCase(jinyeRepo),
+    listViewers: new ListJinyeViewersUseCase(jinyeRepo),
     getDetail: new GetJinyeDetailUseCase(jinyeRepo),
     deleteJinye: new DeleteJinyeUseCase(
       jinyeRepo,
@@ -735,7 +741,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     createJinyeRoutes({
       controller: jinyeController,
       authenticate: di.authenticate,
-      optionalAuth: di.optionalAuthenticate,
+      softAuth: di.softAuthenticate,
       requireApprovedClient: di.requirePantunWriteClient,
       requireLegalConsent: di.requireLegalConsent,
       onUgcRateLimited: di.onUgcRateLimited,

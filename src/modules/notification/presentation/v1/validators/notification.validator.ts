@@ -24,6 +24,7 @@ export const inboxNotificationTypeSchema = z.enum([
   'word_comment',
   'photo_comment',
   'photo_comment_reply',
+  'photo_love',
   'word_vote',
   'article_clap',
   'meaning_auto_verified',

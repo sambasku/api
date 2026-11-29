@@ -8,6 +8,8 @@ import {
   ProcessCampaignDeliveryUseCase,
   ProcessDueCampaignsUseCase,
 } from "@/modules/notification-campaign/application/use-cases/campaign.use-cases";
+import { JinyeRepositoryImpl } from "@/modules/jinye/infrastructure/jinye.repository.impl";
+import { PurgeExpiredJinyeViewsUseCase } from "@/modules/jinye/application/use-cases/purge-expired-jinye-views.use-case";
 import * as di from "./container";
 
 const waUsageRepo = new WaUsageRepositoryImpl(db);
@@ -21,6 +23,9 @@ const processCampaignDelivery = new ProcessCampaignDeliveryUseCase(
 const processDueCampaigns = new ProcessDueCampaignsUseCase(
   notificationCampaignRepo,
   processCampaignDelivery,
+);
+const purgeExpiredJinyeViewsUseCase = new PurgeExpiredJinyeViewsUseCase(
+  new JinyeRepositoryImpl(db),
 );
 
 /** Dipanggil cron Workers untuk scheduled + lanjutkan chunk sending + reset kuota WA bulanan. */
@@ -89,6 +94,12 @@ export async function runDueHotViewedSlotsSync(): Promise<{
   recorded: number;
 }> {
   return di.syncHotViewedSlotsUseCase.execute();
+}
+
+export async function runDueJinyeCirclePurge(): Promise<{
+  deleted: number;
+}> {
+  return purgeExpiredJinyeViewsUseCase.execute();
 }
 
 /**

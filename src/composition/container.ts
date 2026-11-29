@@ -592,6 +592,14 @@ import { ReviewPushCooldownGate } from "@/modules/notification/application/use-c
 import { WordCommentPushCooldownGate } from "@/modules/notification/application/use-cases/word-comment-push-cooldown-gate";
 import { PhotoCommentRepositoryImpl } from "@/modules/photo-comment/infrastructure/photo-comment.repository.impl";
 import { PhotoResolverImpl } from "@/modules/photo-comment/infrastructure/photo-resolver.impl";
+import { PhotoLoveRepositoryImpl } from "@/modules/photo-love/infrastructure/photo-love.repository.impl";
+import {
+  DeletePhotoLoveUseCase,
+  GetPhotoLoveUseCase,
+  LoveCountsUseCase,
+  PutPhotoLoveUseCase,
+} from "@/modules/photo-love/application/use-cases/photo-love.use-cases";
+import { PhotoLoveController } from "@/modules/photo-love/presentation/v1/photo-love.controller";
 import {
   CreatePhotoCommentUseCase,
   DeletePhotoCommentUseCase,
@@ -1825,9 +1833,35 @@ export const photoCommentPushCooldown = new WordCommentPushCooldownGate(
   notificationPushCooldownRepo,
   "photo_comment",
 );
+export const photoLovePushCooldown = new WordCommentPushCooldownGate(
+  appSettingsRepo,
+  notificationPushCooldownRepo,
+  "photo_love",
+);
 // ---- Komentar foto UGC (#387): lemma, wisata, usaha, kuliner, acara. ----
 export const photoCommentRepo = new PhotoCommentRepositoryImpl(db);
 export const photoResolver = new PhotoResolverImpl(db);
+export const photoLoveRepo = new PhotoLoveRepositoryImpl(db);
+export const photoLoveController = new PhotoLoveController({
+  putLove: new PutPhotoLoveUseCase(
+    photoLoveRepo,
+    photoResolver,
+    activityEvents,
+    {
+      userRepo,
+      inbox: recordInbox,
+      notifyUser,
+      pushCooldown: photoLovePushCooldown,
+    },
+  ),
+  deleteLove: new DeletePhotoLoveUseCase(
+    photoLoveRepo,
+    photoResolver,
+    activityEvents,
+  ),
+  getLove: new GetPhotoLoveUseCase(photoLoveRepo, photoResolver),
+  loveCounts: new LoveCountsUseCase(photoLoveRepo),
+});
 export const photoCommentController = new PhotoCommentController({
   listComments: new ListPhotoCommentsUseCase(photoCommentRepo),
   createComment: new CreatePhotoCommentUseCase(

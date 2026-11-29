@@ -58,6 +58,7 @@ const articlePayloadFields = {
   category_id: categoryIdSchema,
   tags: tagsSchema,
   cover_url: z.string().url().startsWith('https://').nullable().optional(),
+  cover_ori: z.string().url().startsWith('https://').nullable().optional(),
   source_url: z.string().url().startsWith('https://').nullable().optional(),
   references_md: z
     .string()

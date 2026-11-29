@@ -62,8 +62,9 @@ export class PlaceContributionController {
 
   submit(c: Context<{ Variables: AppVariables }>, body: z.infer<typeof submitContributionBodySchema>) {
     const userId = c.get('user')?.user_id ?? ANONIM_USER_ID;
+    const roles = c.get('user')?.roles;
     return this.uc
-      .submit(userId, body.place_id ?? null, toPayload(body))
+      .submit(userId, body.place_id ?? null, toPayload(body), roles)
       .then((row) => c.json({ success: true as const, data: serialize(row) }));
   }
 

@@ -13,6 +13,7 @@ const existing = {
   bodyMd: 'Isi artikel.',
   bodyText: 'Isi artikel.',
   coverUrl: COVER_A,
+  coverOri: COVER_A,
   categoryId: 'sejarah',
   categoryName: 'Sejarah',
   sourceUrl: null,
@@ -57,6 +58,7 @@ function baseInput(over: Record<string, unknown> = {}) {
     categoryId: existing.categoryId,
     tags: [...existing.tags],
     coverUrl: existing.coverUrl,
+    coverOri: existing.coverOri,
     sourceUrl: existing.sourceUrl,
     referencesMd: existing.referencesMd,
     editorId: '01EDITORULID000000000001',
@@ -99,14 +101,42 @@ describe('UpdateArticleUseCase', () => {
       audit as any,
     );
 
-    const updated = await uc.execute(existing.id, baseInput({ coverUrl: null }));
+    const updated = await uc.execute(
+      existing.id,
+      baseInput({ coverUrl: null, coverOri: null }),
+    );
 
     expect(repo.updateWithRevision).toHaveBeenCalledWith(
       expect.objectContaining({
-        patch: expect.objectContaining({ coverUrl: null }),
+        patch: expect.objectContaining({ coverUrl: null, coverOri: null }),
       }),
     );
     expect(updated.coverUrl).toBeNull();
+    expect(updated.coverOri).toBeNull();
+  });
+
+  it('ganti cover_ori saja: tetap menulis revisi', async () => {
+    const repo = makeRepo();
+    const audit = makeAudit();
+    const uc = new UpdateArticleUseCase(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      repo as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      audit as any,
+    );
+    const oriB = 'https://ik.imagekit.io/sambasku/cover-ori-b.jpg';
+
+    const updated = await uc.execute(
+      existing.id,
+      baseInput({ coverOri: oriB }),
+    );
+
+    expect(repo.updateWithRevision).toHaveBeenCalledWith(
+      expect.objectContaining({
+        patch: expect.objectContaining({ coverOri: oriB }),
+      }),
+    );
+    expect(updated.coverOri).toBe(oriB);
   });
 
   it('tanpa perubahan termasuk cover: skip update', async () => {

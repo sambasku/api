@@ -10,6 +10,7 @@ import {
   NotFoundError,
   ValidationError,
 } from '@/shared/errors/app-error';
+import { isVerifierRole } from '@/modules/word/application/utils/resolve-publication';
 import {
   COMMUNITY_CATEGORY_DEFAULT,
   COMMUNITY_DESC_MAX,
@@ -159,6 +160,7 @@ export class CommunityUseCases {
       logoUrl?: string | null;
       categoryId?: string;
     },
+    actorRoles?: string[],
   ): Promise<CommunityProposal> {
     if ((await this.repo.countOpenByUser(userId)) >= COMMUNITY_PENDING_CAP) {
       throw new ConflictError(
@@ -191,6 +193,9 @@ export class CommunityUseCases {
       payload: `Mengusulkan komunitas · "${name}"`,
       dedupeKey: `community_proposal_created:${id}`,
     });
+    if (actorRoles && isVerifierRole(actorRoles)) {
+      await this.approveProposal(id, userId);
+    }
     return (await this.repo.findProposal(id))!;
   }
 

@@ -94,8 +94,12 @@ describe.skipIf(!hasTestDb)('Verifier application E2E v1 (20 doc)', () => {
       .from(users)
       .where(eq(users.email, contributorEmail))
       .limit(1);
+    await db
+      .update(users)
+      .set({ levelSeen: 4 })
+      .where(eq(users.id, contributor!.id));
     await db.insert(contributions).values(
-      [0, 1, 2].map(() => ({
+      Array.from({ length: 14 }).map(() => ({
         userId: contributor!.id,
         entityType: 'word',
         entityId: generateId(),

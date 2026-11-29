@@ -8,6 +8,7 @@ import {
 } from '@/modules/change-history/application/record-entity-change';
 import { layananSnapshot } from '@/modules/change-history/domain/entity-change';
 import { ConflictError, NotFoundError, ValidationError } from '@/shared/errors/app-error';
+import { isVerifierRole } from '@/modules/word/application/utils/resolve-publication';
 import type { Layanan, LayananFields, LayananPhone } from '../domain/layanan';
 import { LAYANAN_PHONES_MAX, LAYANAN_PHONES_MIN, slugifyLayanan } from '../domain/layanan';
 import type { LayananRepositoryImpl } from '../infrastructure/layanan.repository.impl';
@@ -102,7 +103,13 @@ export class LayananUseCases {
     );
   }
 
-  async submit(userId: string, fields: LayananFields, kind: 'new' | 'edit', layananId?: string | null) {
+  async submit(
+    userId: string,
+    fields: LayananFields,
+    kind: 'new' | 'edit',
+    layananId?: string | null,
+    actorRoles?: string[],
+  ) {
     if ((await this.repo.countOpenByUser(userId)) >= PENDING_CAP) {
       throw new ConflictError('PENDING_CAP', 'Kamu masih punya 10 usulan yang belum selesai');
     }
@@ -121,6 +128,9 @@ export class LayananUseCases {
       payload: normalized,
     });
     await this.notifyGroup(userId, kind, normalized.name);
+    if (actorRoles && isVerifierRole(actorRoles)) {
+      await this.approve(id);
+    }
     return (await this.repo.findContribution(id))!;
   }
 

@@ -160,6 +160,41 @@ export interface JinyePromoteImageResult {
   }[];
 }
 
+export interface JinyeCircleItem {
+  userId: string;
+  username: string | null;
+  displayName: string | null;
+  avatarUrl: string | null;
+  jinyeId: string;
+  createdAt: Date;
+  thumbUrl: string | null;
+  seen: boolean;
+}
+
+export interface JinyeCircleMe {
+  userId: string;
+  username: string | null;
+  displayName: string | null;
+  avatarUrl: string | null;
+  jinyeId: string | null;
+  createdAt: Date | null;
+  thumbUrl: string | null;
+  seen: boolean;
+}
+
+export interface JinyeCirclePage {
+  me: JinyeCircleMe | null;
+  items: JinyeCircleItem[];
+}
+
+export interface JinyeViewer {
+  userId: string;
+  username: string | null;
+  displayName: string | null;
+  avatarUrl: string | null;
+  seenAt: Date;
+}
+
 export function toJinyeImages(rows: JinyeImageRow[] | null | undefined): JinyeImage[] {
   if (!Array.isArray(rows)) return [];
   return rows.map((r) => ({

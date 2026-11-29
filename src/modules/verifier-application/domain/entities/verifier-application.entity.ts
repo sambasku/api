@@ -4,8 +4,8 @@ export type VerifierApplicationStatus = 'pending' | 'approved' | 'rejected';
 export const VERIFIER_DIALECT_CODES = ['umum', 'kota', 'pesisir', 'lainnya'] as const;
 export type VerifierDialect = (typeof VERIFIER_DIALECT_CODES)[number];
 
-/** Kontribusi berstatus approved sebelum pengajuan boleh dikirim. */
-export const MIN_APPROVED_CONTRIBUTIONS = 3;
+/** Level minimum agar user bisa mengajukan verifikator. */
+export const MIN_VERIFIER_LEVEL = 4;
 
 export type SocialPlatform = 'instagram' | 'facebook' | 'tiktok' | 'youtube' | 'x' | 'website';
 

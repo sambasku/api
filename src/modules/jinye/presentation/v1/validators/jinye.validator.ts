@@ -66,6 +66,17 @@ export const listJinyeQuerySchema = z.object({
 
 export type ListJinyeQuery = z.infer<typeof listJinyeQuerySchema>;
 
+export const listJinyeCirclesQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(50),
+});
+export type ListJinyeCirclesQuery = z.infer<typeof listJinyeCirclesQuerySchema>;
+
+export const listJinyeViewersQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  cursor: z.string().trim().min(1).max(512).optional(),
+});
+export type ListJinyeViewersQuery = z.infer<typeof listJinyeViewersQuerySchema>;
+
 export const listAdminJinyeQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
   cursor: z.string().trim().min(1).max(512).optional(),
@@ -155,6 +166,35 @@ export const jinyeDetailResponseSchema = z.object({
   }),
 });
 
+export const jinyeCircleItemSchema = z.object({
+  user_id: z.string(),
+  username: z.string().nullable(),
+  display_name: z.string().nullable(),
+  avatar_url: z.string().nullable(),
+  jinye_id: z.string(),
+  created_at: z.string(),
+  thumb_url: z.string().nullable(),
+  seen: z.boolean(),
+});
+
+export const listJinyeCirclesResponseSchema = z.object({
+  data: z.object({
+    me: z
+      .object({
+        user_id: z.string(),
+        username: z.string().nullable(),
+        display_name: z.string().nullable(),
+        avatar_url: z.string().nullable(),
+        jinye_id: z.string().nullable(),
+        created_at: z.string().nullable(),
+        thumb_url: z.string().nullable(),
+        seen: z.boolean(),
+      })
+      .nullable(),
+    items: z.array(jinyeCircleItemSchema),
+  }),
+});
+
 export const deleteJinyeResponseSchema = z.object({
   data: z.object({ ok: z.literal(true) }),
 });
@@ -210,6 +250,22 @@ export type UpdateJinyeCommentBody = z.infer<typeof updateJinyeCommentBodySchema
 export const jinyeCommentIdParamSchema = z.object({
   id: opaqueId,
   commentId: opaqueId,
+});
+
+export const jinyeViewerListResponseSchema = z.object({
+  data: z.array(
+    z.object({
+      user_id: z.string(),
+      username: z.string().nullable(),
+      display_name: z.string().nullable(),
+      avatar_url: z.string().nullable(),
+      seen_at: z.string(),
+    }),
+  ),
+  meta: z.object({
+    next_cursor: z.string().nullable(),
+    has_more: z.boolean(),
+  }),
 });
 
 const jinyeCommentWireBase = z.object({

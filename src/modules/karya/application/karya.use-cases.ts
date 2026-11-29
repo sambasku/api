@@ -7,6 +7,7 @@ import {
 } from '@/modules/change-history/application/record-entity-change';
 import { karyaSnapshot } from '@/modules/change-history/domain/entity-change';
 import { ConflictError, NotFoundError, ValidationError } from '@/shared/errors/app-error';
+import { isVerifierRole } from '@/modules/word/application/utils/resolve-publication';
 import type {
   Karya,
   KaryaContributionPayload,
@@ -119,6 +120,7 @@ private readonly changes?: RecordEntityChange,
     kind: 'new' | 'edit' | 'excerpt',
     payload: unknown,
     karyaId?: string | null,
+    actorRoles?: string[],
   ) {
     if ((await this.repo.countOpenByUser(userId)) >= PENDING_CAP) {
       throw new ConflictError('PENDING_CAP', 'Kamu masih punya 10 usulan yang belum selesai');
@@ -169,6 +171,9 @@ private readonly changes?: RecordEntityChange,
       payload: stored,
     });
     if (stored.kind !== 'excerpt') await this.notifyGroup(userId, kind, stored.title);
+    if (actorRoles && isVerifierRole(actorRoles)) {
+      await this.approve(id);
+    }
     return (await this.repo.findContribution(id))!;
   }
 

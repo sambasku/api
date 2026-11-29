@@ -42,6 +42,7 @@ export interface NewArticleInput {
   categoryId: string;
   tags: string[];
   coverUrl?: string | null;
+  coverOri?: string | null;
   sourceUrl?: string | null;
   referencesMd?: string | null;
   authorUserId: string;
@@ -56,6 +57,7 @@ export interface UpdateArticleInput {
   categoryId?: string;
   tags?: string[];
   coverUrl?: string | null;
+  coverOri?: string | null;
   sourceUrl?: string | null;
   referencesMd?: string | null;
   status?: 'draft' | 'published' | 'archived';

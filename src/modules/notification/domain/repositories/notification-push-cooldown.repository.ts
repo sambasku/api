@@ -6,6 +6,8 @@ export type NotificationPushCooldownChannel =
   | 'word_comment'
   /** #387: push komentar foto. */
   | 'photo_comment'
+  /** Push love foto. */
+  | 'photo_love'
   | 'word_vote'
   | 'article_clap'
   /** #133: notif media anak kata (contoh kalimat / audio pelafalan). */

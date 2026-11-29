@@ -112,6 +112,17 @@ describe("UsahaContributionUseCases - usulan baru", () => {
     );
   });
 
+  it("verifikator auto-approve saat submit", async () => {
+    const contrib = makeContrib({
+      findById: vi.fn().mockResolvedValue({ id: "C1", status: "approved" }),
+    });
+    const uc = build(contrib, makeUsaha());
+    const approveSpy = vi.spyOn(uc, "approve").mockResolvedValue(undefined);
+    const out = await uc.submit("USER1", { payload: newPayload, wantsClaim: false }, ["reviewer"]);
+    expect(approveSpy).toHaveBeenCalledWith("C1", "USER1");
+    expect(out.status).toBe("approved");
+  });
+
   it("usulan baru memberitahu grup setelah tersimpan", async () => {
     const contrib = makeContrib();
     const notify = vi.fn().mockResolvedValue(undefined);

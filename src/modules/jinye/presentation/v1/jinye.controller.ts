@@ -14,6 +14,9 @@ import type { AppVariables, AuthUser } from '@/shared/types';
 import type { Jinye, JinyeComment } from '../../domain/entities/jinye.entity';
 import type { CreateJinyeUseCase } from '../../application/use-cases/create-jinye.use-case';
 import type { ListPublishedJinyeUseCase } from '../../application/use-cases/list-published-jinye.use-case';
+import type { ListJinyeCirclesUseCase } from '../../application/use-cases/list-jinye-circles.use-case';
+import type { RecordJinyeViewUseCase } from '../../application/use-cases/record-jinye-view.use-case';
+import type { ListJinyeViewersUseCase } from '../../application/use-cases/list-jinye-viewers.use-case';
 import type { GetJinyeDetailUseCase } from '../../application/use-cases/get-jinye-detail.use-case';
 import type { DeleteJinyeUseCase } from '../../application/use-cases/delete-jinye.use-case';
 import type { AttachJinyeAudioUseCase } from '../../application/use-cases/attach-jinye-audio.use-case';
@@ -48,6 +51,8 @@ import type {
   CreateJinyeCommentBody,
   CreateJinyeLemmaLinkBody,
   ListAdminJinyeQuery,
+  ListJinyeCirclesQuery,
+  ListJinyeViewersQuery,
   ListJinyeQuery,
   PromoteJinyeExampleBody,
   PromoteJinyeImageBody,
@@ -200,6 +205,9 @@ export class JinyeController {
     private readonly deps: {
       create: CreateJinyeUseCase;
       listPublished: ListPublishedJinyeUseCase;
+      listCircles: ListJinyeCirclesUseCase;
+      recordView: RecordJinyeViewUseCase;
+      listViewers: ListJinyeViewersUseCase;
       getDetail: GetJinyeDetailUseCase;
       deleteJinye: DeleteJinyeUseCase;
       attachAudio: AttachJinyeAudioUseCase;
@@ -312,6 +320,79 @@ export class JinyeController {
         toWire(j, { isPinned: page.pinnedId === j.id }),
       ),
       meta: { next_cursor: page.nextCursor },
+    });
+  }
+
+  async listCircles(
+    c: Context<{ Variables: AppVariables }>,
+    q: ListJinyeCirclesQuery,
+  ) {
+    const user = c.get('user');
+    const page = await this.deps.listCircles.execute({
+      viewerId: user?.user_id ?? null,
+      limit: q.limit,
+    });
+    return c.json({
+      data: {
+        me: page.me
+          ? {
+              user_id: page.me.userId,
+              username: page.me.username,
+              display_name: page.me.displayName,
+              avatar_url: page.me.avatarUrl,
+              jinye_id: page.me.jinyeId,
+              created_at: page.me.createdAt?.toISOString() ?? null,
+              thumb_url: page.me.thumbUrl,
+              seen: page.me.seen,
+            }
+          : null,
+        items: page.items.map((item) => ({
+          user_id: item.userId,
+          username: item.username,
+          display_name: item.displayName,
+          avatar_url: item.avatarUrl,
+          jinye_id: item.jinyeId,
+          created_at: item.createdAt.toISOString(),
+          thumb_url: item.thumbUrl,
+          seen: item.seen,
+        })),
+      },
+    });
+  }
+
+  async recordView(c: Context<{ Variables: AppVariables }>, id: string) {
+    const user = requireUser(c);
+    await this.deps.recordView.execute({
+      jinyeId: id,
+      viewerId: user.user_id,
+    });
+    return c.body(null, 204);
+  }
+
+  async listViewers(
+    c: Context<{ Variables: AppVariables }>,
+    id: string,
+    q: ListJinyeViewersQuery,
+  ) {
+    const user = requireUser(c);
+    const page = await this.deps.listViewers.execute({
+      jinyeId: id,
+      actorId: user.user_id,
+      limit: q.limit,
+      cursor: q.cursor,
+    });
+    return c.json({
+      data: page.items.map((item) => ({
+        user_id: item.userId,
+        username: item.username,
+        display_name: item.displayName,
+        avatar_url: item.avatarUrl,
+        seen_at: item.seenAt.toISOString(),
+      })),
+      meta: {
+        next_cursor: page.nextCursor,
+        has_more: page.hasMore,
+      },
     });
   }
 

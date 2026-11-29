@@ -64,9 +64,13 @@ function makeAppRepo(overrides: Partial<VerifierApplicationRepository> = {}) {
   } as unknown as VerifierApplicationRepository;
 }
 
-function makeUserRepo() {
+function makeUserRepo(levelSeen: number = 4) {
   return {
     findByPhone: vi.fn().mockResolvedValue(null),
+    findById: vi.fn().mockResolvedValue({
+      id: USER,
+      levelSeen,
+    }),
     updatePhone: vi.fn().mockResolvedValue(undefined),
   } as unknown as UserRepository;
 }
@@ -140,13 +144,11 @@ describe('CreateVerifierApplicationUseCase', () => {
     });
   });
 
-  it('kontribusi disetujui kurang dari 3 → 403', async () => {
-    const appRepo = makeAppRepo({
-      countApprovedContributions: vi.fn().mockResolvedValue(2),
-    });
-    const useCase = new CreateVerifierApplicationUseCase(appRepo, makeUserRepo());
+  it('level user kurang dari 4 → 403', async () => {
+    const appRepo = makeAppRepo();
+    const useCase = new CreateVerifierApplicationUseCase(appRepo, makeUserRepo(3));
     await expect(useCase.execute(submit)).rejects.toMatchObject({
-      errorCode: 'VERIFIER_CONTRIBUTIONS_TOO_FEW',
+      errorCode: 'VERIFIER_LEVEL_TOO_LOW',
       statusCode: 403,
     });
     expect(appRepo.createWithPhone).not.toHaveBeenCalled();

@@ -100,6 +100,17 @@ describe("Culinary contribution - submit usulan baru", () => {
     ).rejects.toBeInstanceOf(ConflictError);
   });
 
+  it("verifikator auto-approve saat submit", async () => {
+    const contrib = makeContrib({
+      findById: vi.fn().mockResolvedValue({ id: "C1", status: "approved" }),
+    });
+    const uc = build(contrib, makeCulinary());
+    const approveSpy = vi.spyOn(uc, "approve").mockResolvedValue(undefined);
+    const out = await uc.submit("USER1", { kind: "new_cuisine", payload: { name: "Pengkang" } }, ["reviewer"]);
+    expect(approveSpy).toHaveBeenCalledWith("C1", "USER1");
+    expect(out.status).toBe("approved");
+  });
+
   it("gambar tanpa nama pemilik ditolak (rule PRD 13)", async () => {
     const uc = build(makeContrib(), makeCulinary());
     await expect(

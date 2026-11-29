@@ -69,7 +69,10 @@ export const articles = sqliteTable(
     bodyMd: text('body_md').notNull(),
     /** body_md dilucuti markdown (app-side) untuk FTS. */
     bodyText: text('body_text').notNull().default(''),
+    /** Sampul crop 16:10 untuk hero / kartu. */
     coverUrl: text('cover_url'),
+    /** Foto asli sebelum crop; dipakai tap preview fullscreen. */
+    coverOri: text('cover_ori'),
     categoryId: text('category_id')
       .notNull()
       .references(() => encyclopediaCategories.id),

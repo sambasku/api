@@ -80,6 +80,7 @@ describe('AttachJinyeAudioUseCase', () => {
     listActiveLemmaLinksForTarget: vi.fn(),
     updateLemmaLink: vi.fn(),
     deleteLemmaLink: vi.fn(),
+    purgeViewsForAuthorExcept: vi.fn(async () => 0),
     };
     const uc = new AttachJinyeAudioUseCase(
       repo,
@@ -134,6 +135,7 @@ describe('AttachJinyeAudioUseCase', () => {
     listActiveLemmaLinksForTarget: vi.fn(),
     updateLemmaLink: vi.fn(),
     deleteLemmaLink: vi.fn(),
+    purgeViewsForAuthorExcept: vi.fn(async () => 0),
     };
     const uc = new AttachJinyeAudioUseCase(
       repo,

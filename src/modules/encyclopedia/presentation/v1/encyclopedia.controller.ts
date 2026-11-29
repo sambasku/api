@@ -100,6 +100,7 @@ function toArticleWire(
     excerpt: a.excerpt,
     body_md: a.bodyMd,
     cover_url: a.coverUrl,
+    cover_ori: a.coverOri,
     category_id: a.categoryId,
     category: { id: a.categoryId, name: a.categoryName ?? a.categoryId },
     tags: a.tags,
@@ -479,13 +480,22 @@ export class EncyclopediaController {
         category_id: body.category_id,
         tags: body.tags,
         cover_url: body.cover_url ?? null,
+        cover_ori: body.cover_ori ?? null,
         source_url: body.source_url ?? null,
         references_md: body.references_md ?? null,
         related: body.related,
       },
       requestId: c.get('requestId') ?? null,
     });
-    return c.json({ success: true as const, data: toContributionWire(created) }, 201);
+    const finalContribution = isVerifierRole(user.roles)
+      ? await this.deps.reviewContribution.execute({
+          contributionId: created.id,
+          decision: 'approve',
+          reviewerId: user.user_id,
+          requestId: c.get('requestId') ?? null,
+        })
+      : created;
+    return c.json({ success: true as const, data: toContributionWire(finalContribution) }, 201);
   }
 
   async resubmitContribution(c: Context<{ Variables: AppVariables }>) {
@@ -502,6 +512,7 @@ export class EncyclopediaController {
         category_id: body.category_id,
         tags: body.tags,
         cover_url: body.cover_url ?? null,
+        cover_ori: body.cover_ori ?? null,
         source_url: body.source_url ?? null,
         references_md: body.references_md ?? null,
         related: body.related,
@@ -590,6 +601,7 @@ export class EncyclopediaController {
       category_id: string;
       tags: string[];
       cover_url?: string | null;
+      cover_ori?: string | null;
       source_url?: string | null;
       references_md?: string | null;
       related?: Array<{ kind: string; id?: string; slug?: string }>;
@@ -603,6 +615,7 @@ export class EncyclopediaController {
       categoryId: body.category_id,
       tags: body.tags,
       coverUrl: body.cover_url ?? null,
+      coverOri: body.cover_ori ?? null,
       sourceUrl: body.source_url ?? null,
       referencesMd: body.references_md ?? null,
       authorUserId: user.user_id,
@@ -633,6 +646,7 @@ export class EncyclopediaController {
       category_id: string;
       tags: string[];
       cover_url?: string | null;
+      cover_ori?: string | null;
       source_url?: string | null;
       references_md?: string | null;
       related?: Array<{ kind: string; id?: string; slug?: string }>;
@@ -646,6 +660,7 @@ export class EncyclopediaController {
       categoryId: body.category_id,
       tags: body.tags,
       coverUrl: body.cover_url ?? null,
+      coverOri: body.cover_ori ?? null,
       sourceUrl: body.source_url ?? null,
       referencesMd: body.references_md ?? null,
       editorId: user.user_id,

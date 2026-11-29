@@ -22,6 +22,8 @@ export type InboxNotificationType =
   /** #387: foto yang diunggah user dikomentari / komentar foto dibalas. */
   | 'photo_comment'
   | 'photo_comment_reply'
+  /** Love pada foto UGC. */
+  | 'photo_love'
   /** #360: @username di chat publik. */
   | 'chat_mention'
   /** #200: foto komentar pre-moderation terpisah dari teks. */
@@ -255,6 +257,12 @@ export function inboxCopyFor(type: InboxNotificationType): { title: string; body
       return {
         title: 'Komentarmu dibalas',
         body: 'Ada balasan baru di komentar fotomu.',
+        bodyType: 'plain',
+      };
+    case 'photo_love':
+      return {
+        title: 'Foto kamu mendapat love',
+        body: 'Seseorang menyukai fotomu.',
         bodyType: 'plain',
       };
     case 'chat_mention':

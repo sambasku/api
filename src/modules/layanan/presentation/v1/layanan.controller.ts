@@ -192,11 +192,13 @@ export class LayananController {
   }
 
   async submit(c: Context, body: z.infer<typeof submitLayananSchema>) {
+    const roles = (c as Context<{ Variables: AppVariables }>).get('user')?.roles;
     const row = await this.uc.submit(
       requireUserId(c),
       fieldsFrom(body),
       body.kind,
       body.layanan_id,
+      roles,
     );
     return c.json({ success: true as const, data: toContributionWire(row) }, 201);
   }

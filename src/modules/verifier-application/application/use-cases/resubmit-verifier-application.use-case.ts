@@ -62,7 +62,7 @@ export class ResubmitVerifierApplicationUseCase {
       throw new ConflictError('PHONE_ALREADY_EXISTS', 'Nomor HP sudah terdaftar');
     }
 
-    await assertEnoughContributions(this.appRepo, cmd.userId);
+    await assertEnoughContributions(this.appRepo, this.userRepo, cmd.userId);
 
     const updated = await this.appRepo.resubmitWithPhone(cmd.userId, {
       phone: cmd.phone,

@@ -30,6 +30,7 @@ export interface CreateArticleInput {
   categoryId: string;
   tags: string[];
   coverUrl?: string | null;
+  coverOri?: string | null;
   sourceUrl?: string | null;
   referencesMd?: string | null;
   authorUserId: string;
@@ -44,6 +45,7 @@ export interface UpdateArticleInput {
   categoryId: string;
   tags: string[];
   coverUrl?: string | null;
+  coverOri?: string | null;
   sourceUrl?: string | null;
   referencesMd?: string | null;
   editorId: string;
@@ -59,6 +61,13 @@ export function validateArticlePayload(payload: ArticlePayload): void {
       'IMAGE_URL_NOT_ALLOWED',
       'URL gambar sampul tidak didukung. Unggah lewat tombol unggah gambar.',
       [{ field: 'cover_url', message: 'URL gambar sampul tidak valid' }],
+    );
+  }
+  if (payload.cover_ori && !isAllowedImageUrl(payload.cover_ori)) {
+    throw new BadRequestError(
+      'IMAGE_URL_NOT_ALLOWED',
+      'URL foto asli sampul tidak didukung. Unggah lewat tombol unggah gambar.',
+      [{ field: 'cover_ori', message: 'URL foto asli sampul tidak valid' }],
     );
   }
   for (const url of extractImageUrls(payload.body_md)) {
@@ -134,6 +143,7 @@ export class CreateArticleUseCase {
       category_id: input.categoryId,
       tags: input.tags,
       cover_url: input.coverUrl ?? null,
+      cover_ori: input.coverOri ?? null,
       source_url: input.sourceUrl ?? null,
       references_md: input.referencesMd ?? null,
     });
@@ -155,6 +165,7 @@ export class CreateArticleUseCase {
       categoryId: input.categoryId,
       tags: input.tags,
       coverUrl: input.coverUrl ?? null,
+      coverOri: input.coverOri ?? null,
       sourceUrl: input.sourceUrl ?? null,
       referencesMd: input.referencesMd ?? null,
       authorUserId: input.authorUserId,
@@ -208,6 +219,7 @@ export class UpdateArticleUseCase {
         category_id: input.categoryId,
         tags: input.tags,
         cover_url: input.coverUrl ?? null,
+        cover_ori: input.coverOri ?? null,
         source_url: input.sourceUrl ?? null,
         references_md: input.referencesMd ?? null,
       });
@@ -222,6 +234,7 @@ export class UpdateArticleUseCase {
     }
 
     const nextCoverUrl = input.coverUrl ?? null;
+    const nextCoverOri = input.coverOri ?? null;
     const nextSourceUrl = input.sourceUrl ?? null;
     const nextReferencesMd = input.referencesMd ?? null;
     const unchanged =
@@ -232,6 +245,7 @@ export class UpdateArticleUseCase {
       JSON.stringify([...existing.tags].sort()) ===
         JSON.stringify([...input.tags].sort()) &&
       (existing.coverUrl ?? null) === nextCoverUrl &&
+      (existing.coverOri ?? null) === nextCoverOri &&
       (existing.sourceUrl ?? null) === nextSourceUrl &&
       (existing.referencesMd ?? null) === nextReferencesMd;
     if (unchanged) {
@@ -249,6 +263,7 @@ export class UpdateArticleUseCase {
         categoryId: input.categoryId,
         tags: input.tags,
         coverUrl: nextCoverUrl,
+        coverOri: nextCoverOri,
         sourceUrl: nextSourceUrl,
         referencesMd: nextReferencesMd,
       },
@@ -269,6 +284,9 @@ export class UpdateArticleUseCase {
     if (!updated) {
       throw new NotFoundError('ARTICLE_NOT_FOUND', 'Artikel tidak ditemukan');
     }
+    // tags di-join supaya diff audit pakai === string (bukan referensi array).
+    const tagsAudit = (tags: string[]) =>
+      [...tags].sort().join(', ') || null;
     await this.auditRepo.record({
       userId: input.editorId,
       action: 'update',
@@ -279,8 +297,9 @@ export class UpdateArticleUseCase {
         excerpt: existing.excerpt,
         body_md_len: existing.bodyMd.length,
         category_id: existing.categoryId,
-        tags: existing.tags,
+        tags: tagsAudit(existing.tags),
         cover_url: existing.coverUrl,
+        cover_ori: existing.coverOri,
         source_url: existing.sourceUrl,
         references_md: existing.referencesMd,
       },
@@ -289,12 +308,14 @@ export class UpdateArticleUseCase {
         excerpt: updated.excerpt,
         body_md_len: updated.bodyMd.length,
         category_id: updated.categoryId,
-        tags: updated.tags,
+        tags: tagsAudit(updated.tags),
         cover_url: updated.coverUrl,
+        cover_ori: updated.coverOri,
         source_url: updated.sourceUrl,
         references_md: updated.referencesMd,
       },
       requestId: input.requestId ?? null,
+      sourceContributionId: input.contributionId ?? null,
     });
     return updated;
   }

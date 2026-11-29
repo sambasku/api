@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, isNull, lt } from 'drizzle-orm';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import {
+  articles,
   auditLogs,
   communityOrgs,
   cuisines,
@@ -108,6 +109,15 @@ export class ChangeHistoryRepositoryImpl implements ChangeHistoryRepository {
         return {
           table: communityOrgs,
           where: and(eq(communityOrgs.slug, slug), eq(communityOrgs.status, 'published')),
+        };
+      case 'article':
+        return {
+          table: articles,
+          where: and(
+            eq(articles.slug, slug),
+            eq(articles.status, 'published'),
+            isNull(articles.deletedAt),
+          ),
         };
     }
   }

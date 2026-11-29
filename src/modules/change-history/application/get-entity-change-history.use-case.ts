@@ -27,6 +27,7 @@ const NOT_FOUND: Record<ExploreEntityType, [string, string]> = {
   karya: ['KARYA_NOT_FOUND', 'Karya tidak ditemukan'],
   layanan: ['LAYANAN_NOT_FOUND', 'Layanan tidak ditemukan'],
   community: ['COMMUNITY_NOT_FOUND', 'Komunitas tidak ditemukan'],
+  article: ['ARTICLE_NOT_FOUND', 'Artikel tidak ditemukan'],
 };
 
 export class GetEntityChangeHistoryUseCase {

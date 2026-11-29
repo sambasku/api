@@ -1,5 +1,5 @@
 import { entityCommentAudioInsertValues, toEntityCommentAudio } from '@/shared/comment/entity-comment-media';
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { highestUserRoleSql } from '@/shared/database/highest-user-role-sql';
 import {
   publicAccountDisplayName,
@@ -12,6 +12,7 @@ import {
   jinyeComments,
   jinyeLemmaLinks,
   jinyeRevisions,
+  jinyeViews,
   users,
   words,
 } from '@/shared/database/drizzle/schema';
@@ -27,6 +28,10 @@ import type {
 } from '@/shared/database/drizzle/schema/jinye-lemma-links.schema';
 import type {
   Jinye,
+  JinyeCirclePage,
+  JinyeCircleMe,
+  JinyeCircleItem,
+  JinyeViewer,
   JinyeAudio,
   JinyeComment,
   JinyeCommentRevision,
@@ -158,6 +163,34 @@ function decodeCursor(cursor: string | undefined): { createdAt: Date; id: string
   } catch {
     return null;
   }
+}
+
+function decodeSeenCursor(
+  cursor: string | undefined,
+): { seenAt: Date; id: string } | null {
+  if (!cursor) return null;
+  try {
+    const raw = Buffer.from(cursor, 'base64url').toString('utf8');
+    const [iso, id] = raw.split('\n');
+    if (!iso || !id) return null;
+    const seenAt = new Date(iso);
+    if (Number.isNaN(seenAt.getTime())) return null;
+    return { seenAt, id };
+  } catch {
+    return null;
+  }
+}
+
+function encodeSeenCursor(seenAt: Date, id: string): string {
+  return Buffer.from(`${seenAt.toISOString()}\n${id}`, 'utf8').toString('base64url');
+}
+
+function findThumbUrl(images: JinyeRow['images']): string | null {
+  const decoded = toJinyeImages(images);
+  for (const image of decoded) {
+    if (image.publicUrl) return image.publicUrl;
+  }
+  return null;
 }
 
 export function encodeJinyeCursor(createdAt: Date, id: string): string {
@@ -869,6 +902,263 @@ export class JinyeRepositoryImpl implements JinyeRepository {
       .where(eq(jinyeLemmaLinks.id, id))
       .returning({ id: jinyeLemmaLinks.id });
     return deleted.length > 0;
+  }
+
+  async listCircles(input: {
+    viewerId?: string | null;
+    limit: number;
+    now?: Date;
+    ttlHours?: number;
+  }): Promise<JinyeCirclePage> {
+    const now = input.now ?? new Date();
+    const ttlHours = input.ttlHours ?? 24;
+    const cutoff = new Date(now.getTime() - ttlHours * 60 * 60 * 1000);
+    // Raw SQL `${Date}` binds ISO string; Turso `created_at` is unix int →
+    // comparison always false. Use gte() (column mapper) + unix seconds in
+    // raw fragments.
+    const cutoffSec = Math.floor(cutoff.getTime() / 1000);
+    const totalLimit = Math.min(Math.max(input.limit, 1), 50);
+    const viewerId = input.viewerId ?? null;
+    const baseConds = [
+      eq(jinye.status, 'published'),
+      gte(jinye.createdAt, cutoff),
+      sql`(${jinye.repostOfId} is null or exists (
+        select 1 from ${jinye} as orig
+        where orig.id = ${jinye.repostOfId}
+          and orig.status = 'published'
+      ))`,
+      sql`not exists (
+        select 1 from ${jinye} as newer
+        where newer.user_id = ${jinye.userId}
+          and newer.status = 'published'
+          and newer.created_at >= ${cutoffSec}
+          and (
+            newer.created_at > ${jinye.createdAt}
+            or (newer.created_at = ${jinye.createdAt} and newer.id > ${jinye.id})
+          )
+      )`,
+    ];
+
+    let me: JinyeCircleMe | null = null;
+    if (viewerId) {
+      const mine = await this.db
+        .select({
+          userId: users.id,
+          username: users.username,
+          displayName: users.displayName,
+          avatarUrl: users.avatarUrl,
+          deletedAt: users.deletedAt,
+          jinyeId: jinye.id,
+          createdAt: jinye.createdAt,
+          images: jinye.images,
+        })
+        .from(users)
+        .leftJoin(
+          jinye,
+          and(
+            eq(jinye.userId, users.id),
+            ...baseConds,
+          ),
+        )
+        .where(eq(users.id, viewerId))
+        .limit(1);
+      const row = mine[0];
+      if (row) {
+        const deleted = row.deletedAt != null;
+        me = {
+          userId: row.userId,
+          username: publicAccountName(row.username, deleted ? new Date() : null),
+          displayName: publicAccountDisplayName(
+            row.displayName,
+            row.username,
+            deleted ? new Date() : null,
+          ),
+          avatarUrl: deleted ? null : (row.avatarUrl ?? null),
+          jinyeId: row.jinyeId ?? null,
+          createdAt: row.createdAt ?? null,
+          thumbUrl: row.images ? findThumbUrl(row.images) : null,
+          seen: true,
+        };
+      }
+    }
+
+    const othersLimit = viewerId ? Math.max(totalLimit - 1, 0) : totalLimit;
+    if (othersLimit === 0) {
+      return { me, items: [] };
+    }
+
+    const othersConds = [...baseConds];
+    if (viewerId) othersConds.push(sql`${jinye.userId} <> ${viewerId}`);
+
+    const others = await this.db
+      .select({
+        userId: users.id,
+        username: users.username,
+        displayName: users.displayName,
+        avatarUrl: users.avatarUrl,
+        deletedAt: users.deletedAt,
+        jinyeId: jinye.id,
+        createdAt: jinye.createdAt,
+        images: jinye.images,
+        seenAt: jinyeViews.seenAt,
+      })
+      .from(jinye)
+      .innerJoin(users, eq(users.id, jinye.userId))
+      .leftJoin(
+        jinyeViews,
+        viewerId
+          ? and(eq(jinyeViews.jinyeId, jinye.id), eq(jinyeViews.viewerId, viewerId))
+          : sql`1 = 0`,
+      )
+      .where(
+        and(...othersConds),
+      )
+      .orderBy(
+        sql`case when ${jinyeViews.seenAt} is null then 0 else 1 end`,
+        desc(jinye.createdAt),
+        desc(jinye.id),
+      )
+      .limit(othersLimit);
+
+    const items: JinyeCircleItem[] = others.map((row) => {
+      const deleted = row.deletedAt != null;
+      return {
+        userId: row.userId,
+        username: publicAccountName(row.username, deleted ? new Date() : null),
+        displayName: publicAccountDisplayName(
+          row.displayName,
+          row.username,
+          deleted ? new Date() : null,
+        ),
+        avatarUrl: deleted ? null : (row.avatarUrl ?? null),
+        jinyeId: row.jinyeId,
+        createdAt: row.createdAt,
+        thumbUrl: findThumbUrl(row.images),
+        seen: viewerId ? row.seenAt != null : false,
+      };
+    });
+
+    return { me, items };
+  }
+
+  async markViewed(input: {
+    viewerId: string;
+    jinyeId: string;
+    seenAt?: Date;
+    now?: Date;
+    ttlHours?: number;
+  }): Promise<'recorded' | 'noop'> {
+    const row = await this.findById(input.jinyeId);
+    if (!row || row.userId === input.viewerId) return 'noop';
+    const now = input.now ?? new Date();
+    const ttlHours = input.ttlHours ?? 24;
+    const cutoff = new Date(now.getTime() - ttlHours * 60 * 60 * 1000);
+    if (row.status !== 'published' || row.createdAt < cutoff) return 'noop';
+
+    await this.db
+      .insert(jinyeViews)
+      .values({
+        viewerId: input.viewerId,
+        jinyeId: input.jinyeId,
+        seenAt: input.seenAt ?? now,
+      })
+      .onConflictDoNothing({
+        target: [jinyeViews.viewerId, jinyeViews.jinyeId],
+      });
+    return 'recorded';
+  }
+
+  async listViewers(input: {
+    jinyeId: string;
+    limit: number;
+    cursor?: string;
+  }): Promise<CursorPage<JinyeViewer>> {
+    const limit = Math.min(Math.max(input.limit || 20, 1), 50);
+    const cur = decodeSeenCursor(input.cursor);
+    const viewerConds = [eq(jinyeViews.jinyeId, input.jinyeId)];
+    if (cur) {
+      viewerConds.push(
+        sql`(${jinyeViews.seenAt} < ${cur.seenAt} or (${jinyeViews.seenAt} = ${cur.seenAt} and ${jinyeViews.id} < ${cur.id}))`,
+      );
+    }
+
+    const rows = await this.db
+      .select({
+        userId: users.id,
+        username: users.username,
+        displayName: users.displayName,
+        avatarUrl: users.avatarUrl,
+        deletedAt: users.deletedAt,
+        seenAt: jinyeViews.seenAt,
+        id: jinyeViews.id,
+      })
+      .from(jinyeViews)
+      .innerJoin(users, eq(users.id, jinyeViews.viewerId))
+      .where(and(...viewerConds))
+      .orderBy(desc(jinyeViews.seenAt), desc(jinyeViews.id))
+      .limit(limit + 1);
+
+    const hasMore = rows.length > limit;
+    const pageRows = rows.slice(0, limit);
+    const items: JinyeViewer[] = pageRows.map((row) => {
+      const deleted = row.deletedAt != null;
+      return {
+        userId: row.userId,
+        username: publicAccountName(row.username, deleted ? new Date() : null),
+        displayName: publicAccountDisplayName(
+          row.displayName,
+          row.username,
+          deleted ? new Date() : null,
+        ),
+        avatarUrl: deleted ? null : (row.avatarUrl ?? null),
+        seenAt: row.seenAt,
+      };
+    });
+    const last = pageRows[pageRows.length - 1];
+    return {
+      items,
+      nextCursor: hasMore && last ? encodeSeenCursor(last.seenAt, last.id) : null,
+      hasMore,
+    };
+  }
+
+  /**
+   * Viewers persist melewati window circle 24 jam. Cron hanya membersihkan
+   * row yang Jinye-nya sudah tidak `published` (arsip/takedown/hapus).
+   * `cutoff` dipertahankan di signature cron lama, tidak dipakai untuk TTL.
+   */
+  async purgeExpiredViews(input: { cutoff: Date }): Promise<number> {
+    void input.cutoff;
+    const target = alias(jinye, 'jinye_view_target');
+    const deleted = await this.db
+      .delete(jinyeViews)
+      .where(
+        sql`exists (
+          select 1 from ${target}
+          where ${target.id} = ${jinyeViews.jinyeId}
+            and ${target.status} <> 'published'
+        )`,
+      )
+      .returning({ id: jinyeViews.id });
+    return deleted.length;
+  }
+
+  /** Saat author buat Jinye baru: reset viewers Jinye lama miliknya. */
+  async purgeViewsForAuthorExcept(
+    authorId: string,
+    exceptJinyeId: string,
+  ): Promise<number> {
+    const deleted = await this.db
+      .delete(jinyeViews)
+      .where(
+        sql`${jinyeViews.jinyeId} in (
+          select ${jinye.id} from ${jinye}
+          where ${jinye.userId} = ${authorId}
+            and ${jinye.id} <> ${exceptJinyeId}
+        )`,
+      )
+      .returning({ id: jinyeViews.id });
+    return deleted.length;
   }
 }
 

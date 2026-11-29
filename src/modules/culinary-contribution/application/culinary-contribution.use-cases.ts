@@ -21,6 +21,7 @@ import {
   slugifyUsaha,
 } from '@/modules/culinary/application/use-cases/culinary.use-cases';
 import { ANONIM_USER_ID } from '@/shared/constants/anonim';
+import { isVerifierRole } from '@/modules/word/application/utils/resolve-publication';
 import {
   BadRequestError,
   ConflictError,
@@ -188,6 +189,7 @@ export class CulinaryContributionUseCases {
   async submit(
     userId: string,
     input: SubmitNewCulinaryInput,
+    actorRoles?: string[],
   ): Promise<CulinaryContribution> {
     if (input.kind === 'new_cuisine') {
       await this.assertNewCuisine(input.payload as NewCuisinePayload);
@@ -212,6 +214,11 @@ export class CulinaryContributionUseCases {
       culinaryJenis(input.kind),
       (input.payload as { name?: string }).name,
     );
+    if (actorRoles && isVerifierRole(actorRoles)) {
+      await this.approve(created.id, userId);
+      const approved = await this.contrib.findById(created.id);
+      if (approved) return approved;
+    }
     return created;
   }
 
@@ -275,6 +282,7 @@ export class CulinaryContributionUseCases {
   async submitChange(
     userId: string,
     input: SubmitCulinaryChangeInput,
+    actorRoles?: string[],
   ): Promise<CulinaryContribution> {
     const locked = this.lockedFieldsFor(input);
     const payload = input.payload;
@@ -291,10 +299,11 @@ export class CulinaryContributionUseCases {
           );
         }
       }
-      return this.createChange(userId, input, locked, cuisine.createdAt, {
+      const created = await this.createChange(userId, input, locked, cuisine.createdAt, {
         cuisineId: cuisine.id,
         updatedAt: cuisine.updatedAt,
       });
+      return this.maybeAutoApprove(created, userId, actorRoles);
     }
 
     if (input.kind === 'usaha_edit') {
@@ -309,10 +318,11 @@ export class CulinaryContributionUseCases {
           );
         }
       }
-      return this.createChange(userId, input, locked, usaha.createdAt, {
+      const created = await this.createChange(userId, input, locked, usaha.createdAt, {
         usahaId: usaha.id,
         updatedAt: usaha.updatedAt,
       });
+      return this.maybeAutoApprove(created, userId, actorRoles);
     }
 
     if (input.kind === 'link') {
@@ -344,7 +354,7 @@ export class CulinaryContributionUseCases {
           'Hubungan kuliner dan usaha ini sudah ada',
         );
       }
-      return this.contrib.create({
+      const created = await this.contrib.create({
         kind: 'link',
         userId,
         cuisineId: cuisine.id,
@@ -353,6 +363,7 @@ export class CulinaryContributionUseCases {
         payload: { ...p, cuisineSlug: cuisine.slug, usahaSlug: usaha.slug },
         baseUpdatedAt: usaha.updatedAt ?? usaha.createdAt,
       });
+      return this.maybeAutoApprove(created, userId, actorRoles);
     }
 
     if (input.kind === 'usaha_operational') {
@@ -371,7 +382,7 @@ export class CulinaryContributionUseCases {
           'Status operasional usaha ini sedang ditinjau. Tunggu keputusannya dulu ya.',
         );
       }
-      return this.contrib.create({
+      const created = await this.contrib.create({
         kind: 'usaha_operational',
         userId,
         usahaId: usaha.id,
@@ -379,6 +390,7 @@ export class CulinaryContributionUseCases {
         payload,
         baseUpdatedAt: usaha.updatedAt ?? usaha.createdAt,
       });
+      return this.maybeAutoApprove(created, userId, actorRoles);
     }
 
     if (input.kind === 'link_edit') {
@@ -389,7 +401,7 @@ export class CulinaryContributionUseCases {
       if (!link) {
         throw new NotFoundError('LINK_NOT_FOUND', 'Relasi tidak ditemukan');
       }
-      return this.contrib.create({
+      const created = await this.contrib.create({
         kind: 'link_edit',
         userId,
         cuisineId: link.cuisineId,
@@ -398,12 +410,13 @@ export class CulinaryContributionUseCases {
         lockedFields: `link:${link.cuisineId}:${link.usahaId}`,
         payload,
       });
+      return this.maybeAutoApprove(created, userId, actorRoles);
     }
 
     if (input.kind === 'archive' || input.kind === 'restore') {
       if (input.cuisineId) {
         const cuisine = await this.mustCuisine(input.cuisineId);
-        return this.contrib.create({
+        const created = await this.contrib.create({
           kind: input.kind,
           userId,
           cuisineId: cuisine.id,
@@ -411,9 +424,10 @@ export class CulinaryContributionUseCases {
           payload,
           baseUpdatedAt: cuisine.updatedAt ?? cuisine.createdAt,
         });
+        return this.maybeAutoApprove(created, userId, actorRoles);
       }
       const usaha = await this.mustUsaha(input.usahaId);
-      return this.contrib.create({
+      const created = await this.contrib.create({
         kind: input.kind,
         userId,
         usahaId: usaha.id,
@@ -421,6 +435,7 @@ export class CulinaryContributionUseCases {
         payload,
         baseUpdatedAt: usaha.updatedAt ?? usaha.createdAt,
       });
+      return this.maybeAutoApprove(created, userId, actorRoles);
     }
 
     throw new BadRequestError('KIND_INVALID', 'Jenis pengajuan tidak dikenali');
@@ -742,6 +757,17 @@ export class CulinaryContributionUseCases {
       (input.payload as { name?: string }).name,
     );
     return created;
+  }
+
+  private async maybeAutoApprove(
+    row: CulinaryContribution,
+    actorId: string,
+    actorRoles?: string[],
+  ): Promise<CulinaryContribution> {
+    if (!actorRoles || !isVerifierRole(actorRoles)) return row;
+    await this.approve(row.id, actorId);
+    const approved = await this.contrib.findById(row.id);
+    return approved ?? row;
   }
 
   private lockedFieldsFor(input: SubmitCulinaryChangeInput): string {

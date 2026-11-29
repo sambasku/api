@@ -1,0 +1,44 @@
+---
+description: API tests - jangan akses field hasil res.json() tanpa cast (unknown)
+globs: "**/__tests__/**/*.ts"
+alwaysApply: false
+---
+
+# API test: `res.json()` wajib di-cast
+
+`Response.json()` bertipe `unknown` (strict TS). Akses field langsung
+(`(await res.json()).error_code`) = CI gagal: `Object is of type 'unknown'`.
+
+## Larangan
+
+```ts
+// ❌ BAD
+expect((await res.json()).error_code).toBe('TOKEN_EXPIRED');
+expect((await res.json()).data.items).toHaveLength(1);
+```
+
+## Pola benar
+
+```ts
+// ✅ GOOD - cast ke bentuk wire yang di-assert
+const body = (await res.json()) as { error_code: string };
+expect(body.error_code).toBe('TOKEN_EXPIRED');
+
+const body = (await res.json()) as {
+  data: { items: Array<{ id: string }> };
+};
+expect(body.data.items).toHaveLength(1);
+
+// ✅ GOOD - toEqual / toMatchObject pada seluruh objek (tanpa akses field)
+expect(await res.json()).toEqual({ ok: true, user: null });
+expect(await res.json()).toMatchObject({ success: false });
+```
+
+## Cek sebelum commit
+
+```bash
+# Harus kosong: akses properti langsung pada await res.json()
+rg -n '\(await .*\.json\(\)\)\.[A-Za-z_]' src -g '*test*' -g '*spec*'
+```
+
+Kalau perlu field tunggal, assign dulu + cast, baru assert.
