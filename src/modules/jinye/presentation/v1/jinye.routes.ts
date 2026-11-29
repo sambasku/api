@@ -52,7 +52,12 @@ const json = <T extends z.ZodType>(schema: T) => ({
 export interface JinyeRoutesDeps {
   controller: JinyeController;
   authenticate: MiddlewareHandler<{ Variables: AppVariables }>;
-  optionalAuth?: MiddlewareHandler<{ Variables: AppVariables }>;
+  /**
+   * Baca publik: token valid → `user`; tanpa/basi/rusak → tamu (tidak 401).
+   * Pola sama `GET /activity` - strip circle/home tidak boleh mati karena
+   * access token kadaluarsa.
+   */
+  softAuth?: MiddlewareHandler<{ Variables: AppVariables }>;
   requireApprovedClient?: MiddlewareHandler<{ Variables: AppVariables }>;
   requireLegalConsent?: MiddlewareHandler<{ Variables: AppVariables }>;
   onUgcRateLimited?: (userId: string) => void | Promise<void>;
@@ -691,8 +696,8 @@ export function createJinyeRoutes(deps: JinyeRoutesDeps) {
     return writeLimit(c, next);
   });
   routes.use('/circles', async (c, next) => {
-    if (c.req.method === 'GET' && deps.optionalAuth) {
-      return deps.optionalAuth(c, next);
+    if (c.req.method === 'GET' && deps.softAuth) {
+      return deps.softAuth(c, next);
     }
     return next();
   });
@@ -701,8 +706,8 @@ export function createJinyeRoutes(deps: JinyeRoutesDeps) {
     method === 'DELETE' || method === 'POST';
 
   routes.use('/:id', async (c, next) => {
-    if (c.req.method === 'GET' && deps.optionalAuth) {
-      return deps.optionalAuth(c, next);
+    if (c.req.method === 'GET' && deps.softAuth) {
+      return deps.softAuth(c, next);
     }
     if (!isWriteOnId(c.req.method)) return next();
     return deps.authenticate(c, next);
@@ -746,8 +751,8 @@ export function createJinyeRoutes(deps: JinyeRoutesDeps) {
 
   // Nested /:id/comments* - Hono tidak selalu warisi middleware /:id.
   routes.use('/:id/comments', async (c, next) => {
-    if (c.req.method === 'GET' && deps.optionalAuth) {
-      return deps.optionalAuth(c, next);
+    if (c.req.method === 'GET' && deps.softAuth) {
+      return deps.softAuth(c, next);
     }
     if (c.req.method !== 'POST') return next();
     return deps.authenticate(c, next);
@@ -767,8 +772,8 @@ export function createJinyeRoutes(deps: JinyeRoutesDeps) {
     return writeLimit(c, next);
   });
   routes.use('/:id/comments/*', async (c, next) => {
-    if (c.req.method === 'GET' && deps.optionalAuth) {
-      return deps.optionalAuth(c, next);
+    if (c.req.method === 'GET' && deps.softAuth) {
+      return deps.softAuth(c, next);
     }
     if (c.req.method !== 'DELETE' && c.req.method !== 'PATCH') return next();
     return deps.authenticate(c, next);
@@ -828,8 +833,8 @@ export function createJinyeRoutes(deps: JinyeRoutesDeps) {
   }
 
   routes.use('/:id/lemma-links', async (c, next) => {
-    if (c.req.method === 'GET' && deps.optionalAuth) {
-      return deps.optionalAuth(c, next);
+    if (c.req.method === 'GET' && deps.softAuth) {
+      return deps.softAuth(c, next);
     }
     if (c.req.method !== 'POST') return next();
     return deps.authenticate(c, next);

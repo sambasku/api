@@ -741,7 +741,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     createJinyeRoutes({
       controller: jinyeController,
       authenticate: di.authenticate,
-      optionalAuth: di.optionalAuthenticate,
+      softAuth: di.softAuthenticate,
       requireApprovedClient: di.requirePantunWriteClient,
       requireLegalConsent: di.requireLegalConsent,
       onUgcRateLimited: di.onUgcRateLimited,
