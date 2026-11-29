@@ -325,11 +325,13 @@ export class KaryaController {
   }
 
   async submit(c: Context, body: z.infer<typeof submitKaryaContributionBodySchema>) {
+    const roles = (c as Context<{ Variables: AppVariables }>).get('user')?.roles;
     const row = await this.uc.submit(
       requireUserId(c),
       body.kind,
       body.payload,
       body.karya_id,
+      roles,
     );
     return c.json({ success: true as const, data: toContributionWire(row) }, 201);
   }

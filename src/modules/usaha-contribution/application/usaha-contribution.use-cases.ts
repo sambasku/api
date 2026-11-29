@@ -13,6 +13,7 @@ import {
 import type { UsahaRepository } from '@/modules/usaha/domain/repositories/usaha.repository';
 import type { UpdateUsahaInput } from '@/modules/usaha/domain/repositories/usaha.repository';
 import { ANONIM_USER_ID } from '@/shared/constants/anonim';
+import { isVerifierRole } from '@/modules/word/application/utils/resolve-publication';
 import {
   BadRequestError,
   ConflictError,
@@ -166,6 +167,7 @@ export class UsahaContributionUseCases {
   async submit(
     userId: string,
     input: SubmitNewUsahaInput,
+    actorRoles?: string[],
   ): Promise<UsahaContribution> {
     const payload = await this.assertNewPayload(input.payload);
     const anon = userId === ANONIM_USER_ID;
@@ -184,6 +186,11 @@ export class UsahaContributionUseCases {
       wantsClaim: input.wantsClaim && !anon,
     });
     await this.notifyGroup(userId, 'Usaha', payload.name);
+    if (actorRoles && isVerifierRole(actorRoles)) {
+      await this.approve(created.id, userId);
+      const approved = await this.contrib.findById(created.id);
+      if (approved) return approved;
+    }
     return created;
   }
 
@@ -248,6 +255,7 @@ export class UsahaContributionUseCases {
   async submitManagerChange(
     userId: string,
     input: SubmitManagerChangeInput,
+    actorRoles?: string[],
   ): Promise<UsahaContribution> {
     const usaha = await this.usahas.findById(input.usahaId);
     if (!usaha) {
@@ -322,6 +330,11 @@ export class UsahaContributionUseCases {
       'Usaha (perbaikan)',
       payloadName(payload) ?? usaha.name,
     );
+    if (actorRoles && isVerifierRole(actorRoles)) {
+      await this.approve(created.id, userId);
+      const approved = await this.contrib.findById(created.id);
+      if (approved) return approved;
+    }
     return created;
   }
 
@@ -332,6 +345,7 @@ export class UsahaContributionUseCases {
   async submitSuggestEdit(
     userId: string,
     input: SubmitSuggestEditInput,
+    actorRoles?: string[],
   ): Promise<UsahaContribution> {
     if (!userId || userId === ANONIM_USER_ID) {
       throw new ForbiddenError(
@@ -389,6 +403,11 @@ export class UsahaContributionUseCases {
       'Usaha (perbaikan)',
       payloadName(payload) ?? usaha.name,
     );
+    if (actorRoles && isVerifierRole(actorRoles)) {
+      await this.approve(created.id, userId);
+      const approved = await this.contrib.findById(created.id);
+      if (approved) return approved;
+    }
     return created;
   }
 

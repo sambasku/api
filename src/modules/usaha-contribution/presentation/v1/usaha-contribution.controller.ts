@@ -84,11 +84,12 @@ export class UsahaContributionController {
     c: Context<{ Variables: AppVariables }>,
     body: z.infer<typeof submitUsahaContributionBodySchema>,
   ) {
+    const roles = c.get('user')?.roles;
     return this.uc
       .submit(this.actorId(c), {
         payload: toNewPayload(body),
         wantsClaim: body.wants_claim ?? false,
-      })
+      }, roles)
       .then((r) => c.json({ success: true as const, data: serialize(r) }));
   }
 
@@ -127,6 +128,7 @@ export class UsahaContributionController {
     body: z.infer<typeof submitManagerChangeBodySchema>,
   ) {
     const user = c.get('user');
+    const roles = user?.roles;
     return this.uc
       .submitManagerChange(user?.user_id ?? '', {
         kind: body.kind,
@@ -134,7 +136,7 @@ export class UsahaContributionController {
         itemId: body.item_id ?? null,
         payload: body.payload as UsahaContributionPayload,
         fields: body.fields,
-      })
+      }, roles)
       .then((r) => c.json({ success: true as const, data: serialize(r) }));
   }
 
@@ -142,6 +144,7 @@ export class UsahaContributionController {
     c: Context<{ Variables: AppVariables }>,
     body: z.infer<typeof submitSuggestEditBodySchema>,
   ) {
+    const roles = c.get('user')?.roles;
     const payload: ProfilePayload = {};
     if (body.name !== undefined) payload.name = body.name;
     if (body.description !== undefined) payload.description = body.description;
@@ -163,7 +166,7 @@ export class UsahaContributionController {
         slug: body.usaha_slug,
         payload,
         fields: body.fields,
-      })
+      }, roles)
       .then((r) => c.json({ success: true as const, data: serialize(r) }));
   }
 

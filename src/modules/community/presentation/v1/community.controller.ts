@@ -130,12 +130,13 @@ export class CommunityController {
     c: Context<{ Variables: AppVariables }>,
     body: z.infer<typeof submitCommunityProposalSchema>,
   ) {
+    const roles = c.get('user')?.roles;
     const row = await this.uc.submitProposal(requireUserId(c), {
       name: body.name,
       description: body.description,
       logoUrl: body.logo_url,
       categoryId: body.category_id ?? body.category,
-    });
+    }, roles);
     return c.json({ success: true as const, data: toProposalWire(row) }, 201);
   }
 

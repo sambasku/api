@@ -109,6 +109,15 @@ describe("EventContributionUseCases - submit", () => {
     expect(contrib.countPending).not.toHaveBeenCalled();
   });
 
+  it("verifikator auto-approve saat submit", async () => {
+    const { uc, contrib } = makeDeps();
+    const approveSpy = vi.spyOn(uc, "approve").mockResolvedValue(undefined);
+    contrib.findById.mockResolvedValueOnce(makeRow({ status: "approved" }));
+    const out = await uc.submit(USER_ID, payload, ["reviewer"]);
+    expect(approveSpy).toHaveBeenCalledWith("01CONTRIB0000000000000000001", USER_ID);
+    expect(out.status).toBe("approved");
+  });
+
   it("tolak kalau sudah 10 usulan pending", async () => {
     const { uc, contrib } = makeDeps();
     contrib.countPending.mockResolvedValue(10);

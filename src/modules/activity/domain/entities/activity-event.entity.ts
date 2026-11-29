@@ -51,6 +51,7 @@ export const ACTIVITY_EVENT_KINDS = [
   'karya_comment_created',
   'place_comment_created',
   'photo_comment_created',
+  'photo_loved',
   'usaha_comment_created',
   'cuisine_comment_created',
   'announcement',
@@ -130,6 +131,8 @@ export function wireKind(kind: ActivityEventKind): string {
     case 'place_visited':
     case 'photo_comment_created':
       return 'comment';
+    case 'photo_loved':
+      return 'vote';
     case 'place_comment_created':
       return 'place_listing';
 case 'event_published':

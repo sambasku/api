@@ -14,6 +14,7 @@ import type { RegionRepository } from '@/modules/region/domain/repositories/regi
 import { ANONIM_USER_ID } from '@/shared/constants/anonim';
 import type { ExplorationGroupNotifier } from '@/modules/wa/application/ports/exploration-group-notifier.port';
 import { BadRequestError, ConflictError, NotFoundError } from '@/shared/errors/app-error';
+import { isVerifierRole } from '@/modules/word/application/utils/resolve-publication';
 import { composePlaceRejectDisplay } from '../domain/place-reject-reason';
 import type {
   ContributionPayload,
@@ -71,7 +72,12 @@ export class PlaceContributionUseCases {
     }
   }
 
-  async submit(userId: string, placeId: string | null, payload: ContributionPayload): Promise<PlaceContribution> {
+  async submit(
+    userId: string,
+    placeId: string | null,
+    payload: ContributionPayload,
+    actorRoles?: string[],
+  ): Promise<PlaceContribution> {
     const normalized = await this.assertPayload(payload);
     const anon = userId === ANONIM_USER_ID;
     if (!anon && (await this.contrib.countPending(userId)) >= PENDING_CAP) {
@@ -105,6 +111,11 @@ export class PlaceContributionUseCases {
       place ? 'Wisata (perbaikan)' : 'Wisata',
       normalized.name,
     );
+    if (actorRoles && isVerifierRole(actorRoles)) {
+      await this.approve(created.id, userId);
+      const approved = await this.contrib.findById(created.id);
+      if (approved) return approved;
+    }
     return created;
   }
 

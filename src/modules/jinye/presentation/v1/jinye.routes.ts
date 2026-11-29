@@ -22,11 +22,15 @@ import {
   jinyeIdParamSchema,
   jinyeLemmaLinkIdParamSchema,
   jinyeLemmaLinkResponseSchema,
+  jinyeViewerListResponseSchema,
   jinyeUploadImageResponseSchema,
   jinyeUploadTokenQuerySchema,
+  listJinyeCirclesQuerySchema,
+  listJinyeCirclesResponseSchema,
   listJinyeCommentsResponseSchema,
   listJinyeLemmaLinksResponseSchema,
   listJinyeQuerySchema,
+  listJinyeViewersQuerySchema,
   listJinyeResponseSchema,
   promoteJinyeExampleBodySchema,
   promoteJinyeImageBodySchema,
@@ -90,6 +94,17 @@ const listRouteDef = createRoute({
   },
 });
 
+const listCirclesRouteDef = createRoute({
+  method: 'get',
+  path: '/circles',
+  tags: ['Jinye'],
+  summary: 'List circle Jinye terbaru (24 jam, max 50 user)',
+  request: { query: listJinyeCirclesQuerySchema },
+  responses: {
+    200: { description: 'OK', content: json(listJinyeCirclesResponseSchema) },
+  },
+});
+
 const uploadTokenRoute = createRoute({
   method: 'get',
   path: '/upload-token',
@@ -120,6 +135,36 @@ const detailRouteDef = createRoute({
   responses: {
     200: { description: 'OK', content: json(jinyeDetailResponseSchema) },
     404: { description: 'Not found', content: json(errorResponseSchema) },
+  },
+});
+
+const recordViewRouteDef = createRoute({
+  method: 'post',
+  path: '/{id}/views',
+  tags: ['Jinye'],
+  summary: 'Catat seen Jinye di circle (idempotent)',
+  request: { params: jinyeIdParamSchema },
+  responses: {
+    204: { description: 'No Content' },
+    401: { description: 'Unauthorized', content: json(errorResponseSchema) },
+    404: { description: 'Tidak ditemukan', content: json(errorResponseSchema) },
+  },
+});
+
+const listViewersRouteDef = createRoute({
+  method: 'get',
+  path: '/{id}/viewers',
+  tags: ['Jinye'],
+  summary: 'Daftar penonton Jinye (author only)',
+  request: {
+    params: jinyeIdParamSchema,
+    query: listJinyeViewersQuerySchema,
+  },
+  responses: {
+    200: { description: 'OK', content: json(jinyeViewerListResponseSchema) },
+    401: { description: 'Unauthorized', content: json(errorResponseSchema) },
+    403: { description: 'Forbidden', content: json(errorResponseSchema) },
+    404: { description: 'Tidak ditemukan', content: json(errorResponseSchema) },
   },
 });
 
@@ -645,6 +690,12 @@ export function createJinyeRoutes(deps: JinyeRoutesDeps) {
     if (c.req.method !== 'POST') return next();
     return writeLimit(c, next);
   });
+  routes.use('/circles', async (c, next) => {
+    if (c.req.method === 'GET' && deps.optionalAuth) {
+      return deps.optionalAuth(c, next);
+    }
+    return next();
+  });
 
   const isWriteOnId = (method: string) =>
     method === 'DELETE' || method === 'POST';
@@ -669,6 +720,28 @@ export function createJinyeRoutes(deps: JinyeRoutesDeps) {
   routes.use('/:id', async (c, next) => {
     if (!isWriteOnId(c.req.method)) return next();
     return writeLimit(c, next);
+  });
+  routes.use('/:id/views', async (c, next) => {
+    if (c.req.method !== 'POST') return next();
+    return deps.authenticate(c, next);
+  });
+  routes.use('/:id/views', async (c, next) => {
+    if (c.req.method !== 'POST') return next();
+    if (deps.requireApprovedClient) return deps.requireApprovedClient(c, next);
+    return next();
+  });
+  routes.use('/:id/views', async (c, next) => {
+    if (c.req.method !== 'POST') return next();
+    if (deps.requireLegalConsent) return deps.requireLegalConsent(c, next);
+    return next();
+  });
+  routes.use('/:id/views', async (c, next) => {
+    if (c.req.method !== 'POST') return next();
+    return writeLimit(c, next);
+  });
+  routes.use('/:id/viewers', async (c, next) => {
+    if (c.req.method !== 'GET') return next();
+    return deps.authenticate(c, next);
   });
 
   // Nested /:id/comments* - Hono tidak selalu warisi middleware /:id.
@@ -882,6 +955,9 @@ export function createJinyeRoutes(deps: JinyeRoutesDeps) {
   routes.openapi(createRouteDef, (c) =>
     deps.controller.create(c, c.req.valid('json')) as never,
   );
+  routes.openapi(listCirclesRouteDef, (c) =>
+    deps.controller.listCircles(c, c.req.valid('query')) as never,
+  );
   routes.openapi(listRouteDef, (c) =>
     deps.controller.list(c, c.req.valid('query')) as never,
   );
@@ -1008,6 +1084,16 @@ export function createJinyeRoutes(deps: JinyeRoutesDeps) {
   );
   routes.openapi(detailRouteDef, (c) =>
     deps.controller.detail(c, c.req.valid('param').id) as never,
+  );
+  routes.openapi(recordViewRouteDef, (c) =>
+    deps.controller.recordView(c, c.req.valid('param').id) as never,
+  );
+  routes.openapi(listViewersRouteDef, (c) =>
+    deps.controller.listViewers(
+      c,
+      c.req.valid('param').id,
+      c.req.valid('query'),
+    ) as never,
   );
   routes.openapi(deleteRouteDef, (c) =>
     deps.controller.remove(c, c.req.valid('param').id) as never,

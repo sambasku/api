@@ -1,15 +1,17 @@
 import { ForbiddenError } from '@/shared/errors/app-error';
-import { MIN_APPROVED_CONTRIBUTIONS } from '../domain/entities/verifier-application.entity';
+import type { UserRepository } from '@/modules/auth/domain/repositories/user.repository';
+import { MIN_VERIFIER_LEVEL } from '../domain/entities/verifier-application.entity';
 import type { VerifierApplicationRepository } from '../domain/repositories/verifier-application.repository';
 
 export async function assertEnoughContributions(
-  appRepo: VerifierApplicationRepository,
+  _appRepo: VerifierApplicationRepository,
+  userRepo: UserRepository,
   userId: string,
 ): Promise<void> {
-  const approved = await appRepo.countApprovedContributions(userId);
-  if (approved >= MIN_APPROVED_CONTRIBUTIONS) return;
+  const user = await userRepo.findById(userId);
+  if (user && user.levelSeen >= MIN_VERIFIER_LEVEL) return;
   throw new ForbiddenError(
-    'VERIFIER_CONTRIBUTIONS_TOO_FEW',
-    `Kamu perlu minimal ${MIN_APPROVED_CONTRIBUTIONS} kontribusi yang sudah disetujui sebelum mengajukan.`,
+    'VERIFIER_LEVEL_TOO_LOW',
+    `Kamu perlu minimal Level ${MIN_VERIFIER_LEVEL} sebelum mengajukan verifikator.`,
   );
 }

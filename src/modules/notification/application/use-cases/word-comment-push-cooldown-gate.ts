@@ -5,7 +5,7 @@ import {
 } from '@/modules/legal/domain/entities/app-setting.entity';
 import type { NotificationPushCooldownRepository } from '../../domain/repositories/notification-push-cooldown.repository';
 
-type GateChannel = 'word_comment' | 'photo_comment';
+type GateChannel = 'word_comment' | 'photo_comment' | 'photo_love';
 
 function log(level: 'info' | 'warn', msg: string, obj: Record<string, unknown> = {}) {
   const line = JSON.stringify({ level, time: new Date().toISOString(), msg, ...obj });

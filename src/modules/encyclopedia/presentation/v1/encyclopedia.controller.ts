@@ -487,7 +487,15 @@ export class EncyclopediaController {
       },
       requestId: c.get('requestId') ?? null,
     });
-    return c.json({ success: true as const, data: toContributionWire(created) }, 201);
+    const finalContribution = isVerifierRole(user.roles)
+      ? await this.deps.reviewContribution.execute({
+          contributionId: created.id,
+          decision: 'approve',
+          reviewerId: user.user_id,
+          requestId: c.get('requestId') ?? null,
+        })
+      : created;
+    return c.json({ success: true as const, data: toContributionWire(finalContribution) }, 201);
   }
 
   async resubmitContribution(c: Context<{ Variables: AppVariables }>) {

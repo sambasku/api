@@ -12,6 +12,7 @@ import type {
   ProposeCategorySuggestionBody,
   ReviewCategorySuggestionBody,
 } from './category-suggestion.dtos';
+import { isVerifierRole } from '@/modules/word/application/utils/resolve-publication';
 
 export class CategorySuggestionController {
   constructor(
@@ -26,13 +27,21 @@ export class CategorySuggestionController {
   /** POST /api/v1/category-suggestions - login ATAU anonim (api#50) */
   async propose(c: Context, body: ProposeCategorySuggestionBody) {
     const actor = (c as Context<{ Variables: AppVariables }>).get('user');
-    const item = await this.deps.propose.execute({
+    const created = await this.deps.propose.execute({
       name: body.name,
       reason: body.reason,
       proposedBy: actor?.user_id ?? null,
       contributorName: body.contributor_name ?? null,
       wordSuggestionId: null,
     });
+    const item =
+      actor?.user_id && isVerifierRole(actor.roles)
+        ? await this.deps.approve.execute({
+            suggestionId: created.id,
+            reviewerId: actor.user_id,
+            requestId: (c as Context<{ Variables: AppVariables }>).get('requestId'),
+          })
+        : created;
     return c.json({ success: true as const, data: toApi(item) }, 201);
   }
 

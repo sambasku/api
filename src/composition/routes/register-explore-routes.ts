@@ -7,6 +7,8 @@ import {
   createAdminPhotoCommentRoutes,
   createPublicPhotoCommentRoutes,
 } from "@/modules/photo-comment/presentation/v1/photo-comment.routes";
+import { createPublicPhotoLoveRoutes } from "@/modules/photo-love/presentation/v1/photo-love.routes";
+import { createOpenApiApp } from "@/shared/openapi/openapi-app";
 import {
   createAdminPlaceRoutes,
   createPublicPlaceRoutes,
@@ -202,15 +204,25 @@ export function registerExploreRoutes(app: OpenAPIHono<{ Variables: AppVariables
       optionalAuthenticate: di.optionalAuthenticate,
     }),
   );
-  // Komentar foto UGC (#387).
-  app.route(
-    "/api/v1/photos",
+  // Komentar + love foto UGC (#387 + photo-love).
+  const photosApp = createOpenApiApp();
+  photosApp.route(
+    "/",
     createPublicPhotoCommentRoutes({
       controller: di.photoCommentController,
       authenticate: di.authenticate,
       optionalAuthenticate: di.optionalAuthenticate,
     }),
   );
+  photosApp.route(
+    "/",
+    createPublicPhotoLoveRoutes({
+      controller: di.photoLoveController,
+      authenticate: di.authenticate,
+      optionalAuthenticate: di.optionalAuthenticate,
+    }),
+  );
+  app.route("/api/v1/photos", photosApp);
   app.route(
     "/api/v1/admin/photos",
     createAdminPhotoCommentRoutes({
