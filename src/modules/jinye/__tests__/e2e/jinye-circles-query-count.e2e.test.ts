@@ -106,7 +106,27 @@ describe.skipIf(!hasTestDb)('Jinye circles query budget', () => {
       viewerId: 'u_circle_owner',
       limit: 50,
     });
-    expect(out.items.length).toBeGreaterThanOrEqual(0);
+    // Window 24 jam + binding unix: harus dapat ring orang lain (bukan []).
+    expect(out.me?.userId).toBe('u_circle_owner');
+    expect(out.me?.jinyeId).toBe('j_circle_owner');
+    expect(out.items.map((i) => i.jinyeId).sort()).toEqual([
+      'j_circle_a',
+      'j_circle_b',
+    ]);
     expect(queryCount).toBeLessThanOrEqual(3);
+  });
+
+  it('guest circles returns published within 24h', async () => {
+    const { JinyeRepositoryImpl } = await import(
+      '@/modules/jinye/infrastructure/jinye.repository.impl'
+    );
+    const repo = new JinyeRepositoryImpl(db);
+    const out = await repo.listCircles({ viewerId: null, limit: 50 });
+    expect(out.me).toBeNull();
+    expect(out.items.map((i) => i.jinyeId).sort()).toEqual([
+      'j_circle_a',
+      'j_circle_b',
+      'j_circle_owner',
+    ]);
   });
 });

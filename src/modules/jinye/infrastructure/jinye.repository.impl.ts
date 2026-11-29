@@ -1,5 +1,5 @@
 import { entityCommentAudioInsertValues, toEntityCommentAudio } from '@/shared/comment/entity-comment-media';
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { highestUserRoleSql } from '@/shared/database/highest-user-role-sql';
 import {
   publicAccountDisplayName,
@@ -913,11 +913,15 @@ export class JinyeRepositoryImpl implements JinyeRepository {
     const now = input.now ?? new Date();
     const ttlHours = input.ttlHours ?? 24;
     const cutoff = new Date(now.getTime() - ttlHours * 60 * 60 * 1000);
+    // Raw SQL `${Date}` binds ISO string; Turso `created_at` is unix int →
+    // comparison always false. Use gte() (column mapper) + unix seconds in
+    // raw fragments.
+    const cutoffSec = Math.floor(cutoff.getTime() / 1000);
     const totalLimit = Math.min(Math.max(input.limit, 1), 50);
     const viewerId = input.viewerId ?? null;
     const baseConds = [
       eq(jinye.status, 'published'),
-      sql`${jinye.createdAt} >= ${cutoff}`,
+      gte(jinye.createdAt, cutoff),
       sql`(${jinye.repostOfId} is null or exists (
         select 1 from ${jinye} as orig
         where orig.id = ${jinye.repostOfId}
@@ -927,7 +931,7 @@ export class JinyeRepositoryImpl implements JinyeRepository {
         select 1 from ${jinye} as newer
         where newer.user_id = ${jinye.userId}
           and newer.status = 'published'
-          and newer.created_at >= ${cutoff}
+          and newer.created_at >= ${cutoffSec}
           and (
             newer.created_at > ${jinye.createdAt}
             or (newer.created_at = ${jinye.createdAt} and newer.id > ${jinye.id})
@@ -1120,6 +1124,7 @@ export class JinyeRepositoryImpl implements JinyeRepository {
 
   async purgeExpiredViews(input: { cutoff: Date }): Promise<number> {
     const target = alias(jinye, 'jinye_view_target');
+    const cutoffSec = Math.floor(input.cutoff.getTime() / 1000);
     const deleted = await this.db
       .delete(jinyeViews)
       .where(
@@ -1127,7 +1132,7 @@ export class JinyeRepositoryImpl implements JinyeRepository {
           select 1 from ${target}
           where ${target.id} = ${jinyeViews.jinyeId}
             and (
-              ${target.createdAt} < ${input.cutoff}
+              ${target.createdAt} < ${cutoffSec}
               or ${target.status} <> 'published'
             )
         )`,
