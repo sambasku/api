@@ -141,6 +141,7 @@ import {
   createAdminCuisineCommentRoutes,
   createPublicCuisineCommentRoutes,
 } from "@/modules/culinary/presentation/v1/cuisine-comment.routes";
+import { createAdminCulinaryReportRoutes } from "@/modules/culinary/presentation/v1/culinary-report.routes";
 import {
   createAdminCulinaryContributionRoutes,
   createCulinaryContributionRoutes,
@@ -658,6 +659,12 @@ app.route(
   "/api/v1/admin/culinary-contributions",
   createAdminCulinaryContributionRoutes({
     controller: di.culinaryContributionController,
+    authenticate: di.authenticate,
+  }),
+);
+app.route(
+  "/api/v1/admin/culinary-reports",
+  createAdminCulinaryReportRoutes({
     authenticate: di.authenticate,
   }),
 );
