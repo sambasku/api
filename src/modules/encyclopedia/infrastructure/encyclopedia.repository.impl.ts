@@ -278,6 +278,16 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
     return withTags ?? null;
   }
 
+  async findExistingSlugs(slugs: string[]): Promise<Set<string>> {
+    const unique = [...new Set(slugs.filter((s) => s.trim().length > 0))];
+    if (unique.length === 0) return new Set();
+    const rows = await this.db
+      .select({ slug: articles.slug })
+      .from(articles)
+      .where(and(inArray(articles.slug, unique), isNull(articles.deletedAt)));
+    return new Set(rows.map((r) => r.slug));
+  }
+
   async list(filter: ArticleListFilter): Promise<CursorPage<Article>> {
     const limit = filter.limit;
     const conditions = [sql`${articles.deletedAt} is null`];

@@ -330,14 +330,19 @@ describe('CreateCommentUseCase', () => {
           displayName: 'budi',
         }),
         // OWNER (pemilik, peserta) di-mention; ADMIN (non-peserta) juga di-mention.
-        findByUsername: vi
+        findMentionableByUsernames: vi
           .fn()
-          .mockImplementation(async (username: string) => {
-            if (username === 'owner')
-              return { id: OWNER, username: 'owner', displayName: 'Pemilik', isActive: true, deletedAt: null };
-            if (username === 'admin')
-              return { id: ADMIN, username: 'admin', displayName: 'Admin Jaya', isActive: true, deletedAt: null };
-            return null;
+          .mockImplementation(async (names: string[]) => {
+            const out: Array<{ id: string; username: string; displayName: string }> = [];
+            for (const username of names) {
+              const lower = username.toLowerCase();
+              if (lower === 'owner') {
+                out.push({ id: OWNER, username: 'owner', displayName: 'Pemilik' });
+              } else if (lower === 'admin') {
+                out.push({ id: ADMIN, username: 'admin', displayName: 'Admin Jaya' });
+              }
+            }
+            return out;
           }),
       } as never,
       inbox as never,

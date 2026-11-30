@@ -1,26 +1,24 @@
 import type { MentionUserRow } from '../../domain/entities/public-profile.entity';
-import type { User } from '@/modules/auth/domain/entities/user.entity';
 
 /**
- * Cari user untuk fitur mention (@username). Khusus endpoint suggest:
- * exact-match per username yang di-extract dari teks komentar/balasan.
+ * Cari user untuk fitur mention (@username). Exact-match batch:
+ * satu query `IN` lewat `findMentionableByUsernames` (bukan N x findByUsername).
  * Hanya user aktif, belum soft-delete. Tanpa email/phone/hash.
+ * `avatarUrl` tidak diisi di jalur notifikasi (null); suggest autocomplete
+ * pakai `suggestByUsernamePrefix` yang membawa avatar.
  */
 export async function findMentionableUsers(
-  findByUsername: (username: string) => Promise<User | null>,
+  findMentionableByUsernames: (
+    usernames: string[],
+  ) => Promise<Array<{ id: string; username: string; displayName: string }>>,
   usernames: string[],
 ): Promise<MentionUserRow[]> {
-  const rows: MentionUserRow[] = [];
-  for (const username of usernames) {
-    const user = await findByUsername(username);
-    if (user && user.isActive && !user.deletedAt) {
-      rows.push({
-        id: user.id,
-        username: user.username,
-        displayName: user.displayName,
-        avatarUrl: user.avatarUrl,
-      });
-    }
-  }
-  return rows;
+  if (usernames.length === 0) return [];
+  const found = await findMentionableByUsernames(usernames);
+  return found.map((u) => ({
+    id: u.id,
+    username: u.username,
+    displayName: u.displayName,
+    avatarUrl: null,
+  }));
 }

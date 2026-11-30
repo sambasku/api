@@ -124,4 +124,73 @@ describe.skipIf(!hasTestDb)('ContributionRepositoryImpl priority queue (#371)', 
       repo.list({ status: 'pending', limit: 10, cursor: 'bukan-cursor-valid' }),
     ).rejects.toBeInstanceOf(ValidationError);
   });
+
+  it('listing pending 200 baris + vote tetap cepat (regresi mobile#423)', async () => {
+    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
+    const schema = await import('@/shared/database/drizzle/schema');
+    const { ContributionRepositoryImpl } = await import(
+      '../../infrastructure/contribution.repository.impl'
+    );
+    const db = getTestDb();
+    const now = new Date('2026-11-27T08:00:00.000Z');
+
+    const wordRows = [];
+    const meaningRows = [];
+    const contribRows = [];
+    const voteRows = [];
+    for (let i = 0; i < 200; i++) {
+      const n = String(i).padStart(4, '0');
+      const wordId = `01CPQ_BULKWORD0000000${n}`;
+      const meaningId = `01CPQ_BULKMEAN0000000${n}`;
+      const contribId = `01CPQ_BULKCONT0000000${n}`;
+      wordRows.push({
+        id: wordId,
+        lemma: `bulk_${n}`,
+        languageId: langId,
+        status: 'published' as const,
+        isVerified: false,
+        createdBy: userId,
+        wordType: 'word' as const,
+      });
+      meaningRows.push({
+        id: meaningId,
+        wordId,
+        definition: `def ${n}`,
+        status: 'published' as const,
+        isVerified: false,
+        orderIndex: 0,
+      });
+      contribRows.push({
+        id: contribId,
+        userId,
+        entityType: 'word' as const,
+        entityId: wordId,
+        action: 'create' as const,
+        status: 'pending' as const,
+        createdAt: now,
+      });
+      if (i % 3 === 0) {
+        voteRows.push({
+          id: `01CPQ_BULKVOTE0000000${n}`,
+          userId: voterId,
+          entityType: 'meaning' as const,
+          entityId: meaningId,
+          value: i % 6 === 0 ? -1 : 1,
+          createdAt: now,
+        });
+      }
+    }
+    await db.insert(schema.words).values(wordRows);
+    await db.insert(schema.meanings).values(meaningRows);
+    await db.insert(schema.contributions).values(contribRows);
+    if (voteRows.length > 0) await db.insert(schema.votes).values(voteRows);
+
+    const repo = new ContributionRepositoryImpl(db);
+    const t0 = Date.now();
+    const page = await repo.list({ status: 'pending', limit: 20 });
+    const ms = Date.now() - t0;
+    expect(page.items.length).toBe(20);
+    // Correlated EXISTS lama sering > beberapa detik lokal; JOIN harus << 1s.
+    expect(ms).toBeLessThan(1500);
+  });
 });

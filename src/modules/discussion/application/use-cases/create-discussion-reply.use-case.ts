@@ -198,7 +198,7 @@ export class CreateDiscussionReplyUseCase {
       if (usernames.length === 0) return;
 
       const mentioned = await findMentionableUsers(
-        (username) => this.userRepo!.findByUsername(username),
+        (names) => this.userRepo!.findMentionableByUsernames(names),
         usernames,
       );
       if (mentioned.length === 0) return;

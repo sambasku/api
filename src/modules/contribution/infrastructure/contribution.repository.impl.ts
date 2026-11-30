@@ -9,7 +9,6 @@ import {
   searchMisses,
   userSkips,
   users,
-  votes,
   wordAudios,
   wordImages,
   words,
@@ -191,35 +190,42 @@ const skippedOnly =
     // Tier 0 = belum ada voting sama sekali (urut paling tua dulu)
     // Tier 1 = ada voting minus (value = -1) pada kontribusi belum diverifikasi
     // Tier 2 = sisanya (sudah ada voting positif saja, urut paling tua dulu)
-    const voteMatchSql = sql`(
-      (
-        ${contributions.entityType} = 'word'
-        AND (
-          (
-            ${votes.entityType} = 'meaning'
-            AND ${votes.entityId} IN (
-              SELECT ${meanings.id} FROM ${meanings}
-              WHERE ${meanings.wordId} = ${contributions.entityId}
-                AND ${meanings.deletedAt} IS NULL
-            )
-          )
-          OR (
-            ${votes.entityType} = 'word'
-            AND ${votes.entityId} = ${contributions.entityId}
+    //
+    // JANGAN pakai EXISTS berkorelasi di ORDER BY: SQLite evaluasi per baris
+    // pending (+ nested meanings) → listing Mulai tinjau stuck skeleton di prod
+    // (mobile#423). Satu LEFT JOIN agregat vote = satu pass.
+    // Subquery inline (bukan sql`.as()`): drizzle/libsql lokal tidak
+    // emit alias JOIN dari `.as('vote_flags')` → SQLITE_ERROR no such table.
+    const voteFlagsJoin = sql`(
+      SELECT
+        c2.id AS contribution_id,
+        MAX(CASE WHEN v2.id IS NOT NULL THEN 1 ELSE 0 END) AS has_any,
+        MAX(CASE WHEN v2.value = -1 THEN 1 ELSE 0 END) AS has_down
+      FROM contributions AS c2
+      LEFT JOIN meanings AS m2
+        ON c2.entity_type = 'word'
+       AND m2.word_id = c2.entity_id
+       AND m2.deleted_at IS NULL
+      LEFT JOIN votes AS v2 ON (
+        (
+          c2.entity_type = 'word'
+          AND (
+            (v2.entity_type = 'word' AND v2.entity_id = c2.entity_id)
+            OR (v2.entity_type = 'meaning' AND v2.entity_id = m2.id)
           )
         )
+        OR (
+          c2.entity_type <> 'word'
+          AND v2.entity_type = c2.entity_type
+          AND v2.entity_id = c2.entity_id
+        )
       )
-      OR (
-        ${contributions.entityType} <> 'word'
-        AND ${votes.entityType} = ${contributions.entityType}
-        AND ${votes.entityId} = ${contributions.entityId}
-      )
-    )`;
-    const hasAnyVoteSql = sql`EXISTS (SELECT 1 FROM ${votes} WHERE ${voteMatchSql})`;
-    const hasDownvoteSql = sql`EXISTS (SELECT 1 FROM ${votes} WHERE ${voteMatchSql} AND ${votes.value} = -1)`;
+      WHERE c2.deleted_at IS NULL AND c2.status = 'pending'
+      GROUP BY c2.id
+    ) AS vote_flags`;
     const priorityTierExpr = sql<number>`CASE
-      WHEN NOT ${hasAnyVoteSql} THEN 0
-      WHEN ${hasDownvoteSql} THEN 1
+      WHEN COALESCE(vote_flags.has_any, 0) = 0 THEN 0
+      WHEN vote_flags.has_down = 1 THEN 1
       ELSE 2
     END`.mapWith(Number);
 
@@ -241,34 +247,40 @@ const skippedOnly =
       }
     }
 
-    const rows = await this.db
-      .select({
-        ...contributionColumns,
-        ...(priorityQueue ? { priorityTier: priorityTierExpr } : {}),
-      })
-      .from(contributions)
-      .leftJoin(users, eq(users.id, contributions.userId))
-      .leftJoin(searchMisses, eq(searchMisses.id, contributions.searchMissId))
-      .where(
-        and(
-          isNull(contributions.deletedAt),
-          filter.status ? eq(contributions.status, filter.status) : undefined,
-          filter.entityType ? eq(contributions.entityType, filter.entityType) : undefined,
-          filter.action ? eq(contributions.action, filter.action) : undefined,
-          filter.wordId ? this.belongsToWord(filter.wordId) : undefined,
-          cursorClause,
-          mineScope,
-          reopenVisibility,
-          hideSkipped,
-          skippedOnly,
-        ),
-      )
-      .orderBy(
-        ...(priorityQueue
-          ? [asc(priorityTierExpr), asc(contributions.id)]
-          : [desc(contributions.id)]),
-      )
-      .limit(filter.limit + 1);
+    const listWhere = and(
+      isNull(contributions.deletedAt),
+      filter.status ? eq(contributions.status, filter.status) : undefined,
+      filter.entityType ? eq(contributions.entityType, filter.entityType) : undefined,
+      filter.action ? eq(contributions.action, filter.action) : undefined,
+      filter.wordId ? this.belongsToWord(filter.wordId) : undefined,
+      cursorClause,
+      mineScope,
+      reopenVisibility,
+      hideSkipped,
+      skippedOnly,
+    );
+
+    const rows = priorityQueue
+      ? await this.db
+          .select({
+            ...contributionColumns,
+            priorityTier: priorityTierExpr,
+          })
+          .from(contributions)
+          .leftJoin(users, eq(users.id, contributions.userId))
+          .leftJoin(searchMisses, eq(searchMisses.id, contributions.searchMissId))
+          .leftJoin(voteFlagsJoin, sql`vote_flags.contribution_id = ${contributions.id}`)
+          .where(listWhere)
+          .orderBy(asc(priorityTierExpr), asc(contributions.id))
+          .limit(filter.limit + 1)
+      : await this.db
+          .select(contributionColumns)
+          .from(contributions)
+          .leftJoin(users, eq(users.id, contributions.userId))
+          .leftJoin(searchMisses, eq(searchMisses.id, contributions.searchMissId))
+          .where(listWhere)
+          .orderBy(desc(contributions.id))
+          .limit(filter.limit + 1);
 
     const hasMore = rows.length > filter.limit;
     const sliced = hasMore ? rows.slice(0, filter.limit) : rows;
