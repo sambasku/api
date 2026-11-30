@@ -1,51 +1,10 @@
 import { env } from '@/shared/config/env';
 import { logger } from '@/shared/logging/logger';
 import type { ChatMessage } from '../domain/entities/chat-message.entity';
+import { toMirrorPayload } from './chat-mirror-payload';
 
-/** Payload mirror Supabase - tanpa audio_path / audio_sha. */
-export interface ChatMirrorPayload {
-  id: string;
-  channel: string;
-  user_id: string;
-  username: string | null;
-  display_name: string | null;
-  avatar_url: string | null;
-  kind: string;
-  body: string | null;
-  sticker_id: string | null;
-  audio_url: string | null;
-  duration_ms: number | null;
-  reply_to_id: string | null;
-  reply_snippet: string | null;
-  reply_username: string | null;
-  edited_at: string | null;
-  deleted_at: string | null;
-  deleted_by: string | null;
-  created_at: string;
-}
-
-export function toMirrorPayload(msg: ChatMessage): ChatMirrorPayload {
-  return {
-    id: msg.id,
-    channel: msg.channel,
-    user_id: msg.userId,
-    username: msg.username,
-    display_name: msg.displayName,
-    avatar_url: msg.avatarUrl,
-    kind: msg.kind,
-    body: msg.body,
-    sticker_id: msg.stickerId,
-    audio_url: msg.audioUrl,
-    duration_ms: msg.durationMs,
-    reply_to_id: msg.replyToId,
-    reply_snippet: msg.replySnippet,
-    reply_username: msg.replyUsername,
-    edited_at: msg.editedAt?.toISOString() ?? null,
-    deleted_at: msg.deletedAt?.toISOString() ?? null,
-    deleted_by: msg.deletedBy,
-    created_at: msg.createdAt.toISOString(),
-  };
-}
+export type { ChatMirrorPayload } from './chat-mirror-payload';
+export { toMirrorPayload } from './chat-mirror-payload';
 
 export interface ChatSupabaseMirror {
   upsert(message: ChatMessage): Promise<void>;

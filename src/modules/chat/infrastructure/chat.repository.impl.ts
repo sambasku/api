@@ -1,6 +1,9 @@
 import { and, asc, desc, eq, lt, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
+import { isVerifierRole } from '@/modules/word/application/utils/resolve-publication';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
+import { activeSponsorTierSql } from '@/shared/database/active-sponsor-sql';
+import { highestUserRoleSql } from '@/shared/database/highest-user-role-sql';
 import {
   chatMessageDeletions,
   chatMessageModerationSnapshots,
@@ -30,6 +33,13 @@ import type {
 type ChatRow = typeof chatMessages.$inferSelect;
 type ModerationSnapshotRow = typeof chatMessageModerationSnapshots.$inferSelect;
 
+type ChatAuthorExtras = {
+  userRole: string | null;
+  sponsorTier: string | null;
+  displayedRoleBadge: string | null;
+  authorDeletedAt: Date | null;
+};
+
 /** Alias users untuk username penghapus (join daftar salinan moderasi). */
 const moderationDeleter = alias(users, 'moderation_deleter');
 
@@ -55,7 +65,9 @@ function toModerationSnapshot(
   };
 }
 
-function toDomain(row: ChatRow): ChatMessage {
+function toDomain(row: ChatRow, extras?: ChatAuthorExtras): ChatMessage {
+  const hidden = extras?.authorDeletedAt != null;
+  const sponsorTier = hidden ? null : (extras?.sponsorTier ?? null);
   return {
     id: row.id,
     channel: row.channel,
@@ -63,6 +75,10 @@ function toDomain(row: ChatRow): ChatMessage {
     username: row.username ?? null,
     displayName: row.displayName ?? null,
     avatarUrl: row.avatarUrl ?? null,
+    isVerifier: hidden ? false : isVerifierRole(extras?.userRole ?? ''),
+    isSponsor: sponsorTier != null,
+    sponsorTier,
+    displayedRoleBadge: hidden ? null : (extras?.displayedRoleBadge ?? null),
     kind: (row.kind as ChatMessageKind) || 'text',
     body: row.body ?? null,
     stickerId: row.stickerId ?? null,
@@ -81,6 +97,21 @@ function toDomain(row: ChatRow): ChatMessage {
   };
 }
 
+function mapJoinedRow(r: {
+  message: ChatRow;
+  userRole: string | null;
+  sponsorTier: string | null;
+  displayedRoleBadge: string | null;
+  authorDeletedAt: Date | null;
+}): ChatMessage {
+  return toDomain(r.message, {
+    userRole: r.userRole,
+    sponsorTier: r.sponsorTier,
+    displayedRoleBadge: r.displayedRoleBadge,
+    authorDeletedAt: r.authorDeletedAt,
+  });
+}
+
 function toRevision(
   row: typeof chatMessageRevisions.$inferSelect,
 ): ChatMessageRevision {
@@ -95,6 +126,20 @@ function toRevision(
 
 export class ChatRepositoryImpl implements ChatRepository {
   constructor(private readonly db: AppDatabase) {}
+
+  /** Satu query: pesan + peran live (JOIN users, bukan N+1). */
+  private selectWithAuthor() {
+    return this.db
+      .select({
+        message: chatMessages,
+        userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
+        authorDeletedAt: users.deletedAt,
+      })
+      .from(chatMessages)
+      .leftJoin(users, eq(users.id, chatMessages.userId));
+  }
 
   async create(input: CreateChatMessageInput): Promise<ChatMessage> {
     const [row] = await this.db
@@ -118,16 +163,16 @@ export class ChatRepositoryImpl implements ChatRepository {
         replyUsername: input.replyUsername,
       })
       .returning();
-    return toDomain(row);
+    // Enrich peran live sebelum mirror / wire (1 query JOIN).
+    const enriched = await this.findById(row.id);
+    return enriched ?? toDomain(row);
   }
 
   async findById(id: string): Promise<ChatMessage | null> {
-    const [row] = await this.db
-      .select()
-      .from(chatMessages)
+    const [row] = await this.selectWithAuthor()
       .where(eq(chatMessages.id, id))
       .limit(1);
-    return row ? toDomain(row) : null;
+    return row ? mapJoinedRow(row) : null;
   }
 
   async list(filter: ListChatMessagesFilter): Promise<ListChatMessagesResult> {
@@ -150,9 +195,7 @@ export class ChatRepositoryImpl implements ChatRepository {
     // Default / before: ambil terbaru dulu lalu reverse ke ASC (baca chat).
     // after: ASC langsung (pesan lebih baru).
     const orderNewestFirst = !hasAfter;
-    const rows = await this.db
-      .select()
-      .from(chatMessages)
+    const rows = await this.selectWithAuthor()
       .where(and(...conds))
       .orderBy(
         orderNewestFirst
@@ -164,15 +207,14 @@ export class ChatRepositoryImpl implements ChatRepository {
 
     const hasMore = rows.length > limit;
     const slice = hasMore ? rows.slice(0, limit) : rows;
-    const items = (orderNewestFirst ? [...slice].reverse() : slice).map(
-      toDomain,
-    );
+    const ordered = orderNewestFirst ? [...slice].reverse() : slice;
+    const items = ordered.map(mapJoinedRow);
     return { items, hasMore };
   }
 
   async editText(input: EditChatMessageInput): Promise<ChatMessage | null> {
     const now = new Date();
-    return this.db.transaction(async (tx) => {
+    const updated = await this.db.transaction(async (tx) => {
       await tx.insert(chatMessageRevisions).values({
         messageId: input.id,
         editorId: input.editorId,
@@ -187,8 +229,10 @@ export class ChatRepositoryImpl implements ChatRepository {
         })
         .where(eq(chatMessages.id, input.id))
         .returning();
-      return row ? toDomain(row) : null;
+      return row ?? null;
     });
+    if (!updated) return null;
+    return (await this.findById(updated.id)) ?? toDomain(updated);
   }
 
   async tombstone(
@@ -196,7 +240,7 @@ export class ChatRepositoryImpl implements ChatRepository {
   ): Promise<ChatMessage | null> {
     const now = new Date();
     const reason = input.reason ?? 'author';
-    return this.db.transaction(async (tx) => {
+    const updated = await this.db.transaction(async (tx) => {
       const [current] = await tx
         .select()
         .from(chatMessages)
@@ -271,8 +315,10 @@ export class ChatRepositoryImpl implements ChatRepository {
         })
         .onConflictDoNothing();
 
-      return toDomain(row);
+      return row;
     });
+    if (!updated) return null;
+    return (await this.findById(updated.id)) ?? toDomain(updated);
   }
 
   async findModerationSnapshot(
@@ -329,9 +375,7 @@ export class ChatRepositoryImpl implements ChatRepository {
   }
 
   async findLatestPing(channel: string): Promise<ChatMessage | null> {
-    const [row] = await this.db
-      .select()
-      .from(chatMessages)
+    const [row] = await this.selectWithAuthor()
       .where(
         and(
           eq(chatMessages.channel, channel),
@@ -342,7 +386,7 @@ export class ChatRepositoryImpl implements ChatRepository {
       )
       .orderBy(desc(chatMessages.createdAt), desc(chatMessages.id))
       .limit(1);
-    return row ? toDomain(row) : null;
+    return row ? mapJoinedRow(row) : null;
   }
 
 }

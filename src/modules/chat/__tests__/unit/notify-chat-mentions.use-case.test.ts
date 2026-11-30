@@ -16,6 +16,10 @@ function msg(over: Partial<ChatMessage> = {}): ChatMessage {
     username: 'andi',
     displayName: 'Andi',
     avatarUrl: null,
+    isVerifier: false,
+    isSponsor: false,
+    sponsorTier: null,
+    displayedRoleBadge: null,
     kind: 'text',
     body: 'halo @budi',
     stickerId: null,
@@ -32,7 +36,7 @@ function msg(over: Partial<ChatMessage> = {}): ChatMessage {
     createdAt: new Date('2026-11-26T10:00:00Z'),
     updatedAt: null,
     ...over,
-  } as ChatMessage;
+  };
 }
 
 function setup(opts: { found?: Array<{ id: string; username: string; displayName: string }>; inserted?: boolean; lastPushAt?: Date | null } = {}) {

@@ -12,6 +12,7 @@ import {
 } from '../../application/use-cases/chat.use-cases';
 import type { ChatMessage } from '../../domain/entities/chat-message.entity';
 import type { ChatRepository } from '../../domain/repositories/chat.repository';
+import { toMirrorPayload } from '../../infrastructure/chat-mirror-payload';
 import type { ChatSupabaseMirror } from '../../infrastructure/chat-supabase-mirror';
 
 vi.mock('@/modules/word/application/utils/assert-can-contribute', () => ({
@@ -75,6 +76,10 @@ function makeMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
     username: 'rani',
     displayName: 'Rani',
     avatarUrl: null,
+    isVerifier: false,
+    isSponsor: false,
+    sponsorTier: null,
+    displayedRoleBadge: null,
     kind: 'text',
     body: 'halo sambas',
     stickerId: null,
@@ -564,5 +569,24 @@ describe('GetChatModerationSnapshotUseCase', () => {
         requestId: 'req-1',
       }),
     );
+  });
+});
+
+describe('ChatSupabaseMirror payload', () => {
+  it('toMirrorPayload membawa field lencana peran', () => {
+    const payload = toMirrorPayload(
+      makeMessage({
+        isVerifier: true,
+        isSponsor: true,
+        sponsorTier: 'emas',
+        displayedRoleBadge: 'sponsor',
+      }),
+    );
+    expect(payload.is_verifier).toBe(true);
+    expect(payload.is_sponsor).toBe(true);
+    expect(payload.sponsor_tier).toBe('emas');
+    expect(payload.displayed_role_badge).toBe('sponsor');
+    expect(payload).not.toHaveProperty('audio_path');
+    expect(payload).not.toHaveProperty('audio_sha');
   });
 });

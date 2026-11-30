@@ -25,6 +25,14 @@ export interface ChatMessage {
   username: string | null;
   displayName: string | null;
   avatarUrl: string | null;
+  /** Live dari JOIN user_roles; false jika penulis hilang. */
+  isVerifier: boolean;
+  /** Live dari sponsorship aktif; false jika penulis hilang. */
+  isSponsor: boolean;
+  /** Tier sponsorship aktif; null = bukan sponsor / penulis hilang. */
+  sponsorTier: string | null;
+  /** Preferensi lencana di nama; null jika penulis hilang / belum set. */
+  displayedRoleBadge: string | null;
   kind: ChatMessageKind;
   body: string | null;
   stickerId: string | null;
