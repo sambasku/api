@@ -44,6 +44,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     levelSeen: overrides.levelSeen ?? 1,
     notifyStreakReminder: overrides.notifyStreakReminder ?? true,
     notifyLevelUp: overrides.notifyLevelUp ?? true,
+    displayedRoleBadge: overrides.displayedRoleBadge ?? null,
     isTeam: overrides.isTeam ?? false,
     teamAs: overrides.teamAs ?? null,
     teamNote: overrides.teamNote ?? null,

@@ -15,6 +15,10 @@ export interface Sponsorship {
   since: string;
   endsOn: string | null;
   note: string;
+  /** Avatar user JOIN (list publik/splash); null di path admin/mutasi. */
+  avatarUrl: string | null;
+  /** Cover usaha JOIN → wire `usaha_image_url`; null di path admin/mutasi. */
+  usahaImageUrl: string | null;
   createdAt: Date;
   updatedAt: Date | null;
   deletedAt: Date | null;

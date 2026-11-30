@@ -1,7 +1,12 @@
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import type * as schema from '@/shared/database/drizzle/schema';
-import { sponsorships, userRoles, users } from '@/shared/database/drizzle/schema';
+import {
+  sponsorships,
+  usahas,
+  userRoles,
+  users,
+} from '@/shared/database/drizzle/schema';
 import { ANONIM_USER_ID } from '@/shared/constants/anonim';
 import type {
   ContributorListItem,
@@ -19,7 +24,10 @@ import type {
 
 type Db = LibSQLDatabase<typeof schema>;
 
-function toSponsorship(row: typeof sponsorships.$inferSelect): Sponsorship {
+function toSponsorship(
+  row: typeof sponsorships.$inferSelect,
+  extras?: { avatarUrl?: string | null; usahaImageUrl?: string | null },
+): Sponsorship {
   return {
     id: row.id,
     userId: row.userId ?? null,
@@ -33,6 +41,8 @@ function toSponsorship(row: typeof sponsorships.$inferSelect): Sponsorship {
     since: row.since,
     endsOn: row.endsOn ?? null,
     note: row.note ?? '',
+    avatarUrl: extras?.avatarUrl ?? null,
+    usahaImageUrl: extras?.usahaImageUrl ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt ?? null,
     deletedAt: row.deletedAt ?? null,
@@ -96,17 +106,34 @@ export class AboutRepositoryImpl implements AboutRepository {
 
   async listSponsorships(): Promise<Sponsorship[]> {
     const rows = await this.db
-      .select()
+      .select({
+        sponsorship: sponsorships,
+        avatarUrl: users.avatarUrl,
+        usahaImageUrl: usahas.coverUrl,
+      })
       .from(sponsorships)
+      .leftJoin(users, eq(sponsorships.userId, users.id))
+      .leftJoin(usahas, eq(sponsorships.usahaId, usahas.id))
       .where(activeSponsorshipConds())
       .orderBy(asc(sponsorships.since), asc(sponsorships.id));
-    return rows.map(toSponsorship);
+    return rows.map((r) =>
+      toSponsorship(r.sponsorship, {
+        avatarUrl: r.avatarUrl ?? null,
+        usahaImageUrl: r.usahaImageUrl ?? null,
+      }),
+    );
   }
 
   async listSplashSponsorships(): Promise<Sponsorship[]> {
     const rows = await this.db
-      .select()
+      .select({
+        sponsorship: sponsorships,
+        avatarUrl: users.avatarUrl,
+        usahaImageUrl: usahas.coverUrl,
+      })
       .from(sponsorships)
+      .leftJoin(users, eq(sponsorships.userId, users.id))
+      .leftJoin(usahas, eq(sponsorships.usahaId, usahas.id))
       .where(
         and(
           activeSponsorshipConds(),
@@ -115,7 +142,12 @@ export class AboutRepositoryImpl implements AboutRepository {
         ),
       )
       .orderBy(asc(sponsorships.since), asc(sponsorships.id));
-    return rows.map(toSponsorship);
+    return rows.map((r) =>
+      toSponsorship(r.sponsorship, {
+        avatarUrl: r.avatarUrl ?? null,
+        usahaImageUrl: r.usahaImageUrl ?? null,
+      }),
+    );
   }
 
   async listSponsorshipsAdmin(
@@ -135,7 +167,7 @@ export class AboutRepositoryImpl implements AboutRepository {
     const hasMore = rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
     return {
-      items: page.map(toSponsorship),
+      items: page.map((row) => toSponsorship(row)),
       nextCursor: hasMore && page.length > 0 ? page[page.length - 1].id : null,
       hasMore,
     };

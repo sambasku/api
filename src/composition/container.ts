@@ -2020,7 +2020,9 @@ export const bookmarkController = new BookmarkController({
 
 export const publicUserRepo = new PublicUserRepositoryImpl(db);
 export const userController = new UserController({
-  getPublicProfile: new GetPublicProfileUseCase(publicUserRepo),
+  getPublicProfile: new GetPublicProfileUseCase(publicUserRepo, (userId) =>
+    aboutRepo.findActiveSponsorshipByUserId(userId),
+  ),
   getPublicActivity: new GetPublicActivityUseCase(
     publicUserRepo,
     activityEventFeedRepo,
@@ -2035,12 +2037,14 @@ export const userController = new UserController({
     publicUserRepo,
     recordInbox,
     notifyUser,
+    (userId) => aboutRepo.findActiveSponsorshipByUserId(userId),
   ),
   updateMyProfile: new UpdateMyProfileUseCase(
     userRepo,
     regionRepo,
     publicUserRepo,
     new UsernameChangeRepositoryImpl(db),
+    (userId) => aboutRepo.findActiveSponsorshipByUserId(userId),
   ),
 });
 

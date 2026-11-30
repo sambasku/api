@@ -34,6 +34,9 @@ export const publicProfileResponseSchema = z.object({
     /** @deprecated Derived tertinggi dari roles (wire compat, baca roles). */
     role: z.string(),
     is_verifier: z.boolean(),
+    is_sponsor: z.boolean(),
+    sponsor_tier: z.enum(['perak', 'emas', 'intan', 'mustika']).nullable(),
+    displayed_role_badge: z.enum(['sponsor', 'verifier', 'mitra']).nullable(),
     joined_at: z.string(),
     avatar_url: z.string().url().nullable(),
     stats: z.object({

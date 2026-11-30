@@ -63,6 +63,7 @@ export interface UserRepository {
       levelSeen?: number;
       notifyStreakReminder?: boolean;
       notifyLevelUp?: boolean;
+      displayedRoleBadge?: string | null;
     },
   ): Promise<User>;
   /** Kurasi Tim Kami (admin). */

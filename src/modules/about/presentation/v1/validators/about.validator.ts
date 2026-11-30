@@ -18,6 +18,8 @@ const sponsorshipItemSchema = z.object({
   since: z.string(),
   ends_on: z.string().nullable(),
   note: z.string(),
+  avatar_url: z.string().nullable(),
+  usaha_image_url: z.string().nullable(),
   created_at: z.string(),
   updated_at: z.string().nullable(),
 });

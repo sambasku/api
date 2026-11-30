@@ -74,6 +74,7 @@ function toUserEntity(row: UserRow, roles: User['roles']): User {
     levelSeen: row.levelSeen ?? 1,
     notifyStreakReminder: row.notifyStreakReminder ?? true,
     notifyLevelUp: row.notifyLevelUp ?? true,
+    displayedRoleBadge: row.displayedRoleBadge ?? null,
     avatarUrl: row.avatarUrl ?? null,
     avatarProvider: row.avatarProvider ?? null,
     avatarProviderFileId: row.avatarProviderFileId ?? null,

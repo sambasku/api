@@ -53,6 +53,7 @@ function toEntity(row: UserRow, roles: UserRole[]): User {
     levelSeen: row.levelSeen ?? 1,
     notifyStreakReminder: row.notifyStreakReminder ?? true,
     notifyLevelUp: row.notifyLevelUp ?? true,
+    displayedRoleBadge: row.displayedRoleBadge ?? null,
     avatarUrl: row.avatarUrl ?? null,
     avatarProvider: row.avatarProvider ?? null,
     avatarProviderFileId: row.avatarProviderFileId ?? null,
@@ -465,6 +466,7 @@ otpExpiresAt: r.otpExpiresAt != null ? new Date(r.otpExpiresAt * 1000) : null,
       levelSeen?: number;
       notifyStreakReminder?: boolean;
       notifyLevelUp?: boolean;
+      displayedRoleBadge?: string | null;
     },
   ): Promise<User> {
     let updated: UserRow | undefined;
@@ -489,6 +491,9 @@ otpExpiresAt: r.otpExpiresAt != null ? new Date(r.otpExpiresAt * 1000) : null,
             : {}),
           ...(data.notifyLevelUp !== undefined
             ? { notifyLevelUp: data.notifyLevelUp }
+            : {}),
+          ...(data.displayedRoleBadge !== undefined
+            ? { displayedRoleBadge: data.displayedRoleBadge }
             : {}),
           updatedAt: new Date(),
         })

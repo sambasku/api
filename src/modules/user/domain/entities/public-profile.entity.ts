@@ -30,6 +30,11 @@ export interface PublicProfile {
   /** @deprecated Derived tertinggi dari roles (wire compat). */
   role: string;
   isVerifier: boolean;
+  isSponsor: boolean;
+  /** Tier sponsorship aktif; null bila bukan sponsor. */
+  sponsorTier: 'perak' | 'emas' | 'intan' | 'mustika' | null;
+  /** Preferensi lencana; null = default priority. */
+  displayedRoleBadge: 'sponsor' | 'verifier' | 'mitra' | null;
   joinedAt: Date;
   avatarUrl: string | null;
   /** Bingkai profil aktif (reward `profile_border`); null = tanpa bingkai. */
@@ -53,6 +58,8 @@ export interface PublicUserRow {
   role: string;
   joinedAt: Date;
   avatarUrl: string | null;
+  /** Preferensi lencana peran publik. */
+  displayedRoleBadge?: 'sponsor' | 'verifier' | 'mitra' | null;
   /** Bingkai profil aktif (reward `profile_border`); null = tanpa bingkai. */
   activeBorderUrl?: string | null;
   activeBorderAssetKind?: 'image' | 'lottie' | null;

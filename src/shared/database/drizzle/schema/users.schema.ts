@@ -98,6 +98,12 @@ export const users = sqliteTable(
     teamAs: text('team_as'),
     teamNote: text('team_note'),
     teamSortOrder: integer('team_sort_order'),
+    /**
+     * Lencana peran yang ditampilkan di nama publik.
+     * null = default priority (sponsor > verifier > mitra).
+     * Nilai: sponsor | verifier | mitra.
+     */
+    displayedRoleBadge: text('displayed_role_badge'),
     deletedAt: integer('deleted_at', { mode: 'timestamp' }),
   },
   (t) => [

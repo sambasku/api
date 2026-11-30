@@ -74,6 +74,8 @@ export interface User {
   notifyStreakReminder: boolean;
   /** Opt-in notifikasi naik level. */
   notifyLevelUp: boolean;
+  /** Lencana peran publik: sponsor | verifier | mitra | null = default. */
+  displayedRoleBadge: string | null;
   avatarUrl: string | null;
   avatarProvider: string | null;
   avatarProviderFileId: string | null;

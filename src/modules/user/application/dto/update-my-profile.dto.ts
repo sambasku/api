@@ -17,4 +17,6 @@ export interface UpdateMyProfileDto {
   notifyStreakReminder?: boolean;
   /** Opt-in notifikasi naik level. */
   notifyLevelUp?: boolean;
+  /** Lencana peran publik. null = reset ke default. Field absen = tidak diubah. */
+  displayedRoleBadge?: 'sponsor' | 'verifier' | 'mitra' | null;
 }

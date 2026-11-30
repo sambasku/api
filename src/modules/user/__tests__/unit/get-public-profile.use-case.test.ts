@@ -56,9 +56,13 @@ describe('GetPublicProfileUseCase', () => {
       joinedAt: JOINED,
       avatarUrl: null,
     });
-    const profile = await new GetPublicProfileUseCase(repo).execute('budi');
+    const findSponsorship = vi.fn().mockResolvedValue({ tier: 'emas' });
+    const profile = await new GetPublicProfileUseCase(repo, findSponsorship).execute(
+      'budi',
+    );
 
     expect(repo.findPublicByUsername).toHaveBeenCalledWith('budi');
+    expect(findSponsorship).toHaveBeenCalledWith('01JDUSERREVIEW000000000000');
     expect(profile).toMatchObject({
       username: 'budi',
       displayName: 'budi',
@@ -67,6 +71,9 @@ describe('GetPublicProfileUseCase', () => {
       roles: ['reviewer'],
       role: 'reviewer',
       isVerifier: true,
+      isSponsor: true,
+      sponsorTier: 'emas',
+      displayedRoleBadge: null,
       joinedAt: JOINED,
       avatarUrl: null,
       stats: {
@@ -94,6 +101,8 @@ describe('GetPublicProfileUseCase', () => {
     const profile = await new GetPublicProfileUseCase(repo).execute('siti');
 
     expect(profile.isVerifier).toBe(false);
+    expect(profile.isSponsor).toBe(false);
+    expect(profile.sponsorTier).toBeNull();
     expect(profile.avatarUrl).toContain('jsdelivr');
   });
 
