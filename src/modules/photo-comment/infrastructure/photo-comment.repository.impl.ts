@@ -50,8 +50,6 @@ function toPhotoComment(
     userRole: deleted ? null : meta.userRole,
     sponsorTier: deleted ? null : (meta.sponsorTier ?? null),
     displayedRoleBadge: deleted ? null : (meta.displayedRoleBadge ?? null),
-    sponsorTier: null,
-    displayedRoleBadge: null,
     authorDeletedAt: meta.authorDeletedAt,
     body: row.body,
     status: row.status,
@@ -76,8 +74,6 @@ export class PhotoCommentRepositoryImpl implements PhotoCommentRepository {
         userRole: highestUserRoleSql,
         sponsorTier: activeSponsorTierSql(users.id),
         displayedRoleBadge: users.displayedRoleBadge,
-    sponsorTier: null,
-    displayedRoleBadge: null,
         isEdited: sql<boolean>`EXISTS (
           SELECT 1 FROM ${photoCommentRevisions}
           WHERE ${photoCommentRevisions.commentId} = ${photoComments.id}
@@ -105,8 +101,6 @@ export class PhotoCommentRepositoryImpl implements PhotoCommentRepository {
       userRole: row.userRole,
       sponsorTier: row.sponsorTier ?? null,
       displayedRoleBadge: row.displayedRoleBadge ?? null,
-    sponsorTier: null,
-    displayedRoleBadge: null,
       authorDeletedAt: row.authorDeletedAt,
       isEdited: Boolean(row.isEdited),
     });
