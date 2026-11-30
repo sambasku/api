@@ -46,6 +46,17 @@ export const listContributionsQuerySchema = z.object({
     .union([z.boolean(), z.enum(['true', 'false', '1', '0'])])
     .optional()
     .transform((v) => v === true || v === 'true' || v === '1'),
+  /**
+   * false = antrean pending tanpa urut priority_tier (badge hasPending).
+   * Default true / omitted = urut tier #371.
+   */
+  priority_sort: z
+    .union([z.boolean(), z.enum(['true', 'false', '1', '0'])])
+    .optional()
+    .transform((v) => {
+      if (v === undefined) return undefined;
+      return v === true || v === 'true' || v === '1';
+    }),
 });
 
 export type ListContributionsQueryBody = z.infer<typeof listContributionsQuerySchema>;

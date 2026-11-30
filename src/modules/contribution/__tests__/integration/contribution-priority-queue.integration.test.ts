@@ -72,6 +72,11 @@ describe.skipIf(!hasTestDb)('ContributionRepositoryImpl priority queue (#371)', 
       { id: '01CPQ_VOTE0000000000000001', userId: voterId, entityType: 'meaning', entityId: '01CPQ_MEAN0000000000000001', value: 1, createdAt: now },
       { id: '01CPQ_VOTE0000000000000002', userId: voterId, entityType: 'meaning', entityId: '01CPQ_MEAN0000000000000002', value: -1, createdAt: now },
     ]);
+
+    const { syncAllPendingPriorityTiers } = await import(
+      '../../infrastructure/sync-contribution-priority-tier'
+    );
+    await syncAllPendingPriorityTiers(db);
   });
 
   it('mengurutkan pending queue: Tier 0 (0 vote, tertua) -> Tier 1 (vote minus) -> Tier 2 (vote positif) + cursor lintas tier', async () => {
@@ -185,12 +190,17 @@ describe.skipIf(!hasTestDb)('ContributionRepositoryImpl priority queue (#371)', 
     await db.insert(schema.contributions).values(contribRows);
     if (voteRows.length > 0) await db.insert(schema.votes).values(voteRows);
 
+    const { syncAllPendingPriorityTiers } = await import(
+      '../../infrastructure/sync-contribution-priority-tier'
+    );
+    await syncAllPendingPriorityTiers(db);
+
     const repo = new ContributionRepositoryImpl(db);
     const t0 = Date.now();
     const page = await repo.list({ status: 'pending', limit: 20 });
     const ms = Date.now() - t0;
     expect(page.items.length).toBe(20);
-    // Correlated EXISTS lama sering > beberapa detik lokal; JOIN harus << 1s.
-    expect(ms).toBeLessThan(1500);
+    // Denorm + index: list tidak boleh JOIN vote; target << 500ms lokal.
+    expect(ms).toBeLessThan(500);
   });
 });

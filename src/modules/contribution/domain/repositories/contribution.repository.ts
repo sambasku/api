@@ -33,6 +33,11 @@ export interface ContributionListFilter {
    * verifikator tetap kronologis. Mode `mine` selalu kronologis.
    */
   randomize?: boolean;
+  /**
+   * false = jangan urut priority_tier (badge hasPending / probe ringan).
+   * Default true untuk antrean pending #371.
+   */
+  prioritySort?: boolean;
   limit: number;
   /**
    * cursor-based (Section 13):

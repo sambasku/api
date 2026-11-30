@@ -34,6 +34,12 @@ export const contributions = sqliteTable(
      * kecuali viewer = reopened_by atau admin/root. Di-clear saat decide.
      */
     reopenedBy: text('reopened_by').references(() => users.id),
+    /**
+     * #371 / mobile#423: tier antrean tinjau denormalisasi.
+     * 0 = belum ada vote, 1 = ada downvote, 2 = sisanya (upvote saja).
+     * Di-sync saat vote berubah; list pending ORDER BY kolom ini + id.
+     */
+    priorityTier: integer('priority_tier').notNull().default(0),
     createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
     deletedAt: integer('deleted_at', { mode: 'timestamp' }),
     deletedBy: text('deleted_by').references(() => users.id),
@@ -44,5 +50,6 @@ export const contributions = sqliteTable(
     index('contributions_status_idx').on(t.status),
     index('contributions_search_miss_idx').on(t.searchMissId),
     index('contributions_status_reopened_by_idx').on(t.status, t.reopenedBy),
+    index('contributions_status_tier_id_idx').on(t.status, t.priorityTier, t.id),
   ],
 );

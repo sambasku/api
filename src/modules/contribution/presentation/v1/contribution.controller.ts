@@ -109,7 +109,8 @@ export class ContributionController {
       viewerIsElevated: elevated,
       hideSkipped: query.hide_skipped === true,
       skippedOnly: query.skipped_only === true,
-    randomize: query.randomize === true,
+      randomize: query.randomize === true,
+      prioritySort: query.priority_sort,
       limit: query.limit,
       cursor: query.cursor,
     });
