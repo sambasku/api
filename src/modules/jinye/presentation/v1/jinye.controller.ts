@@ -105,6 +105,9 @@ function toWire(
     display_name: j.displayName,
     avatar_url: j.avatarUrl,
     is_verifier: isVerifierRole(j.userRole ?? ''),
+    is_sponsor: j.sponsorTier != null,
+    sponsor_tier: j.sponsorTier ?? null,
+    displayed_role_badge: j.displayedRoleBadge ?? null,
     body: visible ? j.body : null,
     images,
     audio,
@@ -139,6 +142,9 @@ type JinyeCommentWire = {
   display_name: string | null;
   avatar_url: string | null;
   is_verifier: boolean;
+  is_sponsor: boolean;
+  sponsor_tier: string | null;
+  displayed_role_badge: string | null;
   body: string;
   sticker_id: string | null;
   audio_url: string | null;
@@ -181,6 +187,9 @@ function toCommentWire(
     display_name: c.displayName,
     avatar_url: c.avatarUrl,
     is_verifier: isVerifierRole(c.userRole ?? ''),
+    is_sponsor: c.sponsorTier != null,
+    sponsor_tier: c.sponsorTier ?? null,
+    displayed_role_badge: c.displayedRoleBadge ?? null,
     body: c.body,
     sticker_id: c.stickerId ?? null,
     ...redactEntityCommentAudio({ status: c.status as 'published' | 'taken_down' | 'deleted_by_author', audio: c.audio ?? null }),

@@ -34,6 +34,13 @@ const activityActorSchema = z
     display_name: z.string().nullable(),
     avatar_url: z.string().nullable(),
     is_verifier: z.boolean(),
+    is_sponsor: z.boolean(),
+    sponsor_tier: z
+      .enum(['perak', 'emas', 'intan', 'mustika'])
+      .nullable(),
+    displayed_role_badge: z
+      .enum(['sponsor', 'verifier', 'mitra'])
+      .nullable(),
   })
   .nullable();
 

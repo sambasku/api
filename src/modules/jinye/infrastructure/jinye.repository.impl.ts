@@ -1,6 +1,7 @@
 import { entityCommentAudioInsertValues, toEntityCommentAudio } from '@/shared/comment/entity-comment-media';
 import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { highestUserRoleSql } from '@/shared/database/highest-user-role-sql';
+import { activeSponsorTierSql } from '@/shared/database/active-sponsor-sql';
 import {
   publicAccountDisplayName,
   publicAccountName,
@@ -122,6 +123,8 @@ function mapJoined(row: {
   avatarUrl: string | null;
   authorDeletedAt: Date | null;
   userRole: string | null;
+  sponsorTier?: string | null;
+  displayedRoleBadge?: string | null;
   isEdited: boolean;
 }): Jinye {
   const deleted = row.authorDeletedAt != null;
@@ -136,6 +139,8 @@ function mapJoined(row: {
     ),
     avatarUrl: deleted ? null : (row.avatarUrl ?? null),
     userRole: deleted ? null : (row.userRole ?? null),
+    sponsorTier: deleted ? null : (row.sponsorTier ?? null),
+    displayedRoleBadge: deleted ? null : (row.displayedRoleBadge ?? null),
     body: row.jinye.body ?? '',
     bodyOriginal: row.jinye.bodyOriginal ?? null,
     images: toJinyeImages(row.jinye.images),
@@ -229,6 +234,8 @@ export class JinyeRepositoryImpl implements JinyeRepository {
         avatarUrl: users.avatarUrl,
         authorDeletedAt: users.deletedAt,
         userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
         isEdited: isEditedSql,
       })
       .from(jinye)
@@ -286,6 +293,8 @@ export class JinyeRepositoryImpl implements JinyeRepository {
         avatarUrl: users.avatarUrl,
         authorDeletedAt: users.deletedAt,
         userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
         isEdited: isEditedSql,
       })
       .from(jinye)
@@ -593,6 +602,8 @@ export class JinyeRepositoryImpl implements JinyeRepository {
         avatarUrl: users.avatarUrl,
         authorDeletedAt: users.deletedAt,
         userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
         isEdited: isCommentEditedSql,
       })
       .from(jinyeComments)
@@ -612,6 +623,8 @@ export class JinyeRepositoryImpl implements JinyeRepository {
         avatarUrl: users.avatarUrl,
         authorDeletedAt: users.deletedAt,
         userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
         isEdited: isCommentEditedSql,
       })
       .from(jinyeComments)
@@ -1194,6 +1207,8 @@ function mapCommentJoined(row: {
   avatarUrl: string | null;
   authorDeletedAt: Date | null;
   userRole: string | null;
+  sponsorTier?: string | null;
+  displayedRoleBadge?: string | null;
   isEdited?: boolean;
 }): JinyeComment {
   const deleted = row.authorDeletedAt != null;
@@ -1210,6 +1225,8 @@ function mapCommentJoined(row: {
     ),
     avatarUrl: deleted ? null : (row.avatarUrl ?? null),
     userRole: deleted ? null : (row.userRole ?? null),
+    sponsorTier: deleted ? null : (row.sponsorTier ?? null),
+    displayedRoleBadge: deleted ? null : (row.displayedRoleBadge ?? null),
     body: row.comment.body ?? '',
     bodyOriginal: row.comment.bodyOriginal ?? null,
     stickerId: row.comment.stickerId ?? null,

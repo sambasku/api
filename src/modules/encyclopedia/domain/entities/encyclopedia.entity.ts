@@ -122,6 +122,8 @@ export interface ArticleComment {
   displayName: string | null;
   avatarUrl: string | null;
   userRole: string | null;
+  sponsorTier: string | null;
+  displayedRoleBadge: string | null;
   authorDeletedAt: Date | null;
   body: string;
   imageUrl: string | null;

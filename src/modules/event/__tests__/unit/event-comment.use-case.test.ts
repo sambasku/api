@@ -26,6 +26,8 @@ const baseComment = {
   displayName: 'Test User',
   avatarUrl: null,
   userRole: null,
+    sponsorTier: null,
+    displayedRoleBadge: null,
   authorDeletedAt: null,
   body: 'Komentar acara keren!',
   status: 'published' as const,

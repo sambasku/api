@@ -43,6 +43,8 @@ function comment(over: Partial<PhotoComment> = {}): PhotoComment {
     displayName: 'Pengomentar',
     avatarUrl: null,
     userRole: null,
+    sponsorTier: null,
+    displayedRoleBadge: null,
     authorDeletedAt: null,
     body: 'Fotonya bagus, ini pantai yang mana ya?',
     status: 'published',

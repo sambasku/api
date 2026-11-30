@@ -35,6 +35,8 @@ export interface Jinye {
   displayName: string | null;
   avatarUrl: string | null;
   userRole: string | null;
+  sponsorTier: string | null;
+  displayedRoleBadge: string | null;
   body: string;
   bodyOriginal: string | null;
   images: JinyeImage[];
@@ -92,6 +94,8 @@ export interface JinyeComment {
   displayName: string | null;
   avatarUrl: string | null;
   userRole: string | null;
+  sponsorTier: string | null;
+  displayedRoleBadge: string | null;
   body: string;
   bodyOriginal: string | null;
   /** Slug katalog stickers; null = bukan komentar stiker. */

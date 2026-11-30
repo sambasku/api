@@ -20,6 +20,9 @@ function toWire(item: ActivityItem) {
           display_name: item.actor.displayName,
           avatar_url: item.actor.avatarUrl,
           is_verifier: item.actor.isVerifier,
+          is_sponsor: item.actor.isSponsor,
+          sponsor_tier: item.actor.sponsorTier,
+          displayed_role_badge: item.actor.displayedRoleBadge,
         }
       : null,
     body: item.body,

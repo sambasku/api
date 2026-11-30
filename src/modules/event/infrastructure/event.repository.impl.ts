@@ -33,6 +33,7 @@ import type {
 } from "../domain/repositories/event.repository";
 import { resolvePublicAuthor } from "@/shared/utils/resolve-public-author";
 import type { CursorPage } from "@/modules/word/domain/repositories/word.repository";
+import { activeSponsorTierSql } from '@/shared/database/active-sponsor-sql';
 import {
   entityCommentAudioInsertValues,
   entityCommentImageInsertValues,
@@ -52,6 +53,8 @@ function toEventComment(
     displayName: string | null;
     avatarUrl: string | null;
     userRole: string | null;
+    sponsorTier: string | null;
+    displayedRoleBadge: string | null;
     authorDeletedAt: Date | null;
     isEdited: boolean;
   },
@@ -65,6 +68,8 @@ function toEventComment(
     displayName: meta.authorDeletedAt ? null : meta.displayName,
     avatarUrl: meta.authorDeletedAt ? null : meta.avatarUrl,
     userRole: meta.authorDeletedAt ? null : meta.userRole,
+    sponsorTier: meta.authorDeletedAt ? null : (meta.sponsorTier ?? null),
+    displayedRoleBadge: meta.authorDeletedAt ? null : (meta.displayedRoleBadge ?? null),
     authorDeletedAt: meta.authorDeletedAt,
     body: row.body,
     stickerId: row.stickerId ?? null,
@@ -617,6 +622,8 @@ export class EventRepositoryImpl implements EventRepository {
         avatarUrl: users.avatarUrl,
         authorDeletedAt: users.deletedAt,
         userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
         isEdited: sql<boolean>`EXISTS (
           SELECT 1 FROM ${eventCommentRevisions}
           WHERE ${eventCommentRevisions.commentId} = ${eventComments.id}
@@ -632,6 +639,8 @@ export class EventRepositoryImpl implements EventRepository {
       displayName: row.displayName,
       avatarUrl: row.avatarUrl,
       userRole: row.userRole,
+      sponsorTier: row.sponsorTier ?? null,
+      displayedRoleBadge: row.displayedRoleBadge ?? null,
       authorDeletedAt: row.authorDeletedAt,
       isEdited: Boolean(row.isEdited),
     });
@@ -656,6 +665,8 @@ export class EventRepositoryImpl implements EventRepository {
         avatarUrl: users.avatarUrl,
         authorDeletedAt: users.deletedAt,
         userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
         isEdited: sql<boolean>`EXISTS (
           SELECT 1 FROM ${eventCommentRevisions}
           WHERE ${eventCommentRevisions.commentId} = ${eventComments.id}
@@ -675,6 +686,8 @@ export class EventRepositoryImpl implements EventRepository {
         displayName: row.displayName,
         avatarUrl: row.avatarUrl,
         userRole: row.userRole,
+      sponsorTier: row.sponsorTier ?? null,
+      displayedRoleBadge: row.displayedRoleBadge ?? null,
         authorDeletedAt: row.authorDeletedAt,
         isEdited: Boolean(row.isEdited),
       }),
@@ -692,6 +705,8 @@ export class EventRepositoryImpl implements EventRepository {
           avatarUrl: users.avatarUrl,
           authorDeletedAt: users.deletedAt,
           userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
           isEdited: sql<boolean>`EXISTS (
             SELECT 1 FROM ${ eventCommentRevisions }
             WHERE ${ eventCommentRevisions.commentId } = ${ eventComments.id }
@@ -707,6 +722,8 @@ export class EventRepositoryImpl implements EventRepository {
           displayName: row.displayName,
           avatarUrl: row.avatarUrl,
           userRole: row.userRole,
+      sponsorTier: row.sponsorTier ?? null,
+      displayedRoleBadge: row.displayedRoleBadge ?? null,
           authorDeletedAt: row.authorDeletedAt,
           isEdited: Boolean(row.isEdited),
         }),

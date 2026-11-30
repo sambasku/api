@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
-import { activityEvents, articleComments, comments, articles, contributions, cuisineComments, cuisines, discussions, eventComments, events, jinye, jinyeComments, karyaComments, karyas, kreators, layanans, pantunReplies, pantuns, photoComments, placeComments, places, searchMisses, usahaComments, users, usahas, votes, wordImages, words } from '@/shared/database/drizzle/schema';
+import { activityEvents, articleComments, comments, articles, contributions, cuisineComments, cuisines, discussions, eventComments, events, jinye, jinyeComments, karyaComments, karyas, kreators, layanans, pantunReplies, pantuns, photoComments, placeComments, places, searchMisses, sponsorships, usahaComments, users, usahas, votes, wordImages, words } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import type { PublicActivityItem } from '@/modules/user/domain/entities/public-profile.entity';
 import { feedExcludedUsageLabelClauses } from '@/shared/database/drizzle/usage-label-filters';
@@ -354,6 +354,9 @@ interface FeedRow {
   actorAvatarUrl: string | null;
   actorRole: string | null;
   actorDeletedAt: Date | null;
+  actorDisplayedRoleBadge: string | null;
+  /** Tier sponsorship aktif actor; null = bukan sponsor aktif. */
+  actorSponsorTier: string | null;
   missTerm: string | null;
   /** #144: arah search-miss untuk di-wirer ke target.direction di feed. */
   missDirection: string | null;
@@ -750,6 +753,8 @@ export class ActivityEventFeedRepositoryImpl {
         actorAvatarUrl: users.avatarUrl,
         actorRole: highestUserRoleSql,
         actorDeletedAt: users.deletedAt,
+        actorDisplayedRoleBadge: users.displayedRoleBadge,
+        actorSponsorTier: sponsorships.tier,
         // search_miss: term body feed; guard kind supaya kolisi id antar
         // tabel (ULID) tak pernah match utk kind lain.
         missTerm: searchMisses.term,
@@ -821,6 +826,18 @@ articleTitle: articles.title,
         ),
       )
       .leftJoin(users, eq(users.id, activityEvents.actorId))
+      .leftJoin(
+        sponsorships,
+        and(
+          eq(sponsorships.userId, users.id),
+          isNull(sponsorships.deletedAt),
+          sql`${sponsorships.since} <= date('now')`,
+          or(
+            isNull(sponsorships.endsOn),
+            sql`${sponsorships.endsOn} >= date('now')`,
+          ),
+        ),
+      )
       .leftJoin(
       comments,
       and(
@@ -1504,11 +1521,17 @@ kind === 'place_photo_added' || kind === 'place_published' || kind === 'place_vi
     );
     // Akun terhapus: karya tetap tayang berlabel, tapi tidak bisa dibuka profilnya.
     const hidden = !!row.actorDeletedAt || row.actorUserId === ANONIM_USER_ID;
+    const sponsorTier = hidden ? null : (row.actorSponsorTier ?? null);
     return {
       username: hidden ? null : username,
       displayName: username || displayName ? displayName ?? DELETED_LABEL : null,
       avatarUrl: row.actorDeletedAt ? null : (row.actorAvatarUrl ?? null),
       isVerifier: hidden ? false : isVerifierRole(row.actorRole ?? ''),
+      isSponsor: sponsorTier != null,
+      sponsorTier,
+      displayedRoleBadge: hidden
+        ? null
+        : (row.actorDisplayedRoleBadge ?? null),
     };
   }
 

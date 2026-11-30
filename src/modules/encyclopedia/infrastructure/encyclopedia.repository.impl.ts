@@ -14,6 +14,7 @@ import {
   users,
 } from '@/shared/database/drizzle/schema';
 import { highestUserRoleSql } from '@/shared/database/highest-user-role-sql';
+import { activeSponsorTierSql } from '@/shared/database/active-sponsor-sql';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import type { CursorPage } from '@/modules/word/domain/repositories/word.repository';
 import {
@@ -128,6 +129,8 @@ function toComment(
     displayName: string | null;
     avatarUrl: string | null;
     userRole: string | null;
+    sponsorTier: string | null;
+    displayedRoleBadge: string | null;
     authorDeletedAt: Date | null;
     isEdited: boolean;
   },
@@ -749,6 +752,8 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
         avatarUrl: users.avatarUrl,
         authorDeletedAt: users.deletedAt,
         userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
         isEdited: sql<boolean>`EXISTS (
           SELECT 1 FROM ${articleCommentRevisions}
           WHERE ${articleCommentRevisions.commentId} = ${articleComments.id}
@@ -764,6 +769,8 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
       displayName: row.displayName,
       avatarUrl: row.avatarUrl,
       userRole: row.userRole,
+      sponsorTier: row.sponsorTier ?? null,
+      displayedRoleBadge: row.displayedRoleBadge ?? null,
       authorDeletedAt: row.authorDeletedAt,
       isEdited: Boolean(row.isEdited),
     });
@@ -786,6 +793,8 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
         avatarUrl: users.avatarUrl,
         authorDeletedAt: users.deletedAt,
         userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
         isEdited: sql<boolean>`EXISTS (
           SELECT 1 FROM ${articleCommentRevisions}
           WHERE ${articleCommentRevisions.commentId} = ${articleComments.id}
@@ -805,6 +814,8 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
         displayName: row.displayName,
         avatarUrl: row.avatarUrl,
         userRole: row.userRole,
+      sponsorTier: row.sponsorTier ?? null,
+      displayedRoleBadge: row.displayedRoleBadge ?? null,
         authorDeletedAt: row.authorDeletedAt,
         isEdited: Boolean(row.isEdited),
       }),
@@ -822,6 +833,8 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
           avatarUrl: users.avatarUrl,
           authorDeletedAt: users.deletedAt,
           userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
           isEdited: sql<boolean>`EXISTS (
             SELECT 1 FROM ${ articleCommentRevisions }
             WHERE ${ articleCommentRevisions.commentId } = ${ articleComments.id }
@@ -837,6 +850,8 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
           displayName: row.displayName,
           avatarUrl: row.avatarUrl,
           userRole: row.userRole,
+      sponsorTier: row.sponsorTier ?? null,
+      displayedRoleBadge: row.displayedRoleBadge ?? null,
           authorDeletedAt: row.authorDeletedAt,
           isEdited: Boolean(row.isEdited),
         }),

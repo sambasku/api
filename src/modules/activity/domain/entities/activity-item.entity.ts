@@ -39,6 +39,12 @@ export interface ActivityActor {
   avatarUrl: string | null;
   /** Centang verifikator di samping nama. False untuk akun tersembunyi. */
   isVerifier: boolean;
+  /** Handshake sponsor aktif. False untuk akun tersembunyi. */
+  isSponsor: boolean;
+  /** perak | emas | intan | mustika | null. */
+  sponsorTier: string | null;
+  /** Preferensi lencana: sponsor | verifier | mitra | null. */
+  displayedRoleBadge: string | null;
 }
 
 export interface ActivityTarget {

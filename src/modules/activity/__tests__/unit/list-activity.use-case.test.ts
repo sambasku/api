@@ -14,7 +14,7 @@ function item(kind: ActivityItem['kind'], id: string, at: string): ActivityItem 
     id: `${kind}:${id}`,
     kind,
     createdAt: new Date(at),
-    actor: { username: 'u', displayName: 'U', avatarUrl: null, isVerifier: false },
+    actor: { username: 'u', displayName: 'U', avatarUrl: null, isVerifier: false, isSponsor: false, sponsorTier: null, displayedRoleBadge: null },
     body: kind,
     subtitle: null,
     target: null,
