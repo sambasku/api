@@ -61,6 +61,7 @@ describe('ResolveSearchMissUseCase', () => {
   beforeEach(() => {
     missRepo = {
       findById: vi.fn(),
+      syncFlags: vi.fn().mockResolvedValue(undefined),
     };
     wordRepo = {
       findById: vi.fn().mockResolvedValue(publishedWord),

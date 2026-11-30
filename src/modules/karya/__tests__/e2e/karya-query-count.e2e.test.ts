@@ -12,16 +12,17 @@ describe.skipIf(!hasTestDb)('Karya query budget', () => {
       '@/shared/database/drizzle/schema'
     );
     const db = getTestDb();
-    const now = new Date();
+    const older = new Date('2026-01-01T00:00:00.000Z');
+    const newer = new Date('2026-06-01T00:00:00.000Z');
     await db
       .insert(karyas)
-      .values(
-        [1, 2].map((i) => ({
-          id: `01EVKARYABUDGET0000000000${i}`,
-          slug: `budget-karya-${i}`,
-          title: `Lagu Budget ${i}`,
+      .values([
+        {
+          id: '01EVKARYABUDGET00000000001',
+          slug: 'budget-karya-1',
+          title: 'Lagu Budget 1',
           kind: 'music' as const,
-          year: 2020 + i,
+          year: 2021,
           sambasConnectionsJson: JSON.stringify([
             { type: 'theme', note: 'Berbau Sambas' },
           ]),
@@ -30,11 +31,29 @@ describe.skipIf(!hasTestDb)('Karya query budget', () => {
           relatedJson: '[]',
           publishStatus: 'published' as const,
           musicIsCover: false,
-          publishedAt: now,
-          createdAt: now,
-          updatedAt: now,
-        })),
-      )
+          publishedAt: older,
+          createdAt: older,
+          updatedAt: older,
+        },
+        {
+          id: '01EVKARYABUDGET00000000002',
+          slug: 'budget-karya-2',
+          title: 'Lagu Budget 2',
+          kind: 'music' as const,
+          year: 2022,
+          sambasConnectionsJson: JSON.stringify([
+            { type: 'theme', note: 'Berbau Sambas' },
+          ]),
+          accessLinksJson: '[]',
+          sourcesJson: '[]',
+          relatedJson: '[]',
+          publishStatus: 'published' as const,
+          musicIsCover: false,
+          publishedAt: newer,
+          createdAt: newer,
+          updatedAt: newer,
+        },
+      ])
       .onConflictDoNothing();
     await db
       .insert(karyaCredits)
@@ -45,13 +64,13 @@ describe.skipIf(!hasTestDb)('Karya query budget', () => {
           role: 'vocal',
           nameText: `Penyanyi ${i}`,
           sortOrder: 0,
-          createdAt: now,
+          createdAt: i === 2 ? newer : older,
         })),
       )
       .onConflictDoNothing();
   });
 
-  it('daftar publik = maksimal 2 query (list + credits batch)', async () => {
+  it('daftar publik = maksimal 2 query (list + credits batch) dan terbaru di atas', async () => {
     const { createClient } = await import('@libsql/client');
     const { drizzle } = await import('drizzle-orm/libsql');
     const schema = await import('@/shared/database/drizzle/schema');
@@ -72,5 +91,7 @@ describe.skipIf(!hasTestDb)('Karya query budget', () => {
     expect(items.length).toBeGreaterThanOrEqual(2);
     expect(items[0]?.credits.length).toBeGreaterThanOrEqual(1);
     expect(queryCount).toBeLessThanOrEqual(2);
+    const budget = items.filter((row) => row.slug.startsWith('budget-karya-'));
+    expect(budget[0]?.slug).toBe('budget-karya-2');
   });
 });

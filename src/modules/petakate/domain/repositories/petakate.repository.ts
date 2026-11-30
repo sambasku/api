@@ -60,4 +60,10 @@ export interface PetakateRepository {
   }): Promise<void>;
 
   lookupLemma(normalizedGuess: string): Promise<LemmaLookup>;
+
+  /** Upsert miss kamus + refresh flag antrian usulan pending. */
+  recordDictMiss(input: {
+    normalizedLemma: string;
+    puzzleId: string;
+  }): Promise<void>;
 }

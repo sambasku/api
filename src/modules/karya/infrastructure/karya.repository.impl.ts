@@ -241,7 +241,8 @@ export class KaryaRepositoryImpl implements KaryaCommentRepository {
       .select()
       .from(karyas)
       .where(and(...conds))
-      .orderBy(desc(karyas.year), asc(karyas.title))
+      // Katalog publik: terbaru di atas (created_at DESC, tie-break id).
+      .orderBy(desc(karyas.createdAt), desc(karyas.id))
       .limit(200);
     const creditMap = await this.loadCreditsMap(rows.map((r) => r.id));
     let items = rows.map((r) => toKaryaBase(r, creditMap.get(r.id) ?? []));

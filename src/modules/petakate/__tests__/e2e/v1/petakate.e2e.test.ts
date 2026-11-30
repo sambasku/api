@@ -73,6 +73,18 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
         play_id text NOT NULL REFERENCES petakate_plays(id),
         created_at integer NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS petakate_dict_misses (
+        id text PRIMARY KEY NOT NULL,
+        normalized_lemma text NOT NULL,
+        hit_count integer NOT NULL DEFAULT 1,
+        has_pending_contribution integer NOT NULL DEFAULT 0,
+        pending_contribution_id text,
+        sample_puzzle_id text,
+        first_seen_at integer NOT NULL,
+        last_seen_at integer NOT NULL
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS petakate_dict_misses_lemma_uidx
+        ON petakate_dict_misses (normalized_lemma);
     `);
     await truncateAll(db);
 
@@ -181,7 +193,7 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
     expect(body.data.play.remaining).toBe(6);
   });
 
-  it('invalid NOT_IN_DICT tidak mengurangi nyawa', async () => {
+  it('NOT_IN_DICT tetap ok: tiles + nyawa berkurang + flag', async () => {
     const res = await app.request('/api/v1/petakate/guess', {
       method: 'POST',
       headers: {
@@ -196,11 +208,17 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
     });
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
-      data: { status: string; reason: string; remaining: number };
+      data: {
+        status: string;
+        remaining: number;
+        not_in_dict?: boolean;
+        tiles: string[] | null;
+      };
     };
-    expect(body.data.status).toBe('invalid');
-    expect(body.data.reason).toBe('NOT_IN_DICT');
-    expect(body.data.remaining).toBe(6);
+    expect(body.data.status).toBe('ok');
+    expect(body.data.not_in_dict).toBe(true);
+    expect(body.data.remaining).toBe(5);
+    expect(body.data.tiles).toHaveLength(4);
   });
 
   it('guess_id idempotent pada tebakan valid', async () => {

@@ -25,6 +25,7 @@ import {
   isIsoDate,
   isOverdue,
   isPeriodeInSchedule,
+  isTanggalTransaksiValid,
   KODE_KATEGORI_JASA,
   periodeFromDate,
   periodeStatus,
@@ -171,6 +172,9 @@ function assertNominal(nominal: number): void {
 
 function assertTanggal(tanggal: string): void {
   if (!isIsoDate(tanggal)) bad('tanggal', 'Tanggal harus format YYYY-MM-DD.');
+  if (!isTanggalTransaksiValid(tanggal)) {
+    bad('tanggal', 'Tanggal transaksi tidak boleh di masa depan.');
+  }
 }
 
 export class CashflowService {

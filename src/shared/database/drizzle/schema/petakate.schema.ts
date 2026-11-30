@@ -23,6 +23,8 @@ export type PetakateGuessRow = {
   tiles: PetakateTileState[] | null;
   status: 'ok' | 'invalid';
   reason?: string;
+  /** Tebakan panjang benar tapi belum lemma kamus (tetap makan nyawa). */
+  not_in_dict?: boolean;
 };
 
 /** Kata yang pernah jadi puzzle harian (anti-ulang per putaran). */
@@ -80,4 +82,34 @@ export const petakateGuesses = sqliteTable(
       .$defaultFn(() => new Date()),
   },
   (t) => [index('petakate_guesses_play_idx').on(t.playId)],
+);
+
+/**
+ * Tebakan Petakate yang belum ada di kamus published.
+ * Sumber kandidat lemma; cek antrian usulan via denorm pending.
+ */
+export const petakateDictMisses = sqliteTable(
+  'petakate_dict_misses',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => generateId()),
+    normalizedLemma: text('normalized_lemma').notNull(),
+    hitCount: integer('hit_count').notNull().default(1),
+    hasPendingContribution: integer('has_pending_contribution', { mode: 'boolean' })
+      .notNull()
+      .default(false),
+    pendingContributionId: text('pending_contribution_id'),
+    samplePuzzleId: text('sample_puzzle_id'),
+    firstSeenAt: integer('first_seen_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    lastSeenAt: integer('last_seen_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex('petakate_dict_misses_lemma_uidx').on(t.normalizedLemma),
+    index('petakate_dict_misses_pending_idx').on(t.hasPendingContribution),
+  ],
 );

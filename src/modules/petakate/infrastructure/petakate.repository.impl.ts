@@ -1,9 +1,11 @@
 import { and, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import {
+  contributions,
   languages,
   meanings,
   meaningTranslations,
+  petakateDictMisses,
   petakateGuesses,
   petakateHistory,
   petakatePlays,
@@ -384,5 +386,54 @@ export class PetakateRepositoryImpl implements PetakateRepository {
       return { kind: 'variant', baseLemma: variant.lemma };
     }
     return { kind: 'missing' };
+  }
+
+  async recordDictMiss(input: {
+    normalizedLemma: string;
+    puzzleId: string;
+  }): Promise<void> {
+    const lower = input.normalizedLemma.toLowerCase();
+    const [pending] = await this.db
+      .select({ id: contributions.id })
+      .from(contributions)
+      .innerJoin(words, eq(words.id, contributions.entityId))
+      .where(
+        and(
+          eq(contributions.entityType, 'word'),
+          eq(contributions.status, 'pending'),
+          isNull(contributions.deletedAt),
+          eq(words.status, 'pending_review'),
+          isNull(words.deletedAt),
+          sql`lower(replace(replace(replace(${words.lemma}, ' ', ''), ',', ''), '-', '')) = ${lower}`,
+        ),
+      )
+      .limit(1);
+
+    const now = new Date();
+    const hasPending = !!pending;
+    const pendingId = pending?.id ?? null;
+
+    await this.db
+      .insert(petakateDictMisses)
+      .values({
+        id: generateId(),
+        normalizedLemma: input.normalizedLemma,
+        hitCount: 1,
+        hasPendingContribution: hasPending,
+        pendingContributionId: pendingId,
+        samplePuzzleId: input.puzzleId,
+        firstSeenAt: now,
+        lastSeenAt: now,
+      })
+      .onConflictDoUpdate({
+        target: petakateDictMisses.normalizedLemma,
+        set: {
+          hitCount: sql`${petakateDictMisses.hitCount} + 1`,
+          hasPendingContribution: hasPending,
+          pendingContributionId: pendingId,
+          samplePuzzleId: input.puzzleId,
+          lastSeenAt: now,
+        },
+      });
   }
 }

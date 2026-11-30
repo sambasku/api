@@ -1006,8 +1006,13 @@ export const syncLiveWordContributions = new SyncLiveWordContributionsUseCase(
   contributionRepo,
   recordInbox,
 );
-export const publishWord = new PublishWordUseCase(wordRepo, auditRepo, syncLiveWordContributions);
-export const softDeleteWord = new SoftDeleteWordUseCase(wordRepo, auditRepo);
+export const publishWord = new PublishWordUseCase(
+  wordRepo,
+  auditRepo,
+  syncLiveWordContributions,
+  searchMissRepo,
+);
+export const softDeleteWord = new SoftDeleteWordUseCase(wordRepo, auditRepo, searchMissRepo);
 export const commentBlocklistRepo = new CommentBlocklistRepositoryImpl(db);
 export const stickerRepo = new StickerRepositoryImpl(db);
 export const profileCoverRepo = new ProfileCoverRepositoryImpl(db);
@@ -1134,6 +1139,7 @@ export const contributionController = new ContributionController({
     notifyWordOwnerMedia,
     syncLiveWordContributions,
     autoPromoteLemmaExampleTranslation,
+    searchMissRepo,
   ),
   correct: new CorrectContributionUseCase(
     contributionRepo,

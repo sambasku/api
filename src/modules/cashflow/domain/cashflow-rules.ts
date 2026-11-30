@@ -128,6 +128,14 @@ export function todayJakarta(now: Date = new Date()): string {
   }).format(now);
 }
 
+/**
+ * Tanggal kejadian transaksi: format ISO valid dan tidak setelah hari ini WIB.
+ * Mundur (backdate) boleh tanpa batas. created_at tetap waktu dicatat di server.
+ */
+export function isTanggalTransaksiValid(tanggal: string, now: Date = new Date()): boolean {
+  return isIsoDate(tanggal) && tanggal <= todayJakarta(now);
+}
+
 /** Sisa pokok talangan (tidak negatif). */
 export function sisaPokok(pokok: number, reimbursed: number): number {
   return Math.max(0, pokok - reimbursed);

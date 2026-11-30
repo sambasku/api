@@ -53,6 +53,8 @@ export type PetakateGuessResult = {
   remaining: number;
   play_status: 'in_progress' | 'won' | 'lost';
   solution: string | null;
+  /** true bila tebakan belum lemma kamus (tetap ok + makan nyawa). */
+  not_in_dict?: boolean;
 };
 
 function serializePlay(
@@ -228,12 +230,11 @@ export class PetakateUseCases {
         solution: null,
       };
     }
-    if (lookup.kind === 'missing') {
-      return invalidResponse('NOT_IN_DICT', 'Kata belum ada di kamus', play);
-    }
+    const notInDict = lookup.kind === 'missing';
 
     const tiles = computePetakateTiles(answer, normalized);
-    const won = normalized === answer;
+    // Lemma jawaban selalu published → missing tidak bisa menang.
+    const won = !notInDict && normalized === answer;
     let remaining = play.remaining;
     let status: PetakatePlayStatus = play.status;
     let solutionLemma: string | null = play.solutionLemma;
@@ -242,6 +243,7 @@ export class PetakateUseCases {
       guess_id: input.guessId,
       tiles,
       status: 'ok',
+      ...(notInDict ? { not_in_dict: true } : {}),
     };
 
     if (won) {
@@ -266,12 +268,20 @@ export class PetakateUseCases {
       solutionLemma,
     });
 
+    if (notInDict) {
+      await this.repo.recordDictMiss({
+        normalizedLemma: normalized,
+        puzzleId: input.puzzleId,
+      });
+    }
+
     return {
       status: 'ok',
       tiles,
       remaining,
       play_status: status,
       solution: status === 'won' || status === 'lost' ? snapshot.lemma : null,
+      ...(notInDict ? { not_in_dict: true } : {}),
     };
   }
 }
@@ -322,5 +332,6 @@ function replayFromRow(
     play_status: play.status,
     solution:
       play.status === 'won' || play.status === 'lost' ? snapshot.lemma : null,
+    ...(row.not_in_dict ? { not_in_dict: true } : {}),
   };
 }

@@ -3,11 +3,9 @@ import {
   comments,
   contributions,
   hotViewedSlots,
-  meaningTranslations,
   meanings,
   searchMisses,
   votes,
-  wordVariants,
   wordViews,
   words,
 } from '@/shared/database/drizzle/schema';
@@ -36,41 +34,6 @@ const VIEW_BACKFILL_DAYS = 7;
 function withoutExcludedUsageLabels() {
   return feedExcludedUsageLabelClauses();
 }
-
-/** Fulfilment lemma: kata published lemma=term ATAU varian form=term. */
-const lemmaFulfilledSql = sql`(
-  EXISTS (
-    SELECT 1 FROM ${words} w
-    WHERE lower(w.lemma) = ${searchMisses.term}
-      AND w.status = 'published'
-      AND w.deleted_at IS NULL
-  )
-  OR EXISTS (
-    SELECT 1 FROM ${wordVariants} v
-    INNER JOIN ${words} w ON w.id = v.word_id
-    WHERE lower(trim(v.form)) = ${searchMisses.term}
-      AND v.deleted_at IS NULL
-      AND w.status = 'published'
-      AND w.deleted_at IS NULL
-  )
-)`;
-
-const translationFulfilledSql = sql`EXISTS (
-  SELECT 1 FROM ${meaningTranslations} mt
-  INNER JOIN ${meanings} m ON m.id = mt.meaning_id AND m.deleted_at IS NULL
-  INNER JOIN ${words} w ON w.id = m.word_id
-  WHERE lower(trim(mt.translation_text)) = ${searchMisses.term}
-    AND w.status = 'published'
-    AND w.deleted_at IS NULL
-    AND mt.deleted_at IS NULL
-)`;
-
-const isFulfilledSql = sql`(
-  CASE
-    WHEN ${searchMisses.direction} = 'translation' THEN ${translationFulfilledSql}
-    ELSE ${lemmaFulfilledSql}
-  END
-)`;
 
 function tabMeta(inWindow: number, total: number): HotTopicTabMeta {
   const backfilled = Math.max(0, total - inWindow);
@@ -159,14 +122,8 @@ export class HotTopicsRepositoryImpl implements HotTopicsRepository {
           eq(searchMisses.isVisible, true),
           isNull(searchMisses.deletedAt),
           gte(searchMisses.lastSearchedAt, backfillStart),
-          sql`NOT ${isFulfilledSql}`,
-          // Sembunyikan miss yang masih punya usulan pending (sama feed).
-          sql`NOT EXISTS (
-            SELECT 1 FROM ${contributions} c
-            WHERE c.search_miss_id = ${searchMisses.id}
-              AND c.status = 'pending'
-              AND c.deleted_at IS NULL
-          )`,
+          eq(searchMisses.isFulfilled, false),
+          eq(searchMisses.hasPendingContribution, false),
         ),
       )
       .orderBy(desc(searchMisses.lastSearchedAt), desc(searchMisses.hitCount))
