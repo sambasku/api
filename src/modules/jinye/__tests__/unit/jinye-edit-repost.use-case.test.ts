@@ -42,6 +42,8 @@ function makeJinye(overrides: Partial<Jinye> = {}): Jinye {
     displayName: 'Aji',
     avatarUrl: null,
     userRole: null,
+    sponsorTier: null,
+    displayedRoleBadge: null,
     body: 'halo samabas',
     bodyOriginal: null,
     images: [],

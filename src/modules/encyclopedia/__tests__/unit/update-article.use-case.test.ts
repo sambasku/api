@@ -24,6 +24,8 @@ const existing = {
   authorAvatarUrl: null,
   authorDeletedAt: null,
   authorRole: null,
+  sponsorTier: null,
+  displayedRoleBadge: null,
   status: 'published' as const,
   tags: ['istana'],
   publishedAt: NOW,

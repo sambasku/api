@@ -114,6 +114,8 @@ function toArticle(row: ArticleRow, tags: string[]): Article {
     authorAvatarUrl: null,
     authorDeletedAt: null,
     authorRole: null,
+    sponsorTier: null,
+    displayedRoleBadge: null,
     status: row.status as ArticleStatus,
     tags,
     publishedAt: row.publishedAt,
@@ -144,6 +146,8 @@ function toComment(
     displayName: profile.displayName,
     avatarUrl: profile.avatarUrl,
     userRole: profile.userRole,
+    sponsorTier: profile.sponsorTier,
+    displayedRoleBadge: profile.displayedRoleBadge,
     authorDeletedAt: profile.authorDeletedAt,
     body: row.body,
     imageUrl: row.imageUrl,
@@ -245,6 +249,8 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
         avatarUrl: users.avatarUrl,
         authorDeletedAt: users.deletedAt,
         authorRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
       })
       .from(articles)
       .leftJoin(users, eq(users.id, articles.authorUserId))
@@ -264,6 +270,13 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
     }
     article.authorDeletedAt = row.authorDeletedAt;
     article.authorRole = row.authorRole;
+    if (row.authorDeletedAt === null) {
+      article.sponsorTier = row.sponsorTier ?? null;
+      article.displayedRoleBadge = row.displayedRoleBadge ?? null;
+    } else {
+      article.sponsorTier = null;
+      article.displayedRoleBadge = null;
+    }
     return article;
   }
 

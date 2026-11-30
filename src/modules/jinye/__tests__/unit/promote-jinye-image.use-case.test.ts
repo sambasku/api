@@ -29,6 +29,8 @@ function makeJinye(over: Partial<Jinye> = {}): Jinye {
     displayName: 'Aji',
     avatarUrl: null,
     userRole: 'contributor',
+    sponsorTier: null,
+    displayedRoleBadge: null,
     body: 'halo',
     bodyOriginal: null,
     images: [
