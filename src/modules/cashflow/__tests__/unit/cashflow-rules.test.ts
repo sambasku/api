@@ -5,6 +5,7 @@ import {
   generatePeriodes,
   isOverdue,
   isPeriodeInSchedule,
+  isTanggalTransaksiValid,
   nextPeriodeAfterLunas,
   periodeStatus,
   sisaPokok,
@@ -122,6 +123,26 @@ describe('cashflow-rules', () => {
     it('memakai tanggal Asia/Jakarta, bukan UTC', () => {
       // 2026-11-27 18:30 UTC = 2026-11-28 01:30 WIB
       expect(todayJakarta(new Date('2026-11-27T18:30:00Z'))).toBe('2026-11-28');
+    });
+  });
+
+  describe('isTanggalTransaksiValid', () => {
+    const now = new Date('2026-11-30T10:00:00+07:00');
+
+    it('menerima kemarin dan hari ini, menolak besok', () => {
+      expect(isTanggalTransaksiValid('2026-11-29', now)).toBe(true);
+      expect(isTanggalTransaksiValid('2026-11-30', now)).toBe(true);
+      expect(isTanggalTransaksiValid('2026-12-01', now)).toBe(false);
+    });
+
+    it('menerima backdate beberapa bulan', () => {
+      expect(isTanggalTransaksiValid('2026-08-15', now)).toBe(true);
+      expect(isTanggalTransaksiValid('2025-01-01', now)).toBe(true);
+    });
+
+    it('menolak format tidak valid', () => {
+      expect(isTanggalTransaksiValid('2026-13-01', now)).toBe(false);
+      expect(isTanggalTransaksiValid('30-11-2026', now)).toBe(false);
     });
   });
 });

@@ -14,6 +14,7 @@ import {
   DEFAULT_VOTE_RESET_ON_EDIT_ENABLED,
   VOTE_RESET_ON_EDIT_ENABLED_KEY,
 } from '@/modules/legal/domain/entities/app-setting.entity';
+import { syncPriorityTiersForVoteTarget } from '@/modules/contribution/infrastructure/sync-contribution-priority-tier';
 
 export type VoteResetReason =
   | 'suggestion_applied'
@@ -106,6 +107,13 @@ export async function resetMeaningVotesOnContentChange(
             inArray(votes.entityId, uniqueMeaningIds),
           ),
         );
+
+      for (const meaningId of uniqueMeaningIds) {
+        await syncPriorityTiersForVoteTarget(tx, {
+          entityType: 'meaning',
+          entityId: meaningId,
+        });
+      }
     }
 
     for (const meaningId of uniqueMeaningIds) {

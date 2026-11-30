@@ -378,6 +378,9 @@ import { KreatorController } from "@/modules/kreator/presentation/v1/kreator.con
 import { BalehoRepositoryImpl } from "@/modules/baleho/infrastructure/baleho.repository.impl";
 import { BalehoUseCases } from "@/modules/baleho/application/baleho.use-cases";
 import { BalehoController } from "@/modules/baleho/presentation/v1/baleho.controller";
+import { PetakateRepositoryImpl } from "@/modules/petakate/infrastructure/petakate.repository.impl";
+import { PetakateUseCases } from "@/modules/petakate/application/petakate.use-cases";
+import { PetakateController } from "@/modules/petakate/presentation/v1/petakate.controller";
 import { UsahaClaimRepositoryImpl } from "@/modules/usaha-claim/infrastructure/usaha-claim.repository.impl";
 import { UsahaClaimUseCases } from "@/modules/usaha-claim/application/usaha-claim.use-cases";
 import { UsahaClaimController } from "@/modules/usaha-claim/presentation/v1/usaha-claim.controller";
@@ -1003,8 +1006,13 @@ export const syncLiveWordContributions = new SyncLiveWordContributionsUseCase(
   contributionRepo,
   recordInbox,
 );
-export const publishWord = new PublishWordUseCase(wordRepo, auditRepo, syncLiveWordContributions);
-export const softDeleteWord = new SoftDeleteWordUseCase(wordRepo, auditRepo);
+export const publishWord = new PublishWordUseCase(
+  wordRepo,
+  auditRepo,
+  syncLiveWordContributions,
+  searchMissRepo,
+);
+export const softDeleteWord = new SoftDeleteWordUseCase(wordRepo, auditRepo, searchMissRepo);
 export const commentBlocklistRepo = new CommentBlocklistRepositoryImpl(db);
 export const stickerRepo = new StickerRepositoryImpl(db);
 export const profileCoverRepo = new ProfileCoverRepositoryImpl(db);
@@ -1131,6 +1139,7 @@ export const contributionController = new ContributionController({
     notifyWordOwnerMedia,
     syncLiveWordContributions,
     autoPromoteLemmaExampleTranslation,
+    searchMissRepo,
   ),
   correct: new CorrectContributionUseCase(
     contributionRepo,
@@ -1571,6 +1580,10 @@ export const balehoUseCases = new BalehoUseCases(
   appSettingsRepo,
 );
 export const balehoController = new BalehoController(balehoUseCases, imageStorage);
+export const petakateUseCases = new PetakateUseCases(
+  new PetakateRepositoryImpl(db, appSettingsRepo),
+);
+export const petakateController = new PetakateController(petakateUseCases);
 export const usahaClaimUseCases = new UsahaClaimUseCases(
   usahaClaimRepo,
   usahaRepo,

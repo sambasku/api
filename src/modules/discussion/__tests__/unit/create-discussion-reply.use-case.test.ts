@@ -230,13 +230,24 @@ describe('CreateDiscussionReplyUseCase', () => {
           displayName: 'Ani',
         }),
         // OWNER (pemilik, peserta) di-mention; bukan peserta lain disebut juga.
-        findByUsername: vi
+        findMentionableByUsernames: vi
           .fn()
-          .mockImplementation(async (username: string) =>
-            username === 'pemilik'
-              ? { id: OWNER, username: 'pemilik', displayName: 'Pemilik Thread', isActive: true, deletedAt: null }
-              : { id: '01JDOUTSIDE0000000000000001', username, displayName: 'Orang Luar', isActive: true, deletedAt: null },
-          ),
+          .mockImplementation(async (names: string[]) => {
+            const out: Array<{ id: string; username: string; displayName: string }> = [];
+            for (const username of names) {
+              const lower = username.toLowerCase();
+              if (lower === 'pemilik') {
+                out.push({ id: OWNER, username: 'pemilik', displayName: 'Pemilik Thread' });
+              } else if (lower === 'budi') {
+                out.push({
+                  id: '01JDOUTSIDE0000000000000001',
+                  username: 'budi',
+                  displayName: 'Orang Luar',
+                });
+              }
+            }
+            return out;
+          }),
       } as never,
       inbox as never,
       notifyUser as never,

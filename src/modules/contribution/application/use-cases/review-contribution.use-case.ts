@@ -8,6 +8,7 @@ import type { ReviewPushCooldownGate } from '@/modules/notification/application/
 import type { PublicImageStoragePort } from '@/modules/public-image/application/ports/public-image-storage.port';
 import type { WordRepository } from '@/modules/word/domain/repositories/word.repository';
 import type { RecordActivityEventUseCase } from '@/modules/activity/application/use-cases/record-activity-event.use-case';
+import type { SearchMissRepository } from '@/modules/search-miss/domain/repositories/search-miss.repository';
 import type { ReviewOutcome } from '../../domain/entities/contribution.entity';
 import type { ContributionRepository } from '../../domain/repositories/contribution.repository';
 import {
@@ -71,6 +72,8 @@ export class ReviewContributionUseCase {
     private readonly syncContributions?: SyncLiveWordContributionsUseCase,
     /** Approve contoh + target_sentence → translations accepted (lemma_example). */
     private readonly autoPromoteLemmaExampleTranslation?: AutoPromoteLemmaExampleTranslationUseCase,
+    /** Denorm Dicari warga: sync is_fulfilled / has_pending_contribution. */
+    private readonly searchMissRepo?: SearchMissRepository,
   ) {}
 
   async execute(cmd: ReviewContributionCommand): Promise<ReviewOutcome> {
@@ -258,6 +261,25 @@ export class ReviewContributionUseCase {
         if (cmd.actorId !== outcome.contributorUserId) {
           await this.pushCooldown?.touchAfterSend(outcome.contributorUserId, cmd.decision);
         }
+      }
+    }
+
+    // Denorm search-miss: pending clear / fulfilled setelah approve kata.
+    if (this.searchMissRepo && contrib?.searchMissId) {
+      try {
+        await this.searchMissRepo.syncFlags(contrib.searchMissId);
+        if (cmd.decision === 'approve' && contrib.entityType === 'word') {
+          const liveId = outcome.mergedIntoWordId ?? outcome.entityId;
+          const live = await this.wordRepo.findById(liveId);
+          if (live) {
+            await this.searchMissRepo.syncFlagsForWord({
+              id: live.id,
+              lemma: live.lemma,
+            });
+          }
+        }
+      } catch (err) {
+        console.error('[search-miss] syncFlags after review gagal (diabaikan):', err);
       }
     }
 

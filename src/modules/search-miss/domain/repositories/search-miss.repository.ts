@@ -5,7 +5,7 @@ export interface SearchMissListFilter {
   /** public = hanya yang belum terjawab + visible; admin = semua + cursor */
   scope: 'public' | 'admin';
   direction?: SearchMissDirection;
-  /** admin only - filter status terjawab (derived) */
+  /** admin only - filter status terjawab (kolom denorm is_fulfilled) */
   fulfilled?: boolean;
   /** admin only - filter gate tayang (14-api) */
   visible?: boolean;
@@ -74,4 +74,14 @@ export interface SearchMissRepository {
    * Unique (term,direction) collision → throw ConflictError.
    */
   update(id: string, patch: SearchMissUpdatePatch): Promise<SearchMiss | null>;
+  /**
+   * Recompute denorm `is_fulfilled` + `has_pending_contribution` untuk satu miss.
+   * Dipanggil setelah publish/review/resolve/record.
+   */
+  syncFlags(missId: string): Promise<void>;
+  /**
+   * Sync semua miss yang match lemma / variant / translation kata.
+   * Dipakai setelah publish, soft-delete, atau unpublish.
+   */
+  syncFlagsForWord(word: { id: string; lemma: string }): Promise<void>;
 }

@@ -35,6 +35,7 @@ import { feedSafeUsageLabelsSql } from '@/shared/database/drizzle/usage-label-fi
 import { publicAccountDisplayName, publicAccountName } from '@/shared/constants/deleted-account';
 import { NotFoundError } from '@/shared/errors/app-error';
 import { seededShuffle } from '@/shared/utils/seeded-shuffle';
+import { syncPriorityTiersForVoteTarget } from '@/modules/contribution/infrastructure/sync-contribution-priority-tier';
 
 import type {
   AdminVoteCursor,
@@ -460,6 +461,9 @@ case 'article_comment': {
         .from(votes)
         .where(and(eq(votes.entityType, target.entityType), eq(votes.entityId, target.entityId)));
 
+      // #371 / mobile#423: jaga priority_tier antrean tinjau tetap sync.
+      await syncPriorityTiersForVoteTarget(tx, target);
+
       return { myVote, upvotes: row?.upvotes ?? 0, downvotes: row?.downvotes ?? 0 };
     });
   }
@@ -883,6 +887,10 @@ case 'article_comment': {
       if (row.entityType === 'meaning') {
         await this.bumpMeaningVoteCount(tx, row.entityId, -1);
       }
+      await syncPriorityTiersForVoteTarget(tx, {
+        entityType: row.entityType,
+        entityId: row.entityId,
+      });
     });
   }
 
@@ -895,6 +903,7 @@ case 'article_comment': {
       if (target.entityType === 'meaning' && removed.length > 0) {
         await this.bumpMeaningVoteCount(tx, target.entityId, -removed.length);
       }
+      await syncPriorityTiersForVoteTarget(tx, target);
       return removed.length;
     });
   }
@@ -913,6 +922,16 @@ case 'article_comment': {
       }
       for (const [meaningId, n] of byMeaning) {
         await this.bumpMeaningVoteCount(tx, meaningId, -n);
+      }
+      const seen = new Set<string>();
+      for (const r of removed) {
+        const key = `${r.entityType}:${r.entityId}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        await syncPriorityTiersForVoteTarget(tx, {
+          entityType: r.entityType,
+          entityId: r.entityId,
+        });
       }
       return removed.length;
     });

@@ -1,4 +1,4 @@
-import { and, desc, eq, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { emailLogs, emailQuotas, emailUsageDaily } from '@/shared/database/drizzle/schema';
 import { emailDayUtc } from '@/shared/database/drizzle/schema/email.schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
@@ -78,8 +78,49 @@ export class EmailQuotaRepositoryImpl implements EmailQuotaRepository {
       .select()
       .from(emailQuotas)
       .orderBy(sql`${emailQuotas.active} desc`, emailQuotas.priority);
-    return Promise.all(
-      rows.map(async (row) => toEntity(row, await usageFor(this.db, row.provider, now), now)),
+    if (rows.length === 0) return [];
+
+    // Batch usage: 2 query GROUP BY provider (bukan 2N via usageFor per baris).
+    const month = monthUtc(now);
+    const day = emailDayUtc(now);
+    const providers = rows.map((r) => r.provider);
+    const [monthRows, dayRows] = await Promise.all([
+      this.db
+        .select({
+          provider: emailUsageDaily.provider,
+          total: sql<number>`coalesce(sum(${emailUsageDaily.sentCount}), 0)`,
+        })
+        .from(emailUsageDaily)
+        .where(
+          and(
+            inArray(emailUsageDaily.provider, providers),
+            sql`${emailUsageDaily.day} >= ${`${month}-01`}`,
+            sql`${emailUsageDaily.day} < ${nextMonthPrefix(month)}`,
+          ),
+        )
+        .groupBy(emailUsageDaily.provider),
+      this.db
+        .select({
+          provider: emailUsageDaily.provider,
+          total: sql<number>`coalesce(sum(${emailUsageDaily.sentCount}), 0)`,
+        })
+        .from(emailUsageDaily)
+        .where(
+          and(inArray(emailUsageDaily.provider, providers), eq(emailUsageDaily.day, day)),
+        )
+        .groupBy(emailUsageDaily.provider),
+    ]);
+    const monthMap = new Map(monthRows.map((r) => [r.provider, Number(r.total) || 0]));
+    const dayMap = new Map(dayRows.map((r) => [r.provider, Number(r.total) || 0]));
+    return rows.map((row) =>
+      toEntity(
+        row,
+        {
+          apiMonthUsed: monthMap.get(row.provider) ?? 0,
+          todayUsed: dayMap.get(row.provider) ?? 0,
+        },
+        now,
+      ),
     );
   }
 

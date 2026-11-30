@@ -231,6 +231,20 @@ export class CreateWordUseCase {
       }
     }
 
+    // Denorm search-miss flags (#262 / Dicari warga): pending link + fulfilment.
+    if (this.searchMissRepo) {
+      try {
+        if (dto.searchMissId) {
+          await this.searchMissRepo.syncFlags(dto.searchMissId);
+        }
+        if (word.status === 'published') {
+          await this.searchMissRepo.syncFlagsForWord({ id: word.id, lemma: word.lemma });
+        }
+      } catch (err) {
+        console.error('[search-miss] syncFlags after create-word gagal (diabaikan):', err);
+      }
+    }
+
     return {
       word,
       warnings,

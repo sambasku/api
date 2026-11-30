@@ -1,6 +1,7 @@
 import { ConflictError, NotFoundError } from '@/shared/errors/app-error';
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
 import type { SyncLiveWordContributionsUseCase } from '@/modules/contribution/application/use-cases/sync-live-word-contributions.use-case';
+import type { SearchMissRepository } from '@/modules/search-miss/domain/repositories/search-miss.repository';
 import type { WordRepository } from '../../domain/repositories/word.repository';
 
 export interface PublishWordCommand {
@@ -26,6 +27,7 @@ export class PublishWordUseCase {
     private readonly wordRepo: WordRepository,
     private readonly auditRepo: AuditLogRepository,
     private readonly syncContributions?: SyncLiveWordContributionsUseCase,
+    private readonly searchMissRepo?: SearchMissRepository,
   ) {}
 
   async execute(cmd: PublishWordCommand): Promise<PublishWordResult> {
@@ -56,6 +58,14 @@ export class PublishWordUseCase {
         newData: { status: 'draft' },
         requestId: cmd.requestId ?? null,
       });
+      try {
+        await this.searchMissRepo?.syncFlagsForWord({
+          id: existing.id,
+          lemma: existing.lemma,
+        });
+      } catch (err) {
+        console.error('[search-miss] syncFlags after unpublish gagal (diabaikan):', err);
+      }
       return { wordId: cmd.wordId, mergedIntoWordId: null };
     }
 
@@ -83,6 +93,18 @@ export class PublishWordUseCase {
       await this.syncContributions?.closeMerged(result.wordId, cmd.wordId, cmd.actorId);
     } else {
       await this.syncContributions?.closeLive(result.wordId, cmd.actorId);
+    }
+
+    try {
+      const live = await this.wordRepo.findById(result.wordId);
+      if (live) {
+        await this.searchMissRepo?.syncFlagsForWord({
+          id: live.id,
+          lemma: live.lemma,
+        });
+      }
+    } catch (err) {
+      console.error('[search-miss] syncFlags after publish gagal (diabaikan):', err);
     }
 
     return result;

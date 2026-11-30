@@ -1,5 +1,6 @@
 import { NotFoundError } from '@/shared/errors/app-error';
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
+import type { SearchMissRepository } from '@/modules/search-miss/domain/repositories/search-miss.repository';
 import type { WordRepository } from '../../domain/repositories/word.repository';
 
 export interface SoftDeleteWordCommand {
@@ -18,6 +19,7 @@ export class SoftDeleteWordUseCase {
   constructor(
     private readonly wordRepo: WordRepository,
     private readonly auditRepo: AuditLogRepository,
+    private readonly searchMissRepo?: SearchMissRepository,
   ) {}
 
   async execute(cmd: SoftDeleteWordCommand): Promise<void> {
@@ -50,5 +52,17 @@ export class SoftDeleteWordUseCase {
       },
       requestId: cmd.requestId ?? null,
     });
+
+    // 4. Denorm: miss yang match kata ini boleh reopen (is_fulfilled=0).
+    if (this.searchMissRepo && existing.status === 'published') {
+      try {
+        await this.searchMissRepo.syncFlagsForWord({
+          id: existing.id,
+          lemma: existing.lemma,
+        });
+      } catch (err) {
+        console.error('[search-miss] syncFlags after soft-delete gagal (diabaikan):', err);
+      }
+    }
   }
 }

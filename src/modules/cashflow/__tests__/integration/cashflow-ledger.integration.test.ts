@@ -9,6 +9,7 @@ import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { CashflowService, type LoanView } from '@/modules/cashflow/application/cashflow.service';
 import { CashflowAttachmentService } from '@/modules/cashflow/application/cashflow-attachment.service';
 import type { CashflowFileStorage } from '@/modules/cashflow/infrastructure/cashflow-file-storage';
+import { todayJakarta } from '@/modules/cashflow/domain/cashflow-rules';
 import { ValidationError } from '@/shared/errors/app-error';
 
 /**
@@ -382,7 +383,7 @@ describe('koreksi dan riwayat', () => {
 describe('kewajiban, transfer, dan rekonsiliasi', () => {
   it('cicilan satu periode: sebagian lalu lunas, dan koreksi memundurkan status', async () => {
     await svcA.catatMasuk(
-      { kategoriId: 'KTR-MSK-DON', rekeningId: 'REK-BANK', nominal: 500_000, tanggal: '2026-12-01', idempotencyKey: 'key-donasi-0003' },
+      { kategoriId: 'KTR-MSK-DON', rekeningId: 'REK-BANK', nominal: 500_000, tanggal: '2026-11-28', idempotencyKey: 'key-donasi-0003' },
       ADMIN,
     );
     const kw = await svcA.createKewajiban(
@@ -404,7 +405,7 @@ describe('kewajiban, transfer, dan rekonsiliasi', () => {
 
     await svcA.catatPembayaranKewajiban(
       kw.id,
-      { periode: '2026-12', rekeningId: 'REK-BANK', nominal: 200_000, tanggal: '2026-12-03', idempotencyKey: 'bayar-listrik-1' },
+      { periode: '2026-12', rekeningId: 'REK-BANK', nominal: 200_000, tanggal: '2026-11-28', idempotencyKey: 'bayar-listrik-1' },
       ADMIN,
     );
     const sebagian = (await svcA.listPengingat('2026-12-10')).find((p) => p.kewajibanId === kw.id && p.periode === '2026-12')!;
@@ -413,7 +414,7 @@ describe('kewajiban, transfer, dan rekonsiliasi', () => {
 
     const bayar2 = await svcA.catatPembayaranKewajiban(
       kw.id,
-      { periode: '2026-12', rekeningId: 'REK-BANK', nominal: 100_000, tanggal: '2026-12-25', idempotencyKey: 'bayar-listrik-2' },
+      { periode: '2026-12', rekeningId: 'REK-BANK', nominal: 100_000, tanggal: '2026-11-29', idempotencyKey: 'bayar-listrik-2' },
       ADMIN,
     );
     const pengingatLunas = await svcA.listPengingat('2026-12-26');
@@ -432,7 +433,7 @@ describe('kewajiban, transfer, dan rekonsiliasi', () => {
     await expectConflict(
       svcA.catatPembayaranKewajiban(
         kw.id,
-        { periode: '2026-06', rekeningId: 'REK-BANK', nominal: 1_000, tanggal: '2026-12-03', idempotencyKey: 'bayar-invalid-1' },
+        { periode: '2026-06', rekeningId: 'REK-BANK', nominal: 1_000, tanggal: '2026-11-28', idempotencyKey: 'bayar-invalid-1' },
         ADMIN,
       ),
       'PERIODE_TIDAK_VALID',
@@ -481,7 +482,7 @@ describe('kewajiban, transfer, dan rekonsiliasi', () => {
 });
 
 describe('donatur, sponsor, dan penalang terhubung ke akun atau usaha', () => {
-  const base = { kategoriId: 'KTR-MSK-SPN', rekeningId: 'REK-BANK', nominal: 10_000, tanggal: '2026-12-02' };
+  const base = { kategoriId: 'KTR-MSK-SPN', rekeningId: 'REK-BANK', nominal: 10_000, tanggal: '2026-11-28' };
 
   it('sponsor usaha: nama diambil dari data usaha, bukan dari input client', async () => {
     const row = await svcA.catatMasuk(
@@ -551,7 +552,7 @@ describe('donatur, sponsor, dan penalang terhubung ke akun atau usaha', () => {
     await expect(
       rawClient.execute(
         `INSERT INTO cash_transactions (id, tipe, kategori_id, nominal, tanggal, rekening_id, donatur_tipe, created_at)
-         VALUES ('bad-donatur', 'masuk', 'KTR-MSK-SPN', 1000, '2026-12-02', 'REK-BANK', 'usaha', unixepoch())`,
+         VALUES ('bad-donatur', 'masuk', 'KTR-MSK-SPN', 1000, '2026-11-28', 'REK-BANK', 'usaha', unixepoch())`,
       ),
     ).rejects.toThrow(/DONATUR_TIDAK_VALID/);
   });
@@ -565,7 +566,7 @@ describe('donatur, sponsor, dan penalang terhubung ke akun atau usaha', () => {
         kategoriId: 'KTR-KLR-OPS',
         rekeningId: 'REK-TES',
         nominal: 25_000,
-        tanggal: '2026-12-02',
+        tanggal: '2026-11-28',
         talangan: [{ penalangUserId: 'USR-DONOR', penalangNama: 'nama palsu', pokok: 25_000 }],
         idempotencyKey: 'penalang-akun-01',
       },
@@ -702,6 +703,41 @@ describe('lampiran bukti transaksi', () => {
 
   it('transaksi yang tidak ada ditolak', async () => {
     await expectConflict(attA.daftar('TX-TIDAK-ADA'), 'TRANSAKSI_TIDAK_DITEMUKAN');
+  });
+});
+
+describe('tanggal kejadian: backdate boleh, masa depan ditolak', () => {
+  it('menerima tanggal beberapa bulan ke belakang', async () => {
+    const row = await svcA.catatMasuk(
+      {
+        kategoriId: 'KTR-MSK-DON',
+        rekeningId: 'REK-BANK',
+        nominal: 1_000,
+        tanggal: '2026-08-15',
+        idempotencyKey: 'backdate-ago-0001',
+      },
+      ADMIN,
+    );
+    expect(row.tanggal).toBe('2026-08-15');
+  });
+
+  it('menolak tanggal setelah hari ini WIB', async () => {
+    const today = todayJakarta();
+    const [y, m, d] = today.split('-').map(Number);
+    const besok = new Date(Date.UTC(y, m - 1, d + 1));
+    const tanggalBesok = besok.toISOString().slice(0, 10);
+    await expect(
+      svcA.catatMasuk(
+        {
+          kategoriId: 'KTR-MSK-DON',
+          rekeningId: 'REK-BANK',
+          nominal: 1_000,
+          tanggal: tanggalBesok,
+          idempotencyKey: 'backdate-future-0001',
+        },
+        ADMIN,
+      ),
+    ).rejects.toBeInstanceOf(ValidationError);
   });
 });
 

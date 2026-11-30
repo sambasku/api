@@ -19,6 +19,7 @@ describe.skipIf(!hasTestDb)('Layanan query budget', () => {
       type: 'kecamatan',
       status: 'published',
     }).onConflictDoNothing();
+    const base = Date.parse('2026-01-01T00:00:00.000Z');
     await db.insert(layanans).values(
       ['ambulance', 'ambulance', 'fire', 'fire'].map((category, i) => ({
         id: `01EVLAYANANBUDGET00000000${i + 1}`,
@@ -28,13 +29,14 @@ describe.skipIf(!hasTestDb)('Layanan query budget', () => {
         phonesJson: JSON.stringify([{ phone: `08123000000${i}`, note: null, whatsapp: null }]),
         regionId: KEC,
         publishStatus: 'published' as const,
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        // i=3 paling baru → harus di indeks 0 setelah sort created_at DESC.
+        createdAt: new Date(base + i * 60_000),
+        updatedAt: new Date(base + i * 60_000),
       })),
     ).onConflictDoNothing();
   });
 
-  it('daftar publik 4 baris = 1 query dan nama kecamatan ikut', async () => {
+  it('daftar publik 4 baris = 1 query, nama kecamatan ikut, terbaru di atas', async () => {
     const { createClient } = await import('@libsql/client');
     const { drizzle } = await import('drizzle-orm/libsql');
     const schema = await import('@/shared/database/drizzle/schema');
@@ -53,5 +55,6 @@ describe.skipIf(!hasTestDb)('Layanan query budget', () => {
     expect(items).toHaveLength(4);
     expect(items[0]?.regionName).toBe('Budget');
     expect(queryCount).toBe(1);
+    expect(items[0]?.slug).toBe('budget-layanan-4');
   });
 });

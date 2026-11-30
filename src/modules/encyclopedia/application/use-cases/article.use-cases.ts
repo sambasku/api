@@ -81,7 +81,7 @@ export function validateArticlePayload(payload: ArticlePayload): void {
   }
 }
 
-/** Slug unik: kandidat base-2..20 dicek satu query; fallback timestamp. */
+/** Slug unik: kandidat base-2..20 dicek satu query IN; fallback timestamp. */
 async function uniqueSlug(
   repo: ArticleRepository,
   title: string,
@@ -90,10 +90,7 @@ async function uniqueSlug(
   const base = slugifyArticle(explicit?.trim() || title);
   const candidates = [base];
   for (let i = 2; i <= 20; i++) candidates.push(`${base}-${i}`);
-  const taken = new Set<string>();
-  for (const slug of candidates) {
-    if ((await repo.findBySlug(slug)) !== null) taken.add(slug);
-  }
+  const taken = await repo.findExistingSlugs(candidates);
   for (const slug of candidates) {
     if (!taken.has(slug)) return slug;
   }

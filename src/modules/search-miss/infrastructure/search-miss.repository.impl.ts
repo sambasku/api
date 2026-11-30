@@ -1,13 +1,9 @@
 import { and, desc, eq, getTableColumns, inArray, isNull, lt, sql } from 'drizzle-orm';
 import {
-  meaningTranslations,
-  meanings,
   searchDaily,
   searchMisses,
   searchMissSearchers,
   userSkips,
-  wordVariants,
-  words,
 } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { isUniqueViolation } from '@/shared/database/drizzle/sqlite-errors';
@@ -22,51 +18,13 @@ import type {
   SearchMissRepository,
   SearchMissUpdatePatch,
 } from '../domain/repositories/search-miss.repository';
+import {
+  syncSearchMissFlagsById,
+  syncSearchMissFlagsForPublishedWord,
+} from './sync-search-miss-flags';
 
 // Re-export supaya caller lama (SearchWordsUseCase) tetap bisa import dari sini
 export const normalizeTerm = normalizeSearchMissTerm;
-
-// Miss 'lemma' terjawab kalau ada kata published dengan lemma sama
-// ATAU variasi penulisan (resolve-as-variant) yang form-nya = term.
-// lower() TANPA trim() supaya pakai words_lemma_az_idx (index ekspresi
-// existing) - trim() membuat ekspresi tak cocok index = scan penuh.
-// Aman: semua insert words memakai lemma.trim(); term miss juga sudah
-// trim+lower (normalizeSearchMissTerm). Varians/terjemahan tetap
-// lower(trim(...)) - persis ekspresi index partial 0083.
-const lemmaFulfilledSql = sql`(
-  EXISTS (
-    SELECT 1 FROM ${words} w
-    WHERE lower(w.lemma) = ${searchMisses.term}
-      AND w.status = 'published'
-      AND w.deleted_at IS NULL
-  )
-  OR EXISTS (
-    SELECT 1 FROM ${wordVariants} v
-    INNER JOIN ${words} w ON w.id = v.word_id
-    WHERE lower(trim(v.form)) = ${searchMisses.term}
-      AND v.deleted_at IS NULL
-      AND w.status = 'published'
-      AND w.deleted_at IS NULL
-  )
-)`;
-
-// Miss 'translation' terjawab kalau ada terjemahan published yang teksnya = term
-const translationFulfilledSql = sql`EXISTS (
-  SELECT 1 FROM ${meaningTranslations} mt
-  INNER JOIN ${meanings} m ON m.id = mt.meaning_id AND m.deleted_at IS NULL
-  INNER JOIN ${words} w ON w.id = m.word_id
-  WHERE lower(trim(mt.translation_text)) = ${searchMisses.term}
-    AND w.status = 'published'
-    AND w.deleted_at IS NULL
-    AND mt.deleted_at IS NULL
-)`;
-
-const isFulfilledSql = sql`(
-  CASE
-    WHEN ${searchMisses.direction} = 'translation' THEN ${translationFulfilledSql}
-    ELSE ${lemmaFulfilledSql}
-  END
-)`;
 
 // Antrean usulan kata baru yang menaut miss ini (contributions.search_miss_id,
 // status pending - belum ada keputusan review). Subquery skalar di SELECT
@@ -241,10 +199,26 @@ export class SearchMissRepositoryImpl implements SearchMissRepository {
       }
     }
 
+    // Denorm: miss baru untuk term yang sudah ada di kamus harus fulfilled
+    // segera supaya tidak muncul di list publik / hot searched.
+    try {
+      await syncSearchMissFlagsById(this.db, missId);
+    } catch (err) {
+      console.error('[search-miss] syncFlags after record gagal (diabaikan):', err);
+    }
+
     return {
       id: missId,
       becameVisible,
     };
+  }
+
+  async syncFlags(missId: string): Promise<void> {
+    await syncSearchMissFlagsById(this.db, missId);
+  }
+
+  async syncFlagsForWord(word: { id: string; lemma: string }): Promise<void> {
+    await syncSearchMissFlagsForPublishedWord(this.db, word);
   }
 
   async recordSearchDay(now: Date = new Date()): Promise<void> {
@@ -265,11 +239,8 @@ export class SearchMissRepositoryImpl implements SearchMissRepository {
       .where(and(eq(searchMisses.id, id), isNull(searchMisses.deletedAt)))
       .limit(1);
     if (!row) return null;
-    const fulfilled =
-      row.direction === 'translation'
-        ? (await this.fulfilledTranslationTerms([row.term])).has(row.term)
-        : (await this.fulfilledLemmaTerms([row.term])).has(row.term);
-    return this.toEntity(row, fulfilled);
+    const pending = await this.pendingForMiss(row.id);
+    return this.toEntity(row, row.isFulfilled, pending.count, pending.oldestId);
   }
 
   async findByTermAndDirection(
@@ -290,38 +261,56 @@ export class SearchMissRepositoryImpl implements SearchMissRepository {
       )
       .limit(1);
     if (!row) return null;
-    const fulfilled =
-      row.direction === 'translation'
-        ? (await this.fulfilledTranslationTerms([row.term])).has(row.term)
-        : (await this.fulfilledLemmaTerms([row.term])).has(row.term);
-    return this.toEntity(row, fulfilled);
+    const pending = await this.pendingForMiss(row.id);
+    return this.toEntity(row, row.isFulfilled, pending.count, pending.oldestId);
+  }
+
+  private async pendingForMiss(
+    missId: string,
+  ): Promise<{ count: number; oldestId: string | null }> {
+    const [row] = await this.db
+      .select({
+        pendingCount: pendingCountSql,
+        pendingOldestId: pendingOldestIdSql,
+      })
+      .from(searchMisses)
+      .where(eq(searchMisses.id, missId))
+      .limit(1);
+    return {
+      count: Number(row?.pendingCount ?? 0),
+      oldestId: row?.pendingOldestId ?? null,
+    };
   }
 
   async list(filter: SearchMissListFilter): Promise<CursorPage<SearchMiss>> {
     const isPublic = filter.scope === 'public';
 
-    // pending* hanya dipakai panel admin, tapi tetap di-select supaya bentuk
-    // row seragam (subquery indeks contributions_search_miss_idx, murah).
+    // Publik: filter kolom denorm (tanpa EXISTS fulfilment / pending).
+    // Admin: filter denorm + SELECT pending* (panel butuh count + oldest id).
     const rows = await this.db
       .select({
         ...getTableColumns(searchMisses),
-        pendingCount: pendingCountSql,
-        pendingOldestId: pendingOldestIdSql,
+        pendingCount: isPublic ? sql<number>`0` : pendingCountSql,
+        pendingOldestId: isPublic
+          ? sql<string | null>`NULL`
+          : pendingOldestIdSql,
       })
       .from(searchMisses)
       .where(
         and(
           isNull(searchMisses.deletedAt),
           filter.direction ? eq(searchMisses.direction, filter.direction) : undefined,
-          // Beranda (#262): tayang + BELUM terjawab + BELUM ada usulan pending
-          // yang menaut miss ini. Filter derived (bukan soft-delete) supaya
-          // reject usulan terakhir → miss muncul lagi otomatis.
+          // Beranda (#262): tayang + belum terjawab + belum ada usulan pending.
           isPublic ? eq(searchMisses.isVisible, true) : undefined,
-          isPublic ? sql`NOT ${isFulfilledSql}` : undefined,
-          isPublic ? sql`(${pendingCountSql}) = 0` : undefined,
-          // Admin filter status fulfilled (derived)
-          !isPublic && filter.fulfilled === true ? isFulfilledSql : undefined,
-          !isPublic && filter.fulfilled === false ? sql`NOT ${isFulfilledSql}` : undefined,
+          isPublic ? eq(searchMisses.isFulfilled, false) : undefined,
+          isPublic ? eq(searchMisses.hasPendingContribution, false) : undefined,
+          // Admin filter status fulfilled (denorm)
+          !isPublic && filter.fulfilled === true
+            ? eq(searchMisses.isFulfilled, true)
+            : undefined,
+          !isPublic && filter.fulfilled === false
+            ? eq(searchMisses.isFulfilled, false)
+            : undefined,
           !isPublic && filter.visible === true ? eq(searchMisses.isVisible, true) : undefined,
           !isPublic && filter.visible === false ? eq(searchMisses.isVisible, false) : undefined,
           // Panel kartu (#88): sembunyikan miss yang sudah di-skip user ini
@@ -346,23 +335,14 @@ export class SearchMissRepositoryImpl implements SearchMissRepository {
     const hasMore = rows.length > filter.limit;
     const page = hasMore ? rows.slice(0, filter.limit) : rows;
 
-    const lemmaTerms = page.filter((r) => r.direction === 'lemma').map((r) => r.term);
-    const translationTerms = page.filter((r) => r.direction === 'translation').map((r) => r.term);
-    const [fulfilledLemmas, fulfilledTranslations] = await Promise.all([
-      this.fulfilledLemmaTerms(lemmaTerms),
-      this.fulfilledTranslationTerms(translationTerms),
-    ]);
-
-const items: SearchMiss[] = page.map((r) =>
-this.toEntity(
-r,
-r.direction === 'translation'
-? fulfilledTranslations.has(r.term)
-: fulfilledLemmas.has(r.term),
-r.pendingCount ?? 0,
-r.pendingOldestId ?? null,
-),
-);
+    const items: SearchMiss[] = page.map((r) =>
+      this.toEntity(
+        r,
+        r.isFulfilled,
+        Number(r.pendingCount ?? 0),
+        r.pendingOldestId ?? null,
+      ),
+    );
 
     return {
       items,
@@ -416,11 +396,8 @@ r.pendingOldestId ?? null,
 
     if (updated.length === 0) return null;
     const row = updated[0];
-    const fulfilled =
-      row.direction === 'translation'
-        ? (await this.fulfilledTranslationTerms([row.term])).has(row.term)
-        : (await this.fulfilledLemmaTerms([row.term])).has(row.term);
-    return this.toEntity(row, fulfilled);
+    const pending = await this.pendingForMiss(row.id);
+    return this.toEntity(row, row.isFulfilled, pending.count, pending.oldestId);
   }
 
 private toEntity(
@@ -429,69 +406,17 @@ isFulfilled: boolean,
 pendingContributionCount = 0,
 pendingContributionId: string | null = null,
 ): SearchMiss {
-return {
-id: row.id,
-term: row.term,
-direction: row.direction as SearchMissDirection,
-hitCount: row.hitCount,
-lastSearchedAt: row.lastSearchedAt,
-isFulfilled,
-pendingContributionCount,
-pendingContributionId,
-isVisible: row.isVisible,
-createdAt: row.createdAt,
-};
-}
-
-  private async fulfilledLemmaTerms(terms: string[]): Promise<Set<string>> {
-    if (terms.length === 0) return new Set();
-    const [lemmaRows, variantRows] = await Promise.all([
-      this.db
-        .select({ lemma: words.lemma })
-        .from(words)
-        .where(
-          and(
-            // lower() tanpa trim: cocok words_lemma_az_idx (lemma tersimpan
-            // selalu trim di insert; terms sudah trim+lower).
-            inArray(sql`lower(${words.lemma})`, terms),
-            eq(words.status, 'published'),
-            isNull(words.deletedAt),
-          ),
-        ),
-      this.db
-        .select({ form: wordVariants.form })
-        .from(wordVariants)
-        .innerJoin(words, eq(words.id, wordVariants.wordId))
-        .where(
-          and(
-            inArray(sql`lower(trim(${wordVariants.form}))`, terms),
-            isNull(wordVariants.deletedAt),
-            eq(words.status, 'published'),
-            isNull(words.deletedAt),
-          ),
-        ),
-    ]);
-    return new Set([
-      ...lemmaRows.map((r) => r.lemma.trim().toLowerCase()),
-      ...variantRows.map((r) => r.form.trim().toLowerCase()),
-    ]);
-  }
-
-  private async fulfilledTranslationTerms(terms: string[]): Promise<Set<string>> {
-    if (terms.length === 0) return new Set();
-    const rows = await this.db
-      .select({ text: meaningTranslations.translationText })
-      .from(meaningTranslations)
-      .innerJoin(meanings, and(eq(meanings.id, meaningTranslations.meaningId), isNull(meanings.deletedAt)))
-      .innerJoin(words, eq(words.id, meanings.wordId))
-      .where(
-        and(
-          inArray(sql`lower(trim(${meaningTranslations.translationText}))`, terms),
-          eq(words.status, 'published'),
-          isNull(words.deletedAt),
-          isNull(meaningTranslations.deletedAt),
-        ),
-      );
-    return new Set(rows.map((r) => r.text.trim().toLowerCase()));
+    return {
+      id: row.id,
+      term: row.term,
+      direction: row.direction as SearchMissDirection,
+      hitCount: row.hitCount,
+      lastSearchedAt: row.lastSearchedAt,
+      isFulfilled,
+      pendingContributionCount,
+      pendingContributionId,
+      isVisible: row.isVisible,
+      createdAt: row.createdAt,
+    };
   }
 }

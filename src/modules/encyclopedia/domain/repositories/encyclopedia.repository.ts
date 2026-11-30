@@ -103,6 +103,8 @@ export interface ArticleRepository {
   create(input: NewArticleInput): Promise<Article>;
   findById(id: string): Promise<Article | null>;
   findBySlug(slug: string): Promise<Article | null>;
+  /** Slug yang sudah ada di antara kandidat (1 query IN, anti N+1 uniqueSlug). */
+  findExistingSlugs(slugs: string[]): Promise<Set<string>>;
   list(filter: ArticleListFilter): Promise<CursorPage<Article>>;
   /**
    * Update + snapshot revisi (previous) dalam SATU panggilan - repo yang

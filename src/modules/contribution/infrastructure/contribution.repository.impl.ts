@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, inArray, isNull, lt, ne, notExists, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import {
   contributionReviews,
   contributions,
@@ -9,7 +9,6 @@ import {
   searchMisses,
   userSkips,
   users,
-  votes,
   wordAudios,
   wordImages,
   words,
@@ -153,75 +152,15 @@ export class ContributionRepositoryImpl implements ContributionRepository {
         ? or(isNull(contributions.reopenedBy), eq(contributions.reopenedBy, filter.viewerId))
         : undefined;
 
-const hideSkipped =
-  filter.hideSkipped && filter.viewerId
-    ? notExists(
-        this.db
-          .select({ id: userSkips.id })
-          .from(userSkips)
-          .where(
-            and(
-              eq(userSkips.userId, filter.viewerId),
-              eq(userSkips.targetType, 'contribution'),
-              eq(userSkips.targetId, contributions.id),
-            ),
-          ),
-      )
-    : undefined;
-// #259: mode daftar dilewati - kebalikan hideSkipped.
-const skippedOnly =
-  filter.skippedOnly && filter.viewerId
-    ? exists(
-        this.db
-          .select({ id: userSkips.id })
-          .from(userSkips)
-          .where(
-            and(
-              eq(userSkips.userId, filter.viewerId),
-              eq(userSkips.targetType, 'contribution'),
-              eq(userSkips.targetId, contributions.id),
-            ),
-          ),
-      )
-    : undefined;
+    // hide_skipped / skipped_only: LEFT JOIN user_skips (bukan NOT EXISTS
+    // berkorelasi per baris).
+    const joinSkips =
+      !!filter.viewerId && (filter.hideSkipped === true || filter.skippedOnly === true);
 
-    const priorityQueue = filter.status === 'pending' && !filter.mine;
-
-    // #371: Antrean Sesi Tinjau (pending, bukan mine):
-    // Tier 0 = belum ada voting sama sekali (urut paling tua dulu)
-    // Tier 1 = ada voting minus (value = -1) pada kontribusi belum diverifikasi
-    // Tier 2 = sisanya (sudah ada voting positif saja, urut paling tua dulu)
-    const voteMatchSql = sql`(
-      (
-        ${contributions.entityType} = 'word'
-        AND (
-          (
-            ${votes.entityType} = 'meaning'
-            AND ${votes.entityId} IN (
-              SELECT ${meanings.id} FROM ${meanings}
-              WHERE ${meanings.wordId} = ${contributions.entityId}
-                AND ${meanings.deletedAt} IS NULL
-            )
-          )
-          OR (
-            ${votes.entityType} = 'word'
-            AND ${votes.entityId} = ${contributions.entityId}
-          )
-        )
-      )
-      OR (
-        ${contributions.entityType} <> 'word'
-        AND ${votes.entityType} = ${contributions.entityType}
-        AND ${votes.entityId} = ${contributions.entityId}
-      )
-    )`;
-    const hasAnyVoteSql = sql`EXISTS (SELECT 1 FROM ${votes} WHERE ${voteMatchSql})`;
-    const hasDownvoteSql = sql`EXISTS (SELECT 1 FROM ${votes} WHERE ${voteMatchSql} AND ${votes.value} = -1)`;
-    const priorityTierExpr = sql<number>`CASE
-      WHEN NOT ${hasAnyVoteSql} THEN 0
-      WHEN ${hasDownvoteSql} THEN 1
-      ELSE 2
-    END`.mapWith(Number);
+    // #371: Antrean Sesi Tinjau pakai kolom denormalisasi priority_tier
+    // (mobile#423). priority_sort=false → probe hasPending tanpa urut tier.
+    const priorityQueue =
+      filter.status === 'pending' && !filter.mine && filter.prioritySort !== false;
 
     let cursorClause: SQL | undefined;
     if (filter.cursor) {
@@ -232,7 +171,7 @@ const skippedOnly =
         } catch {
           throw new ValidationError([{ field: 'cursor', message: 'Format cursor tidak valid' }]);
         }
-        cursorClause = sql`(${priorityTierExpr}, ${contributions.id}) > (${decoded.tier}, ${decoded.id})`;
+        cursorClause = sql`(${contributions.priorityTier}, ${contributions.id}) > (${decoded.tier}, ${decoded.id})`;
       } else {
         if (filter.cursor.length !== 26) {
           throw new ValidationError([{ field: 'cursor', message: 'Format cursor tidak valid' }]);
@@ -241,44 +180,73 @@ const skippedOnly =
       }
     }
 
-    const rows = await this.db
-      .select({
-        ...contributionColumns,
-        ...(priorityQueue ? { priorityTier: priorityTierExpr } : {}),
-      })
-      .from(contributions)
-      .leftJoin(users, eq(users.id, contributions.userId))
-      .leftJoin(searchMisses, eq(searchMisses.id, contributions.searchMissId))
-      .where(
-        and(
-          isNull(contributions.deletedAt),
-          filter.status ? eq(contributions.status, filter.status) : undefined,
-          filter.entityType ? eq(contributions.entityType, filter.entityType) : undefined,
-          filter.action ? eq(contributions.action, filter.action) : undefined,
-          filter.wordId ? this.belongsToWord(filter.wordId) : undefined,
-          cursorClause,
-          mineScope,
-          reopenVisibility,
-          hideSkipped,
-          skippedOnly,
-        ),
-      )
-      .orderBy(
-        ...(priorityQueue
-          ? [asc(priorityTierExpr), asc(contributions.id)]
-          : [desc(contributions.id)]),
-      )
-      .limit(filter.limit + 1);
+    const listWhere = and(
+      isNull(contributions.deletedAt),
+      filter.status ? eq(contributions.status, filter.status) : undefined,
+      filter.entityType ? eq(contributions.entityType, filter.entityType) : undefined,
+      filter.action ? eq(contributions.action, filter.action) : undefined,
+      filter.wordId ? this.belongsToWord(filter.wordId) : undefined,
+      cursorClause,
+      mineScope,
+      reopenVisibility,
+      filter.hideSkipped && joinSkips ? isNull(userSkips.id) : undefined,
+      filter.skippedOnly && joinSkips ? isNotNull(userSkips.id) : undefined,
+    );
 
-    const hasMore = rows.length > filter.limit;
-    const sliced = hasMore ? rows.slice(0, filter.limit) : rows;
-    const lemmaByKey = await this.resolveWordLemmas(sliced);
+    // Oversample antrean: filter orphan setelah fetch bisa mengosongkan
+    // halaman - ambil 2x lalu potong.
+    const pageNeed = filter.limit + 1;
+    const fetchLimit =
+      !filter.mine && filter.status === 'pending'
+        ? Math.min(pageNeed * 2, 80)
+        : pageNeed;
+
+    const skipOn = joinSkips
+      ? and(
+          eq(userSkips.userId, filter.viewerId!),
+          eq(userSkips.targetType, 'contribution'),
+          eq(userSkips.targetId, contributions.id),
+        )
+      : undefined;
+
+    const orderBy = priorityQueue
+      ? ([asc(contributions.priorityTier), asc(contributions.id)] as const)
+      : ([desc(contributions.id)] as const);
+
+    const rows = joinSkips
+      ? await this.db
+          .select({
+            ...contributionColumns,
+            ...(priorityQueue ? { priorityTier: contributions.priorityTier } : {}),
+          })
+          .from(contributions)
+          .leftJoin(users, eq(users.id, contributions.userId))
+          .leftJoin(searchMisses, eq(searchMisses.id, contributions.searchMissId))
+          .leftJoin(userSkips, skipOn)
+          .where(listWhere)
+          .orderBy(...orderBy)
+          .limit(fetchLimit)
+      : await this.db
+          .select({
+            ...contributionColumns,
+            ...(priorityQueue ? { priorityTier: contributions.priorityTier } : {}),
+          })
+          .from(contributions)
+          .leftJoin(users, eq(users.id, contributions.userId))
+          .leftJoin(searchMisses, eq(searchMisses.id, contributions.searchMissId))
+          .where(listWhere)
+          .orderBy(...orderBy)
+          .limit(fetchLimit);
+
+    const lemmaByKey = await this.resolveWordLemmas(rows);
     const latestReviews = filter.mine
-      ? await this.resolveLatestReviews(sliced.map((r) => r.id))
+      ? await this.resolveLatestReviews(rows.map((r) => r.id))
       : null;
-    const mapped = sliced.map((row) => {
+
+    type RowWithTier = (typeof rows)[number] & { priorityTier?: number; wordLemma: string | null };
+    const enriched: RowWithTier[] = rows.map((row) => {
       const latest = latestReviews?.get(row.id);
-      return toContribution({
+      return {
         ...row,
         wordLemma: lemmaByKey.get(`${row.entityType}:${row.entityId}`) ?? null,
         ...(latest
@@ -288,30 +256,47 @@ const skippedOnly =
               latestReviewedAt: latest.createdAt,
             }
           : {}),
-      });
+      };
     });
-    // Antrean tinjau (bukan mine): buang orphan anak tanpa lemma parent -
-    // kartu akan kosong / judul "meaning". Riwayat (mine) tetap lengkap.
-    const items =
-      filter.mine
-        ? mapped
-        : mapped.filter(
-            (item) =>
-              item.entityType === 'word' ||
-              (item.wordLemma != null && item.wordLemma.trim() !== ''),
-          );
-    // Acak isi halaman per user (seeded, stabil untuk request identik) supaya
-    // antrean verifikator tidak seragam. Cursor tetap dari keyset asli -
-    // diambil SEBELUM acak agar pagination tidak melompat/duplikat.
-    const lastRow = sliced[sliced.length - 1];
-    const nextCursor = !hasMore || !lastRow
-      ? null
-      : priorityQueue
-        ? encodeContributionQueueCursor({
-            tier: ((lastRow as { priorityTier?: number }).priorityTier ?? 2) as ContributionPriorityTier,
-            id: lastRow.id,
-          })
-        : lastRow.id;
+
+    // Antrean tinjau (bukan mine): buang orphan anak tanpa lemma parent.
+    const filteredRows = filter.mine
+      ? enriched
+      : enriched.filter(
+          (row) =>
+            row.entityType === 'word' ||
+            (row.wordLemma != null && row.wordLemma.trim() !== ''),
+        );
+
+    const hasMoreFromFilter = filteredRows.length > filter.limit;
+    const hasMoreFromFetch = rows.length >= fetchLimit;
+    const hasMore = hasMoreFromFilter || hasMoreFromFetch;
+    const pageRows = filteredRows.slice(0, filter.limit);
+    const items = pageRows.map((row) => toContribution(row));
+
+    let nextCursor: string | null = null;
+    if (hasMore) {
+      if (hasMoreFromFilter && pageRows.length > 0) {
+        const last = pageRows[pageRows.length - 1]!;
+        nextCursor = priorityQueue
+          ? encodeContributionQueueCursor({
+              tier: (last.priorityTier ?? 2) as ContributionPriorityTier,
+              id: last.id,
+            })
+          : last.id;
+      } else if (hasMoreFromFetch && rows.length > 0) {
+        const last = rows[rows.length - 1]! as (typeof rows)[number] & {
+          priorityTier?: number;
+        };
+        nextCursor = priorityQueue
+          ? encodeContributionQueueCursor({
+              tier: (last.priorityTier ?? 2) as ContributionPriorityTier,
+              id: last.id,
+            })
+          : last.id;
+      }
+    }
+
     return {
       items:
         filter.randomize === true && !filter.mine && filter.viewerId

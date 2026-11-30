@@ -125,6 +125,9 @@ export class ResolveSearchMissUseCase {
       );
     }
 
+    // Denorm: variant / synonym / translation baru → miss fulfilled.
+    await this.searchMissRepo.syncFlags(cmd.missId);
+
     const after = await this.searchMissRepo.findById(cmd.missId);
     if (!after) {
       throw new NotFoundError(
