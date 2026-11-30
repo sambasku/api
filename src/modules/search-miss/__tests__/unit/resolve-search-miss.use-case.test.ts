@@ -47,7 +47,10 @@ const publishedWord = {
 };
 
 describe('ResolveSearchMissUseCase', () => {
-  let missRepo: { findById: ReturnType<typeof vi.fn> };
+  let missRepo: {
+    findById: ReturnType<typeof vi.fn>;
+    syncFlags: ReturnType<typeof vi.fn>;
+  };
   let wordRepo: {
     findById: ReturnType<typeof vi.fn>;
     addVariant: ReturnType<typeof vi.fn>;
