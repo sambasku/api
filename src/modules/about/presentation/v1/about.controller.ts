@@ -36,6 +36,8 @@ function toSponsorshipWire(s: Sponsorship) {
     note: s.note,
     avatar_url: s.avatarUrl,
     usaha_image_url: s.usahaImageUrl,
+    user_display_name: s.userDisplayName,
+    usaha_slug: s.usahaSlug,
     created_at: s.createdAt.toISOString(),
     updated_at: s.updatedAt ? s.updatedAt.toISOString() : null,
   };

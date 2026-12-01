@@ -19,6 +19,10 @@ export interface Sponsorship {
   avatarUrl: string | null;
   /** Cover usaha JOIN → wire `usaha_image_url`; null di path admin/mutasi. */
   usahaImageUrl: string | null;
+  /** `users.display_name` JOIN; null di path admin/mutasi. */
+  userDisplayName: string | null;
+  /** `usahas.slug` JOIN; null di path admin/mutasi. */
+  usahaSlug: string | null;
   createdAt: Date;
   updatedAt: Date | null;
   deletedAt: Date | null;

@@ -453,6 +453,8 @@ describe.skipIf(!hasTestDb)('About E2E - team / contributors / verifiers / spons
       logo_url: string | null;
       user_id: string | null;
       usaha_id: string | null;
+      user_display_name: string | null;
+      usaha_slug: string | null;
     }>;
     expect(pubItems.some((i) => i.name === `Org NoFK ${stamp}`)).toBe(true);
     expect(pubItems.some((i) => i.name === `User Only ${stamp}`)).toBe(true);
@@ -463,10 +465,15 @@ describe.skipIf(!hasTestDb)('About E2E - team / contributors / verifiers / spons
     expect(userOnlyItem!.user_id).toBe(sponsorUser.id);
     expect(userOnlyItem).toHaveProperty('avatar_url');
     expect(userOnlyItem).toHaveProperty('usaha_image_url');
+    expect(userOnlyItem).toHaveProperty('user_display_name');
+    expect(userOnlyItem!.user_display_name).toBeTruthy();
+    expect(userOnlyItem!.username).toBeTruthy();
 
     const usahaPerakItem = pubItems.find((i) => i.name === `Usaha Perak ${stamp}`);
     expect(usahaPerakItem).toBeTruthy();
     expect(usahaPerakItem!.usaha_id).toBe(perakUsaha.id);
+    expect(usahaPerakItem).toHaveProperty('usaha_slug');
+    expect(usahaPerakItem!.usaha_slug).toBeTruthy();
     expect(usahaPerakItem).toHaveProperty('usaha_image_url');
 
     const detailMustika = await get(`/api/v1/usaha/${mustikaUsaha.slug}`);

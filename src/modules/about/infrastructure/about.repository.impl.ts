@@ -26,8 +26,17 @@ type Db = LibSQLDatabase<typeof schema>;
 
 function toSponsorship(
   row: typeof sponsorships.$inferSelect,
-  extras?: { avatarUrl?: string | null; usahaImageUrl?: string | null },
+  extras?: {
+    avatarUrl?: string | null;
+    usahaImageUrl?: string | null;
+    userDisplayName?: string | null;
+    usahaSlug?: string | null;
+    /** users.username dari JOIN bila kolom sponsorships.username kosong. */
+    linkedUsername?: string | null;
+  },
 ): Sponsorship {
+  const rowUsername = row.username?.trim() || null;
+  const linked = extras?.linkedUsername?.trim() || null;
   return {
     id: row.id,
     userId: row.userId ?? null,
@@ -36,13 +45,15 @@ function toSponsorship(
     description: row.description ?? null,
     logoUrl: row.logoUrl ?? null,
     url: row.url ?? null,
-    username: row.username ?? null,
+    username: rowUsername ?? linked,
     tier: row.tier,
     since: row.since,
     endsOn: row.endsOn ?? null,
     note: row.note ?? '',
     avatarUrl: extras?.avatarUrl ?? null,
     usahaImageUrl: extras?.usahaImageUrl ?? null,
+    userDisplayName: extras?.userDisplayName ?? null,
+    usahaSlug: extras?.usahaSlug ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt ?? null,
     deletedAt: row.deletedAt ?? null,
@@ -110,6 +121,9 @@ export class AboutRepositoryImpl implements AboutRepository {
         sponsorship: sponsorships,
         avatarUrl: users.avatarUrl,
         usahaImageUrl: usahas.coverUrl,
+        userDisplayName: users.displayName,
+        usahaSlug: usahas.slug,
+        linkedUsername: users.username,
       })
       .from(sponsorships)
       .leftJoin(users, eq(sponsorships.userId, users.id))
@@ -120,6 +134,9 @@ export class AboutRepositoryImpl implements AboutRepository {
       toSponsorship(r.sponsorship, {
         avatarUrl: r.avatarUrl ?? null,
         usahaImageUrl: r.usahaImageUrl ?? null,
+        userDisplayName: r.userDisplayName ?? null,
+        usahaSlug: r.usahaSlug ?? null,
+        linkedUsername: r.linkedUsername ?? null,
       }),
     );
   }
@@ -130,6 +147,9 @@ export class AboutRepositoryImpl implements AboutRepository {
         sponsorship: sponsorships,
         avatarUrl: users.avatarUrl,
         usahaImageUrl: usahas.coverUrl,
+        userDisplayName: users.displayName,
+        usahaSlug: usahas.slug,
+        linkedUsername: users.username,
       })
       .from(sponsorships)
       .leftJoin(users, eq(sponsorships.userId, users.id))
@@ -146,6 +166,9 @@ export class AboutRepositoryImpl implements AboutRepository {
       toSponsorship(r.sponsorship, {
         avatarUrl: r.avatarUrl ?? null,
         usahaImageUrl: r.usahaImageUrl ?? null,
+        userDisplayName: r.userDisplayName ?? null,
+        usahaSlug: r.usahaSlug ?? null,
+        linkedUsername: r.linkedUsername ?? null,
       }),
     );
   }
