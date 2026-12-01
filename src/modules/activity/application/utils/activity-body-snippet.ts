@@ -34,9 +34,18 @@ export function commentFeedPayload(input: {
   return '…';
 }
 
+/** Hapus prefiks lama `Jinye :` dari payload beku (#337); jenis ada di footer tile. */
+export function stripJinyeFeedPrefix(payload: string): string {
+  const t = payload.trim();
+  if (t === 'Jinye') return '';
+  const prefix = 'Jinye : ';
+  if (t.startsWith(prefix)) return t.slice(prefix.length);
+  return t;
+}
+
 /**
- * Copy feed/timeline Jinye (`jinye_created` / `jinye_quote_created`).
- * Prioritas: teks → Foto → Suara → "Jinye".
+ * Copy body wire feed/timeline Jinye (`jinye_created` / `jinye_quote_created`).
+ * Tanpa prefiks "Jinye :"; label jenis di meta/footer klien. Prioritas: teks → Foto → Suara.
  */
 export function jinyeFeedPayload(input: {
   body?: string | null;
@@ -45,8 +54,8 @@ export function jinyeFeedPayload(input: {
   hasAudio?: boolean;
 }): string {
   const text = (input.quoteBody ?? input.body ?? '').trim();
-  if (text) return `Jinye : ${snippetActivityBody(text, 120)}`;
-  if ((input.imageCount ?? 0) > 0) return 'Jinye : Foto';
-  if (input.hasAudio) return 'Jinye : Suara';
-  return 'Jinye';
+  if (text) return snippetActivityBody(text, 120);
+  if ((input.imageCount ?? 0) > 0) return 'Foto';
+  if (input.hasAudio) return 'Suara';
+  return '';
 }

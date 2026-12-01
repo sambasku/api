@@ -15,7 +15,10 @@ import type { ActivityItem, ActivityKind } from '../domain/entities/activity-ite
 import { eventGoingActivityBody } from '@/modules/event/domain/entities/event.entity';
 import { snippetActivityBody } from '../application/utils/activity-body-snippet';
 import type { ActivityEventKind } from '../domain/entities/activity-event.entity';
-import { jinyeFeedPayload } from '../application/utils/activity-body-snippet';
+import {
+  jinyeFeedPayload,
+  stripJinyeFeedPrefix,
+} from '../application/utils/activity-body-snippet';
 import { resolveFeedPreview } from '../application/utils/feed-preview';
 import {
   FEED_CATEGORY_KINDS,
@@ -292,7 +295,7 @@ function jinyeCopyFromRow(
     }
   }
   const frozen = row.payload?.trim();
-  if (frozen) return frozen;
+  if (frozen) return stripJinyeFeedPrefix(frozen);
   return null;
 }
 

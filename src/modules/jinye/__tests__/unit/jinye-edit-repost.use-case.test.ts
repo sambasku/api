@@ -127,7 +127,7 @@ describe('UpdateJinyeUseCase', () => {
       actorId: OWNER,
       targetId: JINYE_ID,
       dedupeKey: `jinye:${JINYE_ID}`,
-      payload: 'Jinye : edited',
+      payload: 'edited',
     });
   });
 
