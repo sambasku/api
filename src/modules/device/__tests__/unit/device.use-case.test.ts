@@ -137,6 +137,7 @@ describe('NotifyUserUseCase', () => {
       isConfigured: false,
       send: vi.fn(),
       sendToTopic: vi.fn(),
+      sendBadgeSync: vi.fn(),
     };
     const useCase = new NotifyUserUseCase(repo, push);
     await useCase.execute({
@@ -154,6 +155,7 @@ describe('NotifyUserUseCase', () => {
       isConfigured: true,
       send: vi.fn(),
       sendToTopic: vi.fn(),
+      sendBadgeSync: vi.fn(),
     };
     const useCase = new NotifyUserUseCase(repo, push);
     const selfId = '01USERULID0000000000000000';
@@ -173,6 +175,7 @@ describe('NotifyUserUseCase', () => {
       isConfigured: true,
       send: vi.fn(),
       sendToTopic: vi.fn(),
+      sendBadgeSync: vi.fn(),
     };
     const useCase = new NotifyUserUseCase(repo, push);
     await useCase.execute({
@@ -190,6 +193,7 @@ describe('NotifyUserUseCase', () => {
       isConfigured: true,
       send: vi.fn().mockResolvedValue({ success: ['fcm-a', 'fcm-b'], failed: [] }),
       sendToTopic: vi.fn(),
+      sendBadgeSync: vi.fn(),
     };
     const useCase = new NotifyUserUseCase(repo, push);
     await useCase.execute({

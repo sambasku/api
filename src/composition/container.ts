@@ -596,6 +596,7 @@ import { DeviceTokenRepositoryImpl } from "@/modules/device/infrastructure/devic
 import { RegisterDeviceTokenUseCase } from "@/modules/device/application/use-cases/register-device-token.use-case";
 import { RevokeDeviceTokenUseCase } from "@/modules/device/application/use-cases/revoke-device-token.use-case";
 import { NotifyUserUseCase } from "@/modules/device/application/use-cases/notify-user.use-case";
+import { SyncUserInboxBadgeUseCase } from "@/modules/device/application/use-cases/sync-user-inbox-badge.use-case";
 import { createPushSender } from "@/modules/device/infrastructure/push-sender.factory";
 import { DeviceController } from "@/modules/device/presentation/v1/device.controller";
 import { NotificationRepositoryImpl } from "@/modules/notification/infrastructure/notification.repository.impl";
@@ -657,8 +658,17 @@ export const otpRepo = new EmailVerificationOtpRepositoryImpl(db);
 export const resetTokenRepo = new PasswordResetTokenRepositoryImpl(db);
 export const deviceTokenRepo = new DeviceTokenRepositoryImpl(db);
 export const pushSender = createPushSender();
-export const notifyUser = new NotifyUserUseCase(deviceTokenRepo, pushSender);
 export const notificationRepo = new NotificationRepositoryImpl(db);
+export const notifyUser = new NotifyUserUseCase(
+  deviceTokenRepo,
+  pushSender,
+  notificationRepo,
+);
+export const syncUserInboxBadge = new SyncUserInboxBadgeUseCase(
+  deviceTokenRepo,
+  pushSender,
+  notificationRepo,
+);
 export const recordInbox = new RecordInboxNotificationUseCase(notificationRepo);
 export const notificationPushCooldownRepo = new NotificationPushCooldownRepositoryImpl(
   db,

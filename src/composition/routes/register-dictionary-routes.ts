@@ -350,8 +350,14 @@ export function registerDictionaryRoutes(app: OpenAPIHono<{ Variables: AppVariab
       controller: new NotificationController({
         list: new ListMyNotificationsUseCase(di.notificationRepo),
         unreadCount: new GetUnreadNotificationCountUseCase(di.notificationRepo),
-        markRead: new MarkNotificationReadUseCase(di.notificationRepo),
-        markAllRead: new MarkAllNotificationsReadUseCase(di.notificationRepo),
+        markRead: new MarkNotificationReadUseCase(
+          di.notificationRepo,
+          di.syncUserInboxBadge,
+        ),
+        markAllRead: new MarkAllNotificationsReadUseCase(
+          di.notificationRepo,
+          di.syncUserInboxBadge,
+        ),
       }),
       authenticate: di.authenticate,
     }),
