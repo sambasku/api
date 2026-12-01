@@ -42,6 +42,7 @@ import type { GetJinyeEditHistoryUseCase } from '../../application/use-cases/get
 import type { RepostJinyeUseCase } from '../../application/use-cases/repost-jinye.use-case';
 import type { UnrepostJinyeUseCase } from '../../application/use-cases/unrepost-jinye.use-case';
 import type { QuoteJinyeUseCase } from '../../application/use-cases/quote-jinye.use-case';
+import type { GetJinyeCreateQuotaUseCase } from '../../application/use-cases/get-jinye-create-quota.use-case';
 import type { ListAdminJinyeUseCase } from '../../application/use-cases/list-admin-jinye.use-case';
 import type { TakedownJinyeUseCase } from '../../application/use-cases/takedown-jinye.use-case';
 import type { TakedownJinyeCommentUseCase } from '../../application/use-cases/takedown-jinye-comment.use-case';
@@ -213,6 +214,7 @@ export class JinyeController {
   constructor(
     private readonly deps: {
       create: CreateJinyeUseCase;
+      getCreateQuota: GetJinyeCreateQuotaUseCase;
       listPublished: ListPublishedJinyeUseCase;
       listCircles: ListJinyeCirclesUseCase;
       recordView: RecordJinyeViewUseCase;
@@ -297,6 +299,22 @@ export class JinyeController {
 
   uploadCredentials(c: Context<{ Variables: AppVariables }>, folder: string) {
     return this.deps.imageController.uploadCredentials(c, folder);
+  }
+
+  async createQuotaStatus(c: Context<{ Variables: AppVariables }>) {
+    const user = requireUser(c);
+    const status = await this.deps.getCreateQuota.execute(user.user_id);
+    return c.json(
+      {
+        success: true as const,
+        data: {
+          available_at: status.availableAt,
+          cooldown_seconds: status.cooldownSeconds,
+          last_created_at: status.lastCreatedAt,
+        },
+      },
+      200,
+    );
   }
 
   async create(c: Context<{ Variables: AppVariables }>, body: CreateJinyeBody) {
