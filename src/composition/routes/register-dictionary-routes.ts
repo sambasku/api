@@ -67,6 +67,7 @@ import {
 import { createWordReportRoutes } from "@/modules/word-report/presentation/v1/word-report.routes";
 import { createVoteRoutes } from "@/modules/vote/presentation/v1/vote.routes";
 import { createAdminVoteRoutes } from "@/modules/vote/presentation/v1/admin-vote.routes";
+import { createAdminPeriksaKataRoutes } from "@/modules/vote/presentation/v1/admin-periksa-kata.routes";
 import { createAdminWordVotersRoutes } from "@/modules/vote/presentation/v1/word-voters.routes";
 import {
   createCommentRoutes,
@@ -386,6 +387,14 @@ export function registerDictionaryRoutes(app: OpenAPIHono<{ Variables: AppVariab
   app.route(
     "/api/v1/admin/votes",
     createAdminVoteRoutes({ controller: di.adminVotesController, authenticate: di.authenticate }),
+  );
+
+  app.route(
+    "/api/v1/admin/periksa-kata",
+    createAdminPeriksaKataRoutes({
+      controller: di.adminPeriksaKataController,
+      authenticate: di.authenticate,
+    }),
   );
 
   // Antrean review kontribusi - hanya verifikator (Section 22)

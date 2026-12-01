@@ -542,6 +542,8 @@ import { WordVotersController } from "@/modules/vote/presentation/v1/word-voters
 import { ListAdminVotesUseCase } from "@/modules/vote/application/use-cases/list-admin-votes.use-case";
 import { ListWordVotersUseCase } from "@/modules/vote/application/use-cases/list-word-voters.use-case";
 import { DeleteAdminVoteUseCase } from "@/modules/vote/application/use-cases/delete-admin-vote.use-case";
+import { GetPeriksaKataStatsUseCase } from "@/modules/vote/application/use-cases/get-periksa-kata-stats.use-case";
+import { AdminPeriksaKataController } from "@/modules/vote/presentation/v1/admin-periksa-kata.controller";
 import { ResetTargetVotesUseCase } from "@/modules/vote/application/use-cases/reset-target-votes.use-case";
 import { ResetVotesByClientUseCase } from "@/modules/vote/application/use-cases/reset-votes-by-client.use-case";
 import { GetTopTargetVotesUseCase } from "@/modules/vote/application/use-cases/get-top-target-votes.use-case";
@@ -1778,6 +1780,10 @@ export const adminVotesController = new AdminVotesController({
   resetByClient: new ResetVotesByClientUseCase(voteRepo, auditRepo),
   topTargets: new GetTopTargetVotesUseCase(voteRepo),
 });
+
+export const adminPeriksaKataController = new AdminPeriksaKataController(
+  new GetPeriksaKataStatsUseCase(voteRepo, appSettingsRepo),
+);
 
 export const wordVotersController = new WordVotersController({
   list: new ListWordVotersUseCase(voteRepo),
