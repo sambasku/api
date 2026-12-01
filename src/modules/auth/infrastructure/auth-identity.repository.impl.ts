@@ -34,6 +34,12 @@ function providerAlreadyLinkedConflict(provider: string): ConflictError {
       'Akun Facebook ini sudah terhubung ke pengguna lain.',
     );
   }
+  if (provider === 'apple') {
+    return new ConflictError(
+      'APPLE_ALREADY_LINKED',
+      'Akun Apple ini sudah terhubung ke pengguna lain.',
+    );
+  }
   return new ConflictError(
     'GOOGLE_ALREADY_LINKED',
     'Akun Google ini sudah terhubung ke pengguna lain.',

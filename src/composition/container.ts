@@ -47,7 +47,9 @@ import { AuthIdentityRepositoryImpl } from "@/modules/auth/infrastructure/auth-i
 import { googleTokenVerifier } from "@/modules/auth/infrastructure/google-token-verifier.holder";
 import { facebookTokenVerifier } from "@/modules/auth/infrastructure/facebook-token-verifier.holder";
 import { githubTokenVerifier } from "@/modules/auth/infrastructure/github-token-verifier.holder";
+import { appleTokenVerifier } from "@/modules/auth/infrastructure/apple-token-verifier.holder";
 import { LoginWithGoogleUseCase } from "@/modules/auth/application/use-cases/login-with-google.use-case";
+import { LoginWithAppleUseCase } from "@/modules/auth/application/use-cases/login-with-apple.use-case";
 import { SocialConsentService } from "@/modules/auth/application/utils/social-consent";
 import { LoginWithFacebookUseCase } from "@/modules/auth/application/use-cases/login-with-facebook.use-case";
 import { LoginWithGithubUseCase } from "@/modules/auth/application/use-cases/login-with-github.use-case";
@@ -60,6 +62,11 @@ import {
   LinkGithubAccountUseCase,
   UnlinkGithubAccountUseCase,
 } from "@/modules/auth/application/use-cases/link-github-account.use-case";
+import {
+  LinkAppleAccountUseCase,
+  UnlinkAppleAccountUseCase,
+} from "@/modules/auth/application/use-cases/link-apple-account.use-case";
+import { ProcessAppleServerNotificationUseCase } from "@/modules/auth/application/use-cases/process-apple-server-notification.use-case";
 import { GithubOauthCodeExchanger } from "@/modules/auth/infrastructure/github-oauth-code-exchanger";
 import { WordRepositoryImpl } from "@/modules/word/infrastructure/word.repository.impl";
 import { FtsWordSearchIndex } from "@/modules/word/infrastructure/fts-word-search-index";
@@ -795,6 +802,18 @@ export const authController = new AuthController({
     env.JWT_REFRESH_TOKEN_TTL,
     activityEvents,
   ),
+  apple: new LoginWithAppleUseCase(
+    userRepo,
+    identityRepo,
+    appleTokenVerifier,
+    tokenService,
+    refreshTokenRepo,
+    auditRepo,
+    new SocialConsentService(appSettingsRepo, userConsentRepo),
+    env.JWT_ACCESS_TOKEN_TTL,
+    env.JWT_REFRESH_TOKEN_TTL,
+    activityEvents,
+  ),
   listProviders: new ListAuthProvidersUseCase(identityRepo, userRepo),
   linkGoogle: new LinkGoogleAccountUseCase(
     userRepo,
@@ -808,6 +827,14 @@ export const authController = new AuthController({
     githubTokenVerifier,
   ),
   unlinkGithub: new UnlinkGithubAccountUseCase(userRepo, identityRepo),
+  linkApple: new LinkAppleAccountUseCase(userRepo, identityRepo, appleTokenVerifier),
+  unlinkApple: new UnlinkAppleAccountUseCase(userRepo, identityRepo),
+  processAppleNotification: new ProcessAppleServerNotificationUseCase(
+    identityRepo,
+    userRepo,
+    refreshTokenRepo,
+    appleTokenVerifier,
+  ),
   githubCodeExchanger: new GithubOauthCodeExchanger(
     env.GITHUB_CLIENT_ID,
     env.GITHUB_CLIENT_SECRET,

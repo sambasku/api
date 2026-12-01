@@ -161,6 +161,10 @@ const envSchema = z.object({
   FACEBOOK_APP_ID: z.string().optional(),
   FACEBOOK_APP_SECRET: z.string().optional(),
 
+  // Sign in with Apple: bundle ID native iOS (= aud identity token).
+  // Kosong = POST /api/v1/auth/apple → 503 APPLE_AUTH_UNAVAILABLE.
+  APPLE_CLIENT_ID: z.string().optional(),
+
   // Gateway OpenWA (self-hosted). Kosong = kirim WA no-op.
   // BASE_URL tanpa garis miring akhir. API key = role operator.
   OPENWA_BASE_URL: z.url().optional(),

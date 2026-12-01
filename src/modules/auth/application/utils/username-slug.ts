@@ -12,7 +12,7 @@ export const USERNAME_HANDLE_REGEX =
 const MAX_LEN = 30;
 const MIN_LEN = 6;
 
-export type UsernameConflictProvider = 'google' | 'github' | 'facebook' | 'email' | 'x';
+export type UsernameConflictProvider = 'google' | 'github' | 'facebook' | 'apple' | 'email' | 'x';
 
 /**
  * Normalisasi charset untuk input user (mempertahankan huruf besar/kecil).
@@ -176,9 +176,19 @@ export function buildUsernameCandidates(
 }
 
 /** Email sintetis saat conflict / email provider tidak tersedia. */
-export function syntheticOauthEmail(provider: 'github' | 'google' | 'facebook', providerUserId: string): string {
+export function syntheticOauthEmail(
+  provider: 'github' | 'google' | 'facebook' | 'apple',
+  providerUserId: string,
+): string {
   const id = providerUserId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) || 'unknown';
-  const prefix = provider === 'github' ? 'gh' : provider === 'facebook' ? 'fb' : 'go';
+  const prefix =
+    provider === 'github'
+      ? 'gh'
+      : provider === 'facebook'
+        ? 'fb'
+        : provider === 'apple'
+          ? 'ap'
+          : 'go';
   return `${prefix}_${id}@users.noreply.sambasku.local`;
 }
 
