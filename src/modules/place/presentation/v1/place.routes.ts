@@ -41,6 +41,8 @@ export function createPublicPlaceRoutes(deps: {
 }) {
   const routes = createOpenApiApp();
   routes.use("*", rateLimit({ points: 120, duration: 60 }));
+  // Supaya viewer_visited di list/detail ikut token login (sama seperti acara + viewer_going).
+  routes.use("*", deps.optionalAuthenticate);
 
   const listRoute = createRoute({
     method: "get",
