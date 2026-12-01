@@ -45,8 +45,11 @@ export function stripJinyeFeedPrefix(payload: string): string {
 
 /**
  * Copy body wire feed/timeline Jinye (`jinye_created` / `jinye_quote_created`).
- * Tanpa prefiks "Jinye :"; label jenis di meta/footer klien. Prioritas: teks → Foto → Suara.
+ * Tanpa prefiks "Jinye :"; label jenis di meta/footer klien. Prioritas: teks → Foto → Rekaman suara.
  */
+/** Placeholder body feed saat hanya audio (Jinye/komentar). */
+export const FEED_AUDIO_ONLY_BODY = 'Rekaman suara' as const;
+
 export function jinyeFeedPayload(input: {
   body?: string | null;
   quoteBody?: string | null;
@@ -56,6 +59,6 @@ export function jinyeFeedPayload(input: {
   const text = (input.quoteBody ?? input.body ?? '').trim();
   if (text) return snippetActivityBody(text, 120);
   if ((input.imageCount ?? 0) > 0) return 'Foto';
-  if (input.hasAudio) return 'Suara';
+  if (input.hasAudio) return 'Rekaman suara';
   return '';
 }

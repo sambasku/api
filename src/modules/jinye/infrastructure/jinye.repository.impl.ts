@@ -640,6 +640,19 @@ export class JinyeRepositoryImpl implements JinyeRepository {
     return rows.map(mapCommentJoined);
   }
 
+  async listDistinctCommenterUserIds(jinyeId: string): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ userId: jinyeComments.userId })
+      .from(jinyeComments)
+      .where(
+        and(
+          eq(jinyeComments.jinyeId, jinyeId),
+          eq(jinyeComments.status, 'published'),
+        ),
+      );
+    return rows.map((r) => r.userId);
+  }
+
   async updateCommentWithRevision(input: {
     commentId: string;
     editorId: string;

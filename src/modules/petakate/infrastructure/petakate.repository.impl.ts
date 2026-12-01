@@ -150,6 +150,9 @@ export class PetakateRepositoryImpl implements PetakateRepository {
       isNull(words.deletedAt),
       feedSafeUsageLabelsSql(),
       sql`${LETTER_COUNT_SQL} between 4 and 8`,
+      sql`instr(${words.lemma}, ' ') = 0`,
+      sql`instr(${words.lemma}, ',') = 0`,
+      sql`instr(${words.lemma}, '-') = 0`,
     ];
     if (used.size > 0) {
       conditions.push(notInArray(words.id, [...used]));

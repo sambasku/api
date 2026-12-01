@@ -30,6 +30,8 @@ function toWire(item: ActivityItem) {
     target: item.target,
     preview_image_url: item.previewImageUrl ?? null,
     preview_image_count: item.previewImageCount ?? null,
+    preview_audio_url: item.previewAudioUrl ?? null,
+    preview_audio_duration_ms: item.previewAudioDurationMs ?? null,
     announcement: item.announcement
       ? (() => {
           const a = item.announcement!;

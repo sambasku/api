@@ -67,6 +67,8 @@ export interface JinyeRepository {
   findCommentById(id: string): Promise<JinyeComment | null>;
   /** Semua published comments untuk satu Jinye (top-level + replies). */
   listCommentsByJinyeId(jinyeId: string): Promise<JinyeComment[]>;
+  /** User unik yang pernah menulis komen published pada Jinye (notifikasi thread). */
+  listDistinctCommenterUserIds(jinyeId: string): Promise<string[]>;
   updateCommentWithRevision(input: {
     commentId: string;
     editorId: string;

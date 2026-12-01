@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
-import { activityEvents, articleComments, comments, articles, contributions, cuisineComments, cuisines, discussions, eventComments, events, jinye, jinyeComments, karyaComments, karyas, kreators, layanans, pantunReplies, pantuns, photoComments, placeComments, places, searchMisses, sponsorships, usahaComments, users, usahas, votes, wordImages, words } from '@/shared/database/drizzle/schema';
+import { activityEvents, articleComments, comments, articles, contributions, cuisineComments, cuisines, discussions, eventComments, events, jinye, jinyeComments, karyaComments, karyas, kreators, layanans, pantunReplies, pantuns, photoComments, placeComments, places, searchMisses, sponsorships, usahaComments, users, usahas, votes, wordAudios, wordImages, words } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import type { PublicActivityItem } from '@/modules/user/domain/entities/public-profile.entity';
 import { feedExcludedUsageLabelClauses } from '@/shared/database/drizzle/usage-label-filters';
@@ -383,10 +383,13 @@ interface FeedRow {
   jinyeBody: string | null;
   jinyeQuoteBody: string | null;
   jinyeAudioUrl: string | null;
+  jinyeAudioDurationMs: number | null;
   jinyeImages: unknown;
   jinyeCommentImages: unknown;
   discussionImages: unknown;
   wordImageUrl: string | null;
+  wordAudioUrl: string | null;
+  wordAudioDurationMs: number | null;
   wordCommentImagePublicUrl: string | null;
   wordCommentImageUrl: string | null;
   placeCommentImagePublicUrl: string | null;
@@ -783,10 +786,13 @@ export class ActivityEventFeedRepositoryImpl {
       jinyeBody: jinye.body,
       jinyeQuoteBody: jinye.quoteBody,
       jinyeAudioUrl: jinye.audioUrl,
+      jinyeAudioDurationMs: jinye.audioDurationMs,
       jinyeImages: jinye.images,
       jinyeCommentImages: jinyeComments.images,
       discussionImages: discussions.images,
       wordImageUrl: wordImages.url,
+      wordAudioUrl: wordAudios.url,
+      wordAudioDurationMs: wordAudios.durationMs,
       wordCommentImagePublicUrl: comments.imagePublicUrl,
       wordCommentImageUrl: comments.imageUrl,
       placeCommentImagePublicUrl: placeComments.imagePublicUrl,
@@ -857,6 +863,15 @@ articleTitle: articles.title,
         eq(wordImages.id, activityEvents.targetId),
         eq(wordImages.status, 'published'),
         isNull(wordImages.deletedAt),
+      ),
+    )
+    .leftJoin(
+      wordAudios,
+      and(
+        eq(activityEvents.kind, 'contribution_audio'),
+        eq(wordAudios.id, activityEvents.targetId),
+        eq(wordAudios.status, 'published'),
+        isNull(wordAudios.deletedAt),
       ),
     )
       .leftJoin(
@@ -1476,6 +1491,10 @@ kind === 'place_photo_added' || kind === 'place_published' || kind === 'place_vi
       kind,
       dedupeKey: row.dedupeKey,
       wordImageUrl: row.wordImageUrl,
+      wordAudioUrl: row.wordAudioUrl,
+      wordAudioDurationMs: row.wordAudioDurationMs,
+      jinyeAudioUrl: row.jinyeAudioUrl,
+      jinyeAudioDurationMs: row.jinyeAudioDurationMs,
       discussionImages: row.discussionImages,
       jinyeImages: row.jinyeImages,
       jinyeCommentImages: row.jinyeCommentImages,
@@ -1506,6 +1525,8 @@ kind === 'place_photo_added' || kind === 'place_published' || kind === 'place_vi
       target,
       previewImageUrl: preview.previewImageUrl,
       previewImageCount: preview.previewImageCount,
+      previewAudioUrl: preview.previewAudioUrl,
+      previewAudioDurationMs: preview.previewAudioDurationMs,
       announcement,
     };
   }

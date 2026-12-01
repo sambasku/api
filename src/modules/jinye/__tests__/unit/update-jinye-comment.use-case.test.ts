@@ -89,6 +89,7 @@ function emptyRepo(overrides: Partial<JinyeRepository> = {}): JinyeRepository {
     createComment: vi.fn(),
     findCommentById: vi.fn(async () => makeComment()),
     listCommentsByJinyeId: vi.fn(),
+    listDistinctCommenterUserIds: vi.fn(async () => []),
     updateCommentWithRevision: vi.fn(async () =>
       makeComment({ body: 'komen baru', isEdited: true, updatedAt: new Date() }),
     ),

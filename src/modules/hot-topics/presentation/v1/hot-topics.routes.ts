@@ -27,11 +27,11 @@ export function createHotTopicsRoutes(deps: HotTopicsRoutesDeps) {
     method: 'get',
     path: '/',
     tags: ['Hot Topics'],
-    summary: 'Kartu Hot Home: Hits / Usulan / Dicari / Cek (24 jam + backfill 7 hari)',
+    summary: 'Kartu Sorotan: enam tab (window_days 1|7|30, limit hingga 100)',
     request: { query: hotTopicsQuerySchema },
     responses: {
       200: {
-        description: 'Empat tab Hot (maks 10 item/tab)',
+        description: 'Enam tab Sorotan (maks limit item/tab)',
         content: json(hotTopicsResponseSchema),
       },
       400: { description: 'Query tidak valid', content: json(errorResponseSchema) },

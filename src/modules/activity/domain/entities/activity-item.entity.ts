@@ -77,6 +77,10 @@ export interface ActivityItem {
   previewImageUrl?: string | null;
   /** Jumlah gambar jika > 1 (batch / galeri). */
   previewImageCount?: number | null;
+  /** URL publik rekaman audio untuk pratinjau tile (null = tanpa audio). */
+  previewAudioUrl?: string | null;
+  /** Durasi audio pratinjau dalam ms. */
+  previewAudioDurationMs?: number | null;
   /** #102: data pengumuman (payload beku) untuk tile + detail mobile. Null = kind lain. */
   announcement?: {
     id: string;

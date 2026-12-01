@@ -3,12 +3,19 @@ import type { ActivityEventKind } from '../../domain/entities/activity-event.ent
 export type FeedPreview = {
   previewImageUrl: string | null;
   previewImageCount: number | null;
+  previewAudioUrl: string | null;
+  previewAudioDurationMs: number | null;
 };
 
 function pickImageUrl(url: string | null | undefined): string | null {
   if (url == null) return null;
   const s = url.trim();
   return s.length > 0 ? s : null;
+}
+
+function positiveDurationMs(ms: number | null | undefined): number | null {
+  if (ms == null || !Number.isFinite(ms) || ms <= 0) return null;
+  return Math.trunc(ms);
 }
 
 /** URL publik dari baris gambar JSON (Jinye, diskusi, dll). */
@@ -73,6 +80,10 @@ export type FeedPreviewRow = {
   kind: ActivityEventKind;
   dedupeKey?: string | null;
   wordImageUrl?: string | null;
+  wordAudioUrl?: string | null;
+  wordAudioDurationMs?: number | null;
+  jinyeAudioUrl?: string | null;
+  jinyeAudioDurationMs?: number | null;
   discussionImages?: unknown;
   jinyeImages?: unknown;
   jinyeCommentImages?: unknown;
@@ -91,6 +102,29 @@ export type FeedPreviewRow = {
   articleCommentImagePublicUrl?: string | null;
   articleCommentImageUrl?: string | null;
 };
+
+function resolveFeedPreviewAudio(row: FeedPreviewRow): Pick<
+  FeedPreview,
+  'previewAudioUrl' | 'previewAudioDurationMs'
+> {
+  const kind = row.kind;
+  switch (kind) {
+    case 'jinye_created':
+    case 'jinye_quote_created':
+    case 'jinye_reposted':
+      return {
+        previewAudioUrl: pickImageUrl(row.jinyeAudioUrl),
+        previewAudioDurationMs: positiveDurationMs(row.jinyeAudioDurationMs),
+      };
+    case 'contribution_audio':
+      return {
+        previewAudioUrl: pickImageUrl(row.wordAudioUrl),
+        previewAudioDurationMs: positiveDurationMs(row.wordAudioDurationMs),
+      };
+    default:
+      return { previewAudioUrl: null, previewAudioDurationMs: null };
+  }
+}
 
 export function resolveFeedPreview(row: FeedPreviewRow): FeedPreview {
   const kind = row.kind;
@@ -155,8 +189,12 @@ export function resolveFeedPreview(row: FeedPreviewRow): FeedPreview {
       break;
   }
 
+  const audio = resolveFeedPreviewAudio(row);
+
   return {
     previewImageUrl: url,
     previewImageCount: url != null && count != null && count > 1 ? count : null,
+    previewAudioUrl: audio.previewAudioUrl,
+    previewAudioDurationMs: audio.previewAudioDurationMs,
   };
 }

@@ -2,7 +2,7 @@ import type { HotTopicTabMeta, HotTopicsResult, HotViewedItem } from './hot-topi
 
 export interface HotTopicsRepository {
   /** Satu panggilan: enam tab, masing-masing <= limit, tanpa duplikat. */
-  listAllTabs(limit: number, now?: Date): Promise<HotTopicsResult>;
+  listAllTabs(limit: number, windowDays?: number, now?: Date): Promise<HotTopicsResult>;
 
   /**
    * Ambil kandidat tab `viewed` (HITS) yang TIDAK sedang cooldown

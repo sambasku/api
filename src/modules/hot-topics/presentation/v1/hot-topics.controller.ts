@@ -6,7 +6,10 @@ export class HotTopicsController {
   constructor(private readonly deps: { list: ListHotTopicsUseCase }) {}
 
   async list(c: Context, query: HotTopicsQueryBody) {
-    const result = await this.deps.list.execute({ limit: query.limit });
+    const result = await this.deps.list.execute({
+      limit: query.limit,
+      windowDays: query.window_days,
+    });
     return c.json({
       success: true as const,
       data: {
@@ -24,6 +27,7 @@ export class HotTopicsController {
             in_window: result.searched.meta.inWindow,
             backfilled: result.searched.meta.backfilled,
             backfill_used: result.searched.meta.backfillUsed,
+            window_days: result.searched.meta.windowDays,
           },
         },
         proposed: {
@@ -39,6 +43,7 @@ export class HotTopicsController {
             in_window: result.proposed.meta.inWindow,
             backfilled: result.proposed.meta.backfilled,
             backfill_used: result.proposed.meta.backfillUsed,
+            window_days: result.proposed.meta.windowDays,
           },
         },
         viewed: {
@@ -54,6 +59,7 @@ export class HotTopicsController {
             in_window: result.viewed.meta.inWindow,
             backfilled: result.viewed.meta.backfilled,
             backfill_used: result.viewed.meta.backfillUsed,
+            window_days: result.viewed.meta.windowDays,
           },
         },
         check: {
@@ -71,6 +77,7 @@ export class HotTopicsController {
             in_window: result.check.meta.inWindow,
             backfilled: result.check.meta.backfilled,
             backfill_used: result.check.meta.backfillUsed,
+            window_days: result.check.meta.windowDays,
           },
         },
         verified: {
@@ -85,6 +92,7 @@ export class HotTopicsController {
             in_window: result.verified.meta.inWindow,
             backfilled: result.verified.meta.backfilled,
             backfill_used: result.verified.meta.backfillUsed,
+            window_days: result.verified.meta.windowDays,
           },
         },
         commented: {
@@ -100,6 +108,7 @@ export class HotTopicsController {
             in_window: result.commented.meta.inWindow,
             backfilled: result.commented.meta.backfilled,
             backfill_used: result.commented.meta.backfillUsed,
+            window_days: result.commented.meta.windowDays,
           },
         },
       },

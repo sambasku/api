@@ -348,6 +348,7 @@ import { CommunityController } from "@/modules/community/presentation/v1/communi
 import {
   GetKaryaViewReportUseCase,
   ListKaryaViewsUseCase,
+  RecordKaryaAccessClickBySlugUseCase,
   RecordKaryaViewBySlugUseCase,
 } from "@/modules/karya/application/use-cases/karya-views.use-cases";
 import { KaryaViewsRepositoryImpl } from "@/modules/karya/infrastructure/karya-views.repository.impl";
@@ -1514,6 +1515,7 @@ export const layananViewsController = new LayananViewsController(
 export const karyaViewsRepo = new KaryaViewsRepositoryImpl(db);
 export const karyaViewsController = new KaryaViewsController(
   new RecordKaryaViewBySlugUseCase(karyaViewsRepo),
+  new RecordKaryaAccessClickBySlugUseCase(karyaViewsRepo),
   new ListKaryaViewsUseCase(karyaViewsRepo),
   new GetKaryaViewReportUseCase(karyaViewsRepo),
 );

@@ -25,40 +25,65 @@ import type {
 import type { HotTopicsRepository } from '../domain/hot-topics.repository';
 
 const MS_DAY = 24 * 60 * 60 * 1000;
-const WINDOW_MS = MS_DAY;
-const BACKFILL_MS = 7 * MS_DAY;
-/** Jumlah hari kalender WIB untuk backfill views (termasuk hari ini). */
+/** Jumlah hari kalender WIB untuk backfill views saat window_days=1. */
 const VIEW_BACKFILL_DAYS = 7;
+const MAX_WINDOW_DAYS = 30;
+
+function clampWindowDays(windowDays: number): number {
+  return Math.min(Math.max(1, windowDays), MAX_WINDOW_DAYS);
+}
+
+/** Wall-clock utama (in_window) per tab timestamp. */
+function windowStartFrom(windowDays: number, nowMs: number): Date {
+  return new Date(nowMs - clampWindowDays(windowDays) * MS_DAY);
+}
+
+/**
+ * Pool kandidat SQL: 24j pakai backfill 7h; jendela >=7h = hanya dalam window (maks 30h).
+ */
+function backfillStartFrom(windowDays: number, nowMs: number): Date {
+  const days = clampWindowDays(windowDays);
+  if (days >= 7) {
+    return windowStartFrom(days, nowMs);
+  }
+  return new Date(nowMs - Math.min(7, MAX_WINDOW_DAYS) * MS_DAY);
+}
 
 /** Sembunyikan lemma berlabel seksual / diskriminatif / kasar / tabu. */
 function withoutExcludedUsageLabels() {
   return feedExcludedUsageLabelClauses();
 }
 
-function tabMeta(inWindow: number, total: number): HotTopicTabMeta {
+function tabMeta(inWindow: number, total: number, windowDays: number): HotTopicTabMeta {
   const backfilled = Math.max(0, total - inWindow);
   return {
     inWindow,
     backfilled,
     backfillUsed: backfilled > 0,
+    windowDays,
   };
 }
 
 export class HotTopicsRepositoryImpl implements HotTopicsRepository {
   constructor(private readonly db: AppDatabase) {}
 
-  async listAllTabs(limit: number, nowDate?: Date): Promise<HotTopicsResult> {
+  async listAllTabs(
+    limit: number,
+    windowDays = 1,
+    nowDate?: Date,
+  ): Promise<HotTopicsResult> {
+    const window = clampWindowDays(windowDays);
     const now = nowDate ? nowDate.getTime() : Date.now();
-    const windowStart = new Date(now - WINDOW_MS);
-    const backfillStart = new Date(now - BACKFILL_MS);
+    const windowStart = windowStartFrom(window, now);
+    const backfillStart = backfillStartFrom(window, now);
 
     const [searched, proposed, viewed, check, verified, commented] = await Promise.all([
-      this.listSearched(limit, windowStart, backfillStart),
-      this.listProposed(limit, windowStart, backfillStart),
-      this.listViewed(limit, now, true),
-      this.listCheck(limit, windowStart, backfillStart),
-      this.listVerified(limit, windowStart),
-      this.listCommented(limit, windowStart, backfillStart),
+      this.listSearched(limit, windowStart, backfillStart, window),
+      this.listProposed(limit, windowStart, backfillStart, window),
+      this.listViewed(limit, now, window, true),
+      this.listCheck(limit, windowStart, backfillStart, window),
+      this.listVerified(limit, windowStart, backfillStart, window),
+      this.listCommented(limit, windowStart, backfillStart, window),
     ]);
 
     return { searched, proposed, viewed, check, verified, commented };
@@ -69,7 +94,7 @@ export class HotTopicsRepositoryImpl implements HotTopicsRepository {
     nowDate?: Date,
   ): Promise<{ items: HotViewedItem[]; meta: HotTopicTabMeta }> {
     const now = nowDate ? nowDate.getTime() : Date.now();
-    return this.listViewed(limit, now, false);
+    return this.listViewed(limit, now, 1, false);
   }
 
   async pruneExpiredViewedSlots(now: Date): Promise<number> {
@@ -106,6 +131,7 @@ export class HotTopicsRepositoryImpl implements HotTopicsRepository {
     limit: number,
     windowStart: Date,
     backfillStart: Date,
+    windowDays: number,
   ): Promise<{ items: HotSearchedItem[]; meta: HotTopicTabMeta }> {
     // Ambil kandidat 7 hari; potong window dulu lalu backfill tanpa duplikat.
     const rows = await this.db
@@ -150,13 +176,14 @@ export class HotTopicsRepositoryImpl implements HotTopicsRepository {
     // Pool oversized: use case saring blocklist lalu potong ke `limit`.
     const items = [...windowItems, ...backfillItems];
     const inWindowCount = items.filter((i) => i.inWindow).length;
-    return { items, meta: tabMeta(inWindowCount, items.length) };
+    return { items, meta: tabMeta(inWindowCount, items.length, windowDays) };
   }
 
   private async listProposed(
     limit: number,
     windowStart: Date,
     backfillStart: Date,
+    windowDays: number,
   ): Promise<{ items: HotProposedItem[]; meta: HotTopicTabMeta }> {
     const rows = await this.db
       .select({
@@ -203,7 +230,7 @@ export class HotTopicsRepositoryImpl implements HotTopicsRepository {
     // Pool oversized: use case saring blocklist lalu potong ke `limit`.
     const items = [...windowItems, ...backfillItems];
     const inWindowCount = items.filter((i) => i.inWindow).length;
-    return { items, meta: tabMeta(inWindowCount, items.length) };
+    return { items, meta: tabMeta(inWindowCount, items.length, windowDays) };
   }
 
   /**
@@ -219,18 +246,21 @@ export class HotTopicsRepositoryImpl implements HotTopicsRepository {
   private async listViewed(
     limit: number,
     nowMs: number,
+    windowDays: number,
     includeCooldownFallback: boolean,
   ): Promise<{ items: HotViewedItem[]; meta: HotTopicTabMeta }> {
+    const window = clampWindowDays(windowDays);
     const today = searchDayWib(new Date(nowMs));
     const yesterday = searchDayWib(new Date(nowMs - MS_DAY));
-    const from = searchDayWib(
-      new Date(nowMs - (VIEW_BACKFILL_DAYS - 1) * MS_DAY),
-    );
+    const aggregateDays = window <= 1 ? VIEW_BACKFILL_DAYS : window;
+    const from = searchDayWib(new Date(nowMs - (aggregateDays - 1) * MS_DAY));
     const nowSec = Math.floor(nowMs / 1000);
-    // Jendela = hari ini + kemarin WIB (perkiraan 24 jam tanpa timestamp).
-    const windowViewsExpr = sql<number>`coalesce(sum(case when ${wordViews.day} in (${today}, ${yesterday}) then 1 else 0 end), 0)`.mapWith(
-      Number,
-    );
+    const windowViewsExpr =
+      window <= 1
+        ? sql<number>`coalesce(sum(case when ${wordViews.day} in (${today}, ${yesterday}) then 1 else 0 end), 0)`.mapWith(
+            Number,
+          )
+        : sql<number>`count(*)`.mapWith(Number);
     const viewsExpr = sql<number>`count(*)`.mapWith(Number);
     const lastDayExpr = sql<string>`max(${wordViews.day})`;
     const isCooldownExpr = sql<number>`case when ${hotViewedSlots.wordId} is not null and ${nowSec} >= ${hotViewedSlots.expiresAt} and ${nowSec} < ${hotViewedSlots.cooldownUntil} then 1 else 0 end`.mapWith(
@@ -298,7 +328,7 @@ export class HotTopicsRepositoryImpl implements HotTopicsRepository {
     // Pool oversized: use case saring blocklist lalu potong ke `limit`.
     const items = [...windowItems, ...backfillItems, ...cooldownFallbackItems];
     const inWindowCount = items.filter((i) => i.inWindow).length;
-    return { items, meta: tabMeta(inWindowCount, items.length) };
+    return { items, meta: tabMeta(inWindowCount, items.length, window) };
   }
 
   /**
@@ -310,6 +340,7 @@ export class HotTopicsRepositoryImpl implements HotTopicsRepository {
     limit: number,
     windowStart: Date,
     backfillStart: Date,
+    windowDays: number,
   ): Promise<{ items: HotCheckItem[]; meta: HotTopicTabMeta }> {
     const downExpr = sql<number>`count(*)`.mapWith(Number);
     const lastDownSecExpr = sql<number>`max(coalesce(${votes.updatedAt}, ${votes.createdAt}))`.mapWith(
@@ -373,7 +404,7 @@ export class HotTopicsRepositoryImpl implements HotTopicsRepository {
 
     const items = [...windowItems, ...backfillItems];
     const inWindowCount = items.filter((i) => i.inWindow).length;
-    return { items, meta: tabMeta(inWindowCount, items.length) };
+    return { items, meta: tabMeta(inWindowCount, items.length, windowDays) };
   }
 
   /**
@@ -384,6 +415,8 @@ export class HotTopicsRepositoryImpl implements HotTopicsRepository {
   private async listVerified(
     limit: number,
     windowStart: Date,
+    backfillStart: Date,
+    windowDays: number,
   ): Promise<{ items: HotVerifiedItem[]; meta: HotTopicTabMeta }> {
     const rows = await this.db
       .select({
@@ -397,6 +430,7 @@ export class HotTopicsRepositoryImpl implements HotTopicsRepository {
           eq(words.status, 'published'),
           isNull(words.deletedAt),
           isNotNull(words.verifiedAt),
+          gte(words.verifiedAt, backfillStart),
           ...withoutExcludedUsageLabels(),
         ),
       )
@@ -416,7 +450,7 @@ export class HotTopicsRepositoryImpl implements HotTopicsRepository {
       });
     }
     const inWindowCount = items.filter((i) => i.inWindow).length;
-    return { items, meta: tabMeta(inWindowCount, items.length) };
+    return { items, meta: tabMeta(inWindowCount, items.length, windowDays) };
   }
 
   /**
@@ -430,6 +464,7 @@ export class HotTopicsRepositoryImpl implements HotTopicsRepository {
     limit: number,
     windowStart: Date,
     backfillStart: Date,
+    windowDays: number,
   ): Promise<{ items: HotCommentedItem[]; meta: HotTopicTabMeta }> {
     const countExpr = sql<number>`count(*)`.mapWith(Number);
     const lastSecExpr = sql<number>`max(${comments.createdAt})`.mapWith(Number);
@@ -470,6 +505,6 @@ export class HotTopicsRepositoryImpl implements HotTopicsRepository {
       };
     });
     const inWindowCount = items.filter((i) => i.inWindow).length;
-    return { items, meta: tabMeta(inWindowCount, items.length) };
+    return { items, meta: tabMeta(inWindowCount, items.length, windowDays) };
   }
 }

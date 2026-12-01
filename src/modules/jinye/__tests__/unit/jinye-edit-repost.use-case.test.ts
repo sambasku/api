@@ -85,6 +85,7 @@ function repo(overrides: Partial<JinyeRepository> = {}): JinyeRepository {
     createComment: vi.fn(),
     findCommentById: vi.fn(),
     listCommentsByJinyeId: vi.fn(),
+    listDistinctCommenterUserIds: vi.fn(async () => []),
     updateCommentWithRevision: vi.fn(),
     listCommentRevisions: vi.fn(),
     markCommentDeletedByAuthor: vi.fn(),
@@ -327,7 +328,7 @@ describe('QuoteJinyeUseCase', () => {
     );
   });
 
-  it('kuota 1 jam → RateLimited', async () => {
+  it('kuota 5 menit → RateLimited', async () => {
     const r = repo({
       findLatestQuotaConsumingCreatedAtByUser: vi.fn(
         async () => new Date(),

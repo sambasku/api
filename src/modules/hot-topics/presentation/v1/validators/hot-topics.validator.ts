@@ -1,7 +1,17 @@
 import { z } from 'zod';
 
+const WINDOW_DAYS = [1, 7, 30] as const;
+
 export const hotTopicsQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(10).optional().default(10),
+  limit: z.coerce.number().int().min(1).max(100).optional().default(10),
+  window_days: z.coerce
+    .number()
+    .int()
+    .refine((v) => (WINDOW_DAYS as readonly number[]).includes(v), {
+      message: 'window_days harus 1, 7, atau 30',
+    })
+    .optional()
+    .default(1),
 });
 
 export type HotTopicsQueryBody = z.infer<typeof hotTopicsQuerySchema>;
@@ -10,6 +20,7 @@ const tabMetaSchema = z.object({
   in_window: z.number().int(),
   backfilled: z.number().int(),
   backfill_used: z.boolean(),
+  window_days: z.number().int(),
 });
 
 const searchedItemSchema = z.object({

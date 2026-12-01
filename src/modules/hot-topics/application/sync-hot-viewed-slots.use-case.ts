@@ -61,7 +61,7 @@ export class SyncHotViewedSlotsUseCase {
 
     const raw = this.repo.listActiveViewedCandidates
       ? await this.repo.listActiveViewedCandidates(HOT_VIEWED_TOP_LIMIT, now)
-      : (await this.repo.listAllTabs(HOT_VIEWED_TOP_LIMIT, now)).viewed;
+      : (await this.repo.listAllTabs(HOT_VIEWED_TOP_LIMIT, 1, now)).viewed;
 
     const tokenSet = new Set<string>();
     for (const item of raw.items) {

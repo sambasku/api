@@ -42,4 +42,24 @@ describe('feed-preview', () => {
     });
     expect(p.previewImageUrl).toBe('https://cdn.example/c.jpg');
   });
+
+  it('resolveFeedPreview Jinye audio', () => {
+    const p = resolveFeedPreview({
+      kind: 'jinye_created',
+      jinyeAudioUrl: 'https://cdn.example/voice.wav',
+      jinyeAudioDurationMs: 4500,
+    });
+    expect(p.previewAudioUrl).toBe('https://cdn.example/voice.wav');
+    expect(p.previewAudioDurationMs).toBe(4500);
+  });
+
+  it('resolveFeedPreview kontribusi audio kata', () => {
+    const p = resolveFeedPreview({
+      kind: 'contribution_audio',
+      wordAudioUrl: 'https://cdn.example/word.wav',
+      wordAudioDurationMs: 3200,
+    });
+    expect(p.previewAudioUrl).toBe('https://cdn.example/word.wav');
+    expect(p.previewAudioDurationMs).toBe(3200);
+  });
 });

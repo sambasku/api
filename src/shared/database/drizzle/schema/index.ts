@@ -121,6 +121,7 @@ export * from "./kategori-komunitas.schema";
 export * from "./community-orgs.schema";
 export * from "./community-proposals.schema";
 export * from "./karya-views.schema";
+export * from "./karya-access-clicks.schema";
 export * from "./karya-excerpts.schema";
 export * from "./karya-lemma-links.schema";
 export * from "./karya-contributions.schema";
