@@ -453,6 +453,7 @@ describe.skipIf(!hasTestDb)('About E2E - team / contributors / verifiers / spons
       logo_url: string | null;
       user_id: string | null;
       usaha_id: string | null;
+      username: string | null;
       user_display_name: string | null;
       usaha_slug: string | null;
     }>;
