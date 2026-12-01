@@ -65,7 +65,6 @@ export class CreateJinyeCommentUseCase {
     }
 
     let parentId: string | null = cmd.parentId?.trim() || null;
-    let parentAuthorId: string | null = null;
     if (parentId) {
       const parent = await this.repo.findCommentById(parentId);
       if (
@@ -86,7 +85,6 @@ export class CreateJinyeCommentUseCase {
           },
         ]);
       }
-      parentAuthorId = parent.userId;
     }
 
     let body = (cmd.body ?? '').trim();

@@ -224,8 +224,12 @@ describe('CreateJinyeCommentUseCase', () => {
     const PRIOR = '01PRIORCOMMENTER00000000000';
     const ACTOR = '01NEWCOMMENTER000000000000';
     const created = makeComment({ userId: ACTOR, body: 'ikut' });
-    const inbox = { execute: vi.fn(async () => undefined) };
-    const notify = { execute: vi.fn(async () => undefined) };
+    const inbox = {
+      execute: vi.fn(async (_payload: { userId: string }) => undefined),
+    };
+    const notify = {
+      execute: vi.fn(async (_payload: { userId: string }) => undefined),
+    };
     const repo = emptyRepo({
       findById: vi.fn(async () => ({ ...makeJinye(), userId: OWNER })),
       createComment: vi.fn(async () => created),
@@ -256,7 +260,7 @@ describe('CreateJinyeCommentUseCase', () => {
     expect(inbox.execute).toHaveBeenCalledTimes(2);
     expect(notify.execute).toHaveBeenCalledTimes(2);
     const notified = new Set(
-      inbox.execute.mock.calls.map((c) => c[0].userId as string),
+      inbox.execute.mock.calls.map((c) => c[0].userId),
     );
     expect(notified).toEqual(new Set([OWNER, PRIOR]));
   });
