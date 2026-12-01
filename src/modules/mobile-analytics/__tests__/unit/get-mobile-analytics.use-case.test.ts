@@ -10,14 +10,33 @@ import {
 import type { MobileOverview } from '../../domain/entities/mobile-analytics.entity';
 
 const emptyOverview: MobileOverview = {
-  totals: { active_users: 0, total_users: 0, new_users: 0, sessions: 0, event_count: 0, engagement_rate: 0 },
-  previous: { active_users: 0, total_users: 0, new_users: 0, sessions: 0, event_count: 0, engagement_rate: 0 },
+  totals: {
+    active_users: 0,
+    total_users: 0,
+    new_users: 0,
+    sessions: 0,
+    event_count: 0,
+    engagement_rate: 0,
+    avg_session_duration_sec: 0,
+  },
+  previous: {
+    active_users: 0,
+    total_users: 0,
+    new_users: 0,
+    sessions: 0,
+    event_count: 0,
+    engagement_rate: 0,
+    avg_session_duration_sec: 0,
+  },
   trend: [],
   top_events: [],
   top_screens: [],
 };
 
-const okOverview: MobileOverview = { ...emptyOverview, totals: { ...emptyOverview.totals, event_count: 5, sessions: 2 } };
+const okOverview: MobileOverview = {
+  ...emptyOverview,
+  totals: { ...emptyOverview.totals, event_count: 5, sessions: 2, avg_session_duration_sec: 60 },
+};
 
 function makeProvider(overrides: Partial<MobileAnalyticsProvider> = {}): MobileAnalyticsProvider {
   return {

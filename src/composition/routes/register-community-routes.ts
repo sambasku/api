@@ -76,6 +76,15 @@ import { createWebAnalyticsRoutes } from "@/modules/web-analytics/presentation/v
 import { createPlayAnalyticsRoutes } from "@/modules/play-analytics/presentation/v1/play-analytics.routes";
 import { createFcmAnalyticsRoutes } from "@/modules/fcm-analytics/presentation/v1/fcm-analytics.routes";
 import { createMobileAnalyticsRoutes } from "@/modules/mobile-analytics/presentation/v1/mobile-analytics.routes";
+import { AppEngagementRepositoryImpl } from "@/modules/app-engagement/infrastructure/app-engagement.repository.impl";
+import { RecordAppSessionUseCase } from "@/modules/app-engagement/application/use-cases/record-app-session.use-case";
+import { GetAppEngagementStatsUseCase } from "@/modules/app-engagement/application/use-cases/get-app-engagement-stats.use-case";
+import { GetAppEngagementTopUsersUseCase } from "@/modules/app-engagement/application/use-cases/get-app-engagement-top-users.use-case";
+import { AppEngagementController } from "@/modules/app-engagement/presentation/v1/app-engagement.controller";
+import {
+  createAdminAppEngagementRoutes,
+  createAppEngagementPublicRoutes,
+} from "@/modules/app-engagement/presentation/v1/app-engagement.routes";
 import { createLemmaDefinitionProviderRegistry } from "@/modules/lemma-definition/infrastructure/lemma-definition-provider.factory";
 import { LookupLemmaDefinitionUseCase } from "@/modules/lemma-definition/application/use-cases/lookup-lemma-definition.use-case";
 import { LemmaDefinitionController } from "@/modules/lemma-definition/presentation/v1/lemma-definition.controller";
@@ -336,6 +345,27 @@ export function registerCommunityRoutes(app: OpenAPIHono<{ Variables: AppVariabl
     "/api/v1/admin/mobile-analytics",
     createMobileAnalyticsRoutes({
       controller: di.mobileAnalyticsController,
+      authenticate: di.authenticate,
+    }),
+  );
+
+  const appEngagementRepo = new AppEngagementRepositoryImpl(db);
+  const appEngagementController = new AppEngagementController({
+    record: new RecordAppSessionUseCase(appEngagementRepo),
+    stats: new GetAppEngagementStatsUseCase(appEngagementRepo),
+    topUsers: new GetAppEngagementTopUsersUseCase(appEngagementRepo),
+  });
+  app.route(
+    "/api/v1/app-engagement",
+    createAppEngagementPublicRoutes({
+      controller: appEngagementController,
+      optionalAuthenticate: di.optionalAuthenticate,
+    }),
+  );
+  app.route(
+    "/api/v1/admin/app-engagement",
+    createAdminAppEngagementRoutes({
+      controller: appEngagementController,
       authenticate: di.authenticate,
     }),
   );
