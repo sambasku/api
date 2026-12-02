@@ -1,0 +1,290 @@
+// Penerapan op push ke state silsilah di memori. Fungsi murni: tidak menyentuh DB.
+//
+// Aturan:
+// - Satu op menyentuh tepat satu baris, jadi penolakan cukup mengembalikan baris lama.
+// - Konflik per kolom: patch hanya menimpa kolom yang ada di `fields`, urutan server menang.
+//   `base_rev` dari klien tidak dipakai untuk menolak.
+// - Hapus = tombstone (deleted_at). Hapus ulang dianggap sudah beres (idempoten).
+// - Upsert ke baris tombstone ditolak ENTITY_DELETED, kecuali relasi anak
+//   (family_child) yang dihidupkan lagi: itu relasi baru dengan pasangan kunci yang sama.
+
+import {
+  findViolation,
+  type GraphFamily,
+  type GraphRuleCode,
+  type GraphState,
+} from './graph-rules';
+import type { OpEntity, SyncOp } from './ops';
+
+export interface BaseRow {
+  rev: number;
+  updated_by: string | null;
+  updated_at: string;
+  deleted_at: string | null;
+}
+export interface PersonRow extends BaseRow {
+  id: string;
+  name: string | null;
+  sex: 'M' | 'F' | 'U';
+  is_living: 0 | 1 | null;
+  notes: string | null;
+}
+export interface FamilyRow extends BaseRow {
+  id: string;
+  partner1_id: string | null;
+  partner2_id: string | null;
+  relation_status: string | null;
+}
+export interface LinkRow extends BaseRow {
+  family_id: string;
+  person_id: string;
+  pedigree: string;
+  sort_order: number;
+}
+export interface EventRow extends BaseRow {
+  id: string;
+  person_id: string | null;
+  family_id: string | null;
+  type: string;
+  date_text: string | null;
+  place: string | null;
+}
+
+export interface SyncModel {
+  persons: Map<string, PersonRow>;
+  families: Map<string, FamilyRow>;
+  /** Kunci `${family_id}|${person_id}` */
+  links: Map<string, LinkRow>;
+  events: Map<string, EventRow>;
+}
+
+export type OpRejectCode =
+  | 'ENTITY_DELETED'
+  | 'ENTITY_NOT_FOUND'
+  | 'REFERENCE_NOT_FOUND'
+  | 'INVALID_FIELD'
+  | 'FIELD_REQUIRED'
+  | GraphRuleCode;
+
+export interface ApplyContext {
+  userId: string;
+  now: string;
+  /** rev yang akan dipakai kalau push ini benar-benar menulis. */
+  rev: number;
+}
+
+export interface OpResult {
+  op_id: string;
+  code: OpRejectCode | null;
+  /** True kalau baris benar-benar berubah (bukan no-op). */
+  changed: boolean;
+  /** Sudah pernah diterapkan (idempoten). Tidak perlu dicatat lagi. */
+  duplicate: boolean;
+}
+
+export interface ApplyResult {
+  results: OpResult[];
+  /** Kunci baris yang berubah, per tabel. */
+  changed: { persons: string[]; families: string[]; links: string[]; events: string[] };
+}
+
+const ULID_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/;
+const ulidOrNull = (v: unknown) => v === null || (typeof v === 'string' && ULID_RE.test(v));
+const textOrNull = (max: number) => (v: unknown) =>
+  v === null || (typeof v === 'string' && v.length <= max);
+
+const COLUMN_RULES: Record<string, (v: unknown) => boolean> = {
+  name: textOrNull(200),
+  sex: (v) => v === 'M' || v === 'F' || v === 'U',
+  is_living: (v) => v === 0 || v === 1 || v === null,
+  notes: textOrNull(5000),
+  partner1_id: ulidOrNull,
+  partner2_id: ulidOrNull,
+  relation_status: textOrNull(40),
+  person_id: ulidOrNull,
+  family_id: ulidOrNull,
+  pedigree: (v) => typeof v === 'string' && v.length > 0 && v.length <= 20,
+  sort_order: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 100_000,
+  type: (v) => typeof v === 'string' && v.length > 0 && v.length <= 40,
+  date_text: textOrNull(100),
+  place: textOrNull(200),
+};
+
+function fieldsValid(fields: Record<string, unknown>): boolean {
+  return Object.entries(fields).every(([k, v]) => COLUMN_RULES[k]?.(v) ?? false);
+}
+
+function keyOf(op: SyncOp): string {
+  if (op.entity === 'family_child') return `${op.family_id}|${op.person_id}`;
+  return op.id!;
+}
+
+type AnyRow = PersonRow | FamilyRow | LinkRow | EventRow;
+
+function mapOf(model: SyncModel, entity: OpEntity): Map<string, AnyRow> {
+  switch (entity) {
+    case 'person':
+      return model.persons as Map<string, AnyRow>;
+    case 'family':
+      return model.families as Map<string, AnyRow>;
+    case 'family_child':
+      return model.links as Map<string, AnyRow>;
+    case 'event':
+      return model.events as Map<string, AnyRow>;
+  }
+}
+
+function defaultsFor(op: SyncOp, now: string, ctx: ApplyContext): AnyRow {
+  const meta = { rev: ctx.rev, updated_by: ctx.userId, updated_at: now, deleted_at: null };
+  switch (op.entity) {
+    case 'person':
+      return { id: op.id!, name: null, sex: 'U', is_living: null, notes: null, ...meta } satisfies PersonRow;
+    case 'family':
+      return {
+        id: op.id!,
+        partner1_id: null,
+        partner2_id: null,
+        relation_status: null,
+        ...meta,
+      } satisfies FamilyRow;
+    case 'family_child':
+      return {
+        family_id: op.family_id!,
+        person_id: op.person_id!,
+        pedigree: 'birth',
+        sort_order: 0,
+        ...meta,
+      } satisfies LinkRow;
+    case 'event':
+      return {
+        id: op.id!,
+        person_id: null,
+        family_id: null,
+        type: '',
+        date_text: null,
+        place: null,
+        ...meta,
+      } satisfies EventRow;
+  }
+}
+
+/** Baris hidup yang dirujuk harus ada. Dirujuk tapi sudah dihapus = ENTITY_DELETED. */
+function refCode(model: SyncModel, row: AnyRow, entity: OpEntity): OpRejectCode | null {
+  const check = (map: Map<string, { deleted_at: string | null }>, id: string | null) => {
+    if (!id) return null;
+    const target = map.get(id);
+    if (!target) return 'REFERENCE_NOT_FOUND';
+    if (target.deleted_at) return 'ENTITY_DELETED';
+    return null;
+  };
+  if (entity === 'family') {
+    const r = row as FamilyRow;
+    return check(model.persons, r.partner1_id) ?? check(model.persons, r.partner2_id);
+  }
+  if (entity === 'family_child') {
+    const r = row as LinkRow;
+    return check(model.families, r.family_id) ?? check(model.persons, r.person_id);
+  }
+  if (entity === 'event') {
+    const r = row as EventRow;
+    return check(model.persons, r.person_id) ?? check(model.families, r.family_id);
+  }
+  return null;
+}
+
+/** Graf dari baris hidup saja. Orang yang dihapus dianggap tidak jadi pasangan/anak. */
+export function graphOf(model: SyncModel): GraphState {
+  const livePerson = (id: string | null) =>
+    id && model.persons.get(id) && !model.persons.get(id)!.deleted_at ? id : null;
+
+  const families = new Map<string, GraphFamily>();
+  for (const f of model.families.values()) {
+    if (f.deleted_at) continue;
+    families.set(f.id, {
+      id: f.id,
+      partner1Id: livePerson(f.partner1_id),
+      partner2Id: livePerson(f.partner2_id),
+    });
+  }
+  const childLinks: GraphState['childLinks'] = [];
+  for (const l of model.links.values()) {
+    if (l.deleted_at || !families.has(l.family_id) || !livePerson(l.person_id)) continue;
+    childLinks.push({ familyId: l.family_id, personId: l.person_id });
+  }
+  return { families, childLinks };
+}
+
+/** Terapkan satu op. Mengubah model hanya kalau hasilnya OK. */
+export function applyOp(model: SyncModel, op: SyncOp, ctx: ApplyContext): { code: OpRejectCode | null; changed: boolean } {
+  const key = keyOf(op);
+  const map = mapOf(model, op.entity);
+  const prev = map.get(key);
+
+  if (op.action === 'delete') {
+    if (!prev) return { code: 'ENTITY_NOT_FOUND', changed: false };
+    if (prev.deleted_at) return { code: null, changed: false };
+    map.set(key, { ...prev, deleted_at: ctx.now, rev: ctx.rev, updated_by: ctx.userId, updated_at: ctx.now });
+    return { code: null, changed: true };
+  }
+
+  // Upsert
+  const isLinkRevive = op.entity === 'family_child' && !!prev?.deleted_at;
+  if (prev?.deleted_at && !isLinkRevive) return { code: 'ENTITY_DELETED', changed: false };
+
+  const fields = op.fields ?? {};
+  if (!fieldsValid(fields)) return { code: 'INVALID_FIELD', changed: false };
+
+  const base = prev ?? defaultsFor(op, ctx.now, ctx);
+  const next = { ...base, ...fields, rev: ctx.rev, updated_by: ctx.userId, updated_at: ctx.now, deleted_at: null } as AnyRow;
+
+  if (op.entity === 'event' && !(next as EventRow).type) {
+    return { code: 'FIELD_REQUIRED', changed: false };
+  }
+  const ref = refCode(model, next, op.entity);
+  if (ref) return { code: ref, changed: false };
+
+  map.set(key, next);
+
+  if (op.entity === 'family' || op.entity === 'family_child') {
+    const change =
+      op.entity === 'family'
+        ? { kind: 'family' as const, familyId: key }
+        : { kind: 'family_child' as const, familyId: (next as LinkRow).family_id, personId: (next as LinkRow).person_id };
+    const violation = findViolation(graphOf(model), change);
+    if (violation) {
+      if (prev) map.set(key, prev);
+      else map.delete(key);
+      return { code: violation, changed: false };
+    }
+  }
+  return { code: null, changed: true };
+}
+
+/** Terapkan semua op berurutan. `alreadyApplied` = op_id yang sudah pernah diterima server. */
+export function applyOps(
+  model: SyncModel,
+  ops: SyncOp[],
+  ctx: ApplyContext,
+  alreadyApplied: Set<string>,
+): ApplyResult {
+  const seen = new Set(alreadyApplied);
+  const results: OpResult[] = [];
+  const changed: ApplyResult['changed'] = { persons: [], families: [], links: [], events: [] };
+
+  for (const op of ops) {
+    if (seen.has(op.op_id)) {
+      results.push({ op_id: op.op_id, code: null, changed: false, duplicate: true });
+      continue;
+    }
+    seen.add(op.op_id);
+    const { code, changed: didChange } = applyOp(model, op, ctx);
+    results.push({ op_id: op.op_id, code, changed: didChange, duplicate: false });
+    if (code || !didChange) continue;
+    const key = keyOf(op);
+    if (op.entity === 'person') changed.persons.push(key);
+    else if (op.entity === 'family') changed.families.push(key);
+    else if (op.entity === 'family_child') changed.links.push(key);
+    else changed.events.push(key);
+  }
+  return { results, changed };
+}

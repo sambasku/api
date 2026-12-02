@@ -53,6 +53,11 @@ const envSchema = z.object({
   IMAGEKIT_PUBLIC_KEY: z.string().optional(),
   IMAGEKIT_URL_ENDPOINT: z.string().optional(), // mis. https://ik.imagekit.io/akun
 
+  // Foto privat (Bejelujor) - Cloudinary type=authenticated.
+  // Format cloudinary://<api_key>:<api_secret>@<cloud_name>. Secret, bukan [vars].
+  // Kosong: endpoint foto privat membalas 503 CLOUDINARY_UNAVAILABLE.
+  CLOUDINARY_URL: z.string().optional(),
+
   // Gambar publik (kata + avatar) - GitHub Contents API + jsDelivr.
   // Terpisah dari IMAGEKIT_* (laporan bug / bukti verifikator tetap ImageKit).
   // Tanpa kredensial: POST /api/v1/images dan avatar balas 503

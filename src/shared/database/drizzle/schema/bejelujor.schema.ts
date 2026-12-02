@@ -1,0 +1,132 @@
+import {
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+} from 'drizzle-orm/sqlite-core';
+
+// Silsilah Bejelujor mode online (phase 3). Cermin kolom SQLite mobile +
+// `rev` (counter per silsilah), `updated_by`, `deleted_at` (tombstone).
+// Lihat docs/superpowers/specs/2026-11-30-bejelujor-design.md "Model data server".
+
+export const BJ_PERSON_SEX = ['M', 'F', 'U'] as const;
+export const BJ_TREE_ROLES = ['owner', 'editor', 'viewer'] as const;
+
+export const bjTrees = sqliteTable('bj_trees', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  ownerUserId: text('owner_user_id').notNull(),
+  rev: integer('rev').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  deletedAt: text('deleted_at'),
+});
+
+export const bjTreeMembers = sqliteTable(
+  'bj_tree_members',
+  {
+    treeId: text('tree_id').notNull().references(() => bjTrees.id),
+    userId: text('user_id').notNull(),
+    role: text('role', { enum: BJ_TREE_ROLES }).notNull(),
+    joinedAt: text('joined_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.treeId, t.userId] }),
+    index('idx_bj_tree_members_user').on(t.userId),
+  ],
+);
+
+export const bjPersons = sqliteTable(
+  'bj_persons',
+  {
+    id: text('id').notNull(),
+    treeId: text('tree_id').notNull().references(() => bjTrees.id),
+    name: text('name'),
+    sex: text('sex', { enum: BJ_PERSON_SEX }).notNull().default('U'),
+    isLiving: integer('is_living'),
+    notes: text('notes'),
+    updatedAt: text('updated_at').notNull(),
+    rev: integer('rev').notNull(),
+    updatedBy: text('updated_by'),
+    deletedAt: text('deleted_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.treeId, t.id] }),
+    index('idx_bj_persons_tree_rev').on(t.treeId, t.rev),
+  ],
+);
+
+export const bjFamilies = sqliteTable(
+  'bj_families',
+  {
+    id: text('id').notNull(),
+    treeId: text('tree_id').notNull().references(() => bjTrees.id),
+    partner1Id: text('partner1_id'),
+    partner2Id: text('partner2_id'),
+    relationStatus: text('relation_status'),
+    updatedAt: text('updated_at').notNull(),
+    rev: integer('rev').notNull(),
+    updatedBy: text('updated_by'),
+    deletedAt: text('deleted_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.treeId, t.id] }),
+    index('idx_bj_families_tree_rev').on(t.treeId, t.rev),
+  ],
+);
+
+// Kunci komposit (family_id, person_id) seperti tabel mobile. Tombstone
+// juga dipakai di sini, jadi relasi yang dilepas tetap tercatat untuk pull.
+export const bjFamilyChildren = sqliteTable(
+  'bj_family_children',
+  {
+    treeId: text('tree_id').notNull().references(() => bjTrees.id),
+    familyId: text('family_id').notNull(),
+    personId: text('person_id').notNull(),
+    pedigree: text('pedigree').notNull().default('birth'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    updatedAt: text('updated_at').notNull(),
+    rev: integer('rev').notNull(),
+    updatedBy: text('updated_by'),
+    deletedAt: text('deleted_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.treeId, t.familyId, t.personId] }),
+    index('idx_bj_family_children_tree_rev').on(t.treeId, t.rev),
+  ],
+);
+
+export const bjEvents = sqliteTable(
+  'bj_events',
+  {
+    id: text('id').notNull(),
+    treeId: text('tree_id').notNull().references(() => bjTrees.id),
+    personId: text('person_id'),
+    familyId: text('family_id'),
+    type: text('type').notNull(),
+    dateText: text('date_text'),
+    place: text('place'),
+    updatedAt: text('updated_at').notNull(),
+    rev: integer('rev').notNull(),
+    updatedBy: text('updated_by'),
+    deletedAt: text('deleted_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.treeId, t.id] }),
+    index('idx_bj_events_tree_rev').on(t.treeId, t.rev),
+  ],
+);
+
+// Op yang sudah diterapkan server. Dipakai untuk idempotensi push: op_id
+// yang diulang (respons hilang) dibalas applied, tidak ditulis ulang.
+export const bjAppliedOps = sqliteTable(
+  'bj_applied_ops',
+  {
+    opId: text('op_id').primaryKey(),
+    treeId: text('tree_id').notNull().references(() => bjTrees.id),
+    rev: integer('rev').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [index('idx_bj_applied_ops_tree').on(t.treeId)],
+);

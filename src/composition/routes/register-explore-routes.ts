@@ -164,8 +164,38 @@ import {
 } from "@/modules/language/presentation/v1/language.routes";
 import { createCategoryRoutes } from "@/modules/category/presentation/v1/category.routes";
 import { createEntityChangeHistoryRoutes } from "@/modules/change-history/presentation/v1/change-history.routes";
+import {
+  createBejelujorDevCloudinaryRoutes,
+  shouldMountBejelujorDevRoutes,
+} from "@/modules/bejelujor/presentation/v1/bejelujor-dev-cloudinary.routes";
+import { createPrivateImageStorage } from "@/shared/storage/cloudinary/private-image-storage";
+import { env } from "@/shared/config/env";
+import { db } from "@/shared/database/drizzle/client";
+import { createBejelujorSyncRoutes } from "@/modules/bejelujor/presentation/v1/bejelujor-sync.routes";
+import { BejelujorSyncService } from "@/modules/bejelujor/application/bejelujor-sync.service";
+import { BejelujorSyncRepository } from "@/modules/bejelujor/infrastructure/bejelujor-sync.repository";
 
 export function registerExploreRoutes(app: OpenAPIHono<{ Variables: AppVariables }>): void {
+  // Uji unggah foto privat Bejelujor dari DevTool mobile. Tidak ada di production.
+  if (shouldMountBejelujorDevRoutes(env.NODE_ENV)) {
+    app.route(
+      "/api/v1/bejelujor/dev/cloudinary",
+      createBejelujorDevCloudinaryRoutes({
+        storage: createPrivateImageStorage(),
+        authenticate: di.authenticate,
+      }),
+    );
+  }
+
+  // Silsilah online (phase 3): snapshot, pull, push, hapus. Semua wajib login.
+  app.route(
+    "/api/v1/bejelujor",
+    createBejelujorSyncRoutes({
+      service: new BejelujorSyncService({ repo: new BejelujorSyncRepository(db) }),
+      authenticate: di.authenticate,
+    }),
+  );
+
   // Places CRUD - katalog wisata/kuliner/budaya (SoT Turso).
   app.route(
     "/api/v1/admin/places",

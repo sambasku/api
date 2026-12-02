@@ -1,4 +1,13 @@
 import { eq, getTableName, sql } from "drizzle-orm";
+import {
+  bjAppliedOps,
+  bjEvents,
+  bjFamilies,
+  bjFamilyChildren,
+  bjPersons,
+  bjTreeMembers,
+  bjTrees,
+} from "./schema/bejelujor.schema";
 import type { AppDatabase } from "./client";
 import { ensureTestDbReady } from "./test-client";
 import {
@@ -487,6 +496,14 @@ export async function truncateAll(db: AppDatabase): Promise<void> {
     await db.run(sql`update users set active_border_id = null`);
   }
   for (const table of [
+    // Bejelujor online: anak dulu, lalu bj_trees (FK tree_id)
+    bjAppliedOps,
+    bjEvents,
+    bjFamilyChildren,
+    bjFamilies,
+    bjPersons,
+    bjTreeMembers,
+    bjTrees,
     auditLogs,
     wordReports,
     wordCardShares,

@@ -1,0 +1,415 @@
+import { and, asc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import type { BatchItem } from 'drizzle-orm/batch';
+import type { SQLiteColumn } from 'drizzle-orm/sqlite-core';
+import type { AppDatabase } from '@/shared/database/drizzle/client';
+import {
+  bjAppliedOps,
+  bjEvents,
+  bjFamilies,
+  bjFamilyChildren,
+  bjPersons,
+  bjTreeMembers,
+  bjTrees,
+} from '@/shared/database/drizzle/schema/bejelujor.schema';
+import type {
+  EventRow,
+  FamilyRow,
+  LinkRow,
+  PersonRow,
+  SyncModel,
+} from '../domain/push-apply';
+
+/** Baris per INSERT. Satu batch berisi banyak statement, tetap satu request HTTP. */
+const INSERT_CHUNK = 100;
+
+function chunked<T>(rows: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < rows.length; i += size) out.push(rows.slice(i, i + size));
+  return out;
+}
+
+/** `inArray` dengan daftar kosong → tidak cocok apa pun (drizzle tidak menerima array kosong). */
+function idsIn(col: SQLiteColumn, ids: string[]) {
+  return ids.length === 0 ? sql`1 = 0` : inArray(col, ids);
+}
+
+export interface SnapshotWrite {
+  tree: typeof bjTrees.$inferInsert;
+  member: typeof bjTreeMembers.$inferInsert;
+  persons: Array<typeof bjPersons.$inferInsert>;
+  families: Array<typeof bjFamilies.$inferInsert>;
+  familyChildren: Array<typeof bjFamilyChildren.$inferInsert>;
+  events: Array<typeof bjEvents.$inferInsert>;
+}
+
+export interface TreeMembership {
+  treeId: string;
+  title: string;
+  rev: number;
+  role: 'owner' | 'editor' | 'viewer';
+}
+
+export interface PushState {
+  membership: TreeMembership | null;
+  model: SyncModel;
+  appliedOpIds: Set<string>;
+}
+
+export interface PushWrite {
+  treeId: string;
+  rev: number;
+  userId: string;
+  now: string;
+  model: SyncModel;
+  changed: { persons: string[]; families: string[]; links: string[]; events: string[] };
+  appliedOpIds: string[];
+}
+
+// ---- mapping: baris drizzle (camelCase) <-> model push (snake_case) ----
+
+function personFromDb(r: typeof bjPersons.$inferSelect): PersonRow {
+  return {
+    id: r.id,
+    name: r.name,
+    sex: r.sex,
+    is_living: r.isLiving as 0 | 1 | null,
+    notes: r.notes,
+    updated_at: r.updatedAt,
+    rev: r.rev,
+    updated_by: r.updatedBy,
+    deleted_at: r.deletedAt,
+  };
+}
+
+function familyFromDb(r: typeof bjFamilies.$inferSelect): FamilyRow {
+  return {
+    id: r.id,
+    partner1_id: r.partner1Id,
+    partner2_id: r.partner2Id,
+    relation_status: r.relationStatus,
+    updated_at: r.updatedAt,
+    rev: r.rev,
+    updated_by: r.updatedBy,
+    deleted_at: r.deletedAt,
+  };
+}
+
+function linkFromDb(r: typeof bjFamilyChildren.$inferSelect): LinkRow {
+  return {
+    family_id: r.familyId,
+    person_id: r.personId,
+    pedigree: r.pedigree,
+    sort_order: r.sortOrder,
+    updated_at: r.updatedAt,
+    rev: r.rev,
+    updated_by: r.updatedBy,
+    deleted_at: r.deletedAt,
+  };
+}
+
+function eventFromDb(r: typeof bjEvents.$inferSelect): EventRow {
+  return {
+    id: r.id,
+    person_id: r.personId,
+    family_id: r.familyId,
+    type: r.type,
+    date_text: r.dateText,
+    place: r.place,
+    updated_at: r.updatedAt,
+    rev: r.rev,
+    updated_by: r.updatedBy,
+    deleted_at: r.deletedAt,
+  };
+}
+
+function personToDb(treeId: string, p: PersonRow): typeof bjPersons.$inferInsert {
+  return {
+    id: p.id,
+    treeId,
+    name: p.name,
+    sex: p.sex,
+    isLiving: p.is_living,
+    notes: p.notes,
+    updatedAt: p.updated_at,
+    rev: p.rev,
+    updatedBy: p.updated_by,
+    deletedAt: p.deleted_at,
+  };
+}
+
+function familyToDb(treeId: string, f: FamilyRow): typeof bjFamilies.$inferInsert {
+  return {
+    id: f.id,
+    treeId,
+    partner1Id: f.partner1_id,
+    partner2Id: f.partner2_id,
+    relationStatus: f.relation_status,
+    updatedAt: f.updated_at,
+    rev: f.rev,
+    updatedBy: f.updated_by,
+    deletedAt: f.deleted_at,
+  };
+}
+
+function linkToDb(treeId: string, l: LinkRow): typeof bjFamilyChildren.$inferInsert {
+  return {
+    treeId,
+    familyId: l.family_id,
+    personId: l.person_id,
+    pedigree: l.pedigree,
+    sortOrder: l.sort_order,
+    updatedAt: l.updated_at,
+    rev: l.rev,
+    updatedBy: l.updated_by,
+    deletedAt: l.deleted_at,
+  };
+}
+
+function eventToDb(treeId: string, e: EventRow): typeof bjEvents.$inferInsert {
+  return {
+    id: e.id,
+    treeId,
+    personId: e.person_id,
+    familyId: e.family_id,
+    type: e.type,
+    dateText: e.date_text,
+    place: e.place,
+    updatedAt: e.updated_at,
+    rev: e.rev,
+    updatedBy: e.updated_by,
+    deletedAt: e.deleted_at,
+  };
+}
+
+export class BejelujorSyncRepository {
+  constructor(private readonly db: AppDatabase) {}
+
+  private membershipQuery(treeId: string, userId: string) {
+    return this.db
+      .select({
+        treeId: bjTrees.id,
+        title: bjTrees.title,
+        rev: bjTrees.rev,
+        role: bjTreeMembers.role,
+      })
+      .from(bjTreeMembers)
+      .innerJoin(bjTrees, eq(bjTrees.id, bjTreeMembers.treeId))
+      .where(
+        and(
+          eq(bjTreeMembers.treeId, treeId),
+          eq(bjTreeMembers.userId, userId),
+          isNull(bjTrees.deletedAt),
+        ),
+      )
+      .limit(1);
+  }
+
+  async findTree(treeId: string) {
+    const [row] = await this.db
+      .select({
+        id: bjTrees.id,
+        ownerUserId: bjTrees.ownerUserId,
+        rev: bjTrees.rev,
+        deletedAt: bjTrees.deletedAt,
+      })
+      .from(bjTrees)
+      .where(eq(bjTrees.id, treeId))
+      .limit(1);
+    return row ?? null;
+  }
+
+  /** Satu query: keanggotaan + rev tree. Null = bukan anggota atau tree dihapus. */
+  async findMembership(treeId: string, userId: string): Promise<TreeMembership | null> {
+    const [row] = await this.membershipQuery(treeId, userId);
+    return row ?? null;
+  }
+
+  /**
+   * Empat SELECT dalam satu `db.batch` (satu subrequest). Tiap tabel mengambil
+   * `limit` baris (urut rev), termasuk tombstone.
+   */
+  async pullBatch(treeId: string, since: number, limit: number) {
+    const [persons, families, familyChildren, events] = await this.db.batch([
+      this.db
+        .select()
+        .from(bjPersons)
+        .where(and(eq(bjPersons.treeId, treeId), gt(bjPersons.rev, since)))
+        .orderBy(asc(bjPersons.rev), asc(bjPersons.id))
+        .limit(limit),
+      this.db
+        .select()
+        .from(bjFamilies)
+        .where(and(eq(bjFamilies.treeId, treeId), gt(bjFamilies.rev, since)))
+        .orderBy(asc(bjFamilies.rev), asc(bjFamilies.id))
+        .limit(limit),
+      this.db
+        .select()
+        .from(bjFamilyChildren)
+        .where(and(eq(bjFamilyChildren.treeId, treeId), gt(bjFamilyChildren.rev, since)))
+        .orderBy(
+          asc(bjFamilyChildren.rev),
+          asc(bjFamilyChildren.familyId),
+          asc(bjFamilyChildren.personId),
+        )
+        .limit(limit),
+      this.db
+        .select()
+        .from(bjEvents)
+        .where(and(eq(bjEvents.treeId, treeId), gt(bjEvents.rev, since)))
+        .orderBy(asc(bjEvents.rev), asc(bjEvents.id))
+        .limit(limit),
+    ]);
+    return {
+      persons: persons as Array<typeof bjPersons.$inferSelect>,
+      families: families as Array<typeof bjFamilies.$inferSelect>,
+      familyChildren: familyChildren as Array<typeof bjFamilyChildren.$inferSelect>,
+      events: events as Array<typeof bjEvents.$inferSelect>,
+    };
+  }
+
+  /**
+   * Satu `db.batch` (1 subrequest) untuk push: keanggotaan, seluruh baris tree
+   * (termasuk tombstone, dibutuhkan untuk cek graph), event yang disentuh, dan
+   * op_id yang sudah pernah diterapkan.
+   */
+  async loadPushState(treeId: string, userId: string, opIds: string[], eventIds: string[]): Promise<PushState> {
+    const [membership, persons, families, links, events, applied] = await this.db.batch([
+      this.membershipQuery(treeId, userId),
+      this.db.select().from(bjPersons).where(eq(bjPersons.treeId, treeId)),
+      this.db.select().from(bjFamilies).where(eq(bjFamilies.treeId, treeId)),
+      this.db.select().from(bjFamilyChildren).where(eq(bjFamilyChildren.treeId, treeId)),
+      this.db
+        .select()
+        .from(bjEvents)
+        .where(and(eq(bjEvents.treeId, treeId), idsIn(bjEvents.id, eventIds))),
+      this.db
+        .select({ opId: bjAppliedOps.opId })
+        .from(bjAppliedOps)
+        .where(idsIn(bjAppliedOps.opId, opIds)),
+    ]);
+
+    const model: SyncModel = {
+      persons: new Map(),
+      families: new Map(),
+      links: new Map(),
+      events: new Map(),
+    };
+    for (const r of persons as Array<typeof bjPersons.$inferSelect>) {
+      model.persons.set(r.id, personFromDb(r));
+    }
+    for (const r of families as Array<typeof bjFamilies.$inferSelect>) {
+      model.families.set(r.id, familyFromDb(r));
+    }
+    for (const r of links as Array<typeof bjFamilyChildren.$inferSelect>) {
+      model.links.set(`${r.familyId}|${r.personId}`, linkFromDb(r));
+    }
+    for (const r of events as Array<typeof bjEvents.$inferSelect>) {
+      model.events.set(r.id, eventFromDb(r));
+    }
+
+    const membershipRow = (membership as TreeMembership[])[0] ?? null;
+    return {
+      membership: membershipRow,
+      model,
+      appliedOpIds: new Set((applied as Array<{ opId: string }>).map((r) => r.opId)),
+    };
+  }
+
+  /**
+   * Naikkan rev tree hanya kalau rev masih `fromRev`. False = ada push lain
+   * yang lebih dulu; pemanggil harus memuat ulang dan mencoba lagi.
+   */
+  async bumpTreeRev(treeId: string, fromRev: number, toRev: number, now: string): Promise<boolean> {
+    const rows = await this.db
+      .update(bjTrees)
+      .set({ rev: toRev, updatedAt: now })
+      .where(and(eq(bjTrees.id, treeId), eq(bjTrees.rev, fromRev)))
+      .returning({ id: bjTrees.id });
+    return rows.length === 1;
+  }
+
+  /** Tombstone silsilah. Anggota berikutnya mendapat 404 saat pull. */
+  async softDeleteTree(treeId: string, now: string): Promise<void> {
+    await this.db
+      .update(bjTrees)
+      .set({ deletedAt: now, updatedAt: now })
+      .where(and(eq(bjTrees.id, treeId), isNull(bjTrees.deletedAt)));
+  }
+
+  /** Upsert baris yang berubah + catatan op_id, dalam satu `db.batch`. */
+  async writePushChanges(write: PushWrite): Promise<void> {
+    const { treeId, model, changed } = write;
+    const statements: BatchItem<'sqlite'>[] = [];
+
+    for (const key of changed.persons) {
+      const v = personToDb(treeId, model.persons.get(key)!);
+      statements.push(
+        this.db
+          .insert(bjPersons)
+          .values(v)
+          .onConflictDoUpdate({ target: [bjPersons.treeId, bjPersons.id], set: v }),
+      );
+    }
+    for (const key of changed.families) {
+      const v = familyToDb(treeId, model.families.get(key)!);
+      statements.push(
+        this.db
+          .insert(bjFamilies)
+          .values(v)
+          .onConflictDoUpdate({ target: [bjFamilies.treeId, bjFamilies.id], set: v }),
+      );
+    }
+    for (const key of changed.links) {
+      const v = linkToDb(treeId, model.links.get(key)!);
+      statements.push(
+        this.db
+          .insert(bjFamilyChildren)
+          .values(v)
+          .onConflictDoUpdate({
+            target: [bjFamilyChildren.treeId, bjFamilyChildren.familyId, bjFamilyChildren.personId],
+            set: v,
+          }),
+      );
+    }
+    for (const key of changed.events) {
+      const v = eventToDb(treeId, model.events.get(key)!);
+      statements.push(
+        this.db
+          .insert(bjEvents)
+          .values(v)
+          .onConflictDoUpdate({ target: [bjEvents.treeId, bjEvents.id], set: v }),
+      );
+    }
+    for (const rows of chunked(write.appliedOpIds, INSERT_CHUNK)) {
+      statements.push(
+        this.db.insert(bjAppliedOps).values(
+          rows.map((opId) => ({ opId, treeId, rev: write.rev, createdAt: write.now })),
+        ),
+      );
+    }
+    if (statements.length === 0) return;
+    await this.db.batch(statements as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
+  }
+
+  /** Semua tulisan snapshot dalam satu `db.batch` (transaksi libsql). */
+  async insertSnapshot(write: SnapshotWrite): Promise<void> {
+    const statements = [
+      this.db.insert(bjTrees).values(write.tree),
+      this.db.insert(bjTreeMembers).values(write.member),
+      ...chunked(write.persons, INSERT_CHUNK).map((rows) =>
+        this.db.insert(bjPersons).values(rows),
+      ),
+      ...chunked(write.families, INSERT_CHUNK).map((rows) =>
+        this.db.insert(bjFamilies).values(rows),
+      ),
+      ...chunked(write.familyChildren, INSERT_CHUNK).map((rows) =>
+        this.db.insert(bjFamilyChildren).values(rows),
+      ),
+      ...chunked(write.events, INSERT_CHUNK).map((rows) =>
+        this.db.insert(bjEvents).values(rows),
+      ),
+    ];
+    type Statement = (typeof statements)[number];
+    await this.db.batch(statements as unknown as [Statement, ...Statement[]]);
+  }
+}
