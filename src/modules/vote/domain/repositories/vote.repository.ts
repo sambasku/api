@@ -1,3 +1,5 @@
+import type { PeriksaKataStats } from '../entities/periksa-kata-stats.entity';
+
 // Target vote yang dikenal (08-api-upvote-downvote.md): entitas kamus +
 // children-nya + komentar (09-api-comment.md) + balasan ruang diskusi
 // (32-api-discussions.md) + pantun & balasannya (50-api-pantun.md).
@@ -445,4 +447,10 @@ export interface VoteRepository {
     meaningId: string;
     wordId: string;
   } | null>;
+
+  /** Agregat admin Periksa Kata: snapshot + tren harian + terbaru (≤3 query). */
+  getPeriksaKataStats(
+    days: number,
+    now: Date,
+  ): Promise<Omit<PeriksaKataStats, 'days' | 'thresholds'>>;
 }

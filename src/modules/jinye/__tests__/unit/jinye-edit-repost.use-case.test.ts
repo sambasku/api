@@ -42,6 +42,8 @@ function makeJinye(overrides: Partial<Jinye> = {}): Jinye {
     displayName: 'Aji',
     avatarUrl: null,
     userRole: null,
+    sponsorTier: null,
+    displayedRoleBadge: null,
     body: 'halo samabas',
     bodyOriginal: null,
     images: [],
@@ -83,6 +85,7 @@ function repo(overrides: Partial<JinyeRepository> = {}): JinyeRepository {
     createComment: vi.fn(),
     findCommentById: vi.fn(),
     listCommentsByJinyeId: vi.fn(),
+    listDistinctCommenterUserIds: vi.fn(async () => []),
     updateCommentWithRevision: vi.fn(),
     listCommentRevisions: vi.fn(),
     markCommentDeletedByAuthor: vi.fn(),
@@ -125,7 +128,7 @@ describe('UpdateJinyeUseCase', () => {
       actorId: OWNER,
       targetId: JINYE_ID,
       dedupeKey: `jinye:${JINYE_ID}`,
-      payload: 'Jinye : edited',
+      payload: 'edited',
     });
   });
 
@@ -325,7 +328,7 @@ describe('QuoteJinyeUseCase', () => {
     );
   });
 
-  it('kuota 1 jam → RateLimited', async () => {
+  it('kuota 5 menit → RateLimited', async () => {
     const r = repo({
       findLatestQuotaConsumingCreatedAtByUser: vi.fn(
         async () => new Date(),

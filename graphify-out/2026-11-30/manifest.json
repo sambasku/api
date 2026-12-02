@@ -1530,9 +1530,9 @@
     "semantic_hash": ""
   },
   "src/modules/comment/__tests__/unit/create-comment.use-case.test.ts": {
-    "mtime": 1795775870.5114422,
-    "seen": 1795981379.5410938,
-    "ast_hash": "084f16357f6f1daeca49aa34ab3cd9e6",
+    "mtime": 1796007813.3704305,
+    "seen": 1796007876.018482,
+    "ast_hash": "5c8d21a38f5de64e138af031ed2aeb05",
     "semantic_hash": ""
   },
   "src/modules/comment/__tests__/unit/resolve-discussion-notify-recipients.test.ts": {
@@ -1548,9 +1548,9 @@
     "semantic_hash": ""
   },
   "src/modules/comment/application/use-cases/create-comment.use-case.ts": {
-    "mtime": 1795775114.937138,
-    "seen": 1795981379.5411909,
-    "ast_hash": "be06bd478e836c046e471297e18746a5",
+    "mtime": 1796007810.3948886,
+    "seen": 1796007876.01865,
+    "ast_hash": "e0bba203e7c31f6d6b3996e160247350",
     "semantic_hash": ""
   },
   "src/modules/comment/application/use-cases/delete-comment.use-case.ts": {
@@ -1992,9 +1992,9 @@
     "semantic_hash": ""
   },
   "src/modules/discussion/__tests__/unit/create-discussion-reply.use-case.test.ts": {
-    "mtime": 1795233344.5746565,
-    "seen": 1795345435.440552,
-    "ast_hash": "a795531cc304affac2d85a20c7dd9304",
+    "mtime": 1796007815.8427637,
+    "seen": 1796007876.0224261,
+    "ast_hash": "8b5287d23ea700a495b0eab127f6dbef",
     "semantic_hash": ""
   },
   "src/modules/discussion/__tests__/unit/create-discussion.use-case.test.ts": {
@@ -2028,9 +2028,9 @@
     "semantic_hash": ""
   },
   "src/modules/discussion/application/use-cases/create-discussion-reply.use-case.ts": {
-    "mtime": 1795738851.576749,
-    "seen": 1795981379.5442939,
-    "ast_hash": "4c497fc046b709ae288bad99dca96671",
+    "mtime": 1796007811.6312082,
+    "seen": 1796007876.022785,
+    "ast_hash": "feadff0b3e4d5d51958de1c74a00dea8",
     "semantic_hash": ""
   },
   "src/modules/discussion/application/use-cases/create-discussion.use-case.ts": {
@@ -2160,9 +2160,9 @@
     "semantic_hash": ""
   },
   "src/modules/email/infrastructure/email.repository.impl.ts": {
-    "mtime": 1791452858.001954,
-    "seen": 1792524063.7318668,
-    "ast_hash": "22c05375ce97f4cdd148a23d60fd196c",
+    "mtime": 1796007826.2228866,
+    "seen": 1796007876.023678,
+    "ast_hash": "46349fdcef0a079d11327609e3b7cefa",
     "semantic_hash": ""
   },
   "src/modules/email/infrastructure/quota-aware-mailer.ts": {
@@ -3516,9 +3516,9 @@
     "semantic_hash": ""
   },
   "src/modules/user/application/utils/find-mentionable-users.ts": {
-    "mtime": 1791452858.0700366,
-    "seen": 1792524063.7319622,
-    "ast_hash": "a31cbb7201a5b6b7b00c4e49d0a27ae1",
+    "mtime": 1796007808.976488,
+    "seen": 1796007876.043846,
+    "ast_hash": "358bae1706ee952a86b576deb9ab5992",
     "semantic_hash": ""
   },
   "src/modules/user/domain/entities/public-profile.entity.ts": {
@@ -7482,9 +7482,9 @@
     "semantic_hash": ""
   },
   "src/modules/encyclopedia/application/use-cases/article.use-cases.ts": {
-    "mtime": 1795977312.626275,
-    "seen": 1795981379.545273,
-    "ast_hash": "2efd852cf6688b9aa31ded1487c38206",
+    "mtime": 1796007832.062151,
+    "seen": 1796007876.024124,
+    "ast_hash": "291cc591dd31b9207bbff43944c570c7",
     "semantic_hash": ""
   },
   "src/modules/encyclopedia/application/use-cases/encyclopedia-contribution.use-cases.ts": {
@@ -7506,15 +7506,15 @@
     "semantic_hash": ""
   },
   "src/modules/encyclopedia/domain/repositories/encyclopedia.repository.ts": {
-    "mtime": 1795947588.808319,
-    "seen": 1795981379.545304,
-    "ast_hash": "fc89de02e04e4d5e076b8a224a133544",
+    "mtime": 1796007827.6836529,
+    "seen": 1796007876.024236,
+    "ast_hash": "69856fba78c25c965f03544939ad22e4",
     "semantic_hash": ""
   },
   "src/modules/encyclopedia/infrastructure/encyclopedia.repository.impl.ts": {
-    "mtime": 1795947599.7153478,
-    "seen": 1795981379.545331,
-    "ast_hash": "f14076aa7da9a5c2c8d1779c528de00c",
+    "mtime": 1796007829.6809967,
+    "seen": 1796007876.024263,
+    "ast_hash": "5e9de24e99857f18e0c2a0944c51f579",
     "semantic_hash": ""
   },
   "src/modules/encyclopedia/presentation/v1/encyclopedia.controller.ts": {
@@ -11112,15 +11112,15 @@
     "semantic_hash": ""
   },
   "src/modules/petakate/__tests__/e2e/v1/petakate-query-count.e2e.test.ts": {
-    "mtime": 1795981356.2489645,
-    "seen": 1795981379.554028,
-    "ast_hash": "ebf6dd96e71141a74bbe02803874169b",
+    "mtime": 1795982263.6850326,
+    "seen": 1796007876.035862,
+    "ast_hash": "a8230e3f87ec2fac1c7ffb220eb0c7ef",
     "semantic_hash": ""
   },
   "src/modules/petakate/__tests__/e2e/v1/petakate.e2e.test.ts": {
-    "mtime": 1795981339.0893044,
-    "seen": 1795981379.554028,
-    "ast_hash": "7fd501b0a561894fb20e0da9616edd9a",
+    "mtime": 1795981875.908832,
+    "seen": 1796007876.035863,
+    "ast_hash": "893e0ea47916bddf95f810ee019c176e",
     "semantic_hash": ""
   },
   "src/modules/petakate/__tests__/unit/tiles.test.ts": {
@@ -11541,6 +11541,12 @@
     "mtime": 1795712379.270123,
     "seen": 1795981379.5735638,
     "ast_hash": "054386d741a9c33f9455ea09d850b1aa",
+    "semantic_hash": ""
+  },
+  "src/modules/user/__tests__/unit/find-mentionable-users.test.ts": {
+    "mtime": 1796007838.4249647,
+    "seen": 1796007876.0433779,
+    "ast_hash": "2a95154e3063612465aa511ab7505b4c",
     "semantic_hash": ""
   }
 }

@@ -42,6 +42,10 @@ function toMyProfileWire(profile: MyProfileResult) {
     leveling: toLevelingWire(profile.leveling),
     notify_streak_reminder: profile.notifyStreakReminder,
     notify_level_up: profile.notifyLevelUp,
+    is_verifier: profile.isVerifier,
+    is_sponsor: profile.isSponsor,
+    sponsor_tier: profile.sponsorTier,
+    displayed_role_badge: profile.displayedRoleBadge,
     username_changed_at: profile.usernameChangedAt?.toISOString() ?? null,
     username_change_allowed_at:
       profile.usernameChangeAllowedAt?.toISOString() ?? null,
@@ -76,6 +80,9 @@ export class UserController {
         roles: profile.roles,
         role: profile.role,
         is_verifier: profile.isVerifier,
+        is_sponsor: profile.isSponsor,
+        sponsor_tier: profile.sponsorTier,
+        displayed_role_badge: profile.displayedRoleBadge,
         joined_at: profile.joinedAt.toISOString(),
         avatar_url: profile.avatarUrl,
         active_border_url: profile.activeBorderUrl ?? null,
@@ -206,6 +213,7 @@ export class UserController {
       hasReadContributionGuide: body.has_read_contribution_guide,
       notifyStreakReminder: body.notify_streak_reminder,
       notifyLevelUp: body.notify_level_up,
+      displayedRoleBadge: body.displayed_role_badge,
     });
     return c.json({
       success: true as const,

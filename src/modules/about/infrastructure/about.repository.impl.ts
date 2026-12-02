@@ -1,7 +1,12 @@
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import type * as schema from '@/shared/database/drizzle/schema';
-import { sponsorships, userRoles, users } from '@/shared/database/drizzle/schema';
+import {
+  sponsorships,
+  usahas,
+  userRoles,
+  users,
+} from '@/shared/database/drizzle/schema';
 import { ANONIM_USER_ID } from '@/shared/constants/anonim';
 import type {
   ContributorListItem,
@@ -19,7 +24,19 @@ import type {
 
 type Db = LibSQLDatabase<typeof schema>;
 
-function toSponsorship(row: typeof sponsorships.$inferSelect): Sponsorship {
+function toSponsorship(
+  row: typeof sponsorships.$inferSelect,
+  extras?: {
+    avatarUrl?: string | null;
+    usahaImageUrl?: string | null;
+    userDisplayName?: string | null;
+    usahaSlug?: string | null;
+    /** users.username dari JOIN bila kolom sponsorships.username kosong. */
+    linkedUsername?: string | null;
+  },
+): Sponsorship {
+  const rowUsername = row.username?.trim() || null;
+  const linked = extras?.linkedUsername?.trim() || null;
   return {
     id: row.id,
     userId: row.userId ?? null,
@@ -28,11 +45,15 @@ function toSponsorship(row: typeof sponsorships.$inferSelect): Sponsorship {
     description: row.description ?? null,
     logoUrl: row.logoUrl ?? null,
     url: row.url ?? null,
-    username: row.username ?? null,
+    username: rowUsername ?? linked,
     tier: row.tier,
     since: row.since,
     endsOn: row.endsOn ?? null,
     note: row.note ?? '',
+    avatarUrl: extras?.avatarUrl ?? null,
+    usahaImageUrl: extras?.usahaImageUrl ?? null,
+    userDisplayName: extras?.userDisplayName ?? null,
+    usahaSlug: extras?.usahaSlug ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt ?? null,
     deletedAt: row.deletedAt ?? null,
@@ -96,17 +117,43 @@ export class AboutRepositoryImpl implements AboutRepository {
 
   async listSponsorships(): Promise<Sponsorship[]> {
     const rows = await this.db
-      .select()
+      .select({
+        sponsorship: sponsorships,
+        avatarUrl: users.avatarUrl,
+        usahaImageUrl: usahas.coverUrl,
+        userDisplayName: users.displayName,
+        usahaSlug: usahas.slug,
+        linkedUsername: users.username,
+      })
       .from(sponsorships)
+      .leftJoin(users, eq(sponsorships.userId, users.id))
+      .leftJoin(usahas, eq(sponsorships.usahaId, usahas.id))
       .where(activeSponsorshipConds())
       .orderBy(asc(sponsorships.since), asc(sponsorships.id));
-    return rows.map(toSponsorship);
+    return rows.map((r) =>
+      toSponsorship(r.sponsorship, {
+        avatarUrl: r.avatarUrl ?? null,
+        usahaImageUrl: r.usahaImageUrl ?? null,
+        userDisplayName: r.userDisplayName ?? null,
+        usahaSlug: r.usahaSlug ?? null,
+        linkedUsername: r.linkedUsername ?? null,
+      }),
+    );
   }
 
   async listSplashSponsorships(): Promise<Sponsorship[]> {
     const rows = await this.db
-      .select()
+      .select({
+        sponsorship: sponsorships,
+        avatarUrl: users.avatarUrl,
+        usahaImageUrl: usahas.coverUrl,
+        userDisplayName: users.displayName,
+        usahaSlug: usahas.slug,
+        linkedUsername: users.username,
+      })
       .from(sponsorships)
+      .leftJoin(users, eq(sponsorships.userId, users.id))
+      .leftJoin(usahas, eq(sponsorships.usahaId, usahas.id))
       .where(
         and(
           activeSponsorshipConds(),
@@ -115,7 +162,15 @@ export class AboutRepositoryImpl implements AboutRepository {
         ),
       )
       .orderBy(asc(sponsorships.since), asc(sponsorships.id));
-    return rows.map(toSponsorship);
+    return rows.map((r) =>
+      toSponsorship(r.sponsorship, {
+        avatarUrl: r.avatarUrl ?? null,
+        usahaImageUrl: r.usahaImageUrl ?? null,
+        userDisplayName: r.userDisplayName ?? null,
+        usahaSlug: r.usahaSlug ?? null,
+        linkedUsername: r.linkedUsername ?? null,
+      }),
+    );
   }
 
   async listSponsorshipsAdmin(
@@ -135,7 +190,7 @@ export class AboutRepositoryImpl implements AboutRepository {
     const hasMore = rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
     return {
-      items: page.map(toSponsorship),
+      items: page.map((row) => toSponsorship(row)),
       nextCursor: hasMore && page.length > 0 ? page[page.length - 1].id : null,
       hasMore,
     };

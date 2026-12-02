@@ -446,10 +446,36 @@ describe.skipIf(!hasTestDb)('About E2E - team / contributors / verifiers / spons
     expect(splashItems.some((i) => i.name === `User Only ${stamp}`)).toBe(false);
 
     const pub = await get('/api/v1/about/sponsorships');
-    const pubItems = (await pub.json()).data.items as Array<{ name: string }>;
+    const pubItems = (await pub.json()).data.items as Array<{
+      name: string;
+      avatar_url: string | null;
+      usaha_image_url: string | null;
+      logo_url: string | null;
+      user_id: string | null;
+      usaha_id: string | null;
+      username: string | null;
+      user_display_name: string | null;
+      usaha_slug: string | null;
+    }>;
     expect(pubItems.some((i) => i.name === `Org NoFK ${stamp}`)).toBe(true);
     expect(pubItems.some((i) => i.name === `User Only ${stamp}`)).toBe(true);
     expect(pubItems.some((i) => i.name === `Usaha Perak ${stamp}`)).toBe(true);
+
+    const userOnlyItem = pubItems.find((i) => i.name === `User Only ${stamp}`);
+    expect(userOnlyItem).toBeTruthy();
+    expect(userOnlyItem!.user_id).toBe(sponsorUser.id);
+    expect(userOnlyItem).toHaveProperty('avatar_url');
+    expect(userOnlyItem).toHaveProperty('usaha_image_url');
+    expect(userOnlyItem).toHaveProperty('user_display_name');
+    expect(userOnlyItem!.user_display_name).toBeTruthy();
+    expect(userOnlyItem!.username).toBeTruthy();
+
+    const usahaPerakItem = pubItems.find((i) => i.name === `Usaha Perak ${stamp}`);
+    expect(usahaPerakItem).toBeTruthy();
+    expect(usahaPerakItem!.usaha_id).toBe(perakUsaha.id);
+    expect(usahaPerakItem).toHaveProperty('usaha_slug');
+    expect(usahaPerakItem!.usaha_slug).toBeTruthy();
+    expect(usahaPerakItem).toHaveProperty('usaha_image_url');
 
     const detailMustika = await get(`/api/v1/usaha/${mustikaUsaha.slug}`);
     expect(detailMustika.status).toBe(200);

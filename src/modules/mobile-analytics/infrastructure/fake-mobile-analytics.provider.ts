@@ -75,6 +75,7 @@ const TOTALS: MobileTotals = {
   event_count: 48990,
   // Fraksi 0-1, sama seperti respons asli GA4 (bukan persen).
   engagement_rate: 0.353,
+  avg_session_duration_sec: 245,
 };
 
 export class FakeMobileAnalyticsProvider implements MobileAnalyticsProvider {

@@ -118,13 +118,13 @@ describe.skipIf(!hasTestDb)(
         'jinye_created',
       ]);
       const publicItem = publicFeed.find((i) => i.target?.id === JINYE_EDITED);
-      expect(publicItem?.body).toBe('Jinye : teks sesudah edit');
+      expect(publicItem?.body).toBe('teks sesudah edit');
 
       const profileFeed = await feedRepo.listPublicByActor(ACTOR, 'jinye', 20);
       const profileItem = profileFeed.items.find(
         (i) => i.wordId === JINYE_EDITED,
       );
-      expect(profileItem?.summary).toBe('Jinye : teks sesudah edit');
+      expect(profileItem?.summary).toBe('teks sesudah edit');
     });
   },
 );

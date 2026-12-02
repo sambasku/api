@@ -203,7 +203,12 @@ describe('ReviewContributionUseCase', () => {
       markRead: vi.fn(),
       markAllRead: vi.fn(),
     };
-    const push = { isConfigured: true, send: vi.fn(), sendToTopic: vi.fn() };
+    const push = {
+      isConfigured: true,
+      send: vi.fn(),
+      sendToTopic: vi.fn(),
+      sendBadgeSync: vi.fn(),
+    };
     const deviceRepo = { listActiveFcmTokensByUserId: vi.fn().mockResolvedValue(['tok']) };
     const inbox = new RecordInboxNotificationUseCase(notificationRepo as never);
     const notifyUser = new NotifyUserUseCase(deviceRepo as never, push as never);

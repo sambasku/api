@@ -174,6 +174,7 @@ describe('ProcessCampaignDeliveryUseCase selected with image', () => {
       isConfigured: true,
       send: vi.fn().mockResolvedValue({ success: ['token-a'], failed: [] }),
       sendToTopic: vi.fn(),
+      sendBadgeSync: vi.fn(),
     };
 
     const uc = new ProcessCampaignDeliveryUseCase(
@@ -242,6 +243,7 @@ describe('ProcessCampaignDeliveryUseCase selected', () => {
       isConfigured: true,
       send: vi.fn().mockResolvedValue({ success: ['token-a'], failed: [] }),
       sendToTopic: vi.fn(),
+      sendBadgeSync: vi.fn(),
     };
 
     const uc = new ProcessCampaignDeliveryUseCase(
@@ -312,6 +314,7 @@ describe('Campaign targetPlatform abstraction', () => {
       isConfigured: true,
       send: vi.fn(),
       sendToTopic: vi.fn().mockResolvedValue(true),
+      sendBadgeSync: vi.fn(),
     };
 
     const uc = new ProcessCampaignDeliveryUseCase(
@@ -374,6 +377,7 @@ describe('Campaign targetPlatform abstraction', () => {
       isConfigured: true,
       send: vi.fn().mockResolvedValue({ success: ['ios-token-1'], failed: [] }),
       sendToTopic: vi.fn(),
+      sendBadgeSync: vi.fn(),
     };
 
     const uc = new ProcessCampaignDeliveryUseCase(

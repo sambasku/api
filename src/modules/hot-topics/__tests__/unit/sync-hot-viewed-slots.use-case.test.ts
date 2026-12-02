@@ -42,7 +42,7 @@ describe('SyncHotViewedSlotsUseCase (#372)', () => {
         { kind: 'word_view', wordId: 'w_1', lemma: 'makatn', viewCount: 15, lastViewedDay: '2026-11-27', inWindow: true },
         { kind: 'word_view', wordId: 'w_2', lemma: 'nganga', viewCount: 10, lastViewedDay: '2026-11-27', inWindow: true },
       ],
-      meta: { inWindow: 3, backfilled: 0, backfillUsed: false },
+      meta: { inWindow: 3, backfilled: 0, backfillUsed: false, windowDays: 1 },
     });
     const recordViewedSlotEntries = vi.fn().mockResolvedValue(2);
     const repo = {

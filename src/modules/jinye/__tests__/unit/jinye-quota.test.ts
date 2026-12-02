@@ -9,12 +9,13 @@ describe('jinyeCreateQuotaLimited', () => {
     const out = jinyeCreateQuotaLimited(JINYE_CREATE_QUOTA_MS - 30_000);
     expect(out.retryAfterSeconds).toBe(30);
     expect(out.message).toContain('30 detik');
-    expect(out.message).toContain('1 jam terakhir');
+    expect(out.message).toContain('5 menit terakhir');
   });
 
   it('sisa menit → copy menit', () => {
-    const out = jinyeCreateQuotaLimited(JINYE_CREATE_QUOTA_MS - 45 * 60_000);
-    expect(out.retryAfterSeconds).toBe(45 * 60);
-    expect(out.message).toContain('45 menit');
+    const out = jinyeCreateQuotaLimited(2 * 60_000);
+    expect(out.retryAfterSeconds).toBe(3 * 60);
+    expect(out.message).toContain('3 menit');
+    expect(out.message).toContain('5 menit terakhir');
   });
 });

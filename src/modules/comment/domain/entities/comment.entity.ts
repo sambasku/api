@@ -40,6 +40,10 @@ export interface Comment {
   avatarUrl: string | null;
   /** Role penulis (untuk is_verifier di wire); null jika penulis hilang. */
   userRole: string | null;
+  /** Tier sponsorship aktif penulis; null = bukan sponsor / penulis hilang. */
+  sponsorTier: string | null;
+  /** Preferensi lencana di nama; null jika penulis hilang / belum set. */
+  displayedRoleBadge: string | null;
   /** Body tayang (terfilter blocklist jika ada); string kosong untuk voice-only */
   body: string;
   /** Teks asli sebelum sensor; null jika tidak disensor / sudah di-uncensor */

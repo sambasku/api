@@ -1,15 +1,18 @@
 import type { Context } from 'hono';
 import type { AppVariables } from '@/shared/types';
 import { viewerKey } from '@/shared/http/viewer-key';
+import type { KaryaRecordedAccessKind } from '../../domain/repositories/karya-views.repository';
 import type {
   GetKaryaViewReportUseCase,
   ListKaryaViewsUseCase,
+  RecordKaryaAccessClickBySlugUseCase,
   RecordKaryaViewBySlugUseCase,
 } from '../../application/use-cases/karya-views.use-cases';
 
 export class KaryaViewsController {
   constructor(
     private readonly recordBySlug: RecordKaryaViewBySlugUseCase,
+    private readonly recordAccessClick: RecordKaryaAccessClickBySlugUseCase,
     private readonly listViews: ListKaryaViewsUseCase,
     private readonly viewReport: GetKaryaViewReportUseCase,
   ) {}
@@ -17,6 +20,16 @@ export class KaryaViewsController {
   recordViewBySlug(c: Context<{ Variables: AppVariables }>, slug: string) {
     return this.recordBySlug
       .execute(slug, viewerKey(c))
+      .then(() => c.json({ success: true as const, data: null }));
+  }
+
+  recordAccessClickBySlug(
+    c: Context<{ Variables: AppVariables }>,
+    slug: string,
+    accessKind: KaryaRecordedAccessKind,
+  ) {
+    return this.recordAccessClick
+      .execute(slug, viewerKey(c), accessKind)
       .then(() => c.json({ success: true as const, data: null }));
   }
 
@@ -44,6 +57,10 @@ export class KaryaViewsController {
             kind: i.kind,
             views: i.views,
             last_viewed: i.lastViewed,
+            access_listen: i.accessListen,
+            access_watch: i.accessWatch,
+            access_trailer: i.accessTrailer,
+            access_other: i.accessOther,
           })),
         },
       }),

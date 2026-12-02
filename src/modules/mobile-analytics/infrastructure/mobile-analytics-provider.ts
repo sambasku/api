@@ -27,6 +27,7 @@ const TOTAL_METRICS = [
   'screenPageViews',
   'eventCount',
   'engagementRate',
+  'averageSessionDuration',
 ] as const;
 
 interface Ga4ReportRequest {
@@ -68,6 +69,7 @@ function totalsFrom(rec: MobileRecord | undefined): MobileTotals {
     sessions: num(rec, 'sessions'),
     event_count: num(rec, 'eventCount'),
     engagement_rate: num(rec, 'engagementRate'),
+    avg_session_duration_sec: num(rec, 'averageSessionDuration'),
   };
 }
 

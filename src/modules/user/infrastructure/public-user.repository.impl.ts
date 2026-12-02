@@ -46,6 +46,13 @@ import type {
   PublicUserRepository,
 } from '../domain/repositories/public-user.repository';
 
+function parseDisplayedRoleBadge(
+  raw: string | null | undefined,
+): 'sponsor' | 'verifier' | 'mitra' | null {
+  if (raw === 'sponsor' || raw === 'verifier' || raw === 'mitra') return raw;
+  return null;
+}
+
 const ENTITY_LABEL: Record<string, string> = {
   word: 'Kata',
   meaning: 'Makna',
@@ -105,6 +112,7 @@ export class PublicUserRepositoryImpl implements PublicUserRepository {
         speakerStatus: users.speakerStatus,
         joinedAt: users.createdAt,
         avatarUrl: users.avatarUrl,
+        displayedRoleBadge: users.displayedRoleBadge,
         activeBorderUrl: achievements.badgeUrl,
         activeBorderAssetKind: achievements.badgeAssetKind,
       })
@@ -143,6 +151,7 @@ export class PublicUserRepositoryImpl implements PublicUserRepository {
       role: derivePrimaryRole(roleList),
       joinedAt: row.joinedAt,
       avatarUrl: row.avatarUrl ?? null,
+      displayedRoleBadge: parseDisplayedRoleBadge(row.displayedRoleBadge),
       activeBorderUrl: row.activeBorderUrl ?? null,
       activeBorderAssetKind:
         row.activeBorderUrl == null ? null : (row.activeBorderAssetKind ?? 'image'),

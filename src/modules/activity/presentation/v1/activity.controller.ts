@@ -20,6 +20,9 @@ function toWire(item: ActivityItem) {
           display_name: item.actor.displayName,
           avatar_url: item.actor.avatarUrl,
           is_verifier: item.actor.isVerifier,
+          is_sponsor: item.actor.isSponsor,
+          sponsor_tier: item.actor.sponsorTier,
+          displayed_role_badge: item.actor.displayedRoleBadge,
         }
       : null,
     body: item.body,
@@ -27,6 +30,8 @@ function toWire(item: ActivityItem) {
     target: item.target,
     preview_image_url: item.previewImageUrl ?? null,
     preview_image_count: item.previewImageCount ?? null,
+    preview_audio_url: item.previewAudioUrl ?? null,
+    preview_audio_duration_ms: item.previewAudioDurationMs ?? null,
     announcement: item.announcement
       ? (() => {
           const a = item.announcement!;

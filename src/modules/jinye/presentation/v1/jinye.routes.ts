@@ -42,6 +42,7 @@ import {
   updateJinyeBodySchema,
   updateJinyeCommentBodySchema,
   jinyeEditHistoryResponseSchema,
+  jinyeCreateQuotaResponseSchema,
   uploadCredentialsResponseSchema,
 } from './validators/jinye.validator';
 
@@ -96,6 +97,20 @@ const listRouteDef = createRoute({
   request: { query: listJinyeQuerySchema },
   responses: {
     200: { description: 'OK', content: json(listJinyeResponseSchema) },
+  },
+});
+
+const createQuotaRouteDef = createRoute({
+  method: 'get',
+  path: '/create-quota',
+  tags: ['Jinye'],
+  summary: 'Status kuota buat Jinye (5 menit)',
+  responses: {
+    200: {
+      description: 'Status kuota create/quote Jinye',
+      content: json(jinyeCreateQuotaResponseSchema),
+    },
+    401: { description: 'Unauthorized', content: json(errorResponseSchema) },
   },
 });
 
@@ -695,6 +710,7 @@ export function createJinyeRoutes(deps: JinyeRoutesDeps) {
     if (c.req.method !== 'POST') return next();
     return writeLimit(c, next);
   });
+  routes.use('/create-quota', deps.authenticate);
   routes.use('/circles', async (c, next) => {
     if (c.req.method === 'GET' && deps.softAuth) {
       return deps.softAuth(c, next);
@@ -962,6 +978,9 @@ export function createJinyeRoutes(deps: JinyeRoutesDeps) {
   );
   routes.openapi(listCirclesRouteDef, (c) =>
     deps.controller.listCircles(c, c.req.valid('query')) as never,
+  );
+  routes.openapi(createQuotaRouteDef, (c) =>
+    deps.controller.createQuotaStatus(c) as never,
   );
   routes.openapi(listRouteDef, (c) =>
     deps.controller.list(c, c.req.valid('query')) as never,

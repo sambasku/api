@@ -47,6 +47,22 @@ class LazyEnvPushSender implements PushSenderPort {
     return new FcmPushSender(projectId, clientEmail, privateKey).send(fcmTokens, message);
   }
 
+  async sendBadgeSync(
+    fcmTokens: string[],
+    badge: number,
+    unreadCount: number,
+  ): Promise<PushSendResult> {
+    const { projectId, clientEmail, privateKey } = readFirebaseEnv();
+    if (!projectId || !clientEmail || !privateKey) {
+      return new NoopPushSender().sendBadgeSync(fcmTokens, badge, unreadCount);
+    }
+    return new FcmPushSender(projectId, clientEmail, privateKey).sendBadgeSync(
+      fcmTokens,
+      badge,
+      unreadCount,
+    );
+  }
+
   async sendToTopic(topic: string, message: PushMessage): Promise<boolean> {
     const { projectId, clientEmail, privateKey } = readFirebaseEnv();
     if (!projectId || !clientEmail || !privateKey) {

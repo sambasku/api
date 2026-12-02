@@ -16,6 +16,10 @@ const okNullResponseSchema = z.object({
   data: z.null(),
 });
 
+const karyaAccessClickBodySchema = z.object({
+  access_kind: z.enum(['listen', 'watch', 'trailer', 'other']),
+});
+
 const viewPeriodQuery = z.object({
   days: z.coerce.number().int().min(1).max(365).default(30),
 });
@@ -59,6 +63,34 @@ export function createPublicKaryaViewsRoutes(deps: PublicKaryaViewsRoutesDeps) {
 
   routes.openapi(bySlugRoute, (c) =>
     deps.controller.recordViewBySlug(c, c.req.valid('param').slug) as never,
+  );
+
+  const accessClickRoute = createRoute({
+    method: 'post',
+    path: '/:slug/access-click',
+    tags: ['Karya'],
+    summary: 'Catat tap tautan akses karya (unik per pembaca per jenis per hari WIB)',
+    request: {
+      params: z.object({ slug: z.string().trim().min(1).max(120) }),
+      body: {
+        content: json(karyaAccessClickBodySchema),
+      },
+    },
+    responses: {
+      200: {
+        description: 'Tap tercatat (slug tak dikenal = no-op)',
+        content: json(okNullResponseSchema),
+      },
+      400: { description: 'Body tidak valid', content: json(errorResponseSchema) },
+    },
+  });
+
+  routes.openapi(accessClickRoute, (c) =>
+    deps.controller.recordAccessClickBySlug(
+      c,
+      c.req.valid('param').slug,
+      c.req.valid('json').access_kind,
+    ) as never,
   );
 
   return routes;

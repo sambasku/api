@@ -18,6 +18,8 @@ const baseComment = {
   displayName: 'Test User',
   avatarUrl: null,
   userRole: null,
+    sponsorTier: null,
+    displayedRoleBadge: null,
   authorDeletedAt: null,
   body: 'Wisata bagus!',
   stickerId: null,

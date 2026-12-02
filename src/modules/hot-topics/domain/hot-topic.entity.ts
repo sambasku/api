@@ -10,6 +10,8 @@ export interface HotTopicTabMeta {
   inWindow: number;
   backfilled: number;
   backfillUsed: boolean;
+  /** Jendela user (hari kalender / rolling wall-clock per tab). */
+  windowDays: number;
 }
 
 export interface HotSearchedItem {

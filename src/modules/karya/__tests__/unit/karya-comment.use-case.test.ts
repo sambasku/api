@@ -28,6 +28,8 @@ const baseComment = {
   displayName: 'Test User',
   avatarUrl: null,
   userRole: null,
+    sponsorTier: null,
+    displayedRoleBadge: null,
   authorDeletedAt: null,
   stickerId: null,
   audio: null,
@@ -257,6 +259,8 @@ describe('toKaryaCommentWire', () => {
     const wire = toKaryaCommentWire({
       ...baseComment,
       userRole: 'admin',
+    sponsorTier: null,
+    displayedRoleBadge: null,
       authorDeletedAt: new Date('2026-11-02T00:00:00Z'),
     });
     expect(wire.user.is_verifier).toBe(false);

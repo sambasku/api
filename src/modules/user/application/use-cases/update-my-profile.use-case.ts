@@ -11,6 +11,8 @@ import type { UserConsentRepository } from '@/modules/legal/domain/repositories/
 import type { RegionRepository } from '@/modules/region/domain/repositories/region.repository';
 import type { RecordInboxNotificationUseCase } from '@/modules/notification/application/use-cases/record-inbox-notification.use-case';
 import type { NotifyUserUseCase } from '@/modules/device/application/use-cases/notify-user.use-case';
+import type { SponsorshipTier } from '@/modules/about/domain/entities/about.entity';
+import { isVerifierRole } from '@/modules/word/application/utils/resolve-publication';
 import type { UpdateMyProfileDto } from '../dto/update-my-profile.dto';
 import type { PublicUserRepository } from '../../domain/repositories/public-user.repository';
 import type { PublicProfileLeveling } from '../../domain/entities/public-profile.entity';
@@ -27,6 +29,7 @@ import {
   resolveUsernameAvailability,
   type UsernameAvailabilityResult,
 } from '../utils/username-availability';
+import type { ActiveSponsorshipLookup } from './get-public-profile.use-case';
 
 export interface MyProfileResult {
   username: string;
@@ -42,6 +45,10 @@ export interface MyProfileResult {
   leveling: PublicProfileLeveling;
   notifyStreakReminder: boolean;
   notifyLevelUp: boolean;
+  isVerifier: boolean;
+  isSponsor: boolean;
+  sponsorTier: SponsorshipTier | null;
+  displayedRoleBadge: 'sponsor' | 'verifier' | 'mitra' | null;
   usernameChangedAt: Date | null;
   /** Null = boleh ganti username sekarang. */
   usernameChangeAllowedAt: Date | null;
@@ -49,10 +56,18 @@ export interface MyProfileResult {
   phone: string | null;
 }
 
+function parseDisplayedRoleBadge(
+  raw: string | null | undefined,
+): 'sponsor' | 'verifier' | 'mitra' | null {
+  if (raw === 'sponsor' || raw === 'verifier' || raw === 'mitra') return raw;
+  return null;
+}
+
 function toMyProfile(
   user: User,
   requiresConsent: boolean,
   leveling: PublicProfileLeveling,
+  sponsorship: { tier: SponsorshipTier } | null,
 ): MyProfileResult {
   const usernameChangedAt = user.usernameChangedAt ?? null;
   return {
@@ -68,6 +83,10 @@ function toMyProfile(
     leveling,
     notifyStreakReminder: user.notifyStreakReminder,
     notifyLevelUp: user.notifyLevelUp,
+    isVerifier: isVerifierRole(user.roles),
+    isSponsor: sponsorship != null,
+    sponsorTier: sponsorship?.tier ?? null,
+    displayedRoleBadge: parseDisplayedRoleBadge(user.displayedRoleBadge),
     usernameChangedAt,
     usernameChangeAllowedAt: computeUsernameChangeAllowedAt(usernameChangedAt),
     usernameChangeCooldownDays: USERNAME_CHANGE_COOLDOWN_DAYS,
@@ -83,6 +102,7 @@ export class GetMyProfileUseCase {
     private readonly publicUserRepo?: PublicUserRepository,
     private readonly recordInbox?: RecordInboxNotificationUseCase,
     private readonly notifyUser?: NotifyUserUseCase,
+    private readonly findActiveSponsorship?: ActiveSponsorshipLookup,
   ) {}
 
   async execute(userId: string): Promise<MyProfileResult> {
@@ -102,7 +122,10 @@ export class GetMyProfileUseCase {
         ? ((await this.userRepo.findById(userId)) ?? user)
         : user;
 
-    return toMyProfile(refreshed, requiresConsent, leveling);
+    const sponsorship = this.findActiveSponsorship
+      ? await this.findActiveSponsorship(userId)
+      : null;
+    return toMyProfile(refreshed, requiresConsent, leveling, sponsorship);
   }
 
   /**
@@ -219,6 +242,7 @@ export class UpdateMyProfileUseCase {
     private readonly regionRepo: RegionRepository,
     private readonly publicUserRepo?: PublicUserRepository,
     private readonly usernameChangeRepo?: UsernameChangeRepository,
+    private readonly findActiveSponsorship?: ActiveSponsorshipLookup,
   ) {}
 
   /** Prefill status username untuk UI editor (tanpa menulis DB). */
@@ -324,6 +348,37 @@ export class UpdateMyProfileUseCase {
       });
     }
 
+    const sponsorship = this.findActiveSponsorship
+      ? await this.findActiveSponsorship(userId)
+      : null;
+
+    if (dto.displayedRoleBadge !== undefined && dto.displayedRoleBadge !== null) {
+      if (dto.displayedRoleBadge === 'sponsor' && sponsorship == null) {
+        throw new ValidationError([
+          {
+            field: 'displayed_role_badge',
+            message: 'Kamu belum sponsor aktif. Pilih lencana lain atau kosongkan.',
+          },
+        ]);
+      }
+      if (dto.displayedRoleBadge === 'verifier' && !isVerifierRole(user.roles)) {
+        throw new ValidationError([
+          {
+            field: 'displayed_role_badge',
+            message: 'Kamu bukan verifikator. Pilih lencana lain atau kosongkan.',
+          },
+        ]);
+      }
+      if (dto.displayedRoleBadge === 'mitra') {
+        throw new ValidationError([
+          {
+            field: 'displayed_role_badge',
+            message: 'Lencana mitra belum tersedia.',
+          },
+        ]);
+      }
+    }
+
     const updated = await this.userRepo.updateProfile(userId, {
       // Username sudah ditulis di applyUsernameChange bila ada.
       ...(nextUsername !== undefined && !this.usernameChangeRepo
@@ -345,11 +400,14 @@ export class UpdateMyProfileUseCase {
       ...(dto.notifyLevelUp !== undefined
         ? { notifyLevelUp: dto.notifyLevelUp }
         : {}),
+      ...(dto.displayedRoleBadge !== undefined
+        ? { displayedRoleBadge: dto.displayedRoleBadge }
+        : {}),
     });
 
     const leveling = this.publicUserRepo
       ? (await this.publicUserRepo.loadStats(userId)).leveling
       : buildLeveling({ points: 0, exploration: 0, accuracy: 0, depth: 0 });
-    return toMyProfile(updated, false, leveling);
+    return toMyProfile(updated, false, leveling, sponsorship);
   }
 }

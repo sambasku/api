@@ -1569,6 +1569,27 @@
       "when": 1801687000000,
       "tag": "0223_petakate_dict_misses",
       "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "6",
+      "when": 1801688000000,
+      "tag": "0224_displayed_role_badge",
+      "breakpoints": true
+    },
+    {
+      "idx": 225,
+      "version": "6",
+      "when": 1801689000000,
+      "tag": "0225_app_engagement",
+      "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "6",
+      "when": 1801690000000,
+      "tag": "0226_karya_access_clicks",
+      "breakpoints": true
     }
   ]
 }

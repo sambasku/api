@@ -16,6 +16,7 @@ import {
 } from '@/shared/database/drizzle/schema/karya-comments.schema';
 import { users } from '@/shared/database/drizzle/schema/users.schema';
 import { highestUserRoleSql } from '@/shared/database/highest-user-role-sql';
+import { activeSponsorTierSql } from '@/shared/database/active-sponsor-sql';
 import {
   entityCommentAudioInsertValues,
   entityCommentImageInsertValues,
@@ -73,6 +74,8 @@ function toKaryaComment(
     displayName: string | null;
     avatarUrl: string | null;
     userRole: string | null;
+    sponsorTier: string | null;
+    displayedRoleBadge: string | null;
     authorDeletedAt: Date | null;
     isEdited: boolean;
   },
@@ -86,6 +89,8 @@ function toKaryaComment(
     displayName: meta.authorDeletedAt ? null : meta.displayName,
     avatarUrl: meta.authorDeletedAt ? null : meta.avatarUrl,
     userRole: meta.authorDeletedAt ? null : meta.userRole,
+    sponsorTier: meta.authorDeletedAt ? null : (meta.sponsorTier ?? null),
+    displayedRoleBadge: meta.authorDeletedAt ? null : (meta.displayedRoleBadge ?? null),
     authorDeletedAt: meta.authorDeletedAt,
     body: row.body,
     stickerId: row.stickerId ?? null,
@@ -767,6 +772,8 @@ export class KaryaRepositoryImpl implements KaryaCommentRepository {
         avatarUrl: users.avatarUrl,
         authorDeletedAt: users.deletedAt,
         userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
         isEdited: sql<boolean>`EXISTS (
           SELECT 1 FROM ${karyaCommentRevisions}
           WHERE ${karyaCommentRevisions.commentId} = ${karyaComments.id}
@@ -782,6 +789,8 @@ export class KaryaRepositoryImpl implements KaryaCommentRepository {
       displayName: row.displayName,
       avatarUrl: row.avatarUrl,
       userRole: row.userRole,
+      sponsorTier: row.sponsorTier ?? null,
+      displayedRoleBadge: row.displayedRoleBadge ?? null,
       authorDeletedAt: row.authorDeletedAt,
       isEdited: Boolean(row.isEdited),
     });
@@ -805,6 +814,8 @@ export class KaryaRepositoryImpl implements KaryaCommentRepository {
         avatarUrl: users.avatarUrl,
         authorDeletedAt: users.deletedAt,
         userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
         isEdited: sql<boolean>`EXISTS (
           SELECT 1 FROM ${karyaCommentRevisions}
           WHERE ${karyaCommentRevisions.commentId} = ${karyaComments.id}
@@ -824,6 +835,8 @@ export class KaryaRepositoryImpl implements KaryaCommentRepository {
         displayName: row.displayName,
         avatarUrl: row.avatarUrl,
         userRole: row.userRole,
+      sponsorTier: row.sponsorTier ?? null,
+      displayedRoleBadge: row.displayedRoleBadge ?? null,
         authorDeletedAt: row.authorDeletedAt,
         isEdited: Boolean(row.isEdited),
       }),
@@ -841,6 +854,8 @@ export class KaryaRepositoryImpl implements KaryaCommentRepository {
           avatarUrl: users.avatarUrl,
           authorDeletedAt: users.deletedAt,
           userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
           isEdited: sql<boolean>`EXISTS (
             SELECT 1 FROM ${ karyaCommentRevisions }
             WHERE ${ karyaCommentRevisions.commentId } = ${ karyaComments.id }
@@ -856,6 +871,8 @@ export class KaryaRepositoryImpl implements KaryaCommentRepository {
           displayName: row.displayName,
           avatarUrl: row.avatarUrl,
           userRole: row.userRole,
+      sponsorTier: row.sponsorTier ?? null,
+      displayedRoleBadge: row.displayedRoleBadge ?? null,
           authorDeletedAt: row.authorDeletedAt,
           isEdited: Boolean(row.isEdited),
         }),

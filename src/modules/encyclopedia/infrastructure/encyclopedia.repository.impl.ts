@@ -14,6 +14,7 @@ import {
   users,
 } from '@/shared/database/drizzle/schema';
 import { highestUserRoleSql } from '@/shared/database/highest-user-role-sql';
+import { activeSponsorTierSql } from '@/shared/database/active-sponsor-sql';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import type { CursorPage } from '@/modules/word/domain/repositories/word.repository';
 import {
@@ -113,6 +114,8 @@ function toArticle(row: ArticleRow, tags: string[]): Article {
     authorAvatarUrl: null,
     authorDeletedAt: null,
     authorRole: null,
+    sponsorTier: null,
+    displayedRoleBadge: null,
     status: row.status as ArticleStatus,
     tags,
     publishedAt: row.publishedAt,
@@ -128,6 +131,8 @@ function toComment(
     displayName: string | null;
     avatarUrl: string | null;
     userRole: string | null;
+    sponsorTier: string | null;
+    displayedRoleBadge: string | null;
     authorDeletedAt: Date | null;
     isEdited: boolean;
   },
@@ -141,6 +146,8 @@ function toComment(
     displayName: profile.displayName,
     avatarUrl: profile.avatarUrl,
     userRole: profile.userRole,
+    sponsorTier: profile.sponsorTier,
+    displayedRoleBadge: profile.displayedRoleBadge,
     authorDeletedAt: profile.authorDeletedAt,
     body: row.body,
     imageUrl: row.imageUrl,
@@ -242,6 +249,8 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
         avatarUrl: users.avatarUrl,
         authorDeletedAt: users.deletedAt,
         authorRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
       })
       .from(articles)
       .leftJoin(users, eq(users.id, articles.authorUserId))
@@ -261,6 +270,13 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
     }
     article.authorDeletedAt = row.authorDeletedAt;
     article.authorRole = row.authorRole;
+    if (row.authorDeletedAt === null) {
+      article.sponsorTier = row.sponsorTier ?? null;
+      article.displayedRoleBadge = row.displayedRoleBadge ?? null;
+    } else {
+      article.sponsorTier = null;
+      article.displayedRoleBadge = null;
+    }
     return article;
   }
 
@@ -749,6 +765,8 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
         avatarUrl: users.avatarUrl,
         authorDeletedAt: users.deletedAt,
         userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
         isEdited: sql<boolean>`EXISTS (
           SELECT 1 FROM ${articleCommentRevisions}
           WHERE ${articleCommentRevisions.commentId} = ${articleComments.id}
@@ -764,6 +782,8 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
       displayName: row.displayName,
       avatarUrl: row.avatarUrl,
       userRole: row.userRole,
+      sponsorTier: row.sponsorTier ?? null,
+      displayedRoleBadge: row.displayedRoleBadge ?? null,
       authorDeletedAt: row.authorDeletedAt,
       isEdited: Boolean(row.isEdited),
     });
@@ -786,6 +806,8 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
         avatarUrl: users.avatarUrl,
         authorDeletedAt: users.deletedAt,
         userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
         isEdited: sql<boolean>`EXISTS (
           SELECT 1 FROM ${articleCommentRevisions}
           WHERE ${articleCommentRevisions.commentId} = ${articleComments.id}
@@ -805,6 +827,8 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
         displayName: row.displayName,
         avatarUrl: row.avatarUrl,
         userRole: row.userRole,
+      sponsorTier: row.sponsorTier ?? null,
+      displayedRoleBadge: row.displayedRoleBadge ?? null,
         authorDeletedAt: row.authorDeletedAt,
         isEdited: Boolean(row.isEdited),
       }),
@@ -822,6 +846,8 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
           avatarUrl: users.avatarUrl,
           authorDeletedAt: users.deletedAt,
           userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
           isEdited: sql<boolean>`EXISTS (
             SELECT 1 FROM ${ articleCommentRevisions }
             WHERE ${ articleCommentRevisions.commentId } = ${ articleComments.id }
@@ -837,6 +863,8 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
           displayName: row.displayName,
           avatarUrl: row.avatarUrl,
           userRole: row.userRole,
+      sponsorTier: row.sponsorTier ?? null,
+      displayedRoleBadge: row.displayedRoleBadge ?? null,
           authorDeletedAt: row.authorDeletedAt,
           isEdited: Boolean(row.isEdited),
         }),

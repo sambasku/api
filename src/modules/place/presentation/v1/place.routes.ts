@@ -41,6 +41,15 @@ export function createPublicPlaceRoutes(deps: {
 }) {
   const routes = createOpenApiApp();
   routes.use("*", rateLimit({ points: 120, duration: 60 }));
+  // Supaya viewer_visited di list/detail ikut token login (sama seperti acara + viewer_going).
+  // POST .../view pakai softAuthenticate saja: token basi tetap tamu (tidak 401).
+  routes.use("*", async (c, next) => {
+    if (c.req.method === "POST" && /\/view\/?$/.test(c.req.path)) {
+      await next();
+      return;
+    }
+    return deps.optionalAuthenticate(c, next);
+  });
 
   const listRoute = createRoute({
     method: "get",

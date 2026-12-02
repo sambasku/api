@@ -130,6 +130,31 @@ describe.skipIf(!hasTestDb)('Karya views E2E', () => {
     );
   });
 
+  const accessBySlug = (
+    accessKind: string,
+    headers: Record<string, string> = {},
+  ) =>
+    request(`/api/v1/karya/${slug}/access-click`, {
+      method: 'POST',
+      body: JSON.stringify({ access_kind: accessKind }),
+      headers,
+    });
+
+  it('tap akses sama dua kali = 1 baris per access_kind', async () => {
+    const dev = { 'x-device-id': 'karyaaccessdeviceaaaaa' };
+    expect((await accessBySlug('listen', dev)).status).toBe(200);
+    expect((await accessBySlug('listen', dev)).status).toBe(200);
+    expect((await accessBySlug('watch', dev)).status).toBe(200);
+    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
+    const { karyaAccessClicks } = await import('@/shared/database/drizzle/schema');
+    const rows = await getTestDb()
+      .select()
+      .from(karyaAccessClicks)
+      .where(eq(karyaAccessClicks.karyaId, karyaId));
+    expect(rows.filter((r) => r.accessKind === 'listen').length).toBe(1);
+    expect(rows.filter((r) => r.accessKind === 'watch').length).toBe(1);
+  });
+
   it('admin views + daily', async () => {
     const totals = await get('/api/v1/admin/karya/views?days=30', adminToken);
     expect(totals.status).toBe(200);
@@ -149,6 +174,11 @@ describe.skipIf(!hasTestDb)('Karya views E2E', () => {
       ),
     ).toBe(true);
     expect(dailyBody.data.trend).toBeInstanceOf(Array);
+    const row = dailyBody.data.items.find(
+      (i: { karya_id: string }) => i.karya_id === karyaId,
+    );
+    expect(row?.access_listen).toBeGreaterThanOrEqual(1);
+    expect(row?.access_watch).toBeGreaterThanOrEqual(1);
 
     expect((await get('/api/v1/admin/karya/views')).status).toBe(401);
   });

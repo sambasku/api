@@ -47,7 +47,9 @@ import { AuthIdentityRepositoryImpl } from "@/modules/auth/infrastructure/auth-i
 import { googleTokenVerifier } from "@/modules/auth/infrastructure/google-token-verifier.holder";
 import { facebookTokenVerifier } from "@/modules/auth/infrastructure/facebook-token-verifier.holder";
 import { githubTokenVerifier } from "@/modules/auth/infrastructure/github-token-verifier.holder";
+import { appleTokenVerifier } from "@/modules/auth/infrastructure/apple-token-verifier.holder";
 import { LoginWithGoogleUseCase } from "@/modules/auth/application/use-cases/login-with-google.use-case";
+import { LoginWithAppleUseCase } from "@/modules/auth/application/use-cases/login-with-apple.use-case";
 import { SocialConsentService } from "@/modules/auth/application/utils/social-consent";
 import { LoginWithFacebookUseCase } from "@/modules/auth/application/use-cases/login-with-facebook.use-case";
 import { LoginWithGithubUseCase } from "@/modules/auth/application/use-cases/login-with-github.use-case";
@@ -60,6 +62,11 @@ import {
   LinkGithubAccountUseCase,
   UnlinkGithubAccountUseCase,
 } from "@/modules/auth/application/use-cases/link-github-account.use-case";
+import {
+  LinkAppleAccountUseCase,
+  UnlinkAppleAccountUseCase,
+} from "@/modules/auth/application/use-cases/link-apple-account.use-case";
+import { ProcessAppleServerNotificationUseCase } from "@/modules/auth/application/use-cases/process-apple-server-notification.use-case";
 import { GithubOauthCodeExchanger } from "@/modules/auth/infrastructure/github-oauth-code-exchanger";
 import { WordRepositoryImpl } from "@/modules/word/infrastructure/word.repository.impl";
 import { FtsWordSearchIndex } from "@/modules/word/infrastructure/fts-word-search-index";
@@ -341,6 +348,7 @@ import { CommunityController } from "@/modules/community/presentation/v1/communi
 import {
   GetKaryaViewReportUseCase,
   ListKaryaViewsUseCase,
+  RecordKaryaAccessClickBySlugUseCase,
   RecordKaryaViewBySlugUseCase,
 } from "@/modules/karya/application/use-cases/karya-views.use-cases";
 import { KaryaViewsRepositoryImpl } from "@/modules/karya/infrastructure/karya-views.repository.impl";
@@ -535,6 +543,8 @@ import { WordVotersController } from "@/modules/vote/presentation/v1/word-voters
 import { ListAdminVotesUseCase } from "@/modules/vote/application/use-cases/list-admin-votes.use-case";
 import { ListWordVotersUseCase } from "@/modules/vote/application/use-cases/list-word-voters.use-case";
 import { DeleteAdminVoteUseCase } from "@/modules/vote/application/use-cases/delete-admin-vote.use-case";
+import { GetPeriksaKataStatsUseCase } from "@/modules/vote/application/use-cases/get-periksa-kata-stats.use-case";
+import { AdminPeriksaKataController } from "@/modules/vote/presentation/v1/admin-periksa-kata.controller";
 import { ResetTargetVotesUseCase } from "@/modules/vote/application/use-cases/reset-target-votes.use-case";
 import { ResetVotesByClientUseCase } from "@/modules/vote/application/use-cases/reset-votes-by-client.use-case";
 import { GetTopTargetVotesUseCase } from "@/modules/vote/application/use-cases/get-top-target-votes.use-case";
@@ -586,6 +596,7 @@ import { DeviceTokenRepositoryImpl } from "@/modules/device/infrastructure/devic
 import { RegisterDeviceTokenUseCase } from "@/modules/device/application/use-cases/register-device-token.use-case";
 import { RevokeDeviceTokenUseCase } from "@/modules/device/application/use-cases/revoke-device-token.use-case";
 import { NotifyUserUseCase } from "@/modules/device/application/use-cases/notify-user.use-case";
+import { SyncUserInboxBadgeUseCase } from "@/modules/device/application/use-cases/sync-user-inbox-badge.use-case";
 import { createPushSender } from "@/modules/device/infrastructure/push-sender.factory";
 import { DeviceController } from "@/modules/device/presentation/v1/device.controller";
 import { NotificationRepositoryImpl } from "@/modules/notification/infrastructure/notification.repository.impl";
@@ -647,8 +658,17 @@ export const otpRepo = new EmailVerificationOtpRepositoryImpl(db);
 export const resetTokenRepo = new PasswordResetTokenRepositoryImpl(db);
 export const deviceTokenRepo = new DeviceTokenRepositoryImpl(db);
 export const pushSender = createPushSender();
-export const notifyUser = new NotifyUserUseCase(deviceTokenRepo, pushSender);
 export const notificationRepo = new NotificationRepositoryImpl(db);
+export const notifyUser = new NotifyUserUseCase(
+  deviceTokenRepo,
+  pushSender,
+  notificationRepo,
+);
+export const syncUserInboxBadge = new SyncUserInboxBadgeUseCase(
+  deviceTokenRepo,
+  pushSender,
+  notificationRepo,
+);
 export const recordInbox = new RecordInboxNotificationUseCase(notificationRepo);
 export const notificationPushCooldownRepo = new NotificationPushCooldownRepositoryImpl(
   db,
@@ -795,6 +815,18 @@ export const authController = new AuthController({
     env.JWT_REFRESH_TOKEN_TTL,
     activityEvents,
   ),
+  apple: new LoginWithAppleUseCase(
+    userRepo,
+    identityRepo,
+    appleTokenVerifier,
+    tokenService,
+    refreshTokenRepo,
+    auditRepo,
+    new SocialConsentService(appSettingsRepo, userConsentRepo),
+    env.JWT_ACCESS_TOKEN_TTL,
+    env.JWT_REFRESH_TOKEN_TTL,
+    activityEvents,
+  ),
   listProviders: new ListAuthProvidersUseCase(identityRepo, userRepo),
   linkGoogle: new LinkGoogleAccountUseCase(
     userRepo,
@@ -808,6 +840,14 @@ export const authController = new AuthController({
     githubTokenVerifier,
   ),
   unlinkGithub: new UnlinkGithubAccountUseCase(userRepo, identityRepo),
+  linkApple: new LinkAppleAccountUseCase(userRepo, identityRepo, appleTokenVerifier),
+  unlinkApple: new UnlinkAppleAccountUseCase(userRepo, identityRepo),
+  processAppleNotification: new ProcessAppleServerNotificationUseCase(
+    identityRepo,
+    userRepo,
+    refreshTokenRepo,
+    appleTokenVerifier,
+  ),
   githubCodeExchanger: new GithubOauthCodeExchanger(
     env.GITHUB_CLIENT_ID,
     env.GITHUB_CLIENT_SECRET,
@@ -1485,6 +1525,7 @@ export const layananViewsController = new LayananViewsController(
 export const karyaViewsRepo = new KaryaViewsRepositoryImpl(db);
 export const karyaViewsController = new KaryaViewsController(
   new RecordKaryaViewBySlugUseCase(karyaViewsRepo),
+  new RecordKaryaAccessClickBySlugUseCase(karyaViewsRepo),
   new ListKaryaViewsUseCase(karyaViewsRepo),
   new GetKaryaViewReportUseCase(karyaViewsRepo),
 );
@@ -1751,6 +1792,10 @@ export const adminVotesController = new AdminVotesController({
   resetByClient: new ResetVotesByClientUseCase(voteRepo, auditRepo),
   topTargets: new GetTopTargetVotesUseCase(voteRepo),
 });
+
+export const adminPeriksaKataController = new AdminPeriksaKataController(
+  new GetPeriksaKataStatsUseCase(voteRepo, appSettingsRepo),
+);
 
 export const wordVotersController = new WordVotersController({
   list: new ListWordVotersUseCase(voteRepo),
@@ -2020,7 +2065,9 @@ export const bookmarkController = new BookmarkController({
 
 export const publicUserRepo = new PublicUserRepositoryImpl(db);
 export const userController = new UserController({
-  getPublicProfile: new GetPublicProfileUseCase(publicUserRepo),
+  getPublicProfile: new GetPublicProfileUseCase(publicUserRepo, (userId) =>
+    aboutRepo.findActiveSponsorshipByUserId(userId),
+  ),
   getPublicActivity: new GetPublicActivityUseCase(
     publicUserRepo,
     activityEventFeedRepo,
@@ -2035,12 +2082,14 @@ export const userController = new UserController({
     publicUserRepo,
     recordInbox,
     notifyUser,
+    (userId) => aboutRepo.findActiveSponsorshipByUserId(userId),
   ),
   updateMyProfile: new UpdateMyProfileUseCase(
     userRepo,
     regionRepo,
     publicUserRepo,
     new UsernameChangeRepositoryImpl(db),
+    (userId) => aboutRepo.findActiveSponsorshipByUserId(userId),
   ),
 });
 

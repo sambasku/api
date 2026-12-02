@@ -10,7 +10,8 @@ project Supabase (SQL Editor atau CLI), staging dulu lalu production.
 ## Staging
 
 Project: `https://wkhlcrxlncflcztptrmg.supabase.co`  
-Buka SQL Editor → paste isi `migrations/20261117_chat_messages.sql` → Run.
+Buka SQL Editor → paste isi migrasi berurutan (`20261117_…`,
+`20261120_…`, `20261130_chat_messages_role_badges.sql`) → Run.
 
 ## Production
 

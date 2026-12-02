@@ -39,6 +39,12 @@ export interface ActivityActor {
   avatarUrl: string | null;
   /** Centang verifikator di samping nama. False untuk akun tersembunyi. */
   isVerifier: boolean;
+  /** Handshake sponsor aktif. False untuk akun tersembunyi. */
+  isSponsor: boolean;
+  /** perak | emas | intan | mustika | null. */
+  sponsorTier: string | null;
+  /** Preferensi lencana: sponsor | verifier | mitra | null. */
+  displayedRoleBadge: string | null;
 }
 
 export interface ActivityTarget {
@@ -71,6 +77,10 @@ export interface ActivityItem {
   previewImageUrl?: string | null;
   /** Jumlah gambar jika > 1 (batch / galeri). */
   previewImageCount?: number | null;
+  /** URL publik rekaman audio untuk pratinjau tile (null = tanpa audio). */
+  previewAudioUrl?: string | null;
+  /** Durasi audio pratinjau dalam ms. */
+  previewAudioDurationMs?: number | null;
   /** #102: data pengumuman (payload beku) untuk tile + detail mobile. Null = kind lain. */
   announcement?: {
     id: string;

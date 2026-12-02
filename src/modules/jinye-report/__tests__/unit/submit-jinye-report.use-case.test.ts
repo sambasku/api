@@ -23,6 +23,8 @@ const jinye: Jinye = {
   displayName: 'Budi',
   avatarUrl: null,
   userRole: null,
+  sponsorTier: null,
+  displayedRoleBadge: null,
   body: 'halo',
   bodyOriginal: null,
   images: [],

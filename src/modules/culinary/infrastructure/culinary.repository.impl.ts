@@ -8,6 +8,7 @@ import {
 } from '@/shared/database/drizzle/schema/cuisine-comments.schema';
 import { users } from '@/shared/database/drizzle/schema/users.schema';
 import { highestUserRoleSql } from '@/shared/database/highest-user-role-sql';
+import { activeSponsorTierSql } from '@/shared/database/active-sponsor-sql';
 import { culinaryCategories } from '@/shared/database/drizzle/schema/culinary-categories.schema';
 import { usahas } from '@/shared/database/drizzle/schema/usahas.schema';
 import { cuisineUsahas } from '@/shared/database/drizzle/schema/cuisine-usahas.schema';
@@ -54,6 +55,8 @@ function toCuisineComment(
     displayName: string | null;
     avatarUrl: string | null;
     userRole: string | null;
+    sponsorTier: string | null;
+    displayedRoleBadge: string | null;
     authorDeletedAt: Date | null;
     isEdited: boolean;
   },
@@ -67,6 +70,8 @@ function toCuisineComment(
     displayName: meta.authorDeletedAt ? null : meta.displayName,
     avatarUrl: meta.authorDeletedAt ? null : meta.avatarUrl,
     userRole: meta.authorDeletedAt ? null : meta.userRole,
+    sponsorTier: meta.authorDeletedAt ? null : (meta.sponsorTier ?? null),
+    displayedRoleBadge: meta.authorDeletedAt ? null : (meta.displayedRoleBadge ?? null),
     authorDeletedAt: meta.authorDeletedAt,
     body: row.body,
     stickerId: row.stickerId ?? null,
@@ -534,6 +539,8 @@ export class CulinaryRepositoryImpl implements CulinaryRepository {
         avatarUrl: users.avatarUrl,
         authorDeletedAt: users.deletedAt,
         userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
         isEdited: sql<boolean>`EXISTS (
           SELECT 1 FROM ${cuisineCommentRevisions}
           WHERE ${cuisineCommentRevisions.commentId} = ${cuisineComments.id}
@@ -549,6 +556,8 @@ export class CulinaryRepositoryImpl implements CulinaryRepository {
       displayName: row.displayName,
       avatarUrl: row.avatarUrl,
       userRole: row.userRole,
+      sponsorTier: row.sponsorTier ?? null,
+      displayedRoleBadge: row.displayedRoleBadge ?? null,
       authorDeletedAt: row.authorDeletedAt,
       isEdited: Boolean(row.isEdited),
     });
@@ -570,6 +579,8 @@ export class CulinaryRepositoryImpl implements CulinaryRepository {
         avatarUrl: users.avatarUrl,
         authorDeletedAt: users.deletedAt,
         userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
         isEdited: sql<boolean>`EXISTS (
           SELECT 1 FROM ${cuisineCommentRevisions}
           WHERE ${cuisineCommentRevisions.commentId} = ${cuisineComments.id}
@@ -588,6 +599,8 @@ export class CulinaryRepositoryImpl implements CulinaryRepository {
         displayName: row.displayName,
         avatarUrl: row.avatarUrl,
         userRole: row.userRole,
+      sponsorTier: row.sponsorTier ?? null,
+      displayedRoleBadge: row.displayedRoleBadge ?? null,
         authorDeletedAt: row.authorDeletedAt,
         isEdited: Boolean(row.isEdited),
       }),
@@ -605,6 +618,8 @@ export class CulinaryRepositoryImpl implements CulinaryRepository {
           avatarUrl: users.avatarUrl,
           authorDeletedAt: users.deletedAt,
           userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
           isEdited: sql<boolean>`EXISTS (
             SELECT 1 FROM ${ cuisineCommentRevisions }
             WHERE ${ cuisineCommentRevisions.commentId } = ${ cuisineComments.id }
@@ -620,6 +635,8 @@ export class CulinaryRepositoryImpl implements CulinaryRepository {
           displayName: row.displayName,
           avatarUrl: row.avatarUrl,
           userRole: row.userRole,
+      sponsorTier: row.sponsorTier ?? null,
+      displayedRoleBadge: row.displayedRoleBadge ?? null,
           authorDeletedAt: row.authorDeletedAt,
           isEdited: Boolean(row.isEdited),
         }),

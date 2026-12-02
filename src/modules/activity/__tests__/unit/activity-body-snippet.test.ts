@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   commentFeedPayload,
   discussionCreatedPayload,
+  jinyeFeedPayload,
   snippetActivityBody,
 } from '../../application/utils/activity-body-snippet';
 
@@ -13,6 +14,13 @@ describe('activity-body-snippet', () => {
 
   it('discussionCreatedPayload fallback ruang diskusi', () => {
     expect(discussionCreatedPayload('   ')).toBe('Membuka ruang diskusi');
+  });
+
+  it('jinyeFeedPayload prioritas teks lalu media', () => {
+    expect(jinyeFeedPayload({ body: '  halo  ' })).toBe('halo');
+    expect(jinyeFeedPayload({ imageCount: 2 })).toBe('Foto');
+    expect(jinyeFeedPayload({ hasAudio: true })).toBe('Rekaman suara');
+    expect(jinyeFeedPayload({})).toBe('');
   });
 
   it('commentFeedPayload prioritas teks lalu media', () => {

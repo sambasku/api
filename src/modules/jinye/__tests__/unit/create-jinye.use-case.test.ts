@@ -29,6 +29,8 @@ function makeJinye(overrides: Partial<Jinye> = {}): Jinye {
     displayName: 'Aji',
     avatarUrl: null,
     userRole: 'contributor',
+    sponsorTier: null,
+    displayedRoleBadge: null,
     body: 'halo',
     bodyOriginal: null,
     images: [],
@@ -65,6 +67,7 @@ describe('CreateJinyeUseCase', () => {
       createComment: vi.fn(),
       findCommentById: vi.fn(),
       listCommentsByJinyeId: vi.fn(),
+      listDistinctCommenterUserIds: vi.fn(async () => []),
       updateCommentWithRevision: vi.fn(),
       listCommentRevisions: vi.fn(),
       markCommentDeletedByAuthor: vi.fn(),
@@ -92,7 +95,7 @@ describe('CreateJinyeUseCase', () => {
     );
   });
 
-  it('menolak create kedua dalam 1 jam', async () => {
+  it('menolak create kedua dalam 5 menit', async () => {
     const repo: JinyeRepository = {
       create: vi.fn(),
       findById: vi.fn(),
@@ -111,6 +114,7 @@ describe('CreateJinyeUseCase', () => {
       createComment: vi.fn(),
       findCommentById: vi.fn(),
       listCommentsByJinyeId: vi.fn(),
+      listDistinctCommenterUserIds: vi.fn(async () => []),
       updateCommentWithRevision: vi.fn(),
       listCommentRevisions: vi.fn(),
       markCommentDeletedByAuthor: vi.fn(),
@@ -139,9 +143,9 @@ describe('CreateJinyeUseCase', () => {
     expect(repo.create).not.toHaveBeenCalled();
   });
 
-  it('mengizinkan create lagi setelah 1 jam', async () => {
+  it('mengizinkan create lagi setelah 5 menit', async () => {
     const created = makeJinye({ body: 'Halo lagi' });
-    const hourAgo = new Date(Date.now() - 61 * 60 * 1000);
+    const hourAgo = new Date(Date.now() - 6 * 60 * 1000);
     const repo: JinyeRepository = {
       create: vi.fn(async () => created),
       findById: vi.fn(),
@@ -160,6 +164,7 @@ describe('CreateJinyeUseCase', () => {
       createComment: vi.fn(),
       findCommentById: vi.fn(),
       listCommentsByJinyeId: vi.fn(),
+      listDistinctCommenterUserIds: vi.fn(async () => []),
       updateCommentWithRevision: vi.fn(),
       listCommentRevisions: vi.fn(),
       markCommentDeletedByAuthor: vi.fn(),
@@ -207,6 +212,7 @@ describe('CreateJinyeUseCase', () => {
       createComment: vi.fn(),
       findCommentById: vi.fn(),
       listCommentsByJinyeId: vi.fn(),
+      listDistinctCommenterUserIds: vi.fn(async () => []),
       updateCommentWithRevision: vi.fn(),
       listCommentRevisions: vi.fn(),
       markCommentDeletedByAuthor: vi.fn(),
@@ -258,6 +264,7 @@ describe('CreateJinyeUseCase', () => {
       createComment: vi.fn(),
       findCommentById: vi.fn(),
       listCommentsByJinyeId: vi.fn(),
+      listDistinctCommenterUserIds: vi.fn(async () => []),
       updateCommentWithRevision: vi.fn(),
       listCommentRevisions: vi.fn(),
       markCommentDeletedByAuthor: vi.fn(),
@@ -291,7 +298,7 @@ describe('CreateJinyeUseCase', () => {
         kind: 'jinye_created',
         actorId: ACTOR,
         targetId: created.id,
-        payload: 'Jinye : Halo Sambas',
+        payload: 'Halo Sambas',
       }),
     );
   });
@@ -326,6 +333,7 @@ describe('CreateJinyeUseCase', () => {
       createComment: vi.fn(),
       findCommentById: vi.fn(),
       listCommentsByJinyeId: vi.fn(),
+      listDistinctCommenterUserIds: vi.fn(async () => []),
       updateCommentWithRevision: vi.fn(),
       listCommentRevisions: vi.fn(),
       markCommentDeletedByAuthor: vi.fn(),

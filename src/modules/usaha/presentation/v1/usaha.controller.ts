@@ -64,6 +64,9 @@ function toCommentWire(c: UsahaComment) {
       display_name: deleted ? null : c.displayName,
       avatar_url: deleted ? null : c.avatarUrl,
       is_verifier: !deleted && isVerifierRole(c.userRole ?? ''),
+      is_sponsor: !deleted && c.sponsorTier != null,
+      sponsor_tier: deleted ? null : (c.sponsorTier ?? null),
+      displayed_role_badge: deleted ? null : (c.displayedRoleBadge ?? null),
     },
     ...entityCommentMediaWireFields({
       status: c.status,

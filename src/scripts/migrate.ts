@@ -138,7 +138,10 @@ async function sleep(ms: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** Retry singkat untuk 429 dari sqld/Turso. */
+/** HTTP status transient dari Cloudflare/Turso yang layak di-retry. */
+const TRANSIENT_HTTP = new Set([429, 502, 503, 504, 520]);
+
+/** Retry singkat untuk 429/5xx transient dari sqld/Turso. */
 async function withRetry<T>(label: string, fn: () => Promise<T>, attempts = 6): Promise<T> {
   let lastErr: unknown;
   for (let i = 0; i < attempts; i++) {
@@ -147,9 +150,13 @@ async function withRetry<T>(label: string, fn: () => Promise<T>, attempts = 6): 
     } catch (err) {
       lastErr = err;
       const status = httpStatusOf(err);
-      if (status !== 429 || i === attempts - 1) throw err;
+      if (status === undefined || !TRANSIENT_HTTP.has(status) || i === attempts - 1) {
+        throw err;
+      }
       const waitMs = 1000 * (i + 1);
-      console.warn(`[db:migrate] 429 on ${label}, retry ${i + 1}/${attempts} in ${waitMs}ms`);
+      console.warn(
+        `[db:migrate] HTTP ${status} on ${label}, retry ${i + 1}/${attempts} in ${waitMs}ms`,
+      );
       await sleep(waitMs);
     }
   }
@@ -157,19 +164,21 @@ async function withRetry<T>(label: string, fn: () => Promise<T>, attempts = 6): 
 }
 
 async function ensureMigrationsTable(client: Client): Promise<void> {
-  await client.execute(`
+  await withRetry('ensure-migrations-table', () =>
+    client.execute(`
     CREATE TABLE IF NOT EXISTS __drizzle_migrations (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       hash text NOT NULL,
       created_at numeric
     )
-  `);
+  `),
+  );
 }
 
 /**
  * Prod/staging drift: hash migrasi hilang di `__drizzle_migrations` padahal
  * migrasi berikutnya sudah applied (drizzle skip karena `when` / sync partial).
- * Re-apply SQL secara idempotent (batch + retry 429), lalu tandai hash.
+ * Re-apply SQL secara idempotent (batch + retry 429/5xx), lalu tandai hash.
  *
  * Fresh DB (CI `file:./test.db`, local kosong): JANGAN repair - biarkan
  * migrator normal apply berurutan. Repair hanya jika last created_at sudah
@@ -178,8 +187,10 @@ async function ensureMigrationsTable(client: Client): Promise<void> {
 async function repairSkippedMigrations(client: Client): Promise<void> {
   await ensureMigrationsTable(client);
 
-  const lastMig = await client.execute(
-    `SELECT created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 1`,
+  const lastMig = await withRetry('last-migration-at', () =>
+    client.execute(
+      `SELECT created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 1`,
+    ),
   );
   if (lastMig.rows.length === 0) return;
 
@@ -360,7 +371,7 @@ const client = createClient({
 });
 
 try {
-  await client.execute('select 1');
+  await withRetry('ping', () => client.execute('select 1'));
 } catch (err) {
   const status =
     err && typeof err === 'object' && 'cause' in err && err.cause && typeof err.cause === 'object' && 'status' in err.cause

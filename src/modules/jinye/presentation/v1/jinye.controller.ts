@@ -42,6 +42,7 @@ import type { GetJinyeEditHistoryUseCase } from '../../application/use-cases/get
 import type { RepostJinyeUseCase } from '../../application/use-cases/repost-jinye.use-case';
 import type { UnrepostJinyeUseCase } from '../../application/use-cases/unrepost-jinye.use-case';
 import type { QuoteJinyeUseCase } from '../../application/use-cases/quote-jinye.use-case';
+import type { GetJinyeCreateQuotaUseCase } from '../../application/use-cases/get-jinye-create-quota.use-case';
 import type { ListAdminJinyeUseCase } from '../../application/use-cases/list-admin-jinye.use-case';
 import type { TakedownJinyeUseCase } from '../../application/use-cases/takedown-jinye.use-case';
 import type { TakedownJinyeCommentUseCase } from '../../application/use-cases/takedown-jinye-comment.use-case';
@@ -105,6 +106,9 @@ function toWire(
     display_name: j.displayName,
     avatar_url: j.avatarUrl,
     is_verifier: isVerifierRole(j.userRole ?? ''),
+    is_sponsor: j.sponsorTier != null,
+    sponsor_tier: j.sponsorTier ?? null,
+    displayed_role_badge: j.displayedRoleBadge ?? null,
     body: visible ? j.body : null,
     images,
     audio,
@@ -139,6 +143,9 @@ type JinyeCommentWire = {
   display_name: string | null;
   avatar_url: string | null;
   is_verifier: boolean;
+  is_sponsor: boolean;
+  sponsor_tier: string | null;
+  displayed_role_badge: string | null;
   body: string;
   sticker_id: string | null;
   audio_url: string | null;
@@ -181,6 +188,9 @@ function toCommentWire(
     display_name: c.displayName,
     avatar_url: c.avatarUrl,
     is_verifier: isVerifierRole(c.userRole ?? ''),
+    is_sponsor: c.sponsorTier != null,
+    sponsor_tier: c.sponsorTier ?? null,
+    displayed_role_badge: c.displayedRoleBadge ?? null,
     body: c.body,
     sticker_id: c.stickerId ?? null,
     ...redactEntityCommentAudio({ status: c.status as 'published' | 'taken_down' | 'deleted_by_author', audio: c.audio ?? null }),
@@ -204,6 +214,7 @@ export class JinyeController {
   constructor(
     private readonly deps: {
       create: CreateJinyeUseCase;
+      getCreateQuota: GetJinyeCreateQuotaUseCase;
       listPublished: ListPublishedJinyeUseCase;
       listCircles: ListJinyeCirclesUseCase;
       recordView: RecordJinyeViewUseCase;
@@ -288,6 +299,22 @@ export class JinyeController {
 
   uploadCredentials(c: Context<{ Variables: AppVariables }>, folder: string) {
     return this.deps.imageController.uploadCredentials(c, folder);
+  }
+
+  async createQuotaStatus(c: Context<{ Variables: AppVariables }>) {
+    const user = requireUser(c);
+    const status = await this.deps.getCreateQuota.execute(user.user_id);
+    return c.json(
+      {
+        success: true as const,
+        data: {
+          available_at: status.availableAt,
+          cooldown_seconds: status.cooldownSeconds,
+          last_created_at: status.lastCreatedAt,
+        },
+      },
+      200,
+    );
   }
 
   async create(c: Context<{ Variables: AppVariables }>, body: CreateJinyeBody) {

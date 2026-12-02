@@ -34,6 +34,12 @@ function providerAlreadyLinkedConflict(provider: string): ConflictError {
       'Akun Facebook ini sudah terhubung ke pengguna lain.',
     );
   }
+  if (provider === 'apple') {
+    return new ConflictError(
+      'APPLE_ALREADY_LINKED',
+      'Akun Apple ini sudah terhubung ke pengguna lain.',
+    );
+  }
   return new ConflictError(
     'GOOGLE_ALREADY_LINKED',
     'Akun Google ini sudah terhubung ke pengguna lain.',
@@ -74,6 +80,7 @@ function toUserEntity(row: UserRow, roles: User['roles']): User {
     levelSeen: row.levelSeen ?? 1,
     notifyStreakReminder: row.notifyStreakReminder ?? true,
     notifyLevelUp: row.notifyLevelUp ?? true,
+    displayedRoleBadge: row.displayedRoleBadge ?? null,
     avatarUrl: row.avatarUrl ?? null,
     avatarProvider: row.avatarProvider ?? null,
     avatarProviderFileId: row.avatarProviderFileId ?? null,

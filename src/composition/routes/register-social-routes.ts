@@ -144,6 +144,7 @@ import { GetJinyeEditHistoryUseCase } from "@/modules/jinye/application/use-case
 import { RepostJinyeUseCase } from "@/modules/jinye/application/use-cases/repost-jinye.use-case";
 import { UnrepostJinyeUseCase } from "@/modules/jinye/application/use-cases/unrepost-jinye.use-case";
 import { QuoteJinyeUseCase } from "@/modules/jinye/application/use-cases/quote-jinye.use-case";
+import { GetJinyeCreateQuotaUseCase } from "@/modules/jinye/application/use-cases/get-jinye-create-quota.use-case";
 import { ListAdminJinyeUseCase } from "@/modules/jinye/application/use-cases/list-admin-jinye.use-case";
 import { TakedownJinyeUseCase } from "@/modules/jinye/application/use-cases/takedown-jinye.use-case";
 import { TakedownJinyeCommentUseCase } from "@/modules/jinye/application/use-cases/takedown-jinye-comment.use-case";
@@ -628,6 +629,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.activityEvents,
       env.IMAGEKIT_URL_ENDPOINT,
     ),
+    getCreateQuota: new GetJinyeCreateQuotaUseCase(jinyeRepo),
     listPublished: new ListPublishedJinyeUseCase(jinyeRepo, di.userRepo),
     listCircles: new ListJinyeCirclesUseCase(jinyeRepo),
     recordView: new RecordJinyeViewUseCase(jinyeRepo),

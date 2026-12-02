@@ -16,6 +16,7 @@ import type { ResendOtpUseCase } from '../../application/use-cases/resend-otp.us
 import type { LoginWithGoogleUseCase } from '../../application/use-cases/login-with-google.use-case';
 import type { LoginWithFacebookUseCase } from '../../application/use-cases/login-with-facebook.use-case';
 import type { LoginWithGithubUseCase } from '../../application/use-cases/login-with-github.use-case';
+import type { LoginWithAppleUseCase } from '../../application/use-cases/login-with-apple.use-case';
 import type {
   LinkGoogleAccountUseCase,
   ListAuthProvidersUseCase,
@@ -25,12 +26,20 @@ import type {
   LinkGithubAccountUseCase,
   UnlinkGithubAccountUseCase,
 } from '../../application/use-cases/link-github-account.use-case';
+import type {
+  LinkAppleAccountUseCase,
+  UnlinkAppleAccountUseCase,
+} from '../../application/use-cases/link-apple-account.use-case';
+import type { ProcessAppleServerNotificationUseCase } from '../../application/use-cases/process-apple-server-notification.use-case';
 import type { GithubOauthCodeExchangerPort } from '../../application/ports/github-oauth-code-exchanger.port';
 import type { RegisterBody } from './validators/register.validator';
 import type { LoginBody } from './validators/login.validator';
 import { resolveLoginIdentifier } from './validators/login.validator';
 import type { GoogleLoginBody } from './validators/google-login.validator';
 import type { GoogleLinkBody } from './validators/google-link.validator';
+import type { AppleLoginBody } from './validators/apple-login.validator';
+import type { AppleLinkBody } from './validators/apple-link.validator';
+import type { AppleNotificationBody } from './validators/apple-notification.validator';
 import type { FacebookLoginBody } from './validators/facebook-login.validator';
 import type { GithubLoginBody } from './validators/github-login.validator';
 import type { GithubLinkBody } from './validators/github-link.validator';
@@ -65,11 +74,15 @@ export class AuthController {
       google: LoginWithGoogleUseCase;
       facebook: LoginWithFacebookUseCase;
       github: LoginWithGithubUseCase;
+      apple: LoginWithAppleUseCase;
       listProviders: ListAuthProvidersUseCase;
       linkGoogle: LinkGoogleAccountUseCase;
       unlinkGoogle: UnlinkGoogleAccountUseCase;
       linkGithub: LinkGithubAccountUseCase;
       unlinkGithub: UnlinkGithubAccountUseCase;
+      linkApple: LinkAppleAccountUseCase;
+      unlinkApple: UnlinkAppleAccountUseCase;
+      processAppleNotification: ProcessAppleServerNotificationUseCase;
       githubCodeExchanger: GithubOauthCodeExchangerPort;
       resolveFirstPartyClient: ResolveFirstPartyClientUseCase;
     },
@@ -182,6 +195,35 @@ export class AuthController {
       requestId,
     );
     return this.loginJson(c, body.client_type, result);
+  }
+
+  async apple(c: Context, body: AppleLoginBody) {
+    const requestId = (c as Context<{ Variables: AppVariables }>).get('requestId');
+    const meta = await this.loginMetaWithClient(c, body.client_type, body.client_id);
+    const profile = body.profile;
+    const result = await this.deps.apple.execute(
+      {
+        identityToken: body.identity_token,
+        profile: profile
+          ? {
+              givenName: profile.given_name ?? null,
+              familyName: profile.family_name ?? null,
+            }
+          : undefined,
+        consents: body.consents?.map((item) => ({
+          documentType: item.document_type,
+          documentVersion: item.document_version,
+        })),
+      },
+      meta,
+      requestId,
+    );
+    return this.loginJson(c, body.client_type, result);
+  }
+
+  async appleNotification(c: Context, body: AppleNotificationBody) {
+    await this.deps.processAppleNotification.execute(body.payload);
+    return c.json({ success: true as const });
   }
 
   async verifyEmail(c: Context, body: VerifyEmailBody) {
@@ -394,6 +436,29 @@ export class AuthController {
     return c.json({
       success: true as const,
       data: { message: 'Akun GitHub berhasil dilepas.' },
+    });
+  }
+
+  async linkApple(c: Context, body: AppleLinkBody) {
+    const user = (c as Context<{ Variables: AppVariables }>).get('user');
+    if (!user) throw new UnauthorizedError('UNAUTHORIZED', 'Token tidak disertakan');
+    const identity = await this.deps.linkApple.execute(user.user_id, body.identity_token);
+    return c.json({
+      success: true as const,
+      data: {
+        provider: 'apple' as const,
+        linked_at: identity.createdAt.toISOString(),
+      },
+    });
+  }
+
+  async unlinkApple(c: Context) {
+    const user = (c as Context<{ Variables: AppVariables }>).get('user');
+    if (!user) throw new UnauthorizedError('UNAUTHORIZED', 'Token tidak disertakan');
+    await this.deps.unlinkApple.execute(user.user_id);
+    return c.json({
+      success: true as const,
+      data: { message: 'Akun Apple berhasil dilepas.' },
     });
   }
 

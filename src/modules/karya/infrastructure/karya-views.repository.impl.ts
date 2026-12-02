@@ -1,9 +1,11 @@
 import { and, eq, gte, isNull, sql } from 'drizzle-orm';
 import { searchDayWib } from '@/shared/database/drizzle/schema/search-daily.schema';
+import { karyaAccessClicks } from '@/shared/database/drizzle/schema/karya-access-clicks.schema';
 import { karyaViews } from '@/shared/database/drizzle/schema/karya-views.schema';
 import { karyas } from '@/shared/database/drizzle/schema/karyas.schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import type {
+  KaryaRecordedAccessKind,
   KaryaViewReport,
   KaryaViewsRepository,
 } from '../domain/repositories/karya-views.repository';
@@ -24,6 +26,22 @@ export class KaryaViewsRepositoryImpl implements KaryaViewsRepository {
         AND publish_status = 'published'
         AND deleted_at IS NULL
       ON CONFLICT (karya_id, day, viewer_key) DO NOTHING
+    `);
+  }
+
+  async recordAccessClickBySlug(
+    slug: string,
+    viewerKey: string,
+    accessKind: KaryaRecordedAccessKind,
+  ): Promise<void> {
+    await this.db.run(sql`
+      INSERT INTO karya_access_clicks (karya_id, day, viewer_key, access_kind, count)
+      SELECT id, ${searchDayWib(new Date())}, ${viewerKey}, ${accessKind}, 1
+      FROM karyas
+      WHERE slug = ${slug}
+        AND publish_status = 'published'
+        AND deleted_at IS NULL
+      ON CONFLICT (karya_id, day, viewer_key, access_kind) DO NOTHING
     `);
   }
 
@@ -71,6 +89,42 @@ export class KaryaViewsRepositoryImpl implements KaryaViewsRepository {
       .where(gte(karyaViews.day, from))
       .groupBy(karyaViews.day)
       .orderBy(karyaViews.day);
+    const accessRows = await this.db
+      .select({
+        karyaId: karyaAccessClicks.karyaId,
+        accessListen: sql<number>`sum(case when ${karyaAccessClicks.accessKind} = 'listen' then 1 else 0 end)`.mapWith(
+          Number,
+        ),
+        accessWatch: sql<number>`sum(case when ${karyaAccessClicks.accessKind} = 'watch' then 1 else 0 end)`.mapWith(
+          Number,
+        ),
+        accessTrailer: sql<number>`sum(case when ${karyaAccessClicks.accessKind} = 'trailer' then 1 else 0 end)`.mapWith(
+          Number,
+        ),
+        accessOther: sql<number>`sum(case when ${karyaAccessClicks.accessKind} = 'other' then 1 else 0 end)`.mapWith(
+          Number,
+        ),
+      })
+      .from(karyaAccessClicks)
+      .where(gte(karyaAccessClicks.day, from))
+      .groupBy(karyaAccessClicks.karyaId);
+    const accessByKarya = new Map(
+      accessRows.map((r) => [
+        r.karyaId,
+        {
+          accessListen: r.accessListen,
+          accessWatch: r.accessWatch,
+          accessTrailer: r.accessTrailer,
+          accessOther: r.accessOther,
+        },
+      ]),
+    );
+    const emptyAccess = {
+      accessListen: 0,
+      accessWatch: 0,
+      accessTrailer: 0,
+      accessOther: 0,
+    };
     return {
       trend: trendRows.map((r) => ({ day: r.day, total: r.total })),
       items: perKaryaRows.map((r) => ({
@@ -80,6 +134,7 @@ export class KaryaViewsRepositoryImpl implements KaryaViewsRepository {
         kind: r.kind,
         views: r.views,
         lastViewed: r.lastViewed ?? null,
+        ...(accessByKarya.get(r.karyaId) ?? emptyAccess),
       })),
     };
   }

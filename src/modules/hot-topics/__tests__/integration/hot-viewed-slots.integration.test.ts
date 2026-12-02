@@ -110,16 +110,16 @@ describe.skipIf(!hasTestDb)('HotTopics viewed slot expiry & cooldown (#372)', ()
 
     // T0 + 12 jam: w_1 masih aktif -> tetap peringkat 1
     const t12 = new Date(T0.getTime() + 12 * MS_HOUR);
-    const at12 = await repo.listAllTabs(2, t12);
+    const at12 = await repo.listAllTabs(2, 1, t12);
     expect(at12.viewed.items.slice(0, 2).map((i) => i.lemma)).toEqual(['makatn', 'minum']);
 
     // T0 + 25 jam: w_1 masuk cooldown -> w_2 & w_3 naik mengisi Top 2
     const t25 = new Date(T0.getTime() + 25 * MS_HOUR);
-    const at25Limit2 = await repo.listAllTabs(2, t25);
+    const at25Limit2 = await repo.listAllTabs(2, 1, t25);
     expect(at25Limit2.viewed.items.slice(0, 2).map((i) => i.lemma)).toEqual(['minum', 'tidok']);
 
     // Fallback: jika limit = 3 dan kandidat non-cooldown hanya 2, w_1 mengisi slot ke-3
-    const at25Limit3 = await repo.listAllTabs(3, t25);
+    const at25Limit3 = await repo.listAllTabs(3, 1, t25);
     expect(at25Limit3.viewed.items.slice(0, 3).map((i) => i.lemma)).toEqual([
       'minum',
       'tidok',
@@ -132,7 +132,7 @@ describe.skipIf(!hasTestDb)('HotTopics viewed slot expiry & cooldown (#372)', ()
     expect(syncRes.pruned).toBe(1);
     expect(syncRes.recorded).toBeGreaterThanOrEqual(1);
 
-    const at49 = await repo.listAllTabs(2, t49);
+    const at49 = await repo.listAllTabs(2, 1, t49);
     expect(at49.viewed.items.slice(0, 2).map((i) => i.lemma)).toEqual(['makatn', 'minum']);
   });
 });

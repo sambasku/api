@@ -124,6 +124,8 @@ export interface UsahaComment {
   displayName: string | null;
   avatarUrl: string | null;
   userRole: string | null;
+  sponsorTier: string | null;
+  displayedRoleBadge: string | null;
   authorDeletedAt: Date | null;
   body: string;
   stickerId: string | null;

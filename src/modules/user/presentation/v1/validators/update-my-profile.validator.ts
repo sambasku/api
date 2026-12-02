@@ -65,6 +65,12 @@ export const updateMyProfileSchema = z
       .transform((v) => v ?? undefined),
     notify_streak_reminder: z.boolean().optional(),
     notify_level_up: z.boolean().optional(),
+    displayed_role_badge: z
+      .enum(['sponsor', 'verifier', 'mitra'], {
+        message: 'Pilih lencana sponsor, verifikator, atau mitra',
+      })
+      .nullable()
+      .optional(),
   })
   .refine(
     (body) =>
@@ -76,7 +82,8 @@ export const updateMyProfileSchema = z
       body.region_id !== undefined ||
       body.village_id !== undefined ||
       body.notify_streak_reminder !== undefined ||
-      body.notify_level_up !== undefined,
+      body.notify_level_up !== undefined ||
+      body.displayed_role_badge !== undefined,
     {
       message:
         'Minimal satu field profil atau preferensi notifikasi harus diisi',

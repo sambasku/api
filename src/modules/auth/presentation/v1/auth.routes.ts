@@ -25,6 +25,16 @@ import { resetPasswordSchema, resetPasswordResponseSchema } from './validators/r
 import { changePasswordSchema, changePasswordResponseSchema } from './validators/change-password.validator';
 import { setPasswordSchema, setPasswordResponseSchema } from './validators/set-password.validator';
 import { googleLoginSchema, googleLoginResponseSchema } from './validators/google-login.validator';
+import { appleLoginSchema, appleLoginResponseSchema } from './validators/apple-login.validator';
+import {
+  appleLinkResponseSchema,
+  appleLinkSchema,
+  unlinkAppleResponseSchema,
+} from './validators/apple-link.validator';
+import {
+  appleNotificationResponseSchema,
+  appleNotificationSchema,
+} from './validators/apple-notification.validator';
 import {
   authProvidersResponseSchema,
   googleLinkResponseSchema,
@@ -61,6 +71,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps) {
   authRoutes.use('/google', rateLimit({ points: 5, duration: 900 })); // 5/15 menit per IP
   authRoutes.use('/facebook', rateLimit({ points: 5, duration: 900 })); // 5/15 menit per IP
   authRoutes.use('/github', rateLimit({ points: 5, duration: 900 })); // 5/15 menit per IP
+  authRoutes.use('/apple', rateLimit({ points: 5, duration: 900 })); // 5/15 menit per IP
   authRoutes.use('/verify-email', rateLimit({ points: 5, duration: 900 })); // 5/15 menit
   authRoutes.use('/resend-otp', rateLimit({ points: 1, duration: 120 })); // 1/2 menit per IP
   authRoutes.use('/forgot-password', rateLimit({ points: 5, duration: 900 })); // 5/15 menit
@@ -99,6 +110,11 @@ export function createAuthRoutes(deps: AuthRoutesDeps) {
     '/github/link',
     deps.authenticate,
     rateLimit({ points: 5, duration: 900, keyFn: (c) => `github-link:${c.get('user')?.user_id}` }),
+  );
+  authRoutes.use(
+    '/apple/link',
+    deps.authenticate,
+    rateLimit({ points: 5, duration: 900, keyFn: (c) => `apple-link:${c.get('user')?.user_id}` }),
   );
 
   // Generic supaya tipe schema tetap ter-infer oleh createRoute (c.req.valid tetap typed)
@@ -177,6 +193,34 @@ export function createAuthRoutes(deps: AuthRoutesDeps) {
       401: { description: 'Access token GitHub tidak valid', content: json(errorResponseSchema) },
       429: { description: 'Terlalu banyak percobaan (5/15 menit per IP)', content: json(errorResponseSchema) },
       503: { description: 'GITHUB_CLIENT_ID belum di-set', content: json(errorResponseSchema) },
+    },
+  });
+
+  const appleLoginRoute = createRoute({
+    method: 'post',
+    path: '/apple',
+    tags: ['Auth'],
+    summary: 'Masuk dengan Apple (identity token)',
+    request: { body: { content: json(appleLoginSchema) } },
+    responses: {
+      200: { description: 'Login berhasil', content: json(appleLoginResponseSchema) },
+      400: { description: 'Body tidak valid', content: json(errorResponseSchema) },
+      401: { description: 'Identity token Apple tidak valid', content: json(errorResponseSchema) },
+      429: { description: 'Terlalu banyak percobaan (5/15 menit per IP)', content: json(errorResponseSchema) },
+      503: { description: 'APPLE_CLIENT_ID belum di-set', content: json(errorResponseSchema) },
+    },
+  });
+
+  const appleNotificationRoute = createRoute({
+    method: 'post',
+    path: '/apple/notifications',
+    tags: ['Auth'],
+    summary: 'Webhook server-to-server Sign in with Apple',
+    request: { body: { content: json(appleNotificationSchema) } },
+    responses: {
+      200: { description: 'Notifikasi diterima', content: json(appleNotificationResponseSchema) },
+      400: { description: 'Body tidak valid', content: json(errorResponseSchema) },
+      401: { description: 'Payload JWS tidak valid', content: json(errorResponseSchema) },
     },
   });
 
@@ -414,6 +458,34 @@ content: json(errorResponseSchema),
     },
   });
 
+  const linkAppleRoute = createRoute({
+    method: 'post',
+    path: '/apple/link',
+    tags: ['Auth'],
+    summary: 'Hubungkan akun Apple ke user yang sedang login',
+    request: { body: { content: json(appleLinkSchema) } },
+    responses: {
+      200: { description: 'Apple terhubung', content: json(appleLinkResponseSchema) },
+      400: { description: 'Body tidak valid', content: json(errorResponseSchema) },
+      401: { description: 'Token sesi / identity token Apple tidak valid', content: json(errorResponseSchema) },
+      409: { description: 'Apple sudah terhubung ke akun lain', content: json(errorResponseSchema) },
+      503: { description: 'APPLE_CLIENT_ID belum di-set', content: json(errorResponseSchema) },
+    },
+  });
+
+  const unlinkAppleRoute = createRoute({
+    method: 'delete',
+    path: '/apple/link',
+    tags: ['Auth'],
+    summary: 'Lepas tautan akun Apple',
+    responses: {
+      200: { description: 'Apple dilepas', content: json(unlinkAppleResponseSchema) },
+      401: { description: 'Token tidak ada', content: json(errorResponseSchema) },
+      404: { description: 'Apple belum terhubung', content: json(errorResponseSchema) },
+      409: { description: 'Metode login terakhir - setel password dulu', content: json(errorResponseSchema) },
+    },
+  });
+
   // ponytail: cast `as never` - controller memakai Context generik (untuk cookie),
   // jadi status literal tidak ter-infer; bentuk response dicek e2e test + schema validator
   authRoutes.openapi(registerRoute, (c) => deps.controller.register(c, c.req.valid('json')) as never);
@@ -421,6 +493,11 @@ content: json(errorResponseSchema),
   authRoutes.openapi(googleLoginRoute, (c) => deps.controller.google(c, c.req.valid('json')) as never);
   authRoutes.openapi(facebookLoginRoute, (c) => deps.controller.facebook(c, c.req.valid('json')) as never);
   authRoutes.openapi(githubLoginRoute, (c) => deps.controller.github(c, c.req.valid('json')) as never);
+  authRoutes.openapi(appleLoginRoute, (c) => deps.controller.apple(c, c.req.valid('json')) as never);
+  authRoutes.openapi(
+    appleNotificationRoute,
+    (c) => deps.controller.appleNotification(c, c.req.valid('json')) as never,
+  );
   authRoutes.openapi(verifyEmailRoute, (c) => deps.controller.verifyEmail(c, c.req.valid('json')) as never);
   authRoutes.openapi(resendOtpRoute, (c) => deps.controller.resendOtp(c, c.req.valid('json')) as never);
   authRoutes.openapi(refreshRoute, (c) => deps.controller.refresh(c, c.req.valid('json')) as never);
@@ -435,6 +512,8 @@ content: json(errorResponseSchema),
   authRoutes.openapi(unlinkGoogleRoute, (c) => deps.controller.unlinkGoogle(c) as never);
   authRoutes.openapi(linkGithubRoute, (c) => deps.controller.linkGithub(c, c.req.valid('json')) as never);
   authRoutes.openapi(unlinkGithubRoute, (c) => deps.controller.unlinkGithub(c) as never);
+  authRoutes.openapi(linkAppleRoute, (c) => deps.controller.linkApple(c, c.req.valid('json')) as never);
+  authRoutes.openapi(unlinkAppleRoute, (c) => deps.controller.unlinkApple(c) as never);
   authRoutes.openapi(deleteOwnAccountRoute, async (c) => {
     const typed = c as unknown as Context<{ Variables: AppVariables }>;
     const user = typed.get('user');

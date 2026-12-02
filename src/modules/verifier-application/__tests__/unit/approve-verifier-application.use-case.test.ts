@@ -44,6 +44,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     updatedAt: null,
     deletedAt: null,
     ...overrides,
+    displayedRoleBadge: overrides.displayedRoleBadge ?? null,
     isTeam: overrides.isTeam ?? false,
     teamAs: overrides.teamAs ?? null,
     teamNote: overrides.teamNote ?? null,

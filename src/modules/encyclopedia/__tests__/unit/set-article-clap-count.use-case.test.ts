@@ -27,6 +27,8 @@ function makeArticle(overrides: Partial<Article> = {}): Article {
     authorAvatarUrl: null,
     authorDeletedAt: null,
     authorRole: null,
+    sponsorTier: null,
+    displayedRoleBadge: null,
     status: 'published',
     tags: [],
     publishedAt: new Date('2026-01-01T00:00:00Z'),

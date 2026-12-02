@@ -133,6 +133,9 @@ export const jinyeItemSchema = z.object({
   display_name: z.string().nullable(),
   avatar_url: z.string().nullable(),
   is_verifier: z.boolean(),
+  is_sponsor: z.boolean(),
+  sponsor_tier: z.enum(['perak', 'emas', 'intan', 'mustika']).nullable(),
+  displayed_role_badge: z.enum(['sponsor', 'verifier', 'mitra']).nullable(),
   body: z.string().nullable(),
   images: z.array(jinyeImageWireSchema),
   audio: jinyeAudioWireSchema.nullable(),
@@ -277,6 +280,9 @@ const jinyeCommentWireBase = z.object({
   display_name: z.string().nullable(),
   avatar_url: z.string().nullable(),
   is_verifier: z.boolean(),
+  is_sponsor: z.boolean(),
+  sponsor_tier: z.enum(['perak', 'emas', 'intan', 'mustika']).nullable(),
+  displayed_role_badge: z.enum(['sponsor', 'verifier', 'mitra']).nullable(),
   body: z.string(),
   sticker_id: z.string().nullable(),
   images: z.array(jinyeImageWireSchema),
@@ -439,3 +445,16 @@ export const quoteJinyeBodySchema = z.object({
     .max(500, 'Kutipan maksimal 500 karakter'),
 });
 export type QuoteJinyeBody = z.infer<typeof quoteJinyeBodySchema>;
+
+const isoOrNull = z.string().datetime({ offset: true }).nullable();
+
+export const jinyeCreateQuotaWireSchema = z.object({
+  available_at: isoOrNull,
+  cooldown_seconds: z.number().int(),
+  last_created_at: isoOrNull,
+});
+
+export const jinyeCreateQuotaResponseSchema = z.object({
+  success: z.literal(true),
+  data: jinyeCreateQuotaWireSchema,
+});

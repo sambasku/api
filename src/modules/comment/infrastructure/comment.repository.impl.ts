@@ -5,6 +5,7 @@ import {
 } from '@/shared/constants/deleted-account';
 import { commentRevisions, comments, users, words } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
+import { activeSponsorTierSql } from '@/shared/database/active-sponsor-sql';
 import type {
   Comment,
   CommentImage,
@@ -91,6 +92,8 @@ export class CommentRepositoryImpl implements CommentRepository {
         displayName: users.displayName,
         avatarUrl: users.avatarUrl,
         userRole: sql<string | null>`(SELECT ur.role FROM user_roles ur WHERE ur.user_id = ${users.id} ORDER BY CASE ur.role WHEN 'root' THEN 5 WHEN 'admin' THEN 4 WHEN 'reviewer' THEN 3 WHEN 'editor' THEN 2 ELSE 1 END DESC LIMIT 1)`,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
         authorDeletedAt: users.deletedAt,
         wordLemma: words.lemma,
       })
@@ -150,7 +153,7 @@ export class CommentRepositoryImpl implements CommentRepository {
       .returning();
     const created = await this.findById(row.id);
     if (!created) {
-      return this.toComment(row, null, null, null, null, null);
+      return this.toComment(row, null, null, null, null, null, null, null);
     }
     return created;
   }
@@ -184,6 +187,8 @@ export class CommentRepositoryImpl implements CommentRepository {
         publicAccountDisplayName(row.displayName, row.username, row.authorDeletedAt),
         row.authorDeletedAt ? null : (row.avatarUrl ?? null),
         row.authorDeletedAt ? null : (row.userRole ?? null),
+        row.authorDeletedAt ? null : (row.sponsorTier ?? null),
+        row.authorDeletedAt ? null : (row.displayedRoleBadge ?? null),
         row.wordLemma,
         Boolean(row.isEdited),
       ),
@@ -202,6 +207,8 @@ export class CommentRepositoryImpl implements CommentRepository {
           publicAccountDisplayName(row.displayName, row.username, row.authorDeletedAt),
           row.authorDeletedAt ? null : (row.avatarUrl ?? null),
           row.authorDeletedAt ? null : (row.userRole ?? null),
+          row.authorDeletedAt ? null : (row.sponsorTier ?? null),
+          row.authorDeletedAt ? null : (row.displayedRoleBadge ?? null),
           row.wordLemma,
           Boolean(row.isEdited),
         )
@@ -273,6 +280,8 @@ export class CommentRepositoryImpl implements CommentRepository {
     let items = page.map((row) =>
       this.toComment(
         row.comment,
+        null,
+        null,
         null,
         null,
         null,
@@ -516,6 +525,8 @@ export class CommentRepositoryImpl implements CommentRepository {
         publicAccountDisplayName(r.displayName, r.username, r.authorDeletedAt),
         r.authorDeletedAt ? null : (r.avatarUrl ?? null),
         r.authorDeletedAt ? null : (r.userRole ?? null),
+        r.authorDeletedAt ? null : (r.sponsorTier ?? null),
+        r.authorDeletedAt ? null : (r.displayedRoleBadge ?? null),
         r.wordLemma,
         Boolean(r.isEdited),
       ),
@@ -540,6 +551,8 @@ export class CommentRepositoryImpl implements CommentRepository {
     displayName: string | null,
     avatarUrl: string | null,
     userRole: string | null,
+    sponsorTier: string | null,
+    displayedRoleBadge: string | null,
     wordLemma: string | null,
     isEdited = false,
   ): Comment {
@@ -560,6 +573,8 @@ export class CommentRepositoryImpl implements CommentRepository {
       displayName,
       avatarUrl,
       userRole,
+      sponsorTier,
+      displayedRoleBadge,
       body: row.body,
       bodyOriginal: row.bodyOriginal ?? null,
       stickerId: row.stickerId ?? null,

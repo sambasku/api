@@ -7,6 +7,7 @@ import {
 } from '@/shared/database/drizzle/schema/photo-comments.schema';
 import { users } from '@/shared/database/drizzle/schema/users.schema';
 import { highestUserRoleSql } from '@/shared/database/highest-user-role-sql';
+import { activeSponsorTierSql } from '@/shared/database/active-sponsor-sql';
 import type { CursorPage } from '@/modules/word/domain/repositories/word.repository';
 import type {
   PhotoComment,
@@ -29,6 +30,8 @@ function toPhotoComment(
     displayName: string | null;
     avatarUrl: string | null;
     userRole: string | null;
+    sponsorTier: string | null;
+    displayedRoleBadge: string | null;
     authorDeletedAt: Date | null;
     isEdited: boolean;
   },
@@ -45,6 +48,8 @@ function toPhotoComment(
     displayName: deleted ? null : meta.displayName,
     avatarUrl: deleted ? null : meta.avatarUrl,
     userRole: deleted ? null : meta.userRole,
+    sponsorTier: deleted ? null : (meta.sponsorTier ?? null),
+    displayedRoleBadge: deleted ? null : (meta.displayedRoleBadge ?? null),
     authorDeletedAt: meta.authorDeletedAt,
     body: row.body,
     status: row.status,
@@ -67,6 +72,8 @@ export class PhotoCommentRepositoryImpl implements PhotoCommentRepository {
         avatarUrl: users.avatarUrl,
         authorDeletedAt: users.deletedAt,
         userRole: highestUserRoleSql,
+        sponsorTier: activeSponsorTierSql(users.id),
+        displayedRoleBadge: users.displayedRoleBadge,
         isEdited: sql<boolean>`EXISTS (
           SELECT 1 FROM ${photoCommentRevisions}
           WHERE ${photoCommentRevisions.commentId} = ${photoComments.id}
@@ -83,6 +90,8 @@ export class PhotoCommentRepositoryImpl implements PhotoCommentRepository {
     avatarUrl: string | null;
     authorDeletedAt: Date | null;
     userRole: string | null;
+    sponsorTier: string | null;
+    displayedRoleBadge: string | null;
     isEdited: boolean;
   }): PhotoComment {
     return toPhotoComment(row.c, {
@@ -90,6 +99,8 @@ export class PhotoCommentRepositoryImpl implements PhotoCommentRepository {
       displayName: row.displayName,
       avatarUrl: row.avatarUrl,
       userRole: row.userRole,
+      sponsorTier: row.sponsorTier ?? null,
+      displayedRoleBadge: row.displayedRoleBadge ?? null,
       authorDeletedAt: row.authorDeletedAt,
       isEdited: Boolean(row.isEdited),
     });

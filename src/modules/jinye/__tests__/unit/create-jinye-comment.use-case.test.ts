@@ -30,6 +30,8 @@ function makeJinye(): Jinye {
     displayName: 'Aji',
     avatarUrl: null,
     userRole: 'contributor',
+    sponsorTier: null,
+    displayedRoleBadge: null,
     body: 'halo',
     bodyOriginal: null,
     images: [],
@@ -54,6 +56,8 @@ function makeComment(overrides: Partial<JinyeComment> = {}): JinyeComment {
     displayName: 'Aji',
     avatarUrl: null,
     userRole: 'contributor',
+    sponsorTier: null,
+    displayedRoleBadge: null,
     body: 'komen',
     bodyOriginal: null,
     stickerId: null,
@@ -84,6 +88,7 @@ function emptyRepo(overrides: Partial<JinyeRepository> = {}): JinyeRepository {
     createComment: vi.fn(async () => makeComment()),
     findCommentById: vi.fn(),
     listCommentsByJinyeId: vi.fn(),
+    listDistinctCommenterUserIds: vi.fn(async () => []),
     updateCommentWithRevision: vi.fn(),
     listCommentRevisions: vi.fn(),
     markCommentDeletedByAuthor: vi.fn(),
@@ -179,6 +184,7 @@ describe('CreateJinyeCommentUseCase', () => {
     const repo = emptyRepo({
       findById: vi.fn(async () => ({ ...makeJinye(), userId: OWNER })),
       createComment: vi.fn(async () => created),
+      listDistinctCommenterUserIds: vi.fn(async () => [COMMENTER]),
     });
     const uc = new CreateJinyeCommentUseCase(
       repo,
@@ -211,6 +217,52 @@ describe('CreateJinyeCommentUseCase', () => {
     expect(notify.execute).toHaveBeenCalledWith(
       expect.objectContaining({ userId: OWNER }),
     );
+  });
+
+  it('notifikasi ke owner + komentator sebelumnya; aktor di-skip', async () => {
+    const OWNER = '01OWNERJINYE0000000000000';
+    const PRIOR = '01PRIORCOMMENTER00000000000';
+    const ACTOR = '01NEWCOMMENTER000000000000';
+    const created = makeComment({ userId: ACTOR, body: 'ikut' });
+    const inbox = {
+      execute: vi.fn(async (_payload: { userId: string }) => undefined),
+    };
+    const notify = {
+      execute: vi.fn(async (_payload: { userId: string }) => undefined),
+    };
+    const repo = emptyRepo({
+      findById: vi.fn(async () => ({ ...makeJinye(), userId: OWNER })),
+      createComment: vi.fn(async () => created),
+      listDistinctCommenterUserIds: vi
+        .fn()
+        .mockResolvedValue([OWNER, PRIOR, ACTOR]),
+    });
+    const uc = new CreateJinyeCommentUseCase(
+      repo,
+      { record: vi.fn(async () => undefined) } as never,
+      { listAllActiveWords: vi.fn(async () => []) },
+      undefined,
+      undefined,
+      {
+        findById: vi.fn(async () => ({
+          displayName: 'Dewi',
+          username: 'dewi',
+        })),
+      } as never,
+      inbox as never,
+      notify as never,
+    );
+    await uc.execute({
+      jinyeId: JINYE_ID,
+      userId: ACTOR,
+      body: 'ikut',
+    });
+    expect(inbox.execute).toHaveBeenCalledTimes(2);
+    expect(notify.execute).toHaveBeenCalledTimes(2);
+    const notified = new Set(
+      inbox.execute.mock.calls.map((c) => c[0].userId),
+    );
+    expect(notified).toEqual(new Set([OWNER, PRIOR]));
   });
 
   it('sticker_id aktif lolos; unknown ditolak; tidak boleh bareng images', async () => {

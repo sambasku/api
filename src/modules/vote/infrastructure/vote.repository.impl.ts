@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, inArray, isNull, lt, ne, notExists, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, isNotNull, lt, ne, notExists, or, sql } from 'drizzle-orm';
 import {
+  auditLogs,
   comments,
   contributions,
   examples,
@@ -29,6 +30,13 @@ import {
   wordClasses,
   words,
 } from '@/shared/database/drizzle/schema';
+import { VOTING_WARGA_USER_ID } from '@/shared/constants/voting-warga';
+import {
+  lastNDaysWib,
+  windowStartFromDays,
+  wibDateString,
+} from '@/modules/app-engagement/domain/wib';
+import type { PeriksaKataStats } from '../domain/entities/periksa-kata-stats.entity';
 import type { AppDatabase, AppTransaction } from '@/shared/database/drizzle/client';
 import { ilikeCompat } from '@/shared/database/drizzle/ilike-compat';
 import { feedSafeUsageLabelsSql } from '@/shared/database/drizzle/usage-label-filters';
@@ -1976,5 +1984,137 @@ if (articleCommentIds.length > 0) {
       item.downvotes = c?.downvotes ?? 0;
       item.totalVotes = item.upvotes + item.downvotes;
     }
+  }
+
+  async getPeriksaKataStats(
+    days: number,
+    now = new Date(),
+  ): Promise<Omit<PeriksaKataStats, 'days' | 'thresholds'>> {
+    const wargaId = VOTING_WARGA_USER_ID;
+    const feedSafe = feedSafeUsageLabelsSql();
+    const pendingCond = and(
+      eq(meanings.status, 'published'),
+      eq(meanings.isVerified, false),
+      eq(words.status, 'published'),
+      feedSafe,
+    );
+    const wargaVerifiedCond = and(
+      eq(meanings.status, 'published'),
+      eq(meanings.isVerified, true),
+      eq(meanings.verifiedBy, wargaId),
+    );
+
+    const [summaryRow, dailyRows, recentRows] = await Promise.all([
+      this.db
+        .select({
+          meaningsVerifiedByWarga: sql<number>`coalesce(sum(case when ${wargaVerifiedCond} then 1 else 0 end), 0)`.mapWith(
+            Number,
+          ),
+          distinctWordsWithWargaMeaning: sql<number>`coalesce(count(distinct case when ${wargaVerifiedCond} then ${meanings.wordId} end), 0)`.mapWith(
+            Number,
+          ),
+          pendingUnverifiedMeanings: sql<number>`coalesce(sum(case when ${pendingCond} then 1 else 0 end), 0)`.mapWith(
+            Number,
+          ),
+          pendingWithAnyVote: sql<number>`coalesce(sum(case when ${pendingCond} and coalesce(${meaningVoteCounts.total}, 0) > 0 then 1 else 0 end), 0)`.mapWith(
+            Number,
+          ),
+          wordsFullyAttributedWarga: sql<number>`(select count(*) from ${words} where ${words.isVerified} = 1 and ${words.verifiedBy} = ${wargaId} and ${words.status} = 'published' and ${words.deletedAt} is null)`.mapWith(
+            Number,
+          ),
+          meaningsRejectedByWarga: sql<number>`(select count(*) from ${auditLogs} where ${auditLogs.userId} = ${wargaId} and ${auditLogs.entityType} = 'meaning' and ${auditLogs.action} = 'reject')`.mapWith(
+            Number,
+          ),
+          totalMeaningVoteRows: sql<number>`(select coalesce(sum(${meaningVoteCounts.total}), 0) from ${meaningVoteCounts})`.mapWith(
+            Number,
+          ),
+          uniqueVotersOnMeanings: sql<number>`(select count(distinct ${votes.userId}) from ${votes} where ${votes.entityType} = 'meaning')`.mapWith(
+            Number,
+          ),
+        })
+        .from(meanings)
+        .innerJoin(words, eq(meanings.wordId, words.id))
+        .leftJoin(meaningVoteCounts, eq(meaningVoteCounts.meaningId, meanings.id))
+        .where(and(isNull(meanings.deletedAt), isNull(words.deletedAt))),
+      this.fetchDailyWargaVerified(days, now, wargaId),
+      this.db
+        .select({
+          wordId: meanings.wordId,
+          meaningId: meanings.id,
+          lemma: words.lemma,
+          verifiedAt: meanings.verifiedAt,
+        })
+        .from(meanings)
+        .innerJoin(words, eq(meanings.wordId, words.id))
+        .where(
+          and(
+            isNull(meanings.deletedAt),
+            isNull(words.deletedAt),
+            eq(meanings.status, 'published'),
+            eq(meanings.isVerified, true),
+            eq(meanings.verifiedBy, wargaId),
+            isNotNull(meanings.verifiedAt),
+          ),
+        )
+        .orderBy(desc(meanings.verifiedAt), desc(meanings.id))
+        .limit(20),
+    ]);
+
+    const s = summaryRow[0];
+    return {
+      summary: {
+        meaningsVerifiedByWarga: s?.meaningsVerifiedByWarga ?? 0,
+        distinctWordsWithWargaMeaning: s?.distinctWordsWithWargaMeaning ?? 0,
+        wordsFullyAttributedWarga: s?.wordsFullyAttributedWarga ?? 0,
+        pendingUnverifiedMeanings: s?.pendingUnverifiedMeanings ?? 0,
+        pendingWithAnyVote: s?.pendingWithAnyVote ?? 0,
+        meaningsRejectedByWarga: s?.meaningsRejectedByWarga ?? 0,
+        totalMeaningVoteRows: s?.totalMeaningVoteRows ?? 0,
+        uniqueVotersOnMeanings: s?.uniqueVotersOnMeanings ?? 0,
+      },
+      dailyVerified: dailyRows,
+      recentVerified: recentRows
+        .filter((r) => r.verifiedAt != null)
+        .map((r) => ({
+          wordId: r.wordId,
+          meaningId: r.meaningId,
+          lemma: r.lemma,
+          verifiedAt: r.verifiedAt as Date,
+        })),
+    };
+  }
+
+  private async fetchDailyWargaVerified(
+    days: number,
+    now: Date,
+    wargaId: string,
+  ): Promise<PeriksaKataStats['dailyVerified']> {
+    const todayWib = wibDateString(now);
+    const start = windowStartFromDays(todayWib, days);
+    const wibDateExpr = sql<string>`strftime('%Y-%m-%d', datetime(${meanings.verifiedAt} / 1000, 'unixepoch', '+7 hours'))`;
+
+    const rows = await this.db
+      .select({
+        date_wib: wibDateExpr,
+        count: sql<number>`count(*)`.mapWith(Number),
+      })
+      .from(meanings)
+      .where(
+        and(
+          isNull(meanings.deletedAt),
+          eq(meanings.status, 'published'),
+          eq(meanings.isVerified, true),
+          eq(meanings.verifiedBy, wargaId),
+          isNotNull(meanings.verifiedAt),
+          gte(meanings.verifiedAt, start),
+        ),
+      )
+      .groupBy(wibDateExpr);
+
+    const byDay = new Map(rows.map((r) => [r.date_wib, r.count]));
+    return lastNDaysWib(todayWib, days).map((date) => ({
+      dateWib: date,
+      count: byDay.get(date) ?? 0,
+    }));
   }
 }

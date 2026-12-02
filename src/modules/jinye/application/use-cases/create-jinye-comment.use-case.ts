@@ -14,6 +14,7 @@ import type { JinyeRepository } from '../../domain/repositories/jinye.repository
 import { isTrustedJinyeImage } from '../utils/jinye-image-trust';
 import type { RecordActivityEventUseCase } from '@/modules/activity/application/use-cases/record-activity-event.use-case';
 import { commentFeedPayload } from '@/modules/activity/application/utils/activity-body-snippet';
+import { resolveDiscussionNotifyRecipients } from '@/modules/comment/application/utils/resolve-discussion-notify-recipients';
 
 const MAX_BODY = 500;
 const MAX_IMAGES = 4;
@@ -64,7 +65,6 @@ export class CreateJinyeCommentUseCase {
     }
 
     let parentId: string | null = cmd.parentId?.trim() || null;
-    let parentAuthorId: string | null = null;
     if (parentId) {
       const parent = await this.repo.findCommentById(parentId);
       if (
@@ -85,7 +85,6 @@ export class CreateJinyeCommentUseCase {
           },
         ]);
       }
-      parentAuthorId = parent.userId;
     }
 
     let body = (cmd.body ?? '').trim();
@@ -214,7 +213,6 @@ export class CreateJinyeCommentUseCase {
       jinyeId: cmd.jinyeId,
       jinyeOwnerId: jinye.userId,
       jinyeBody: jinye.body,
-      parentAuthorId,
       actorId: cmd.userId,
       commentBody:
         created.body ||
@@ -228,18 +226,26 @@ export class CreateJinyeCommentUseCase {
     return created;
   }
 
-  /** Best-effort: owner Jinye + penulis komen induk (kalau reply). */
+  /** Best-effort: owner Jinye + semua komentator sebelumnya (sama pola Ruang Diskusi). */
   private async notifyRecipients(input: {
     jinyeId: string;
     jinyeOwnerId: string;
     jinyeBody: string;
-    parentAuthorId: string | null;
     actorId: string;
     commentBody: string;
   }): Promise<void> {
     if (!this.inbox && !this.notifyUser) return;
 
     try {
+      const priorParticipantIds =
+        await this.repo.listDistinctCommenterUserIds(input.jinyeId);
+      const recipientIds = resolveDiscussionNotifyRecipients({
+        actorId: input.actorId,
+        ownerUserId: input.jinyeOwnerId,
+        priorParticipantIds,
+      });
+      if (recipientIds.length === 0) return;
+
       let actorName = 'Seseorang';
       if (this.userRepo) {
         const actor = await this.userRepo.findById(input.actorId);
@@ -248,21 +254,9 @@ export class CreateJinyeCommentUseCase {
 
       const topic = truncateSnippet(input.jinyeBody || 'Jinye');
       const snippet = truncateSnippet(input.commentBody || 'Balasan baru');
-      const body = `${actorName} membalas di "${topic}": ${snippet}`;
+      const body = `${actorName} juga membalas di "${topic}": ${snippet}`;
 
-      const recipients = new Set<string>();
-      if (input.jinyeOwnerId !== input.actorId) {
-        recipients.add(input.jinyeOwnerId);
-      }
-      if (
-        input.parentAuthorId &&
-        input.parentAuthorId !== input.actorId &&
-        input.parentAuthorId !== input.jinyeOwnerId
-      ) {
-        recipients.add(input.parentAuthorId);
-      }
-
-      for (const userId of recipients) {
+      for (const userId of recipientIds) {
         if (this.inbox) {
           await this.inbox.execute({
             userId,

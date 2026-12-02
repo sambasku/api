@@ -40,6 +40,7 @@ function user(): User {
     levelSeen: 1,
     notifyStreakReminder: true,
     notifyLevelUp: true,
+    displayedRoleBadge: null,
     isTeam: false,
     teamAs: null,
     teamNote: null,

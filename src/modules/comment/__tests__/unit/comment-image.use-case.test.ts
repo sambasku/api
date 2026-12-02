@@ -23,6 +23,8 @@ function makeComment(overrides: Partial<Comment> = {}): Comment {
     displayName: 'budi',
     avatarUrl: null,
     userRole: 'contributor',
+    sponsorTier: null,
+    displayedRoleBadge: null,
     body: 'halo',
     bodyOriginal: null,
     stickerId: null,

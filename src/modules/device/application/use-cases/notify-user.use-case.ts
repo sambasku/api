@@ -1,6 +1,8 @@
 import { ANONIM_USER_ID } from '@/shared/constants/anonim';
 import { CSV_IMPORTER_USER_ID } from '@/shared/constants/csv-importer';
+import type { NotificationRepository } from '@/modules/notification/domain/repositories/notification.repository';
 import type { DeviceTokenRepository } from '../../domain/repositories/device-token.repository';
+import { clampAppIconBadge } from '../app-icon-badge';
 import type { PushSenderPort } from '../ports/push-sender.port';
 
 export interface NotifyUserCommand {
@@ -25,6 +27,7 @@ export class NotifyUserUseCase {
   constructor(
     private readonly deviceTokenRepo: DeviceTokenRepository,
     private readonly pushSender: PushSenderPort,
+    private readonly notificationRepo?: NotificationRepository,
   ) {}
 
   async execute(cmd: NotifyUserCommand): Promise<void> {
@@ -62,10 +65,17 @@ export class NotifyUserUseCase {
         return;
       }
 
+      let badge: number | undefined;
+      if (this.notificationRepo) {
+        const unread = await this.notificationRepo.countUnread(cmd.userId);
+        badge = clampAppIconBadge(unread);
+      }
+
       const result = await this.pushSender.send(tokens, {
         title: cmd.title,
         body: cmd.body,
         data: cmd.data,
+        badge,
       });
 
       log('info', 'push fan-out done', {

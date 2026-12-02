@@ -3,7 +3,7 @@ import { ListHotTopicsUseCase } from '../../application/list-hot-topics.use-case
 import type { HotTopicsRepository } from '../../domain/hot-topics.repository';
 import type { HotTopicsResult } from '../../domain/hot-topic.entity';
 
-const emptyMeta = { inWindow: 0, backfilled: 0, backfillUsed: false };
+const emptyMeta = { inWindow: 0, backfilled: 0, backfillUsed: false, windowDays: 1 };
 const empty: HotTopicsResult = {
   searched: { items: [], meta: emptyMeta },
   proposed: { items: [], meta: emptyMeta },
@@ -14,19 +14,22 @@ const empty: HotTopicsResult = {
 };
 
 describe('ListHotTopicsUseCase', () => {
-  it('meneruskan limit (default 10, max 10)', async () => {
+  it('meneruskan limit (default 10, max 100) dan window_days', async () => {
     const listAllTabs = vi.fn().mockResolvedValue(empty);
     const repo = { listAllTabs } as unknown as HotTopicsRepository;
     const uc = new ListHotTopicsUseCase(repo);
 
     await uc.execute({});
-    expect(listAllTabs).toHaveBeenCalledWith(10);
+    expect(listAllTabs).toHaveBeenCalledWith(10, 1);
 
-    await uc.execute({ limit: 99 });
-    expect(listAllTabs).toHaveBeenCalledWith(10);
+    await uc.execute({ limit: 150 });
+    expect(listAllTabs).toHaveBeenCalledWith(100, 1);
 
-    await uc.execute({ limit: 3 });
-    expect(listAllTabs).toHaveBeenCalledWith(3);
+    await uc.execute({ limit: 3, windowDays: 7 });
+    expect(listAllTabs).toHaveBeenCalledWith(3, 7);
+
+    await uc.execute({ windowDays: 99 });
+    expect(listAllTabs).toHaveBeenCalledWith(10, 1);
   });
 
   it('menyaring Dicari + Usulan + Hits + Cek + Verif + Komen lewat wordlist', async () => {

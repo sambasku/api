@@ -27,6 +27,10 @@ export interface Article {
   authorDeletedAt: Date | null;
   /** Role tertinggi penulis (untuk `is_verifier` wire); null bila bukan staf. */
   authorRole: string | null;
+  /** Tier sponsorship aktif penulis; null = bukan sponsor / penulis hilang. */
+  sponsorTier: string | null;
+  /** Preferensi lencana di nama; null jika penulis hilang / belum set. */
+  displayedRoleBadge: string | null;
   status: ArticleStatus;
   tags: string[];
   publishedAt: Date | null;
@@ -122,6 +126,8 @@ export interface ArticleComment {
   displayName: string | null;
   avatarUrl: string | null;
   userRole: string | null;
+  sponsorTier: string | null;
+  displayedRoleBadge: string | null;
   authorDeletedAt: Date | null;
   body: string;
   imageUrl: string | null;
