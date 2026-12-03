@@ -37,6 +37,23 @@ export interface PetakateRepository {
   clearHistoryRound(round: number): Promise<void>;
   recordHistoryWord(wordId: string, usedOn: string, round: number): Promise<void>;
 
+  getDailyAssignment(viewerKey: string, date: string): Promise<PetakatePuzzleSnapshot | null>;
+  findViewerDailyPlay(viewerKey: string, date: string): Promise<PetakatePuzzleSnapshot | null>;
+  backfillDailyAssignment(input: {
+    viewerKey: string;
+    date: string;
+    round: number;
+    snapshot: PetakatePuzzleSnapshot;
+  }): Promise<void>;
+  claimDailyAssignment(input: {
+    viewerKey: string;
+    date: string;
+    round: number;
+    snapshot: PetakatePuzzleSnapshot;
+  }): Promise<'ok' | 'viewer_taken' | 'word_taken'>;
+  /** Satu batch acak. Null = tidak ada kata corpus di luar history + assignment hari ini. */
+  pickDailyCandidate(round: number, date: string): Promise<PetakatePoolCandidate | null>;
+
   listPoolCandidates(excludeWordIds: readonly string[], round: number): Promise<PetakatePoolCandidate[]>;
 
   findPlay(puzzleId: string, viewerKey: string): Promise<PetakatePlayRecord | null>;

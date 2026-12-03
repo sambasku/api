@@ -26,7 +26,9 @@ describe.skipIf(!hasTestDb)('Petakate query budget', () => {
     const { getTestDb, getTestClient } = await import(
       '@/shared/database/drizzle/test-client'
     );
-    const { appSettings } = await import('@/shared/database/drizzle/schema');
+    const { appSettings, petakateDailyAssignments } = await import(
+      '@/shared/database/drizzle/schema'
+    );
     const { wibDateString } = await import(
       '@/modules/word/application/use-cases/get-word-of-day.use-case'
     );
@@ -72,6 +74,15 @@ describe.skipIf(!hasTestDb)('Petakate query budget', () => {
       );
       CREATE UNIQUE INDEX IF NOT EXISTS petakate_dict_misses_lemma_uidx
         ON petakate_dict_misses (normalized_lemma);
+      CREATE TABLE IF NOT EXISTS petakate_daily_assignments (
+        viewer_key text NOT NULL,
+        daily_date text NOT NULL,
+        puzzle_id text NOT NULL,
+        word_id text NOT NULL,
+        round integer NOT NULL,
+        snapshot_json text NOT NULL,
+        PRIMARY KEY (viewer_key, daily_date)
+      );
     `);
 
     const date = wibDateString(new Date());
@@ -108,6 +119,23 @@ describe.skipIf(!hasTestDb)('Petakate query budget', () => {
         target: appSettings.key,
         set: { value: body, updatedAt: new Date() },
       });
+    await db
+      .insert(petakateDailyAssignments)
+      .values({
+        viewerKey: 'd:petakate-qc-device-001',
+        dailyDate: date,
+        puzzleId: PUZZLE_ID,
+        wordId: WORD_ID,
+        round: 1,
+        snapshotJson: body,
+      })
+      .onConflictDoUpdate({
+        target: [
+          petakateDailyAssignments.viewerKey,
+          petakateDailyAssignments.dailyDate,
+        ],
+        set: { snapshotJson: body, puzzleId: PUZZLE_ID, wordId: WORD_ID },
+      });
 
     const appModule = await import('@/app');
     app = appModule.app;
@@ -137,7 +165,7 @@ describe.skipIf(!hasTestDb)('Petakate query budget', () => {
       data: { puzzle_id: string } | null;
     };
     expect(json.data?.puzzle_id).toBe(PUZZLE_ID);
-    // Hot path: getDailySnapshot + findPlay (+ buffer).
+    // Hot path: assignment + findPlay (+ buffer).
     expect(queryCount).toBeLessThanOrEqual(3);
   });
 });

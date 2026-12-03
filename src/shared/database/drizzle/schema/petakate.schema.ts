@@ -1,6 +1,7 @@
 import {
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
   uniqueIndex,
@@ -26,6 +27,28 @@ export type PetakateGuessRow = {
   /** Tebakan panjang benar tapi belum lemma kamus (tetap makan nyawa). */
   not_in_dict?: boolean;
 };
+
+/**
+ * Puzzle harian per viewer (akun atau perangkat) untuk satu tanggal WIB.
+ * `snapshot_json` dipakai hot path supaya GET today tidak baca app_settings.
+ */
+export const petakateDailyAssignments = sqliteTable(
+  'petakate_daily_assignments',
+  {
+    viewerKey: text('viewer_key').notNull(),
+    dailyDate: text('daily_date').notNull(),
+    puzzleId: text('puzzle_id').notNull(),
+    wordId: text('word_id')
+      .notNull()
+      .references(() => words.id),
+    round: integer('round').notNull(),
+    snapshotJson: text('snapshot_json').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.viewerKey, t.dailyDate] }),
+    index('petakate_daily_assignments_date_idx').on(t.dailyDate),
+  ],
+);
 
 /** Kata yang pernah jadi puzzle harian (anti-ulang per putaran). */
 export const petakateHistory = sqliteTable('petakate_history', {

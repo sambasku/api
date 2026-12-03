@@ -108,17 +108,19 @@ export const getPointsHistoryQuerySchema = z.object({
 
 export const getPointsHistoryResponseSchema = z.object({
   success: z.literal(true),
-  username: z.string(),
-  history: z.array(
-    z.object({
-      week_id: z.string(),
-      submitted_points: z.number().int(),
-      approved_points: z.number().int(),
-      verification_points: z.number().int(),
-      combined: z.number().int(),
-      xp_at_week_end: z.number().int(),
-    }),
-  ),
+  data: z.object({
+    username: z.string(),
+    history: z.array(
+      z.object({
+        week_id: z.string(),
+        submitted_points: z.number().int(),
+        approved_points: z.number().int(),
+        verification_points: z.number().int(),
+        combined: z.number().int(),
+        xp_at_week_end: z.number().int(),
+      }),
+    ),
+  }),
 });
 
 export const shareLeaderboardRankResponseSchema = z.object({

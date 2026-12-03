@@ -1,10 +1,11 @@
-import { and, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, notExists, notInArray, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import {
   contributions,
   languages,
   meanings,
   meaningTranslations,
+  petakateDailyAssignments,
   petakateDictMisses,
   petakateGuesses,
   petakateHistory,
@@ -131,18 +132,153 @@ export class PetakateRepositoryImpl implements PetakateRepository {
       .onConflictDoNothing();
   }
 
-  async listPoolCandidates(
-    excludeWordIds: readonly string[],
-    round: number,
-  ): Promise<PetakatePoolCandidate[]> {
-    const usedRows = await this.db
-      .select({ wordId: petakateHistory.wordId })
-      .from(petakateHistory)
-      .where(eq(petakateHistory.round, round));
-    const used = new Set(usedRows.map((r) => r.wordId));
-    for (const id of excludeWordIds) used.add(id);
+  async getDailyAssignment(
+    viewerKey: string,
+    date: string,
+  ): Promise<PetakatePuzzleSnapshot | null> {
+    const [row] = await this.db
+      .select({ snapshotJson: petakateDailyAssignments.snapshotJson })
+      .from(petakateDailyAssignments)
+      .where(
+        and(
+          eq(petakateDailyAssignments.viewerKey, viewerKey),
+          eq(petakateDailyAssignments.dailyDate, date),
+        ),
+      )
+      .limit(1);
+    return parseSnapshot(row?.snapshotJson ?? null);
+  }
 
-    const conditions = [
+  async findViewerDailyPlay(
+    viewerKey: string,
+    date: string,
+  ): Promise<PetakatePuzzleSnapshot | null> {
+    const [play] = await this.db
+      .select({ puzzleId: petakatePlays.puzzleId })
+      .from(petakatePlays)
+      .where(
+        and(
+          eq(petakatePlays.viewerKey, viewerKey),
+          eq(petakatePlays.mode, 'daily'),
+          eq(petakatePlays.dailyDate, date),
+        ),
+      )
+      .limit(1);
+    if (!play) return null;
+    return this.getPuzzleSnapshot(play.puzzleId);
+  }
+
+  async backfillDailyAssignment(input: {
+    viewerKey: string;
+    date: string;
+    round: number;
+    snapshot: PetakatePuzzleSnapshot;
+  }): Promise<void> {
+    await this.db
+      .insert(petakateDailyAssignments)
+      .values({
+        viewerKey: input.viewerKey,
+        dailyDate: input.date,
+        puzzleId: input.snapshot.puzzle_id,
+        wordId: input.snapshot.word_id,
+        round: input.round,
+        snapshotJson: JSON.stringify(input.snapshot),
+      })
+      .onConflictDoNothing();
+    await this.recordHistoryWord(input.snapshot.word_id, input.date, input.round);
+  }
+
+  async claimDailyAssignment(input: {
+    viewerKey: string;
+    date: string;
+    round: number;
+    snapshot: PetakatePuzzleSnapshot;
+  }): Promise<'ok' | 'viewer_taken' | 'word_taken'> {
+    const wordId = input.snapshot.word_id;
+    return this.db.transaction(async (tx) => {
+      const historyRows = await tx
+        .insert(petakateHistory)
+        .values({ wordId, usedOn: input.date, round: input.round })
+        .onConflictDoNothing()
+        .returning({ wordId: petakateHistory.wordId });
+      if (historyRows.length === 0) return 'word_taken';
+
+      const assignRows = await tx
+        .insert(petakateDailyAssignments)
+        .values({
+          viewerKey: input.viewerKey,
+          dailyDate: input.date,
+          puzzleId: input.snapshot.puzzle_id,
+          wordId,
+          round: input.round,
+          snapshotJson: JSON.stringify(input.snapshot),
+        })
+        .onConflictDoNothing()
+        .returning({ viewerKey: petakateDailyAssignments.viewerKey });
+      if (assignRows.length === 0) {
+        await tx.delete(petakateHistory).where(eq(petakateHistory.wordId, wordId));
+        return 'viewer_taken';
+      }
+      return 'ok';
+    });
+  }
+
+  async pickDailyCandidate(
+    round: number,
+    date: string,
+  ): Promise<PetakatePoolCandidate | null> {
+    const skipped = new Set<string>();
+    for (let batch = 0; batch < 4; batch++) {
+      const conditions = this.eligibleWordConditions();
+      conditions.push(
+        notExists(
+          this.db
+            .select({ wordId: petakateHistory.wordId })
+            .from(petakateHistory)
+            .where(
+              and(
+                eq(petakateHistory.wordId, words.id),
+                eq(petakateHistory.round, round),
+              ),
+            ),
+        ),
+        notExists(
+          this.db
+            .select({ wordId: petakateDailyAssignments.wordId })
+            .from(petakateDailyAssignments)
+            .where(
+              and(
+                eq(petakateDailyAssignments.wordId, words.id),
+                eq(petakateDailyAssignments.dailyDate, date),
+              ),
+            ),
+        ),
+      );
+      if (skipped.size > 0) {
+        conditions.push(notInArray(words.id, [...skipped]));
+      }
+
+      const rows = await this.db
+        .select({
+          id: words.id,
+          lemma: words.lemma,
+          letterCount: LETTER_COUNT_SQL,
+        })
+        .from(words)
+        .where(and(...conditions))
+        .orderBy(sql`RANDOM()`)
+        .limit(24);
+      if (rows.length === 0) return null;
+      for (const row of rows) skipped.add(row.id);
+      const ready = await this.attachClues(rows);
+      if (ready.length > 0) return ready[0] ?? null;
+      if (rows.length < 24) return null;
+    }
+    return null;
+  }
+
+  private eligibleWordConditions() {
+    return [
       eq(words.status, 'published'),
       eq(words.isVerified, true),
       eq(words.wordType, 'word'),
@@ -154,21 +290,12 @@ export class PetakateRepositoryImpl implements PetakateRepository {
       sql`instr(${words.lemma}, ',') = 0`,
       sql`instr(${words.lemma}, '-') = 0`,
     ];
-    if (used.size > 0) {
-      conditions.push(notInArray(words.id, [...used]));
-    }
+  }
 
-    const rows = await this.db
-      .select({
-        id: words.id,
-        lemma: words.lemma,
-        letterCount: LETTER_COUNT_SQL,
-      })
-      .from(words)
-      .where(and(...conditions));
-
+  private async attachClues(
+    rows: { id: string; lemma: string; letterCount: number }[],
+  ): Promise<PetakatePoolCandidate[]> {
     if (rows.length === 0) return [];
-
     const wordIds = rows.map((r) => r.id);
     const clueRows = await this.db
       .select({
@@ -233,6 +360,34 @@ export class PetakateRepositoryImpl implements PetakateRepository {
       });
     }
     return out;
+  }
+
+  async listPoolCandidates(
+    excludeWordIds: readonly string[],
+    round: number,
+  ): Promise<PetakatePoolCandidate[]> {
+    const usedRows = await this.db
+      .select({ wordId: petakateHistory.wordId })
+      .from(petakateHistory)
+      .where(eq(petakateHistory.round, round));
+    const used = new Set(usedRows.map((r) => r.wordId));
+    for (const id of excludeWordIds) used.add(id);
+
+    const conditions = this.eligibleWordConditions();
+    if (used.size > 0) {
+      conditions.push(notInArray(words.id, [...used]));
+    }
+
+    const rows = await this.db
+      .select({
+        id: words.id,
+        lemma: words.lemma,
+        letterCount: LETTER_COUNT_SQL,
+      })
+      .from(words)
+      .where(and(...conditions));
+
+    return this.attachClues(rows);
   }
 
   async findPlay(puzzleId: string, viewerKey: string): Promise<PetakatePlayRecord | null> {
