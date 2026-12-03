@@ -6,6 +6,7 @@ import {
   type ContentReportTarget,
 } from '@/shared/database/drizzle/schema/content-reports.schema';
 import {
+  articleComments,
   chatMessages,
   comments,
   cuisineComments,
@@ -238,6 +239,8 @@ export class ContentReportRepositoryImpl implements ContentReportRepository {
         return this.findPublishedComment(cuisineComments, targetId);
       case 'photo_comment':
         return this.findPublishedComment(photoComments, targetId);
+      case 'article_comment':
+        return this.findPublishedComment(articleComments, targetId);
       case 'discussion': {
         const [row] = await this.db
           .select({
@@ -342,6 +345,8 @@ export class ContentReportRepositoryImpl implements ContentReportRepository {
         return this.existingPublishedCommentIds(cuisineComments, ids);
       case 'photo_comment':
         return this.existingPublishedCommentIds(photoComments, ids);
+      case 'article_comment':
+        return this.existingPublishedCommentIds(articleComments, ids);
       case 'discussion': {
         const rows = await this.db
           .select({ id: discussions.id })
@@ -387,7 +392,8 @@ export class ContentReportRepositoryImpl implements ContentReportRepository {
       | typeof karyaComments
       | typeof usahaComments
       | typeof cuisineComments
-      | typeof photoComments,
+      | typeof photoComments
+      | typeof articleComments,
     ids: string[],
   ): Promise<Set<string>> {
     const rows = await this.db
@@ -405,7 +411,8 @@ export class ContentReportRepositoryImpl implements ContentReportRepository {
       | typeof karyaComments
       | typeof usahaComments
       | typeof cuisineComments
-      | typeof photoComments,
+      | typeof photoComments
+      | typeof articleComments,
     targetId: string,
   ): Promise<ContentTargetLookup | null> {
     const [row] = await this.db

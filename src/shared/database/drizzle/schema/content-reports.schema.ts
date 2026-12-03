@@ -20,6 +20,7 @@ export const CONTENT_REPORT_TARGETS = [
   'usaha_comment',
   'cuisine_comment',
   'photo_comment',
+  'article_comment',
   'discussion',
   'chat_message',
   'user',

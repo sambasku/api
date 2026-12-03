@@ -20,6 +20,7 @@ const CONTENT_REPORT_SUBTITLES: Record<ContentReportTarget, string> = {
   usaha_comment: 'Komentar usaha',
   cuisine_comment: 'Komentar kuliner',
   photo_comment: 'Komentar foto',
+  article_comment: 'Komentar artikel',
   discussion: 'Diskusi',
   chat_message: 'Chat',
   user: 'Profil',
