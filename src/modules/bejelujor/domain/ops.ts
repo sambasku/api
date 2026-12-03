@@ -77,6 +77,7 @@ export type SnapshotBody = z.infer<typeof snapshotSchema>;
 
 /** Kolom yang boleh diubah lewat op, per entity. Kolom lain ditolak. */
 export const OP_FIELDS = {
+  tree: ['title'],
   person: ['name', 'sex', 'is_living', 'notes'],
   family: ['partner1_id', 'partner2_id', 'relation_status'],
   family_child: ['pedigree', 'sort_order'],
@@ -90,7 +91,7 @@ const opFieldValue = z.union([z.string().max(5000), z.number(), z.null()]);
 export const syncOpSchema = z
   .object({
     op_id: ulid,
-    entity: z.enum(['person', 'family', 'family_child', 'event']),
+    entity: z.enum(['tree', 'person', 'family', 'family_child', 'event']),
     action: z.enum(['upsert', 'delete']),
     id: ulid.optional(),
     family_id: ulid.optional(),
@@ -105,6 +106,9 @@ export const syncOpSchema = z
       }
     } else if (!op.id) {
       ctx.addIssue({ code: 'custom', message: `${op.entity} butuh id.` });
+    }
+    if (op.entity === 'tree' && op.action !== 'upsert') {
+      ctx.addIssue({ code: 'custom', message: 'Silsilah hanya bisa diubah, tidak bisa dihapus lewat sync.' });
     }
     const allowed: readonly string[] = OP_FIELDS[op.entity];
     for (const key of Object.keys(op.fields ?? {})) {

@@ -135,6 +135,7 @@ export class BejelujorSyncService {
         .filter((r) => r.code !== null)
         .map((r) => ({ op_id: r.op_id, code: r.code! }));
       const writes = [
+        ...(result.changed.tree ? ['tree'] : []),
         ...result.changed.persons,
         ...result.changed.families,
         ...result.changed.links,
@@ -201,6 +202,9 @@ export class BejelujorSyncService {
     return {
       rev: membership.rev,
       my_role: membership.role,
+      // Judul selalu ikut (satu nilai, bukan baris ber-rev), jadi klien
+      // cukup menerapkannya di halaman terakhir.
+      title: membership.title,
       has_more: page.nextSince !== null,
       next_since: page.nextSince,
       persons: page.tables.persons.map((p) => ({

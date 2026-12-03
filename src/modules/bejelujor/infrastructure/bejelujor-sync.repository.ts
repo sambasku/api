@@ -61,7 +61,7 @@ export interface PushWrite {
   userId: string;
   now: string;
   model: SyncModel;
-  changed: { persons: string[]; families: string[]; links: string[]; events: string[] };
+  changed: { tree: boolean; persons: string[]; families: string[]; links: string[]; events: string[] };
   appliedOpIds: string[];
 }
 
@@ -288,7 +288,10 @@ export class BejelujorSyncRepository {
         .where(idsIn(bjAppliedOps.opId, opIds)),
     ]);
 
+    const membershipRow = (membership as TreeMembership[])[0] ?? null;
     const model: SyncModel = {
+      treeId,
+      title: membershipRow?.title ?? '',
       persons: new Map(),
       families: new Map(),
       links: new Map(),
@@ -307,7 +310,6 @@ export class BejelujorSyncRepository {
       model.events.set(r.id, eventFromDb(r));
     }
 
-    const membershipRow = (membership as TreeMembership[])[0] ?? null;
     return {
       membership: membershipRow,
       model,
@@ -340,6 +342,15 @@ export class BejelujorSyncRepository {
   async writePushChanges(write: PushWrite): Promise<void> {
     const { treeId, model, changed } = write;
     const statements: BatchItem<'sqlite'>[] = [];
+
+    if (changed.tree) {
+      statements.push(
+        this.db
+          .update(bjTrees)
+          .set({ title: model.title, updatedAt: write.now })
+          .where(eq(bjTrees.id, treeId)),
+      );
+    }
 
     for (const key of changed.persons) {
       const v = personToDb(treeId, model.persons.get(key)!);

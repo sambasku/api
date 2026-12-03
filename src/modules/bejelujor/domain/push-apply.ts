@@ -51,6 +51,10 @@ export interface EventRow extends BaseRow {
 }
 
 export interface SyncModel {
+  /** Silsilah yang sedang dipush. Op `tree` harus menunjuk id ini. */
+  treeId: string;
+  /** Judul silsilah saat ini. Diubah lewat op `tree` (field `title`). */
+  title: string;
   persons: Map<string, PersonRow>;
   families: Map<string, FamilyRow>;
   /** Kunci `${family_id}|${person_id}` */
@@ -85,7 +89,7 @@ export interface OpResult {
 export interface ApplyResult {
   results: OpResult[];
   /** Kunci baris yang berubah, per tabel. */
-  changed: { persons: string[]; families: string[]; links: string[]; events: string[] };
+  changed: { tree: boolean; persons: string[]; families: string[]; links: string[]; events: string[] };
 }
 
 const ULID_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/;
@@ -94,6 +98,7 @@ const textOrNull = (max: number) => (v: unknown) =>
   v === null || (typeof v === 'string' && v.length <= max);
 
 const COLUMN_RULES: Record<string, (v: unknown) => boolean> = {
+  title: (v) => typeof v === 'string' && v.trim().length > 0 && v.length <= 120,
   name: textOrNull(200),
   sex: (v) => v === 'M' || v === 'F' || v === 'U',
   is_living: (v) => v === 0 || v === 1 || v === null,
@@ -123,6 +128,8 @@ type AnyRow = PersonRow | FamilyRow | LinkRow | EventRow;
 
 function mapOf(model: SyncModel, entity: OpEntity): Map<string, AnyRow> {
   switch (entity) {
+    case 'tree':
+      throw new Error('op tree tidak disimpan sebagai baris');
     case 'person':
       return model.persons as Map<string, AnyRow>;
     case 'family':
@@ -137,6 +144,8 @@ function mapOf(model: SyncModel, entity: OpEntity): Map<string, AnyRow> {
 function defaultsFor(op: SyncOp, now: string, ctx: ApplyContext): AnyRow {
   const meta = { rev: ctx.rev, updated_by: ctx.userId, updated_at: now, deleted_at: null };
   switch (op.entity) {
+    case 'tree':
+      throw new Error('op tree tidak disimpan sebagai baris');
     case 'person':
       return { id: op.id!, name: null, sex: 'U', is_living: null, notes: null, ...meta } satisfies PersonRow;
     case 'family':
@@ -214,8 +223,21 @@ export function graphOf(model: SyncModel): GraphState {
   return { families, childLinks };
 }
 
+/** Judul silsilah: satu nilai per model. Id op harus id silsilah ini. */
+function applyTreeOp(model: SyncModel, op: SyncOp): { code: OpRejectCode | null; changed: boolean } {
+  if (op.id !== model.treeId) return { code: 'ENTITY_NOT_FOUND', changed: false };
+  const fields = op.fields ?? {};
+  if (!('title' in fields)) return { code: 'FIELD_REQUIRED', changed: false };
+  if (!fieldsValid(fields)) return { code: 'INVALID_FIELD', changed: false };
+  const title = (fields.title as string).trim();
+  if (title === model.title) return { code: null, changed: false };
+  model.title = title;
+  return { code: null, changed: true };
+}
+
 /** Terapkan satu op. Mengubah model hanya kalau hasilnya OK. */
 export function applyOp(model: SyncModel, op: SyncOp, ctx: ApplyContext): { code: OpRejectCode | null; changed: boolean } {
+  if (op.entity === 'tree') return applyTreeOp(model, op);
   const key = keyOf(op);
   const map = mapOf(model, op.entity);
   const prev = map.get(key);
@@ -269,7 +291,7 @@ export function applyOps(
 ): ApplyResult {
   const seen = new Set(alreadyApplied);
   const results: OpResult[] = [];
-  const changed: ApplyResult['changed'] = { persons: [], families: [], links: [], events: [] };
+  const changed: ApplyResult['changed'] = { tree: false, persons: [], families: [], links: [], events: [] };
 
   for (const op of ops) {
     if (seen.has(op.op_id)) {
@@ -280,6 +302,10 @@ export function applyOps(
     const { code, changed: didChange } = applyOp(model, op, ctx);
     results.push({ op_id: op.op_id, code, changed: didChange, duplicate: false });
     if (code || !didChange) continue;
+    if (op.entity === 'tree') {
+      changed.tree = true;
+      continue;
+    }
     const key = keyOf(op);
     if (op.entity === 'person') changed.persons.push(key);
     else if (op.entity === 'family') changed.families.push(key);

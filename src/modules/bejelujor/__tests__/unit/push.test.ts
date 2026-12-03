@@ -248,3 +248,54 @@ describe('opsBodySchema', () => {
     expect(opsBodySchema.safeParse(body).success).toBe(false);
   });
 });
+
+describe('BejelujorSyncService.push: judul silsilah (op tree)', () => {
+  it('mengganti judul (dipangkas), menaikkan rev, dan pull membawa judul baru', async () => {
+    const ctx = await setup();
+    const { service, ids, db } = ctx;
+
+    const res = await service.push(OWNER, ids.tree, {
+      ops: [op({ entity: 'tree', action: 'upsert', id: ids.tree, fields: { title: '  Keluarga Baru  ' } })],
+    });
+
+    expect(res).toMatchObject({ rev: 2, rejected: [] });
+    const [tree] = await db.select().from(schema.bjTrees).where(eq(schema.bjTrees.id, ids.tree));
+    expect(tree!.title).toBe('Keluarga Baru');
+    const page = await service.pull(OWNER, ids.tree, 0);
+    expect(page.title).toBe('Keluarga Baru');
+  });
+
+  it('judul yang sama dengan sekarang tidak menaikkan rev', async () => {
+    const { service, ids } = await setup();
+
+    const res = await service.push(OWNER, ids.tree, {
+      ops: [op({ entity: 'tree', action: 'upsert', id: ids.tree, fields: { title: 'Uji Push' } })],
+    });
+
+    expect(res.rev).toBe(1);
+  });
+
+  it('op ke silsilah lain, tanpa field title, atau judul kosong ditolak', async () => {
+    const { service, ids } = await setup();
+
+    const res = await service.push(OWNER, ids.tree, {
+      ops: [
+        op({ entity: 'tree', action: 'upsert', id: generateId(), fields: { title: 'Nyasar' } }),
+        op({ entity: 'tree', action: 'upsert', id: ids.tree, fields: {} }),
+        op({ entity: 'tree', action: 'upsert', id: ids.tree, fields: { title: '   ' } }),
+      ],
+    });
+
+    expect(res.rev).toBe(1);
+    expect(res.rejected.map((r) => r.code)).toEqual([
+      'ENTITY_NOT_FOUND',
+      'FIELD_REQUIRED',
+      'INVALID_FIELD',
+    ]);
+  });
+
+  it('op tree tidak bisa dihapus lewat sync', () => {
+    const body = { ops: [op({ entity: 'tree', action: 'delete', id: generateId() })] };
+    expect(opsBodySchema.safeParse(body).success).toBe(false);
+  });
+});
