@@ -64,6 +64,7 @@ describe('GetPublicProfileUseCase', () => {
     expect(repo.findPublicByUsername).toHaveBeenCalledWith('budi');
     expect(findSponsorship).toHaveBeenCalledWith('01JDUSERREVIEW000000000000');
     expect(profile).toMatchObject({
+      userId: '01JDUSERREVIEW000000000000',
       username: 'budi',
       displayName: 'budi',
       bio: null,

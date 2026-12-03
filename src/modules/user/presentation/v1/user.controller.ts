@@ -73,6 +73,7 @@ export class UserController {
     return c.json({
       success: true as const,
       data: {
+        user_id: profile.userId,
         username: profile.username,
         display_name: profile.displayName,
         bio: profile.bio,
