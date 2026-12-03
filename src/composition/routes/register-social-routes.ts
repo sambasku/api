@@ -574,6 +574,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     createPantunRoutes({
       controller: pantunController,
       authenticate: di.authenticate,
+      optionalAuthenticate: di.optionalAuthenticate,
       requireApprovedClient: di.requirePantunWriteClient,
       requireLegalConsent: di.requireLegalConsent,
       onUgcRateLimited: di.onUgcRateLimited,

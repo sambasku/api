@@ -5,7 +5,7 @@ import type {
 
 export class SearchPantunsUseCase {
   constructor(private readonly repo: PantunRepository) {}
-  async execute(q: string, limit: number): Promise<PantunSearchHit[]> {
-    return this.repo.searchPublished(q, limit);
+  async execute(q: string, limit: number, viewerId?: string | null): Promise<PantunSearchHit[]> {
+    return this.repo.searchPublished(q, limit, viewerId);
   }
 }

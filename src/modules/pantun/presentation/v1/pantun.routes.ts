@@ -30,6 +30,8 @@ const json = <T extends z.ZodType>(schema: T) => ({
 export interface PantunRoutesDeps {
   controller: PantunController;
   authenticate: MiddlewareHandler<{ Variables: AppVariables }>;
+  /** GET list/detail: viewer login dipakai untuk menyaring user yang diblokir. */
+  optionalAuthenticate?: MiddlewareHandler<{ Variables: AppVariables }>;
   /** Gate azp + scope ugc.write pada tulis (opsional di dev). */
   requireApprovedClient?: MiddlewareHandler<{ Variables: AppVariables }>;
   /** Gate persetujuan legal untuk aksi tulis (403 CONSENT_REQUIRED). */
@@ -316,6 +318,9 @@ export function createPantunRoutes(deps: PantunRoutesDeps) {
 
   routes.use('/', async (c, next) => {
     if (c.req.method === 'POST') return deps.authenticate(c, next);
+    if (c.req.method === 'GET' && deps.optionalAuthenticate) {
+      return deps.optionalAuthenticate(c, next);
+    }
     return next();
   });
   routes.use('/', async (c, next) => {
@@ -378,6 +383,9 @@ export function createPantunRoutes(deps: PantunRoutesDeps) {
   // DELETE /:id (hapus pantun sendiri). Hanya DELETE yang digerbangi:
   // GET /search dan GET /:id tetap publik.
   routes.use('/:id', async (c, next) => {
+    if (c.req.method === 'GET' && deps.optionalAuthenticate) {
+      return deps.optionalAuthenticate(c, next);
+    }
     if (c.req.method !== 'DELETE') return next();
     return deps.authenticate(c, next);
   });

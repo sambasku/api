@@ -18,10 +18,11 @@ export interface PantunRepository {
   findById(id: string): Promise<Pantun | null>;
   list(filter: PantunListFilter): Promise<CursorPage<Pantun>>;
   /** Cari isi 4 baris pantun published (induk + balasan), urut skor FTS. */
-  searchPublished(q: string, limit: number): Promise<PantunSearchHit[]>;
+  searchPublished(q: string, limit: number, viewerId?: string | null): Promise<PantunSearchHit[]>;
   createReply(input: NewPantunReply): Promise<PantunReply>;
   findReplyById(id: string): Promise<PantunReply | null>;
-  listReplies(parentId: string): Promise<PantunReply[]>;
+  /** [viewerId] terisi = sembunyikan balasan dari user yang diblokir viewer. */
+  listReplies(parentId: string, viewerId?: string | null): Promise<PantunReply[]>;
   /** User unik yang pernah membalas pantun published (peserta thread). */
   listDistinctReplierUserIds(parentId: string): Promise<string[]>;
   markReplyDeletedByAuthor(id: string, actorId: string): Promise<boolean>;

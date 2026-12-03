@@ -733,7 +733,7 @@ export class DiscussionRepositoryImpl implements DiscussionRepository {
     );
   }
 
-  async listReplies(discussionId: string): Promise<DiscussionReply[]> {
+  async listReplies(discussionId: string, viewerId?: string | null): Promise<DiscussionReply[]> {
     const rows = await this.db
       .select({
         reply: discussionReplies,
@@ -746,7 +746,12 @@ export class DiscussionRepositoryImpl implements DiscussionRepository {
       })
       .from(discussionReplies)
       .leftJoin(users, eq(users.id, discussionReplies.userId))
-      .where(eq(discussionReplies.discussionId, discussionId))
+      .where(
+        and(
+          eq(discussionReplies.discussionId, discussionId),
+          authorNotBlockedByViewer(viewerId, discussionReplies.userId),
+        ),
+      )
       .orderBy(asc(discussionReplies.createdAt), asc(discussionReplies.id));
 
     return rows.map((r) =>

@@ -265,6 +265,7 @@ export class PantunController {
       limit: query.limit,
       cursor: query.cursor,
       categoryId: query.category_id,
+      viewerId: this.optionalUser(c)?.user_id ?? null,
     });
     return c.json({
       success: true as const,
@@ -278,7 +279,11 @@ export class PantunController {
   }
 
   async search(c: Context, query: PantunSearchQuery) {
-    const hits = await this.deps.search.execute(query.q, query.limit);
+    const hits = await this.deps.search.execute(
+      query.q,
+      query.limit,
+      this.optionalUser(c)?.user_id ?? null,
+    );
     const data = hits.map((hit: PantunSearchHit) =>
       hit.kind === 'pantun' ? toItem(hit.pantun) : toReplyItem(hit.reply),
     );
@@ -290,7 +295,10 @@ export class PantunController {
   }
 
   async getDetail(c: Context, id: string) {
-    const { pantun, replies } = await this.deps.getDetail.execute(id);
+    const { pantun, replies } = await this.deps.getDetail.execute(
+      id,
+      this.optionalUser(c)?.user_id ?? null,
+    );
     if (pantun.status !== 'published') {
       return c.json({ success: false as const, error_code: 'PANTUN_NOT_FOUND', message: 'Pantun tidak ditemukan' }, 404);
     }
