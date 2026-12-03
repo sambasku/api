@@ -160,6 +160,15 @@ import {
   createAdminJinyeReportRoutes,
   createJinyeReportRoutes,
 } from "@/modules/jinye-report/presentation/v1/jinye-report.routes";
+import { ContentReportRepositoryImpl } from "@/modules/content-report/infrastructure/content-report.repository.impl";
+import { SubmitContentReportUseCase } from "@/modules/content-report/application/use-cases/submit-content-report.use-case";
+import { ListContentReportsUseCase } from "@/modules/content-report/application/use-cases/list-content-reports.use-case";
+import { ResolveContentReportUseCase } from "@/modules/content-report/application/use-cases/resolve-content-report.use-case";
+import { ContentReportController } from "@/modules/content-report/presentation/v1/content-report.controller";
+import {
+  createAdminContentReportRoutes,
+  createContentReportRoutes,
+} from "@/modules/content-report/presentation/v1/content-report.routes";
 
 export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables }>): void {
   // Audit log - hanya admin & root (Section 21)
@@ -760,6 +769,28 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     "/api/v1/admin/jinye-reports",
     createAdminJinyeReportRoutes({
       controller: jinyeReportController,
+      authenticate: di.authenticate,
+    }),
+  );
+
+  const contentReportRepo = new ContentReportRepositoryImpl(db);
+  const contentReportController = new ContentReportController({
+    submit: new SubmitContentReportUseCase(contentReportRepo, di.auditRepo),
+    list: new ListContentReportsUseCase(contentReportRepo),
+    resolve: new ResolveContentReportUseCase(contentReportRepo, di.auditRepo),
+  });
+  app.route(
+    "/api/v1/content-reports",
+    createContentReportRoutes({
+      controller: contentReportController,
+      authenticate: di.authenticate,
+      requireLegalConsent: di.requireLegalConsent,
+    }),
+  );
+  app.route(
+    "/api/v1/admin/content-reports",
+    createAdminContentReportRoutes({
+      controller: contentReportController,
       authenticate: di.authenticate,
     }),
   );
