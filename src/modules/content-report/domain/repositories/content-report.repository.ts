@@ -52,4 +52,12 @@ export interface ContentReportRepository {
   }): Promise<void>;
   /** Lookup owner + bukti untuk snapshot. Null = target tidak ada / tidak layak dilapor. */
   findTarget(targetType: ContentReportTarget, targetId: string): Promise<ContentTargetLookup | null>;
+  /**
+   * Batch cek target masih ada (1 query per tipe). Dipakai list admin
+   * untuk flag `target_missing` tanpa N+1.
+   */
+  listExistingTargetIds(
+    targetType: ContentReportTarget,
+    targetIds: string[],
+  ): Promise<Set<string>>;
 }

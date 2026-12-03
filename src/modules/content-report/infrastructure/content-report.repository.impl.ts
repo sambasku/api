@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, lt } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lt } from 'drizzle-orm';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import {
   contentReports,
@@ -318,6 +318,83 @@ export class ContentReportRepositoryImpl implements ContentReportRepository {
       default:
         return null;
     }
+  }
+
+  async listExistingTargetIds(
+    targetType: ContentReportTarget,
+    targetIds: string[],
+  ): Promise<Set<string>> {
+    const ids = [...new Set(targetIds.filter(Boolean))];
+    if (ids.length === 0) return new Set();
+
+    switch (targetType) {
+      case 'comment':
+        return this.existingPublishedCommentIds(comments, ids);
+      case 'place_comment':
+        return this.existingPublishedCommentIds(placeComments, ids);
+      case 'event_comment':
+        return this.existingPublishedCommentIds(eventComments, ids);
+      case 'karya_comment':
+        return this.existingPublishedCommentIds(karyaComments, ids);
+      case 'usaha_comment':
+        return this.existingPublishedCommentIds(usahaComments, ids);
+      case 'cuisine_comment':
+        return this.existingPublishedCommentIds(cuisineComments, ids);
+      case 'photo_comment':
+        return this.existingPublishedCommentIds(photoComments, ids);
+      case 'discussion': {
+        const rows = await this.db
+          .select({ id: discussions.id })
+          .from(discussions)
+          .where(
+            and(inArray(discussions.id, ids), eq(discussions.status, 'published')),
+          );
+        return new Set(rows.map((r) => r.id));
+      }
+      case 'chat_message': {
+        const rows = await this.db
+          .select({ id: chatMessages.id })
+          .from(chatMessages)
+          .where(
+            and(inArray(chatMessages.id, ids), isNull(chatMessages.deletedAt)),
+          );
+        return new Set(rows.map((r) => r.id));
+      }
+      case 'user':
+      case 'voice_participant': {
+        const rows = await this.db
+          .select({ id: users.id })
+          .from(users)
+          .where(
+            and(
+              inArray(users.id, ids),
+              eq(users.isActive, true),
+              isNull(users.deletedAt),
+            ),
+          );
+        return new Set(rows.map((r) => r.id));
+      }
+      default:
+        return new Set();
+    }
+  }
+
+  private async existingPublishedCommentIds(
+    table:
+      | typeof comments
+      | typeof placeComments
+      | typeof eventComments
+      | typeof karyaComments
+      | typeof usahaComments
+      | typeof cuisineComments
+      | typeof photoComments,
+    ids: string[],
+  ): Promise<Set<string>> {
+    const rows = await this.db
+      .select({ id: table.id })
+      .from(table)
+      .where(and(inArray(table.id, ids), eq(table.status, 'published')));
+    return new Set(rows.map((r) => r.id));
   }
 
   private async findPublishedComment(

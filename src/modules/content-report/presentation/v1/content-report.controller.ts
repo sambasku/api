@@ -18,11 +18,18 @@ function truncateBody(body: string | null, max = 280): string | null {
   return t.length > max ? `${t.slice(0, max)}…` : t;
 }
 
-export function toContentReportItem(row: ContentReport) {
+export function toContentReportItem(
+  row: ContentReport,
+  opts?: { targetMissing?: boolean },
+) {
   const snap = row.targetSnapshot
     ? {
-        ...row.targetSnapshot,
+        owner_id: row.targetSnapshot.owner_id,
         body: truncateBody(row.targetSnapshot.body),
+        image_urls: row.targetSnapshot.image_urls,
+        status: row.targetSnapshot.status,
+        username: row.targetSnapshot.username,
+        display_name: row.targetSnapshot.display_name,
       }
     : null;
   return {
@@ -30,9 +37,8 @@ export function toContentReportItem(row: ContentReport) {
     target_type: row.targetType,
     target_id: row.targetId,
     target_snapshot: snap,
-    // Snapshot tetap ada; target_missing = konten live sudah hilang (cek di phase console).
-    // Phase 1: flag false jika snapshot ada (bukti tersimpan).
-    target_missing: snap == null,
+    /** true bila konten live tidak ketemu (snapshot tetap bukti). */
+    target_missing: opts?.targetMissing ?? snap == null,
     user_id: row.userId,
     username: row.username,
     display_name: row.displayName,
@@ -92,7 +98,9 @@ export class ContentReportController {
     });
     return c.json({
       success: true as const,
-      data: page.items.map(toContentReportItem),
+      data: page.items.map((row) =>
+        toContentReportItem(row, { targetMissing: row.targetMissing }),
+      ),
       meta: {
         limit: query.limit,
         next_cursor: page.nextCursor,
