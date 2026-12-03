@@ -1611,6 +1611,13 @@
       "when": 1801693000000,
       "tag": "0229_explore_markdown",
       "breakpoints": true
+    },
+    {
+      "idx": 230,
+      "version": "6",
+      "when": 1801694000000,
+      "tag": "0230_sponsorships_kind",
+      "breakpoints": true
     }
   ]
 }

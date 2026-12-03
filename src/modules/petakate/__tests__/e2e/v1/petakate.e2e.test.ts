@@ -742,6 +742,59 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
     expect(picked == null || picked.wordId !== dirty).toBe(true);
   });
 
+  it('frasa blocklist tidak lolos walau lemma jawaban memotong frasa', async () => {
+    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
+    const { appSettingsRepo, commentBlocklistRepo } = await import(
+      '@/composition/container'
+    );
+    const { words, meanings, meaningTranslations, commentBlocklistWords } =
+      await import('@/shared/database/drizzle/schema');
+    const { PetakateRepositoryImpl } = await import(
+      '@/modules/petakate/infrastructure/petakate.repository.impl'
+    );
+    const { wibDateString } = await import(
+      '@/modules/word/application/use-cases/get-word-of-day.use-case'
+    );
+    const db = getTestDb();
+    const answer = ulid26('01PETAKATEWORDLRNG');
+    const meaningId = ulid26('01PETAKATEMEANLRNG');
+    await db.insert(commentBlocklistWords).values({
+      id: ulid26('01PETAKATEBLKFRASL'),
+      word: 'frasa larang',
+    });
+    await db.insert(words).values({
+      id: answer,
+      languageId: LANG,
+      lemma: 'LARANG',
+      status: 'published',
+      isVerified: true,
+      verifiedAt: new Date(),
+      wordType: 'word',
+      lemmaAllowsComma: false,
+    });
+    await db.insert(meanings).values({
+      id: meaningId,
+      wordId: answer,
+      definition: 'ada frasa larang di situ',
+      status: 'published',
+      isVerified: true,
+      isHaveDefinition: true,
+      isHaveTranslation: true,
+    });
+    await db.insert(meaningTranslations).values({
+      id: ulid26('01PETAKATETRANLRNG'),
+      meaningId,
+      languageId: IDN,
+      translationText: 'ada frasa larang di sini',
+    });
+
+    const repo = new PetakateRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo);
+    const candidates = await repo.listPoolCandidates([], 1);
+    expect(candidates.some((c) => c.wordId === answer)).toBe(false);
+    const picked = await repo.pickDailyCandidate(1, wibDateString(new Date()));
+    expect(picked == null || picked.wordId !== answer).toBe(true);
+  });
+
   it('lemma jawaban di wordlist blokir tidak masuk pool', async () => {
     const { getTestDb } = await import('@/shared/database/drizzle/test-client');
     const { appSettingsRepo, commentBlocklistRepo } = await import(

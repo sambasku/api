@@ -8,14 +8,19 @@ import { usahas } from './usahas.schema';
 export const SPONSORSHIP_TIERS = ['perak', 'emas', 'intan', 'mustika'] as const;
 export type SponsorshipTier = (typeof SPONSORSHIP_TIERS)[number];
 
-/** Tier yang boleh tampil di splash (butuh usaha_id). */
+/** Jenis sponsor - perorangan (foto opsional) | usaha (logo wajib). */
+export const SPONSORSHIP_KINDS = ['perorangan', 'usaha'] as const;
+export type SponsorshipKind = (typeof SPONSORSHIP_KINDS)[number];
+
+/** Tier yang boleh tampil di splash (butuh kind=usaha + usaha_id + logo). */
 export const SPLASH_SPONSORSHIP_TIERS = ['emas', 'intan', 'mustika'] as const;
 
 /**
  * Sponsor & Mitra (pengganti CDN sponsors.json).
- * - Org tanpa akun: CRUD admin, `user_id` / `usaha_id` null.
- * - Checkbox di user: upsert baris dengan `user_id`; uncheck = soft-delete.
- * - Splash Emas+: `usaha_id` set + tier emas/intan/mustika + jendela aktif.
+ * - `kind=perorangan`: foto opsional; `usaha_id` selalu null.
+ * - `kind=usaha`: logo wajib; `usaha_id` opsional (splash Emas+ butuh taut).
+ * - Checkbox di user: upsert baris `kind=perorangan` dengan `user_id`.
+ * - Splash: `kind=usaha` + `usaha_id` + logo + tier emas/intan/mustika + jendela aktif.
  */
 export const sponsorships = sqliteTable(
   'sponsorships',
@@ -25,6 +30,8 @@ export const sponsorships = sqliteTable(
     userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
     /** Null = belum / tidak ditautkan ke listing usaha. */
     usahaId: text('usaha_id').references(() => usahas.id, { onDelete: 'set null' }),
+    /** perorangan | usaha */
+    kind: text('kind').$type<SponsorshipKind>().notNull().default('perorangan'),
     name: text('name').notNull(),
     description: text('description'),
     logoUrl: text('logo_url'),
@@ -49,6 +56,7 @@ export const sponsorships = sqliteTable(
     index('sponsorships_deleted_at_idx').on(t.deletedAt),
     index('sponsorships_usaha_id_idx').on(t.usahaId),
     index('sponsorships_tier_idx').on(t.tier),
+    index('sponsorships_kind_idx').on(t.kind),
     // Satu sponsorship aktif per user (checkbox).
     uniqueIndex('sponsorships_user_id_active_uidx')
       .on(t.userId)

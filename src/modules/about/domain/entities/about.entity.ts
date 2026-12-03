@@ -1,11 +1,15 @@
-import type { SponsorshipTier } from '@/shared/database/drizzle/schema/sponsorships.schema';
+import type {
+  SponsorshipKind,
+  SponsorshipTier,
+} from '@/shared/database/drizzle/schema/sponsorships.schema';
 
-export type { SponsorshipTier };
+export type { SponsorshipKind, SponsorshipTier };
 
 export interface Sponsorship {
   id: string;
   userId: string | null;
   usahaId: string | null;
+  kind: SponsorshipKind;
   name: string;
   description: string | null;
   logoUrl: string | null;
@@ -31,6 +35,7 @@ export interface Sponsorship {
 export interface NewSponsorship {
   userId?: string | null;
   usahaId?: string | null;
+  kind?: SponsorshipKind;
   name: string;
   description?: string | null;
   logoUrl?: string | null;
@@ -50,6 +55,7 @@ export interface UpdateSponsorship {
   username?: string | null;
   userId?: string | null;
   usahaId?: string | null;
+  kind?: SponsorshipKind;
   tier?: SponsorshipTier;
   since?: string;
   endsOn?: string | null;

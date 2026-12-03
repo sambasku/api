@@ -14,8 +14,11 @@ export function pickSanitizedClue(
     candidates.push({ text: definition.trim(), clue_kind: 'definition' });
   }
   for (const c of candidates) {
+    // Cek kotor di teks asli dulu: buang lemma dulu bisa merusak frasa blocklist
+    // (mis. jawaban LARANG + clue "frasa larang" → "frasa" lolos).
+    if (!isClean(c.text)) continue;
     const sanitized = sanitizeClueText(c.text, lemma);
-    if (sanitized && isClean(sanitized)) return { clue: sanitized, clue_kind: c.clue_kind };
+    if (sanitized) return { clue: sanitized, clue_kind: c.clue_kind };
   }
   return null;
 }
