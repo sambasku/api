@@ -7,6 +7,7 @@ import { createOpenApiApp } from '@/shared/openapi/openapi-app';
 import type { PrivateImageStorage } from '@/shared/storage/cloudinary/private-image-storage';
 import type { AppVariables } from '@/shared/types';
 import { generateId } from '@/shared/utils/ulid';
+import { BJ_ULID_RE } from '../../domain/ops';
 
 /** Batas foto Bejelujor (spec: sisi 1024 px, JPEG q80, ditolak di atas 512 KB). */
 export const DEV_UPLOAD_MAX_BYTES = 512 * 1024;
@@ -19,7 +20,7 @@ const IMAGE_FORMAT: Record<string, string> = {
   'image/webp': 'webp',
 };
 
-const uploadIdSchema = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/, 'ID unggahan tidak valid.');
+const uploadIdSchema = z.string().regex(BJ_ULID_RE, 'ID unggahan tidak valid.');
 const formatSchema = z.enum(['jpg', 'png', 'webp']);
 
 class DevUploadTooLargeError extends AppError {

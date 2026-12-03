@@ -4,10 +4,10 @@ import { UnauthorizedError, ValidationError } from '@/shared/errors/app-error';
 import { rateLimit } from '@/shared/middlewares/rate-limit.middleware';
 import { createOpenApiApp } from '@/shared/openapi/openapi-app';
 import type { AppVariables } from '@/shared/types';
-import { opsBodySchema, snapshotSchema } from '../../domain/ops';
+import { BJ_ULID_RE, opsBodySchema, snapshotSchema } from '../../domain/ops';
 import type { BejelujorSyncService } from '../../application/bejelujor-sync.service';
 
-const treeIdPattern = /^[0-9A-HJKMNP-TV-Z]{26}$/;
+const treeIdPattern = BJ_ULID_RE;
 const SINCE_PATTERN = /^\d{1,9}$/;
 
 export interface BejelujorSyncRoutesDeps {

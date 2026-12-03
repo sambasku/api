@@ -14,7 +14,7 @@ import {
   type GraphRuleCode,
   type GraphState,
 } from './graph-rules';
-import type { OpEntity, SyncOp } from './ops';
+import { BJ_ULID_RE, type OpEntity, type SyncOp } from './ops';
 
 export interface BaseRow {
   rev: number;
@@ -92,8 +92,7 @@ export interface ApplyResult {
   changed: { tree: boolean; persons: string[]; families: string[]; links: string[]; events: string[] };
 }
 
-const ULID_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/;
-const ulidOrNull = (v: unknown) => v === null || (typeof v === 'string' && ULID_RE.test(v));
+const ulidOrNull = (v: unknown) => v === null || (typeof v === 'string' && BJ_ULID_RE.test(v));
 const textOrNull = (max: number) => (v: unknown) =>
   v === null || (typeof v === 'string' && v.length <= max);
 

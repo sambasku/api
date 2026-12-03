@@ -8,7 +8,7 @@ import { BadRequestError, ConflictError } from '@/shared/errors/app-error';
 import { generateId } from '@/shared/utils/ulid';
 import { BejelujorSyncRepository } from '../../infrastructure/bejelujor-sync.repository';
 import { BejelujorSyncService } from '../../application/bejelujor-sync.service';
-import { snapshotSchema, type SnapshotBody } from '../../domain/ops';
+import { BJ_ULID_RE, opsBodySchema, snapshotSchema, type SnapshotBody } from '../../domain/ops';
 
 const NOW = '2026-12-03T00:00:00.000Z';
 
@@ -174,5 +174,51 @@ describe('BejelujorSyncService.createFromSnapshot', () => {
       })),
     };
     expect(snapshotSchema.safeParse(tooMany).success).toBe(false);
+  });
+
+  it('menerima ULID huruf kecil dari klien Dart dan menyimpan huruf aslinya', () => {
+    const raw = {
+      tree: { id: '01m8xf61xt8evgejyhsfjzqhr5', title: 'keluarga' },
+      persons: [
+        {
+          id: '01m8xf61yq03ntd9a9seeb0hgd',
+          name: 'babayaga',
+          sex: 'M',
+          is_living: null,
+          notes: null,
+          updated_at: '2026-12-03T08:08:55.483945Z',
+        },
+      ],
+      families: [],
+      family_children: [],
+      events: [],
+    };
+    const parsed = snapshotSchema.safeParse(raw);
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.tree.id).toBe('01m8xf61xt8evgejyhsfjzqhr5');
+    expect(parsed.data.persons[0]?.id).toBe('01m8xf61yq03ntd9a9seeb0hgd');
+
+    const op = opsBodySchema.safeParse({
+      ops: [
+        {
+          op_id: '01m8xf61xt8evgejyhsfjzqhr5',
+          entity: 'person',
+          action: 'upsert',
+          id: '01m8xf61yq03ntd9a9seeb0hgd',
+          base_rev: 1,
+          fields: { name: 'babayaga' },
+        },
+      ],
+    });
+    expect(op.success).toBe(true);
+  });
+
+  it('tetap menolak I, L, O, U di ULID', () => {
+    expect(BJ_ULID_RE.test('01M8XF61XT8EVGEJYHSFJZQHI5')).toBe(false);
+    expect(BJ_ULID_RE.test('01llllllllllllllllllllllll')).toBe(false);
+    expect(BJ_ULID_RE.test('01oooooooooooooooooooooooo')).toBe(false);
+    expect(BJ_ULID_RE.test('01uuuuuuuuuuuuuuuuuuuuuuuu')).toBe(false);
+    expect(BJ_ULID_RE.test('01M8XF61XT8EVGEJYHSFJZQHR5')).toBe(true);
   });
 });

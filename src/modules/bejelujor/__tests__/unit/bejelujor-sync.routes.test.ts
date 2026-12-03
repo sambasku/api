@@ -93,6 +93,15 @@ describe('route sync bejelujor', () => {
     expect(res.status).toBe(400);
   });
 
+  it('id silsilah huruf kecil lolos cek format', async () => {
+    const res = await send(
+      'GET',
+      '/api/v1/bejelujor/trees/01m8xf61xt8evgejyhsfjzqhr5/changes?since=0',
+      'user-owner',
+    );
+    expect(res.status).toBe(404);
+  });
+
   it('push: 201 op lebih dari 200 ditolak 400', async () => {
     const ops = Array.from({ length: 201 }, () => ({
       op_id: generateId(),

@@ -16,7 +16,10 @@ const BJ_MAX_FAMILIES = BJ_MAX_PERSONS;
 const BJ_MAX_CHILD_LINKS = BJ_MAX_PERSONS * 2;
 const BJ_MAX_EVENTS = BJ_MAX_PERSONS * 2;
 
-const ulid = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/, 'ID tidak valid.');
+// Crockford base32, 26 karakter. Huruf besar atau kecil sama-sama sah:
+// paket ulid di Dart menulis toString() huruf kecil. Simpan apa adanya, jangan diubah hurufnya.
+export const BJ_ULID_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/i;
+const ulid = z.string().regex(BJ_ULID_RE, 'ID tidak valid.');
 const isoTime = z.string().min(1).max(40);
 const sexSchema = z.enum(['M', 'F', 'U']);
 const livingSchema = z.union([z.literal(0), z.literal(1)]).nullable();
