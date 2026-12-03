@@ -40,7 +40,7 @@ describe('SuggestMentionUsersUseCase', () => {
     const uc = new SuggestMentionUsersUseCase(repo);
     const result = await uc.execute('  Budi  ');
 
-    expect(repo.suggestByUsernamePrefix).toHaveBeenCalledWith('budi', MENTION_SUGGEST_LIMIT);
+    expect(repo.suggestByUsernamePrefix).toHaveBeenCalledWith('budi', MENTION_SUGGEST_LIMIT, undefined);
     expect(result).toEqual(mockItems);
   });
 
@@ -52,6 +52,6 @@ describe('SuggestMentionUsersUseCase', () => {
     const uc = new SuggestMentionUsersUseCase(repo);
     await uc.execute('test');
 
-    expect(repo.suggestByUsernamePrefix).toHaveBeenCalledWith('test', 10);
+    expect(repo.suggestByUsernamePrefix).toHaveBeenCalledWith('test', 10, undefined);
   });
 });
