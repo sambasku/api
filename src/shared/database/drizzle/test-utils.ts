@@ -159,6 +159,7 @@ discussions,
   photoLoves,
   petakateGuesses,
   petakatePlays,
+  petakateDailyAssignments,
   petakateHistory,
   placeCommentRevisions,
   placeComments,
@@ -561,6 +562,11 @@ export async function truncateAll(db: AppDatabase): Promise<void> {
     // Detail impor web FK words + web_imports - sebelum keduanya.
     webImportDetails,
     webImports,
+    // FK words.id - sebelum words (CI SQLITE_CONSTRAINT pada delete words).
+    petakateGuesses,
+    petakatePlays,
+    petakateDailyAssignments,
+    petakateHistory,
     words,
     // Anak users (FK proposed_by/reviewed_by) - sebelum users.
     categorySuggestions,
