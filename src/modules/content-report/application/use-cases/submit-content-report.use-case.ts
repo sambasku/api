@@ -1,5 +1,10 @@
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
 import {
+  contentReportSubtitle,
+  notifyReportToGroup,
+} from '@/modules/wa/application/notify-report-to-group';
+import type { ExplorationGroupNotifier } from '@/modules/wa/application/ports/exploration-group-notifier.port';
+import {
   CONTENT_REPORT_REASONS,
   type ContentReportSnapshot,
   type ContentReportTarget,
@@ -33,6 +38,7 @@ export class SubmitContentReportUseCase {
   constructor(
     private readonly reports: ContentReportRepository,
     private readonly auditRepo: AuditLogRepository,
+    private readonly groupNotifier?: ExplorationGroupNotifier,
   ) {}
 
   async execute(cmd: SubmitContentReportCommand): Promise<SubmitContentReportResult> {
@@ -110,6 +116,11 @@ export class SubmitContentReportUseCase {
         status: 'open',
       },
       requestId: cmd.requestId ?? null,
+    });
+
+    await notifyReportToGroup(this.groupNotifier, {
+      subtitle: contentReportSubtitle(cmd.targetType),
+      userId: cmd.userId,
     });
 
     return { report: row, created: true };

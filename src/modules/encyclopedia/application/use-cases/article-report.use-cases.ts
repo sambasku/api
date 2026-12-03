@@ -1,5 +1,7 @@
 import { ConflictError, NotFoundError } from '@/shared/errors/app-error';
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
+import { notifyReportToGroup } from '@/modules/wa/application/notify-report-to-group';
+import type { ExplorationGroupNotifier } from '@/modules/wa/application/ports/exploration-group-notifier.port';
 import {
   articleReports,
   type ArticleReportReason,
@@ -40,6 +42,7 @@ export class ArticleReportUseCases {
     private readonly db: AppDatabase,
     private readonly articleRepo: ArticleRepository,
     private readonly auditRepo: AuditLogRepository,
+    private readonly groupNotifier?: ExplorationGroupNotifier,
   ) {}
 
   async submit(input: SubmitReportInput): Promise<ArticleReport> {
@@ -81,6 +84,10 @@ export class ArticleReportUseCases {
       entityId: input.targetId,
       newData: { reason_code: input.reasonCode },
       requestId: input.requestId ?? null,
+    });
+    await notifyReportToGroup(this.groupNotifier, {
+      subtitle: input.targetType === 'article' ? 'Artikel' : 'Komentar artikel',
+      userId: input.userId,
     });
     return this.toReport(row);
   }

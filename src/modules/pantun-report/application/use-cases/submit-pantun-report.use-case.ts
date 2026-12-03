@@ -1,5 +1,7 @@
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
 import type { PantunRepository } from '@/modules/pantun/domain/repositories/pantun.repository';
+import { notifyReportToGroup } from '@/modules/wa/application/notify-report-to-group';
+import type { ExplorationGroupNotifier } from '@/modules/wa/application/ports/exploration-group-notifier.port';
 import { PANTUN_REPORT_REASONS } from '@/shared/database/drizzle/schema/pantun-reports.schema';
 import { ANONIM_USER_ID } from '@/shared/constants/anonim';
 import {
@@ -27,6 +29,7 @@ export class SubmitPantunReportUseCase {
     private readonly reports: PantunReportRepository,
     private readonly pantuns: PantunRepository,
     private readonly auditRepo: AuditLogRepository,
+    private readonly groupNotifier?: ExplorationGroupNotifier,
   ) {}
 
   async execute(cmd: SubmitPantunReportCommand): Promise<PantunReport> {
@@ -103,6 +106,11 @@ export class SubmitPantunReportUseCase {
         status: 'open',
       },
       requestId: cmd.requestId ?? null,
+    });
+
+    await notifyReportToGroup(this.groupNotifier, {
+      subtitle: 'Pantun',
+      userId: cmd.userId,
     });
 
     return row;

@@ -541,7 +541,12 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
   });
   const pantunReportRepo = new PantunReportRepositoryImpl(db);
   const pantunReportController = new PantunReportController({
-    submit: new SubmitPantunReportUseCase(pantunReportRepo, pantunRepo, di.auditRepo),
+    submit: new SubmitPantunReportUseCase(
+      pantunReportRepo,
+      pantunRepo,
+      di.auditRepo,
+      di.explorationGroupNotifier,
+    ),
     list: new ListPantunReportsUseCase(pantunReportRepo),
     resolve: new ResolvePantunReportUseCase(
       pantunReportRepo,
@@ -621,7 +626,12 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
   );
   const jinyeReportRepo = new JinyeReportRepositoryImpl(db);
   const jinyeReportController = new JinyeReportController({
-    submit: new SubmitJinyeReportUseCase(jinyeReportRepo, jinyeRepo, di.auditRepo),
+    submit: new SubmitJinyeReportUseCase(
+      jinyeReportRepo,
+      jinyeRepo,
+      di.auditRepo,
+      di.explorationGroupNotifier,
+    ),
     list: new ListJinyeReportsUseCase(jinyeReportRepo),
     resolve: new ResolveJinyeReportUseCase(
       jinyeReportRepo,
@@ -785,7 +795,11 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
 
   const contentReportRepo = new ContentReportRepositoryImpl(db);
   const contentReportController = new ContentReportController({
-    submit: new SubmitContentReportUseCase(contentReportRepo, di.auditRepo),
+    submit: new SubmitContentReportUseCase(
+      contentReportRepo,
+      di.auditRepo,
+      di.explorationGroupNotifier,
+    ),
     list: new ListContentReportsUseCase(contentReportRepo),
     resolve: new ResolveContentReportUseCase(contentReportRepo, di.auditRepo),
   });

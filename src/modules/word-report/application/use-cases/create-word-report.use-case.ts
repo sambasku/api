@@ -1,5 +1,7 @@
 import { ConflictError, NotFoundError, ValidationError } from '@/shared/errors/app-error';
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
+import { notifyReportToGroup } from '@/modules/wa/application/notify-report-to-group';
+import type { ExplorationGroupNotifier } from '@/modules/wa/application/ports/exploration-group-notifier.port';
 import type { WordReportReasonCode } from '@/modules/word/domain/entities/word.entity';
 import { normalizeTakedownNote } from '@/modules/word/domain/takedown-reason';
 import type { WordRepository } from '@/modules/word/domain/repositories/word.repository';
@@ -22,6 +24,7 @@ export class CreateWordReportUseCase {
     private readonly reports: WordReportRepository,
     private readonly words: WordRepository,
     private readonly auditRepo: AuditLogRepository,
+    private readonly groupNotifier?: ExplorationGroupNotifier,
   ) {}
 
   async execute(cmd: CreateWordReportCommand): Promise<WordReport> {
@@ -138,6 +141,11 @@ export class CreateWordReportUseCase {
         requestId: cmd.requestId ?? null,
       });
     }
+
+    await notifyReportToGroup(this.groupNotifier, {
+      subtitle: 'Kata',
+      userId: cmd.userId,
+    });
 
     return row;
   }

@@ -170,6 +170,39 @@ describe('SubmitContentReportUseCase', () => {
     expect(audit.record).toHaveBeenCalled();
   });
 
+  it('insert baru → kabar WA singkat; dup silent tidak kirim', async () => {
+    const notify = vi.fn().mockResolvedValue(undefined);
+    const { reports, audit } = makeDeps();
+    await new SubmitContentReportUseCase(reports, audit, { notify }).execute(
+      baseCmd,
+    );
+    expect(notify).toHaveBeenCalledWith({
+      jenis: 'Komentar',
+      name: '-',
+      userId: REPORTER,
+      text: 'Ada laporan baru.\nKomentar',
+      eventKey: 'ugc_report_submitted',
+    });
+
+    notify.mockClear();
+    const existing = {
+      id: '01JDEXISTING00000000000001',
+      targetType: 'comment' as const,
+      targetId: TARGET_ID,
+      userId: REPORTER,
+      reasonCode: 'spam' as const,
+      note: null,
+      targetSnapshot: null,
+      status: 'open' as const,
+      createdAt: new Date('2026-10-20T00:00:00Z'),
+    };
+    const dup = makeDeps({ open: existing as never });
+    await new SubmitContentReportUseCase(dup.reports, dup.audit, {
+      notify,
+    }).execute(baseCmd);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
   it('voice_participant diterima sebagai target type', async () => {
     const { reports, audit } = makeDeps({
       target: {

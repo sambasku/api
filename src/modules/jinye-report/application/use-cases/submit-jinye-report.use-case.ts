@@ -1,5 +1,7 @@
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
 import type { JinyeRepository } from '@/modules/jinye/domain/repositories/jinye.repository';
+import { notifyReportToGroup } from '@/modules/wa/application/notify-report-to-group';
+import type { ExplorationGroupNotifier } from '@/modules/wa/application/ports/exploration-group-notifier.port';
 import { JINYE_REPORT_REASONS } from '@/shared/database/drizzle/schema/jinye-reports.schema';
 import { ANONIM_USER_ID } from '@/shared/constants/anonim';
 import {
@@ -27,6 +29,7 @@ export class SubmitJinyeReportUseCase {
     private readonly reports: JinyeReportRepository,
     private readonly jinye: JinyeRepository,
     private readonly auditRepo: AuditLogRepository,
+    private readonly groupNotifier?: ExplorationGroupNotifier,
   ) {}
 
   async execute(cmd: SubmitJinyeReportCommand): Promise<JinyeReport> {
@@ -107,6 +110,11 @@ export class SubmitJinyeReportUseCase {
         status: 'open',
       },
       requestId: cmd.requestId ?? null,
+    });
+
+    await notifyReportToGroup(this.groupNotifier, {
+      subtitle: 'Jinye',
+      userId: cmd.userId,
     });
 
     return row;

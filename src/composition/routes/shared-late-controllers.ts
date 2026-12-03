@@ -22,7 +22,12 @@ const setWordImageContentWarnings = new SetWordImageContentWarningsUseCase(
 );
 
 export const wordReportController = new WordReportController({
-  create: new CreateWordReportUseCase(di.wordReportRepo, di.wordRepo, di.auditRepo),
+  create: new CreateWordReportUseCase(
+    di.wordReportRepo,
+    di.wordRepo,
+    di.auditRepo,
+    di.explorationGroupNotifier,
+  ),
   list: new ListWordReportsUseCase(di.wordReportRepo),
   resolve: new ResolveWordReportUseCase(di.wordReportRepo, di.auditRepo),
   takedown: new TakedownWordReportUseCase(di.wordReportRepo, di.takedownWord),

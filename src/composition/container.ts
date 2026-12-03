@@ -1650,7 +1650,12 @@ export const usahaClaimUseCases = new UsahaClaimUseCases(
 );
 export const usahaClaimController = new UsahaClaimController(usahaClaimUseCases);
 export const usahaReportController = new UsahaReportController(
-  new UsahaReportUseCases(new UsahaReportRepositoryImpl(db), usahaRepo, auditRepo),
+  new UsahaReportUseCases(
+    new UsahaReportRepositoryImpl(db),
+    usahaRepo,
+    auditRepo,
+    explorationGroupNotifier,
+  ),
 );
 export const listMyUsahaUc = new ListMyUsahaUseCase(
   usahaRepo,
