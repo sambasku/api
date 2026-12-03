@@ -9,6 +9,7 @@ if (parsed?.DATABASE_URL) process.env.DATABASE_URL = parsed.DATABASE_URL;
 const ulid26 = (prefix: string) => prefix.padEnd(26, '0').slice(0, 26);
 const PUZZLE_ID = ulid26('01PETAKATEQCPuzzle01');
 const WORD_ID = ulid26('01PETAKATEQCWordBUKU');
+const LANG_ID = ulid26('01PETAKATEQCLang');
 
 /**
  * Budget hot path GET /today saat puzzle harian SUDAH di-seed
@@ -26,9 +27,8 @@ describe.skipIf(!hasTestDb)('Petakate query budget', () => {
     const { getTestDb, getTestClient } = await import(
       '@/shared/database/drizzle/test-client'
     );
-    const { appSettings, petakateDailyAssignments } = await import(
-      '@/shared/database/drizzle/schema'
-    );
+    const { appSettings, petakateDailyAssignments, languages, words } =
+      await import('@/shared/database/drizzle/schema');
     const { wibDateString } = await import(
       '@/modules/word/application/use-cases/get-word-of-day.use-case'
     );
@@ -119,6 +119,24 @@ describe.skipIf(!hasTestDb)('Petakate query budget', () => {
         target: appSettings.key,
         set: { value: body, updatedAt: new Date() },
       });
+    // FK petakate_daily_assignments.word_id -> words.id (tabel migrasi di CI).
+    await db
+      .insert(languages)
+      .values({ id: LANG_ID, code: 'qcpetakate', name: 'Petakate QC' })
+      .onConflictDoNothing();
+    await db
+      .insert(words)
+      .values({
+        id: WORD_ID,
+        languageId: LANG_ID,
+        lemma: 'BUKU',
+        status: 'published',
+        isVerified: true,
+        verifiedAt: new Date(),
+        wordType: 'word',
+        lemmaAllowsComma: false,
+      })
+      .onConflictDoNothing();
     await db
       .insert(petakateDailyAssignments)
       .values({
