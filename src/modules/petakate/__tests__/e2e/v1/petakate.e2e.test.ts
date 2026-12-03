@@ -256,11 +256,17 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
 
   it('pool mengecualikan lemma berpemisah', async () => {
     const { getTestDb } = await import('@/shared/database/drizzle/test-client');
-    const { appSettingsRepo } = await import('@/composition/container');
+    const { appSettingsRepo, commentBlocklistRepo } = await import(
+      '@/composition/container'
+    );
     const { PetakateRepositoryImpl } = await import(
       '@/modules/petakate/infrastructure/petakate.repository.impl'
     );
-    const repo = new PetakateRepositoryImpl(getTestDb(), appSettingsRepo);
+    const repo = new PetakateRepositoryImpl(
+      getTestDb(),
+      appSettingsRepo,
+      commentBlocklistRepo,
+    );
     const candidates = await repo.listPoolCandidates([], 1);
     const ids = new Set(candidates.map((c) => c.wordId));
     expect(ids.has(WORD_KATA1)).toBe(false);
@@ -522,7 +528,9 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
 
   it('label kasar, seksual, diskriminatif tidak masuk pool harian', async () => {
     const { getTestDb } = await import('@/shared/database/drizzle/test-client');
-    const { appSettingsRepo } = await import('@/composition/container');
+    const { appSettingsRepo, commentBlocklistRepo } = await import(
+      '@/composition/container'
+    );
     const { words, meanings, meaningTranslations } = await import(
       '@/shared/database/drizzle/schema'
     );
@@ -574,7 +582,7 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
       })),
     );
 
-    const repo = new PetakateRepositoryImpl(db, appSettingsRepo);
+    const repo = new PetakateRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo);
     const candidates = await repo.listPoolCandidates([], 1);
     const ids = new Set(candidates.map((c) => c.wordId));
     expect(ids.has(kasar)).toBe(false);
@@ -606,5 +614,184 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
       .from(petakateDailyAssignments);
     expect(historyAfter).toHaveLength(historyBefore.length);
     expect(assignAfter).toHaveLength(assignBefore.length);
+  });
+
+  it('padanan yang memuat lemma kasar jatuh ke definisi', async () => {
+    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
+    const { appSettingsRepo, commentBlocklistRepo } = await import(
+      '@/composition/container'
+    );
+    const { words, meanings, meaningTranslations } = await import(
+      '@/shared/database/drizzle/schema'
+    );
+    const { PetakateRepositoryImpl } = await import(
+      '@/modules/petakate/infrastructure/petakate.repository.impl'
+    );
+    const db = getTestDb();
+    const rough = ulid26('01PETAKATEWORDKSTK');
+    const clean = ulid26('01PETAKATEWORDRAPI');
+    const roughMeaning = ulid26('01PETAKATEMEANKSTK');
+    const cleanMeaning = ulid26('01PETAKATEMEANRAPI');
+    await db.insert(words).values([
+      {
+        id: rough,
+        languageId: LANG,
+        lemma: 'kasartok',
+        status: 'published',
+        isVerified: true,
+        verifiedAt: new Date(),
+        wordType: 'word',
+        lemmaAllowsComma: false,
+        usageLabels: ['kasar'],
+      },
+      {
+        id: clean,
+        languageId: LANG,
+        lemma: 'RAPI',
+        status: 'published',
+        isVerified: true,
+        verifiedAt: new Date(),
+        wordType: 'word',
+        lemmaAllowsComma: false,
+      },
+    ]);
+    await db.insert(meanings).values([
+      {
+        id: roughMeaning,
+        wordId: rough,
+        definition: 'makna kasar',
+        status: 'published',
+        isVerified: true,
+        isHaveDefinition: true,
+        isHaveTranslation: false,
+      },
+      {
+        id: cleanMeaning,
+        wordId: clean,
+        definition: 'alat aman di rumah',
+        status: 'published',
+        isVerified: true,
+        isHaveDefinition: true,
+        isHaveTranslation: true,
+      },
+    ]);
+    await db.insert(meaningTranslations).values({
+      id: ulid26('01PETAKATETRANRAPI'),
+      meaningId: cleanMeaning,
+      languageId: IDN,
+      translationText: 'alat kasartok di rumah',
+    });
+
+    const repo = new PetakateRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo);
+    const candidates = await repo.listPoolCandidates([], 1);
+    const hit = candidates.find((c) => c.wordId === clean);
+    expect(hit?.clueKind).toBe('definition');
+    expect(hit?.clue).toBe('alat aman di rumah');
+  });
+
+  it('kalimat yang memuat wordlist blokir tidak masuk pool', async () => {
+    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
+    const { appSettingsRepo, commentBlocklistRepo } = await import(
+      '@/composition/container'
+    );
+    const { words, meanings, meaningTranslations, commentBlocklistWords } =
+      await import('@/shared/database/drizzle/schema');
+    const { PetakateRepositoryImpl } = await import(
+      '@/modules/petakate/infrastructure/petakate.repository.impl'
+    );
+    const { wibDateString } = await import(
+      '@/modules/word/application/use-cases/get-word-of-day.use-case'
+    );
+    const db = getTestDb();
+    const dirty = ulid26('01PETAKATEWORDKOTR');
+    const meaningId = ulid26('01PETAKATEMEANKOTR');
+    await db.insert(commentBlocklistWords).values({
+      id: ulid26('01PETAKATEBLKFRASA'),
+      word: 'frasa larang',
+    });
+    await db.insert(words).values({
+      id: dirty,
+      languageId: LANG,
+      lemma: 'KOTOR',
+      status: 'published',
+      isVerified: true,
+      verifiedAt: new Date(),
+      wordType: 'word',
+      lemmaAllowsComma: false,
+    });
+    await db.insert(meanings).values({
+      id: meaningId,
+      wordId: dirty,
+      definition: 'juga frasa larang di sana',
+      status: 'published',
+      isVerified: true,
+      isHaveDefinition: true,
+      isHaveTranslation: true,
+    });
+    await db.insert(meaningTranslations).values({
+      id: ulid26('01PETAKATETRANKOTR'),
+      meaningId,
+      languageId: IDN,
+      translationText: 'ada frasa larang di sini',
+    });
+
+    const repo = new PetakateRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo);
+    const candidates = await repo.listPoolCandidates([], 1);
+    expect(candidates.some((c) => c.wordId === dirty)).toBe(false);
+    const picked = await repo.pickDailyCandidate(1, wibDateString(new Date()));
+    expect(picked == null || picked.wordId !== dirty).toBe(true);
+  });
+
+  it('lemma jawaban di wordlist blokir tidak masuk pool', async () => {
+    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
+    const { appSettingsRepo, commentBlocklistRepo } = await import(
+      '@/composition/container'
+    );
+    const { words, meanings, meaningTranslations, commentBlocklistWords } =
+      await import('@/shared/database/drizzle/schema');
+    const { PetakateRepositoryImpl } = await import(
+      '@/modules/petakate/infrastructure/petakate.repository.impl'
+    );
+    const { wibDateString } = await import(
+      '@/modules/word/application/use-cases/get-word-of-day.use-case'
+    );
+    const db = getTestDb();
+    const blocked = ulid26('01PETAKATEWORDZZBL');
+    const meaningId = ulid26('01PETAKATEMEANZZBL');
+    await db.insert(commentBlocklistWords).values({
+      id: ulid26('01PETAKATEBLKZZBLK'),
+      word: 'zzblok',
+    });
+    await db.insert(words).values({
+      id: blocked,
+      languageId: LANG,
+      lemma: 'ZZBLOK',
+      status: 'published',
+      isVerified: true,
+      verifiedAt: new Date(),
+      wordType: 'word',
+      lemmaAllowsComma: false,
+    });
+    await db.insert(meanings).values({
+      id: meaningId,
+      wordId: blocked,
+      definition: 'makna yang aman',
+      status: 'published',
+      isVerified: true,
+      isHaveDefinition: true,
+      isHaveTranslation: true,
+    });
+    await db.insert(meaningTranslations).values({
+      id: ulid26('01PETAKATETRANZZBL'),
+      meaningId,
+      languageId: IDN,
+      translationText: 'arti yang aman',
+    });
+
+    const repo = new PetakateRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo);
+    const candidates = await repo.listPoolCandidates([], 1);
+    expect(candidates.some((c) => c.wordId === blocked)).toBe(false);
+    const picked = await repo.pickDailyCandidate(1, wibDateString(new Date()));
+    expect(picked == null || picked.wordId !== blocked).toBe(true);
   });
 });

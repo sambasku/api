@@ -2850,9 +2850,9 @@
     "semantic_hash": ""
   },
   "src/modules/place-contribution/application/place-contribution.use-cases.ts": {
-    "mtime": 1795960435.0854428,
-    "seen": 1795981379.55427,
-    "ast_hash": "c54a5ff0d93cca6b6dab106000a5e857",
+    "mtime": 1796298404.5463884,
+    "seen": 1796302888.800521,
+    "ast_hash": "75fadea9b272a8aeacaed5800d5fa43c",
     "semantic_hash": ""
   },
   "src/modules/place-contribution/domain/place-reject-reason.ts": {
@@ -2892,9 +2892,9 @@
     "semantic_hash": ""
   },
   "src/modules/place/application/use-cases/place.use-cases.ts": {
-    "mtime": 1795744873.036621,
-    "seen": 1795981379.554668,
-    "ast_hash": "20977dc64c5e815613b91a77b03146c9",
+    "mtime": 1796298402.3557057,
+    "seen": 1796302888.801049,
+    "ast_hash": "13a36d63aa6ca5206f6c86a898691239",
     "semantic_hash": ""
   },
   "src/modules/place/domain/entities/place.entity.ts": {
@@ -2928,9 +2928,9 @@
     "semantic_hash": ""
   },
   "src/modules/place/presentation/v1/validators/place.validator.ts": {
-    "mtime": 1795345176.1227288,
-    "seen": 1795345435.448215,
-    "ast_hash": "238f9fe96e313fa7a20e41abff0b5ef4",
+    "mtime": 1796298398.5224664,
+    "seen": 1796302888.8012512,
+    "ast_hash": "9f452f0a154ca8a5f8d91e9e33019620",
     "semantic_hash": ""
   },
   "src/modules/play-analytics/__tests__/unit/get-play-analytics.use-case.test.ts": {
@@ -5256,9 +5256,9 @@
     "semantic_hash": ""
   },
   "src/shared/database/drizzle/migrations/meta/_journal.json": {
-    "mtime": 1796281566.1202562,
-    "seen": 1796285709.807937,
-    "ast_hash": "6b71f3c0cb4c7e2f649ef6d780c3b01b",
+    "mtime": 1796298347.4421794,
+    "seen": 1796302888.819534,
+    "ast_hash": "c7031bfcbb29235e9c7fc29d158c20ce",
     "semantic_hash": ""
   },
   "src/shared/database/drizzle/schema/account-deletion-tokens.schema.ts": {
@@ -6186,9 +6186,9 @@
     "semantic_hash": ""
   },
   "src/modules/event-contribution/application/event-contribution.use-cases.ts": {
-    "mtime": 1795960444.600498,
-    "seen": 1795981379.545391,
-    "ast_hash": "76fd35ab42a5d1f7cd2102f0549fe006",
+    "mtime": 1796298414.6600235,
+    "seen": 1796302888.787345,
+    "ast_hash": "f7435bd04c0de5931dfe189cb6835499",
     "semantic_hash": ""
   },
   "src/modules/event-contribution/domain/entities/event-contribution.entity.ts": {
@@ -6222,9 +6222,9 @@
     "semantic_hash": ""
   },
   "src/modules/event-contribution/presentation/v1/validators/event-contribution.validator.ts": {
-    "mtime": 1795345254.1932082,
-    "seen": 1795345435.441517,
-    "ast_hash": "a70ab0cb7c70ef6a4e4d0073c0ea8b25",
+    "mtime": 1796298409.0192533,
+    "seen": 1796302888.787518,
+    "ast_hash": "18648c4560b354ed0ec36c025215a131",
     "semantic_hash": ""
   },
   "src/modules/event/__tests__/e2e/event-query-count.e2e.test.ts": {
@@ -6246,9 +6246,9 @@
     "semantic_hash": ""
   },
   "src/modules/event/application/use-cases/event.use-cases.ts": {
-    "mtime": 1795746849.706939,
-    "seen": 1795981379.54577,
-    "ast_hash": "4dd95c2f369bea8e8f9ba4fb6e186a5a",
+    "mtime": 1796298412.6481037,
+    "seen": 1796302888.7879128,
+    "ast_hash": "9151fec9a2a30eddac64eb53e9b0ca51",
     "semantic_hash": ""
   },
   "src/modules/event/domain/entities/event.entity.ts": {
@@ -6282,9 +6282,9 @@
     "semantic_hash": ""
   },
   "src/modules/event/presentation/v1/validators/event.validator.ts": {
-    "mtime": 1795345256.1677241,
-    "seen": 1795345435.441652,
-    "ast_hash": "5227747cbf98dc18ac00761075c41aaf",
+    "mtime": 1796298406.9266915,
+    "seen": 1796302888.7880828,
+    "ast_hash": "440b2d93dd02ae8f64da47f4d9295652",
     "semantic_hash": ""
   },
   "src/modules/word/__tests__/e2e/v1/word-lemma-query-count.e2e.test.ts": {
@@ -6390,15 +6390,15 @@
     "semantic_hash": ""
   },
   "src/modules/culinary-contribution/application/culinary-contribution.use-cases.ts": {
-    "mtime": 1795960475.9173963,
-    "seen": 1795981379.542708,
-    "ast_hash": "52aa0c6486d133e1d6a570a809ce3816",
+    "mtime": 1796298536.2018478,
+    "seen": 1796302888.7834969,
+    "ast_hash": "9110fc477632d81f9cf0d6b00e682b94",
     "semantic_hash": ""
   },
   "src/modules/culinary-contribution/domain/culinary-contribution.entity.ts": {
-    "mtime": 1795321891.8935163,
-    "seen": 1795345435.4395368,
-    "ast_hash": "9fc28bb345d8a1c3d6f83dbfff9a382b",
+    "mtime": 1796298494.950616,
+    "seen": 1796302888.783498,
+    "ast_hash": "b4f493eac4426868546a27c81c28fe57",
     "semantic_hash": ""
   },
   "src/modules/culinary-contribution/domain/culinary-contribution.repository.ts": {
@@ -6426,9 +6426,9 @@
     "semantic_hash": ""
   },
   "src/modules/culinary-contribution/presentation/v1/validators/culinary-contribution.validator.ts": {
-    "mtime": 1795321891.906346,
-    "seen": 1795345435.439571,
-    "ast_hash": "062b933e6deb6b04b1d9275bbc5d77a4",
+    "mtime": 1796298500.8934412,
+    "seen": 1796302888.783649,
+    "ast_hash": "ff33e3123e5ea7d7a4f37aeca1574567",
     "semantic_hash": ""
   },
   "src/modules/culinary/__tests__/e2e/culinary-query-count.e2e.test.ts": {
@@ -6444,27 +6444,27 @@
     "semantic_hash": ""
   },
   "src/modules/culinary/domain/entities/culinary.entity.ts": {
-    "mtime": 1796050698.6985455,
-    "seen": 1796134380.166455,
-    "ast_hash": "546f4783018255e266a8b5fe51f487a4",
+    "mtime": 1796298469.0630507,
+    "seen": 1796302888.783929,
+    "ast_hash": "775f7bfecad8e4d2c306bce56cadb003",
     "semantic_hash": ""
   },
   "src/modules/culinary/domain/repositories/culinary.repository.ts": {
-    "mtime": 1795774608.5032983,
-    "seen": 1795981379.543086,
-    "ast_hash": "cfc252cffac51af58383669c1b439f8a",
+    "mtime": 1796298470.6113722,
+    "seen": 1796302888.7839592,
+    "ast_hash": "e8f5a9728bf4ac4f1cd71929db92c1bc",
     "semantic_hash": ""
   },
   "src/modules/culinary/infrastructure/culinary.repository.impl.ts": {
-    "mtime": 1796050812.476976,
-    "seen": 1796134380.166538,
-    "ast_hash": "0e3029cdd22ebb50ffb72a0d597a65ea",
+    "mtime": 1796298475.763221,
+    "seen": 1796302888.7839859,
+    "ast_hash": "57e38e6d474c962828569e9fc92f8ac8",
     "semantic_hash": ""
   },
   "src/modules/culinary/presentation/v1/culinary.controller.ts": {
-    "mtime": 1796050672.6166978,
-    "seen": 1796134380.16665,
-    "ast_hash": "04541e747b3053b52c98c9a407c4081c",
+    "mtime": 1796298481.3470528,
+    "seen": 1796302888.784102,
+    "ast_hash": "49c4f4ad3fc0ecf28b78eab1645dce7a",
     "semantic_hash": ""
   },
   "src/modules/culinary/presentation/v1/culinary.routes.ts": {
@@ -6474,9 +6474,9 @@
     "semantic_hash": ""
   },
   "src/modules/culinary/presentation/v1/validators/culinary.validator.ts": {
-    "mtime": 1795860061.8896296,
-    "seen": 1795981379.543207,
-    "ast_hash": "59599eb9de04d244c0c78e41804bd630",
+    "mtime": 1796298480.8875995,
+    "seen": 1796302888.7841332,
+    "ast_hash": "80ce11c7028ed9d97ee2c6c9ebfd821e",
     "semantic_hash": ""
   },
   "src/modules/mobile-release/__tests__/unit/mobile-release.use-case.test.ts": {
@@ -6882,9 +6882,9 @@
     "semantic_hash": ""
   },
   "src/modules/usaha-contribution/application/usaha-contribution.use-cases.ts": {
-    "mtime": 1795960458.2941637,
-    "seen": 1795981379.5581381,
-    "ast_hash": "35b0d741550106d486fbdee7b10ceea3",
+    "mtime": 1796298528.7085469,
+    "seen": 1796302888.805504,
+    "ast_hash": "1c396f8741ebb87036ca51214737f9c7",
     "semantic_hash": ""
   },
   "src/modules/usaha-contribution/domain/usaha-contribution.entity.ts": {
@@ -6918,9 +6918,9 @@
     "semantic_hash": ""
   },
   "src/modules/usaha-contribution/presentation/v1/validators/usaha-contribution.validator.ts": {
-    "mtime": 1795345140.7525637,
-    "seen": 1795345435.450975,
-    "ast_hash": "b1376db159c6d29cbfb1926dc432a900",
+    "mtime": 1796298520.9697728,
+    "seen": 1796302888.805683,
+    "ast_hash": "3b255eb05c7fef1fa8b5282317b704ec",
     "semantic_hash": ""
   },
   "src/modules/usaha-report/application/usaha-report.use-cases.ts": {
@@ -6984,9 +6984,9 @@
     "semantic_hash": ""
   },
   "src/modules/usaha/application/use-cases/usaha.use-cases.ts": {
-    "mtime": 1795746747.8483946,
-    "seen": 1795981379.558896,
-    "ast_hash": "e93a90f4e44ead8fbb2a4200bf21c44b",
+    "mtime": 1796298524.489377,
+    "seen": 1796302888.806313,
+    "ast_hash": "b04203ab7ab45da5d8473fb4d44fe4cd",
     "semantic_hash": ""
   },
   "src/modules/usaha/domain/entities/usaha.entity.ts": {
@@ -7026,9 +7026,9 @@
     "semantic_hash": ""
   },
   "src/modules/usaha/presentation/v1/validators/usaha.validator.ts": {
-    "mtime": 1795345139.9248445,
-    "seen": 1795345435.4513311,
-    "ast_hash": "29592e9212c8d1409b349106174ac9cd",
+    "mtime": 1796298517.3862202,
+    "seen": 1796302888.8066509,
+    "ast_hash": "5a701c0d8df534d464a81df01bbb16a3",
     "semantic_hash": ""
   },
   "src/modules/vote/__tests__/e2e/v1/vote-deck-query-count.e2e.test.ts": {
@@ -7068,9 +7068,9 @@
     "semantic_hash": ""
   },
   "src/shared/database/drizzle/schema/cuisines.schema.ts": {
-    "mtime": 1794118026.1180713,
-    "seen": 1794119304.393408,
-    "ast_hash": "ad017f84aef7e45b64c9b50232ac079c",
+    "mtime": 1796298350.1823952,
+    "seen": 1796302888.820328,
+    "ast_hash": "452c9f1859e18487ff853ff51f7554d0",
     "semantic_hash": ""
   },
   "src/shared/database/drizzle/schema/culinary-categories.schema.ts": {
@@ -7494,9 +7494,9 @@
     "semantic_hash": ""
   },
   "src/modules/encyclopedia/application/utils/article.utils.ts": {
-    "mtime": 1795873904.1024768,
-    "seen": 1795981379.545274,
-    "ast_hash": "e92cfe3d588bdc0a89815e48f7d0359d",
+    "mtime": 1796298343.6562276,
+    "seen": 1796302888.787035,
+    "ast_hash": "ea951bfcfdfc9bfdf6f2673c726e11bd",
     "semantic_hash": ""
   },
   "src/modules/encyclopedia/domain/entities/encyclopedia.entity.ts": {
@@ -8268,9 +8268,9 @@
     "semantic_hash": ""
   },
   "src/modules/karya/application/karya.use-cases.ts": {
-    "mtime": 1795960497.3507478,
-    "seen": 1795981379.5480661,
-    "ast_hash": "872a154f39f467316f8a3629d621855a",
+    "mtime": 1796298580.5031445,
+    "seen": 1796302888.7920792,
+    "ast_hash": "4cf286b4e8dd7d768dc1441fc98ae8d9",
     "semantic_hash": ""
   },
   "src/modules/karya/domain/karya.ts": {
@@ -8298,9 +8298,9 @@
     "semantic_hash": ""
   },
   "src/modules/karya/presentation/v1/validators/karya.validator.ts": {
-    "mtime": 1795627331.640915,
-    "seen": 1795981379.548609,
-    "ast_hash": "101ce06a24ebb081f6d54de81e68b886",
+    "mtime": 1796298575.4729974,
+    "seen": 1796302888.792803,
+    "ast_hash": "93dcb1b76984e37ff409e8c75c0e4ccb",
     "semantic_hash": ""
   },
   "src/modules/layanan/__tests__/e2e/layanan-query-count.e2e.test.ts": {
@@ -8316,27 +8316,27 @@
     "semantic_hash": ""
   },
   "src/modules/layanan/application/layanan.use-cases.ts": {
-    "mtime": 1795960505.1784267,
-    "seen": 1795981379.549189,
-    "ast_hash": "86202f46ae5b1828b9fc382b27fe7b85",
+    "mtime": 1796298567.9793167,
+    "seen": 1796302888.793622,
+    "ast_hash": "652443b13880189b95eaf1763623058e",
     "semantic_hash": ""
   },
   "src/modules/layanan/domain/layanan.ts": {
-    "mtime": 1795858565.4859686,
-    "seen": 1795981379.549218,
-    "ast_hash": "4385cb87aa7967e6edf335b37616fc0a",
+    "mtime": 1796298554.126132,
+    "seen": 1796302888.793653,
+    "ast_hash": "8484671b0208afff8114f5e95038a2eb",
     "semantic_hash": ""
   },
   "src/modules/layanan/infrastructure/layanan.repository.impl.ts": {
-    "mtime": 1796013136.2122366,
-    "seen": 1796048143.368442,
-    "ast_hash": "b55250b6bea0ee2886cfb7fac0c5e6f9",
+    "mtime": 1796298560.976291,
+    "seen": 1796302888.7937222,
+    "ast_hash": "b63de45ec29d69631a9045344835ec47",
     "semantic_hash": ""
   },
   "src/modules/layanan/presentation/v1/layanan.controller.ts": {
-    "mtime": 1795960508.497909,
-    "seen": 1795981379.549333,
-    "ast_hash": "06b39d0f7de3210d88992dfa896cdb33",
+    "mtime": 1796298564.7118638,
+    "seen": 1796302888.7937799,
+    "ast_hash": "10dc4632d2cf80dff822820845d4255d",
     "semantic_hash": ""
   },
   "src/modules/layanan/presentation/v1/layanan.routes.ts": {
@@ -8346,9 +8346,9 @@
     "semantic_hash": ""
   },
   "src/modules/layanan/presentation/v1/layanan.validator.ts": {
-    "mtime": 1795858619.4948921,
-    "seen": 1795981379.549361,
-    "ast_hash": "0e7b4eaae54f46b0a0221c7f8e67b381",
+    "mtime": 1796298557.1013296,
+    "seen": 1796302888.793809,
+    "ast_hash": "b3c825b9823b4cdbdeb8d62724b67585",
     "semantic_hash": ""
   },
   "src/modules/pantun/__tests__/unit/create-pantun-with-audio.use-case.test.ts": {
@@ -8598,9 +8598,9 @@
     "semantic_hash": ""
   },
   "src/shared/database/drizzle/schema/layanans.schema.ts": {
-    "mtime": 1795858546.8248396,
-    "seen": 1795981379.5704992,
-    "ast_hash": "24e100c5332dce9a9b4494cb929d9239",
+    "mtime": 1796298348.8196425,
+    "seen": 1796302888.8213918,
+    "ast_hash": "006c42ed9d287e0ab2bdb136ab8fdeae",
     "semantic_hash": ""
   },
   "src/shared/database/drizzle/schema/translations.schema.ts": {
@@ -9096,9 +9096,9 @@
     "semantic_hash": ""
   },
   "src/modules/culinary/__tests__/unit/append-cuisine-images.use-case.test.ts": {
-    "mtime": 1795321891.9100938,
-    "seen": 1795345435.439573,
-    "ast_hash": "8b6ffbe4b2faaa158fb783e436ee58a3",
+    "mtime": 1796298599.506337,
+    "seen": 1796302888.783753,
+    "ast_hash": "c0505a7449dd5b0f28bc940831661622",
     "semantic_hash": ""
   },
   "src/scripts/backfill-content-links.ts": {
@@ -9438,9 +9438,9 @@
     "semantic_hash": ""
   },
   "src/composition/container.ts": {
-    "mtime": 1796147252.8118188,
-    "seen": 1796285709.7295518,
-    "ast_hash": "3e29a414e5f184ec6ba7bc5a9f7db5b7",
+    "mtime": 1796302775.1069558,
+    "seen": 1796302888.769446,
+    "ast_hash": "8421eb8ec957c63383bfcb6c83756a0e",
     "semantic_hash": ""
   },
   "src/composition/register-routes.ts": {
@@ -10266,9 +10266,9 @@
     "semantic_hash": ""
   },
   "src/modules/community/application/community.use-cases.ts": {
-    "mtime": 1795960488.0056322,
-    "seen": 1795981379.541556,
-    "ast_hash": "5acac0d6b2cc5ff33321570d1864845d",
+    "mtime": 1796298599.5699174,
+    "seen": 1796302888.781812,
+    "ast_hash": "d477bf873d3bf02ae0fe2aa9ead99963",
     "semantic_hash": ""
   },
   "src/modules/community/domain/community.repository.ts": {
@@ -10278,9 +10278,9 @@
     "semantic_hash": ""
   },
   "src/modules/community/domain/community.ts": {
-    "mtime": 1795552086.3997838,
-    "seen": 1795604896.247911,
-    "ast_hash": "5a8b4cf9d970d50ee1e48c4b720c1420",
+    "mtime": 1796298588.2957935,
+    "seen": 1796302888.7818398,
+    "ast_hash": "4cee6ba091fcd7fa0b7f20a0fc432c00",
     "semantic_hash": ""
   },
   "src/modules/community/infrastructure/community.repository.impl.ts": {
@@ -10752,9 +10752,9 @@
     "semantic_hash": ""
   },
   "src/modules/change-history/domain/entity-change.ts": {
-    "mtime": 1795977252.5069041,
-    "seen": 1795981379.540436,
-    "ast_hash": "5ea4c329d57c91aa6561e6093afc0867",
+    "mtime": 1796298572.9415483,
+    "seen": 1796302888.7797382,
+    "ast_hash": "3b809f8342a4c9c19d1a4748a9e82848",
     "semantic_hash": ""
   },
   "src/modules/change-history/domain/word-action-labels.ts": {
@@ -10848,9 +10848,9 @@
     "semantic_hash": ""
   },
   "src/modules/culinary/application/cuisine-change-writer.ts": {
-    "mtime": 1795744914.5644617,
-    "seen": 1795981379.543019,
-    "ast_hash": "abb808b3f56e11e68e1fc0bae124d5e1",
+    "mtime": 1796298488.5622137,
+    "seen": 1796302888.783815,
+    "ast_hash": "6c709a31c34fe97bd4dc7b88e6123c49",
     "semantic_hash": ""
   },
   "src/modules/culinary/presentation/v1/culinary-report.routes.ts": {
@@ -11118,9 +11118,9 @@
     "semantic_hash": ""
   },
   "src/modules/petakate/__tests__/e2e/v1/petakate.e2e.test.ts": {
-    "mtime": 1796281725.984632,
-    "seen": 1796285709.774422,
-    "ast_hash": "c33293c5dd6e7056f7053cc753e3ce5a",
+    "mtime": 1796302836.5370975,
+    "seen": 1796302888.799191,
+    "ast_hash": "2857ada1e1b175a4d84cd3f12d9f6797",
     "semantic_hash": ""
   },
   "src/modules/petakate/__tests__/unit/tiles.test.ts": {
@@ -11148,9 +11148,9 @@
     "semantic_hash": ""
   },
   "src/modules/petakate/domain/clue.ts": {
-    "mtime": 1795981194.0689528,
-    "seen": 1795981379.5540302,
-    "ast_hash": "c5215f45a7e3a3513e3d173b229b3930",
+    "mtime": 1796302767.9575448,
+    "seen": 1796302888.799307,
+    "ast_hash": "ca568191c9e5b39c48dc4b11d59deca7",
     "semantic_hash": ""
   },
   "src/modules/petakate/domain/letter-count.ts": {
@@ -11184,9 +11184,9 @@
     "semantic_hash": ""
   },
   "src/modules/petakate/infrastructure/petakate.repository.impl.ts": {
-    "mtime": 1796281602.5534098,
-    "seen": 1796285709.774708,
-    "ast_hash": "4c5f6d835e63d9b58632b52a5a27c5e2",
+    "mtime": 1796302796.460823,
+    "seen": 1796302888.7994611,
+    "ast_hash": "b117e984697473a499e512949d6bb32d",
     "semantic_hash": ""
   },
   "src/modules/petakate/presentation/v1/petakate.controller.ts": {
@@ -11925,6 +11925,24 @@
     "mtime": 1796239497.480387,
     "seen": 1796285709.8161018,
     "ast_hash": "88dc235bb68b44c0dcc5c71b14130b06",
+    "semantic_hash": ""
+  },
+  "src/shared/markdown/__tests__/explore-markdown-migration.test.ts": {
+    "mtime": 1796298733.6678326,
+    "seen": 1796302888.823681,
+    "ast_hash": "b2760ab7cf5fa665c0190ef03d6f9205",
+    "semantic_hash": ""
+  },
+  "src/shared/markdown/__tests__/markdown.utils.test.ts": {
+    "mtime": 1796298341.4092262,
+    "seen": 1796302888.823682,
+    "ast_hash": "cd5960374f5f1e2b5abec9f0d8bf949f",
+    "semantic_hash": ""
+  },
+  "src/shared/markdown/markdown.utils.ts": {
+    "mtime": 1796298366.5057218,
+    "seen": 1796302888.823683,
+    "ast_hash": "b169795ae64f53da92fc3b5e0a095ee4",
     "semantic_hash": ""
   }
 }

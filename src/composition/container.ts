@@ -1622,7 +1622,7 @@ export const balehoUseCases = new BalehoUseCases(
 );
 export const balehoController = new BalehoController(balehoUseCases, imageStorage);
 export const petakateUseCases = new PetakateUseCases(
-  new PetakateRepositoryImpl(db, appSettingsRepo),
+  new PetakateRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo),
 );
 export const petakateController = new PetakateController(petakateUseCases);
 export const usahaClaimUseCases = new UsahaClaimUseCases(
