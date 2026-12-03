@@ -13,6 +13,7 @@ import {
   ConflictError,
   NotFoundError,
 } from "@/shared/errors/app-error";
+import { assertAllowedMarkdownImages } from "@/shared/markdown/markdown.utils";
 import { isVerifierRole } from "@/modules/word/application/utils/resolve-publication";
 import { composeEventRejectDisplay } from "../domain/event-reject-reason";
 import type {
@@ -348,6 +349,7 @@ export class EventContributionUseCases {
         "Kategori acara tidak ditemukan",
       );
     }
+    assertAllowedMarkdownImages(payload.description, "description");
     const startsAt = new Date(payload.startsAt);
     if (Number.isNaN(startsAt.getTime())) {
       throw new BadRequestError(

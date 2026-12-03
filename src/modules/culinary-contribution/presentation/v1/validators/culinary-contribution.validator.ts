@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  CUISINE_INGREDIENTS_MD_MAX,
+  EXPLORE_MARKDOWN_MAX,
+} from '@/shared/markdown/markdown.utils';
 
 function optionalCoord(schema: z.ZodNumber) {
   return z.preprocess(
@@ -48,7 +52,7 @@ export const submitNewCuisineBodySchema = z
     payload: z
       .object({
         name: z.string().trim().min(2).max(120),
-        description: z.string().max(8000).nullable().optional(),
+        description: z.string().max(EXPLORE_MARKDOWN_MAX).nullable().optional(),
         category_id: z
           .string()
           .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
@@ -56,7 +60,11 @@ export const submitNewCuisineBodySchema = z
           .optional(),
         origin_region: z.string().max(120).nullable().optional(),
         images: z.array(imageSchema).max(20).optional(),
-        ingredients: z.array(z.string().trim().min(1).max(120)).max(50).optional(),
+        ingredients: z
+          .string()
+          .max(CUISINE_INGREDIENTS_MD_MAX)
+          .nullable()
+          .optional(),
         serving_suggestion: z.string().max(1000).nullable().optional(),
         tags: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
         sources: z.array(sourceSchema).max(20).optional(),
@@ -72,7 +80,7 @@ export const submitNewUsahaBodySchema = z
     payload: z
       .object({
         name: z.string().trim().min(2).max(200),
-        description: z.string().max(8000).nullable().optional(),
+        description: z.string().max(EXPLORE_MARKDOWN_MAX).nullable().optional(),
         address_text: z.string().max(500).nullable().optional(),
         lat: sambasLat,
         lng: sambasLng,

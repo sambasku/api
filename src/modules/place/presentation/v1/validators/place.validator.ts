@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { entityCommentWireSchema } from '@/shared/comment/entity-comment-response.schema';
+import { EXPLORE_MARKDOWN_MAX } from "@/shared/markdown/markdown.utils";
 import { opaqueId } from "@/shared/validation/id";
 import {
   SAMBAS_LAT_MAX,
@@ -91,8 +92,8 @@ export const createPlaceBodySchema = z
     lat: sambasLat,
     lng: sambasLng,
     maps_url: z.string().url().startsWith("https://").nullable().optional(),
-    /** Deskripsi opsional: place bisa disimpan tanpa deskripsi (data dibersihkan). */
-    short_description: z.string().max(4000).optional(),
+    /** Deskripsi opsional (Markdown): place bisa disimpan tanpa deskripsi. */
+    short_description: z.string().max(EXPLORE_MARKDOWN_MAX).optional(),
     region_id: z.string().max(64).nullable().optional(),
     village_id: z.string().max(64).nullable().optional(),
     hours: z.string().max(500).nullable().optional(),

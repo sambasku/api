@@ -346,7 +346,7 @@ export class CulinaryController {
           }
         : {}),
       ...(body.ingredients !== undefined
-        ? { ingredientsJson: JSON.stringify(body.ingredients) }
+        ? { ingredientsMd: body.ingredients }
         : {}),
       ...(body.serving_suggestion !== undefined
         ? { servingSuggestion: body.serving_suggestion }

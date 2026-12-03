@@ -38,7 +38,7 @@ export interface CreateCuisineInput {
   categoryId?: string | null;
   originRegion?: string | null;
   imagesJson?: string | null;
-  ingredientsJson?: string | null;
+  ingredientsMd?: string | null;
   servingSuggestion?: string | null;
   tagsJson?: string | null;
   sourcesJson?: string | null;
@@ -55,7 +55,7 @@ export interface UpdateCuisineInput {
   categoryId?: string | null;
   originRegion?: string | null;
   imagesJson?: string | null;
-  ingredientsJson?: string | null;
+  ingredientsMd?: string | null;
   servingSuggestion?: string | null;
   tagsJson?: string | null;
   sourcesJson?: string | null;

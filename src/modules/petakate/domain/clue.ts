@@ -4,6 +4,7 @@ export function pickSanitizedClue(
   lemma: string,
   translation: string | null,
   definition: string | null,
+  isClean: (sanitized: string) => boolean = () => true,
 ): { clue: string; clue_kind: PetakateClueKind } | null {
   const candidates: { text: string; clue_kind: PetakateClueKind }[] = [];
   if (translation?.trim()) {
@@ -14,9 +15,24 @@ export function pickSanitizedClue(
   }
   for (const c of candidates) {
     const sanitized = sanitizeClueText(c.text, lemma);
-    if (sanitized) return { clue: sanitized, clue_kind: c.clue_kind };
+    if (sanitized && isClean(sanitized)) return { clue: sanitized, clue_kind: c.clue_kind };
   }
   return null;
+}
+
+const CLUE_TOKEN = /[\p{L}\p{N}_]+/gu;
+
+/** Token 1-3 kata, lowercase, untuk cocokkan lemma berlabel di kalimat. */
+export function clueGrams(text: string, maxWords = 3): string[] {
+  const tokens = text.toLowerCase().match(CLUE_TOKEN) ?? [];
+  const grams: string[] = [];
+  const nMax = Math.min(maxWords, tokens.length);
+  for (let n = 1; n <= nMax; n++) {
+    for (let i = 0; i + n <= tokens.length; i++) {
+      grams.push(tokens.slice(i, i + n).join(' '));
+    }
+  }
+  return grams;
 }
 
 /** Buang substring lemma dari petunjuk (case-insensitive). */

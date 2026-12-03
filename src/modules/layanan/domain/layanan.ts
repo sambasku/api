@@ -30,6 +30,7 @@ export interface LayananFields {
   regionId: string;
   villageId: string | null;
   note: string | null;
+  description?: string | null;
 }
 
 export interface Layanan extends LayananFields {

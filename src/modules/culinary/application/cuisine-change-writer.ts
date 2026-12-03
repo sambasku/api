@@ -3,6 +3,7 @@ import type {
   RecordEntityChange,
 } from '@/modules/change-history/application/record-entity-change';
 import { cuisineSnapshot } from '@/modules/change-history/domain/entity-change';
+import { assertAllowedMarkdownImages } from '@/shared/markdown/markdown.utils';
 import type { Cuisine } from '../domain/entities/culinary.entity';
 import type {
   CreateCuisineInput,
@@ -25,6 +26,8 @@ export class CuisineChangeWriter {
     input: CreateCuisineInput,
     ctx?: Partial<EntityChangeContext>,
   ): Promise<Cuisine> {
+    assertAllowedMarkdownImages(input.description, 'description');
+    assertAllowedMarkdownImages(input.ingredientsMd, 'ingredients');
     const cuisine = await this.repo.createCuisine(input);
     await this.changes?.created('cuisine', cuisine.id, cuisineSnapshot(cuisine), {
       actorId: ctx?.actorId ?? input.authorId ?? null,
@@ -38,6 +41,12 @@ export class CuisineChangeWriter {
     input: UpdateCuisineInput,
     ctx?: Partial<EntityChangeContext>,
   ): Promise<Cuisine | null> {
+    if (input.description !== undefined) {
+      assertAllowedMarkdownImages(input.description, 'description');
+    }
+    if (input.ingredientsMd !== undefined) {
+      assertAllowedMarkdownImages(input.ingredientsMd, 'ingredients');
+    }
     const before = this.changes ? await this.repo.findCuisineById(input.id) : null;
     const updated = await this.repo.updateCuisine(input);
     if (!updated || !before || !this.changes) return updated;

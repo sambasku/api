@@ -7,6 +7,7 @@ import {
 } from '@/modules/change-history/application/record-entity-change';
 import { karyaSnapshot } from '@/modules/change-history/domain/entity-change';
 import { ConflictError, NotFoundError, ValidationError } from '@/shared/errors/app-error';
+import { assertAllowedMarkdownImages } from '@/shared/markdown/markdown.utils';
 import { isVerifierRole } from '@/modules/word/application/utils/resolve-publication';
 import type {
   Karya,
@@ -163,6 +164,7 @@ private readonly changes?: RecordEntityChange,
         await this.mustKarya(karyaId);
       }
       stored = this.fieldsFromBody(parsed.data);
+      assertAllowedMarkdownImages(stored.description, 'description');
     }
     const id = await this.repo.insertContribution({
       kind,
@@ -215,6 +217,7 @@ private readonly changes?: RecordEntityChange,
         );
       }
       stored = this.fieldsFromBody(parsed.data);
+      assertAllowedMarkdownImages(stored.description, 'description');
     }
     await this.repo.updateContribution(id, {
       payload: stored,
@@ -406,11 +409,13 @@ private readonly changes?: RecordEntityChange,
         throw new ValidationError([{ field: 'cover_url', message: 'Tautan cover tidak valid' }]);
       }
     }
+    const description = fields.description?.trim() || null;
+    assertAllowedMarkdownImages(description, 'description');
     return {
       ...fields,
       title: fields.title.trim(),
       language: fields.language?.trim() || null,
-      description: fields.description?.trim() || null,
+      description,
       coverUrl,
       related: (fields.related ?? []).map((r) => ({
         kind: r.kind,

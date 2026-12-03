@@ -31,8 +31,10 @@ export const cuisines = sqliteTable(
     originRegion: text('origin_region'),
     /** JSON array `[{url,isMain,attribution:{name,provider,url,license,license_url}}]`. */
     imagesJson: text('images_json'),
-    /** JSON array string bahan. */
+    /** JSON array string bahan (legacy - dibackfill ke ingredients_md pada 0229). */
     ingredientsJson: text('ingredients_json'),
+    /** Bahan dalam format Markdown (sumber kebenaran sejak 0229). */
+    ingredientsMd: text('ingredients_md'),
     servingSuggestion: text('serving_suggestion'),
     /** JSON array string kata kunci. */
     tagsJson: text('tags_json'),

@@ -42,6 +42,7 @@ function toLayanan(
     villageId: row.villageId,
     villageName,
     note: row.note,
+    description: row.description ?? null,
     publishStatus: row.publishStatus,
     authorId: row.authorId,
     author: null,
@@ -188,6 +189,7 @@ export class LayananRepositoryImpl {
         regionId: input.regionId,
         villageId: input.villageId,
         note: input.note,
+        description: input.description ?? null,
         publishStatus: 'published',
         authorId: input.authorId,
         createdAt: now,
@@ -211,6 +213,7 @@ export class LayananRepositoryImpl {
     if (patch.regionId !== undefined) set.regionId = patch.regionId;
     if (patch.villageId !== undefined) set.villageId = patch.villageId;
     if (patch.note !== undefined) set.note = patch.note;
+    if (patch.description !== undefined) set.description = patch.description;
     if (patch.publishStatus !== undefined) set.publishStatus = patch.publishStatus;
     await this.db.update(layanans).set(set).where(eq(layanans.id, id));
   }
