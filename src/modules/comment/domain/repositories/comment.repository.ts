@@ -12,6 +12,8 @@ export const COMMENT_REVISION_CAP = 50;
 export interface ListCommentsParams {
   limit: number;
   cursor?: string;
+  /** Viewer login: sembunyikan komentar author yang diblokir. */
+  viewerId?: string | null;
 }
 
 export interface ListAdminCommentsParams extends ListCommentsParams {
@@ -40,7 +42,10 @@ export interface CommentRepository {
   listByWord(wordId: string, params: ListCommentsParams): Promise<CursorPage<Comment>>;
 
   /** Batch ambil balasan untuk daftar parent top-level (1 query, anti N+1). */
-  listRepliesByParentIds?(parentIds: string[]): Promise<Comment[]>;
+  listRepliesByParentIds?(
+    parentIds: string[],
+    viewerId?: string | null,
+  ): Promise<Comment[]>;
 
   /** By id, belum soft-deleted (semua status - untuk delete & takedown). */
   findById(id: string): Promise<Comment | null>;

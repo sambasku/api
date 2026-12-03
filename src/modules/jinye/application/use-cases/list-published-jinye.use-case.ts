@@ -16,6 +16,7 @@ export class ListPublishedJinyeUseCase {
     userId?: string;
     username?: string;
     wordId?: string;
+    viewerId?: string | null;
   }): Promise<CursorPage<Jinye> & { pinnedId: string | null }> {
     let userId = input.userId;
     if (!userId && input.username) {
@@ -33,6 +34,7 @@ export class ListPublishedJinyeUseCase {
         cursor: input.cursor,
         wordId: input.wordId,
         status: 'published',
+        viewerId: input.viewerId,
       });
       return { ...page, pinnedId: null };
     }
@@ -70,6 +72,7 @@ export class ListPublishedJinyeUseCase {
             userId,
             status: 'published',
             excludeId: pinned?.id,
+            viewerId: input.viewerId,
           });
 
     if (pinned && firstPage) {

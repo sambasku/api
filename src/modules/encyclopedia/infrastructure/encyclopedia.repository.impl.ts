@@ -16,6 +16,7 @@ import {
 import { highestUserRoleSql } from '@/shared/database/highest-user-role-sql';
 import { activeSponsorTierSql } from '@/shared/database/active-sponsor-sql';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
+import { authorNotBlockedByViewer } from '@/shared/database/drizzle/user-block-filter';
 import type { CursorPage } from '@/modules/word/domain/repositories/word.repository';
 import {
   entityCommentAudioInsertValues,
@@ -798,7 +799,10 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
     if (filter.status) conditions.push(eq(articleComments.status, filter.status));
     if (filter.cursor) conditions.push(lt(articleComments.id, filter.cursor));
 
-    const rows = await this.db
+        const blockFilter = authorNotBlockedByViewer(filter.viewerId, articleComments.userId);
+    if (blockFilter) conditions.push(blockFilter);
+
+const rows = await this.db
       .select({
         c: articleComments,
         username: users.username,
@@ -838,6 +842,8 @@ export class EncyclopediaRepositoryImpl implements ArticleRepository {
     if (topIds.length > 0) {
       const replyConds = [inArray(articleComments.parentId, topIds)];
       if (filter.status) replyConds.push(eq(articleComments.status, filter.status));
+      const replyBlock = authorNotBlockedByViewer(filter.viewerId, articleComments.userId);
+      if (replyBlock) replyConds.push(replyBlock);
       const replyRows = await this.db
         .select({
           c: articleComments,

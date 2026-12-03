@@ -47,6 +47,9 @@ export interface KaryaCommentListFilter {
   status?: 'published';
   cursor?: string;
   limit: number;
+
+  /** Viewer login: sembunyikan author yang diblokir. */
+  viewerId?: string | null;
 }
 
 /** Kontrak komentar karya; diimplementasi `KaryaRepositoryImpl`. */

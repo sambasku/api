@@ -1,6 +1,7 @@
 import { attachCommentRepliesTwoLevel } from '@/shared/comment/comment-threading';
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
+import { authorNotBlockedByViewer } from '@/shared/database/drizzle/user-block-filter';
 import { cuisines } from '@/shared/database/drizzle/schema/cuisines.schema';
 import {
   cuisineComments,
@@ -574,7 +575,10 @@ export class CulinaryRepositoryImpl implements CulinaryRepository {
     const conditions = [eq(cuisineComments.cuisineId, cuisineId), isNull(cuisineComments.parentId)];
     if (filter.status) conditions.push(eq(cuisineComments.status, filter.status));
     if (filter.cursor) conditions.push(lt(cuisineComments.id, filter.cursor));
-    const rows = await this.db
+        const blockFilter = authorNotBlockedByViewer(filter.viewerId, cuisineComments.userId);
+    if (blockFilter) conditions.push(blockFilter);
+
+const rows = await this.db
       .select({
         c: cuisineComments,
         username: users.username,
@@ -613,6 +617,8 @@ export class CulinaryRepositoryImpl implements CulinaryRepository {
     if (topIds.length > 0) {
       const replyConds = [inArray(cuisineComments.parentId, topIds)];
       if (filter.status) replyConds.push(eq(cuisineComments.status, filter.status));
+      const replyBlock = authorNotBlockedByViewer(filter.viewerId, cuisineComments.userId);
+      if (replyBlock) replyConds.push(replyBlock);
       const replyRows = await this.db
         .select({
           c: cuisineComments,

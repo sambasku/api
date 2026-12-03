@@ -16,6 +16,7 @@ import {
   words,
 } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
+import { authorNotBlockedByViewer } from '@/shared/database/drizzle/user-block-filter';
 import type { DiscussionImageRow } from '@/shared/database/drizzle/schema/discussions.schema';
 import type {
   DiscussionLemmaLinkSource,
@@ -270,12 +271,27 @@ export class DiscussionRepositoryImpl implements DiscussionRepository {
       (sort === 'votes' || sort === 'activity' || sort === 'replies')
     ) {
       if (sort === 'votes') {
-        return this.listPublishedByVotes(filter.limit, order, filter.cursor);
+        return this.listPublishedByVotes(
+          filter.limit,
+          order,
+          filter.cursor,
+          filter.viewerId,
+        );
       }
       if (sort === 'activity') {
-        return this.listPublishedByActivity(filter.limit, order, filter.cursor);
+        return this.listPublishedByActivity(
+          filter.limit,
+          order,
+          filter.cursor,
+          filter.viewerId,
+        );
       }
-      return this.listPublishedByReplies(filter.limit, order, filter.cursor);
+      return this.listPublishedByReplies(
+        filter.limit,
+        order,
+        filter.cursor,
+        filter.viewerId,
+      );
     }
 
     return this.listByCreated(filter, order);
@@ -329,6 +345,7 @@ export class DiscussionRepositoryImpl implements DiscussionRepository {
           filter.status ? eq(discussions.status, filter.status) : undefined,
           filter.userId ? eq(discussions.userId, filter.userId) : undefined,
           cursorClause,
+          authorNotBlockedByViewer(filter.viewerId, discussions.userId),
         ),
       )
       .orderBy(idOrder)
@@ -348,6 +365,7 @@ export class DiscussionRepositoryImpl implements DiscussionRepository {
     limit: number,
     order: DiscussionListOrder,
     cursor?: string,
+    viewerId?: string | null,
   ): Promise<CursorPage<Discussion>> {
     const upvoteExpr = sql<number>`coalesce(sum(case when ${votes.value} = 1 then 1 else 0 end), 0)`;
 
@@ -387,7 +405,12 @@ export class DiscussionRepositoryImpl implements DiscussionRepository {
         votes,
         and(eq(votes.entityType, 'discussion'), eq(votes.entityId, discussions.id)),
       )
-      .where(eq(discussions.status, 'published'))
+      .where(
+        and(
+          eq(discussions.status, 'published'),
+          authorNotBlockedByViewer(viewerId, discussions.userId),
+        ),
+      )
       .groupBy(discussions.id)
       .having(havingClause)
       .orderBy(
@@ -411,6 +434,7 @@ export class DiscussionRepositoryImpl implements DiscussionRepository {
     limit: number,
     order: DiscussionListOrder,
     cursor?: string,
+    viewerId?: string | null,
   ): Promise<CursorPage<Discussion>> {
     const activityExpr = sql<number>`coalesce(${discussions.lastReplyAt}, ${discussions.createdAt})`;
 
@@ -452,7 +476,13 @@ export class DiscussionRepositoryImpl implements DiscussionRepository {
       })
       .from(discussions)
       .leftJoin(users, eq(users.id, discussions.userId))
-      .where(and(eq(discussions.status, 'published'), cursorClause))
+      .where(
+        and(
+          eq(discussions.status, 'published'),
+          cursorClause,
+          authorNotBlockedByViewer(viewerId, discussions.userId),
+        ),
+      )
       .orderBy(
         order === 'asc' ? asc(activityExpr) : desc(activityExpr),
         order === 'asc' ? asc(discussions.id) : desc(discussions.id),
@@ -475,6 +505,7 @@ export class DiscussionRepositoryImpl implements DiscussionRepository {
     limit: number,
     order: DiscussionListOrder,
     cursor?: string,
+    viewerId?: string | null,
   ): Promise<CursorPage<Discussion>> {
     let cursorMetric: number | null = null;
     let cursorId: string | null = null;
@@ -514,7 +545,13 @@ export class DiscussionRepositoryImpl implements DiscussionRepository {
       })
       .from(discussions)
       .leftJoin(users, eq(users.id, discussions.userId))
-      .where(and(eq(discussions.status, 'published'), cursorClause))
+      .where(
+        and(
+          eq(discussions.status, 'published'),
+          cursorClause,
+          authorNotBlockedByViewer(viewerId, discussions.userId),
+        ),
+      )
       .orderBy(
         order === 'asc' ? asc(countCol) : desc(countCol),
         order === 'asc' ? asc(discussions.id) : desc(discussions.id),

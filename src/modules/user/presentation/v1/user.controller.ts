@@ -165,7 +165,9 @@ export class UserController {
     if (q.length < 2) {
       throw new BadRequestError('VALIDATION_ERROR', 'Query pencarian wajib minimal 2 karakter');
     }
-    const items = await this.deps.suggestMention.execute(q);
+    const viewerId =
+      (c as Context<{ Variables: AppVariables }>).get('user')?.user_id ?? null;
+    const items = await this.deps.suggestMention.execute(q, viewerId);
     return c.json({
       success: true as const,
       data: {

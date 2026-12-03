@@ -20,6 +20,9 @@ export interface PhotoCommentListFilter {
   status?: PhotoCommentStatus;
   cursor?: string;
   limit: number;
+
+  /** Viewer login: sembunyikan author yang diblokir. */
+  viewerId?: string | null;
 }
 
 export interface PhotoCommentRepository {

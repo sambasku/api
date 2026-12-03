@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { attachCommentRepliesTwoLevel } from '@/shared/comment/comment-threading';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
+import { authorNotBlockedByViewer } from '@/shared/database/drizzle/user-block-filter';
 import {
   photoCommentRevisions,
   photoComments,
@@ -147,7 +148,10 @@ export class PhotoCommentRepositoryImpl implements PhotoCommentRepository {
     if (filter.status) conditions.push(eq(photoComments.status, filter.status));
     if (filter.cursor) conditions.push(lt(photoComments.id, filter.cursor));
 
-    const rows = await this.selectWithAuthor()
+        const blockFilter = authorNotBlockedByViewer(filter.viewerId, photoComments.userId);
+    if (blockFilter) conditions.push(blockFilter);
+
+const rows = await this.selectWithAuthor()
       .where(and(...conditions))
       .orderBy(desc(photoComments.id))
       .limit(limit + 1);
@@ -161,6 +165,8 @@ export class PhotoCommentRepositoryImpl implements PhotoCommentRepository {
     if (topIds.length > 0) {
       const replyConds = [inArray(photoComments.parentId, topIds)];
       if (filter.status) replyConds.push(eq(photoComments.status, filter.status));
+      const replyBlock = authorNotBlockedByViewer(filter.viewerId, photoComments.userId);
+      if (replyBlock) replyConds.push(replyBlock);
       const replyRows = await this.selectWithAuthor()
         .where(and(...replyConds))
         .orderBy(photoComments.createdAt, photoComments.id);

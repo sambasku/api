@@ -96,6 +96,7 @@ export class ChatController {
           ? new Date(query.after_created_at)
           : undefined,
         afterId: query.after_id,
+        viewerId: c.get('user')?.user_id ?? null,
       })
       .then((r) =>
         c.json(

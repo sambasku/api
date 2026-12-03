@@ -9,6 +9,7 @@ import {
   meanings,
   pronunciations,
   userAchievements,
+  userBlocks,
   users,
   votes,
   wordAudios,
@@ -159,12 +160,25 @@ export class PublicUserRepositoryImpl implements PublicUserRepository {
   }
 
   /** Prefix-search username untuk autocomplete mention. Kolom publik saja. */
-  async suggestByUsernamePrefix(prefix: string, limit: number): Promise<MentionUserRow[]> {
+  async suggestByUsernamePrefix(
+    prefix: string,
+    limit: number,
+    viewerId?: string | null,
+  ): Promise<MentionUserRow[]> {
     // Range seek pada `lower(username)` (pakai index `users_username_lower_unique`),
     // bukan LIKE prefix||'%': LIKE tidak memakai index penuh dan wildcard harus
     // di-escape. Karena di-lower, charset `[a-z0-9._]` di bawah '~' (0x7E) tetap
     // aman untuk prefix-match case-insensitive.
     const lowerPrefix = prefix.toLowerCase();
+    const blockEitherWay = viewerId
+      ? sql`not exists (
+          select 1 from ${userBlocks}
+          where (
+            (${userBlocks.blockerId} = ${viewerId} and ${userBlocks.blockedId} = ${users.id})
+            or (${userBlocks.blockerId} = ${users.id} and ${userBlocks.blockedId} = ${viewerId})
+          )
+        )`
+      : undefined;
     const rows = await this.db
       .select({
         id: users.id,
@@ -179,6 +193,7 @@ export class PublicUserRepositoryImpl implements PublicUserRepository {
           sql`lower(${users.username}) < ${`${lowerPrefix}~`}`,
           isNull(users.deletedAt),
           eq(users.isActive, true),
+          blockEitherWay,
         ),
       )
       .orderBy(sql`lower(${users.username})`)

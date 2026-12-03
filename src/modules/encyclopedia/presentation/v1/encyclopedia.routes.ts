@@ -85,6 +85,9 @@ export function createEncyclopediaRoutes(deps: EncyclopediaRoutesDeps) {
   routes.use('/articles/:slug', ...publicRead);
   routes.use('/categories', ...publicRead);
   routes.use('/tags', ...publicRead);
+  if (deps.optionalAuthenticate) {
+    routes.use('/articles/:id/comments', deps.optionalAuthenticate);
+  }
   routes.use('/articles/:id/comments', ...publicRead);
 
   // --- tulis butuh login + consent + rate limit per user ---

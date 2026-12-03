@@ -602,6 +602,11 @@ import { DeviceController } from "@/modules/device/presentation/v1/device.contro
 import { NotificationRepositoryImpl } from "@/modules/notification/infrastructure/notification.repository.impl";
 import { NotificationPushCooldownRepositoryImpl } from "@/modules/notification/infrastructure/notification-push-cooldown.repository.impl";
 import { RecordInboxNotificationUseCase } from "@/modules/notification/application/use-cases/record-inbox-notification.use-case";
+import { UserBlockRepositoryImpl } from "@/modules/user-block/infrastructure/user-block.repository.impl";
+import { BlockUserUseCase } from "@/modules/user-block/application/use-cases/block-user.use-case";
+import { UnblockUserUseCase } from "@/modules/user-block/application/use-cases/unblock-user.use-case";
+import { ListMyBlocksUseCase } from "@/modules/user-block/application/use-cases/list-my-blocks.use-case";
+import { UserBlockController } from "@/modules/user-block/presentation/v1/user-block.controller";
 import { ReviewPushCooldownGate } from "@/modules/notification/application/use-cases/review-push-cooldown-gate";
 import { WordCommentPushCooldownGate } from "@/modules/notification/application/use-cases/word-comment-push-cooldown-gate";
 import { PhotoCommentRepositoryImpl } from "@/modules/photo-comment/infrastructure/photo-comment.repository.impl";
@@ -659,17 +664,27 @@ export const resetTokenRepo = new PasswordResetTokenRepositoryImpl(db);
 export const deviceTokenRepo = new DeviceTokenRepositoryImpl(db);
 export const pushSender = createPushSender();
 export const notificationRepo = new NotificationRepositoryImpl(db);
+export const userBlockRepo = new UserBlockRepositoryImpl(db);
+export const userBlockController = new UserBlockController({
+  block: new BlockUserUseCase(userBlockRepo, userRepo),
+  unblock: new UnblockUserUseCase(userBlockRepo),
+  list: new ListMyBlocksUseCase(userBlockRepo),
+});
 export const notifyUser = new NotifyUserUseCase(
   deviceTokenRepo,
   pushSender,
   notificationRepo,
+  userBlockRepo,
 );
 export const syncUserInboxBadge = new SyncUserInboxBadgeUseCase(
   deviceTokenRepo,
   pushSender,
   notificationRepo,
 );
-export const recordInbox = new RecordInboxNotificationUseCase(notificationRepo);
+export const recordInbox = new RecordInboxNotificationUseCase(
+  notificationRepo,
+  userBlockRepo,
+);
 export const notificationPushCooldownRepo = new NotificationPushCooldownRepositoryImpl(
   db,
 );

@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'd
 import { alias } from 'drizzle-orm/sqlite-core';
 import { activityEvents, articleComments, comments, articles, contributions, cuisineComments, cuisines, discussions, eventComments, events, jinye, jinyeComments, karyaComments, karyas, kreators, layanans, pantunReplies, pantuns, photoComments, placeComments, places, searchMisses, sponsorships, usahaComments, users, usahas, votes, wordAudios, wordImages, words } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
+import { authorNotBlockedByViewer } from '@/shared/database/drizzle/user-block-filter';
 import type { PublicActivityItem } from '@/modules/user/domain/entities/public-profile.entity';
 import { feedExcludedUsageLabelClauses } from '@/shared/database/drizzle/usage-label-filters';
 import {
@@ -446,6 +447,7 @@ export class ActivityEventFeedRepositoryImpl {
     before?: ActivityCursor,
     excludeUserId?: string,
     kinds?: ActivityEventKind[] | null,
+    viewerId?: string | null,
   ): Promise<ActivityItem[]> {
     // #56: event superseded (usulan yang ceritanya sudah jadi verifikasi)
     // tidak tayang di feed home - profil (listByActor) tetap memuatnya.
@@ -458,6 +460,9 @@ export class ActivityEventFeedRepositoryImpl {
       kinds,
       true,
       true,
+      undefined,
+      false,
+      viewerId,
     );
     return this.buildItems(rows);
   }
@@ -703,9 +708,15 @@ export class ActivityEventFeedRepositoryImpl {
     excludePublicHiddenKinds?: boolean,
     hiddenKinds?: readonly ActivityEventKind[],
     includeOwnerOnly = false,
+    viewerId?: string | null,
   ) {
     const occurredAt = activityEvents.occurredAt;
     const conds = this.baseConditions(excludeUserId, actorId);
+    const blockFilter = authorNotBlockedByViewer(
+      viewerId,
+      activityEvents.actorId,
+    );
+    if (blockFilter) conds.push(blockFilter);
     if (!includeOwnerOnly) {
       conds.push(sql`${activityEvents.visibility} = 'public'`);
     }

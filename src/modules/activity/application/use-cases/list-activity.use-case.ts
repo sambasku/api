@@ -23,6 +23,8 @@ export type ListActivityInput = {
   excludeUserId?: string;
   /** #193: kategori chips feed. `all` (default) = tanpa filter. */
   category?: FeedCategory;
+  /** Viewer login: sembunyikan actor yang diblokir. */
+  viewerId?: string | null;
 };
 
 export class ListActivityUseCase {
@@ -36,6 +38,7 @@ export class ListActivityUseCase {
       cursor,
       excludeUserId,
       category = 'all',
+      viewerId,
     } = input;
 
     let before: ActivityCursor | undefined;
@@ -62,6 +65,7 @@ export class ListActivityUseCase {
       before,
       excludeUserId,
       kinds,
+      viewerId,
     );
 
     const hasMore = items.length > limit;

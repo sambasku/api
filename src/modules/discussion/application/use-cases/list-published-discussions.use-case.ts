@@ -23,6 +23,7 @@ export class ListPublishedDiscussionsUseCase {
     cursor?: string;
     sort?: DiscussionListSort;
     order?: DiscussionListOrder;
+    viewerId?: string | null;
   }): Promise<CursorPage<DiscussionWithListCounts>> {
     const page = await this.repo.list({
       status: 'published',
@@ -30,6 +31,7 @@ export class ListPublishedDiscussionsUseCase {
       cursor: input.cursor,
       sort: input.sort ?? 'latest',
       order: input.order,
+      viewerId: input.viewerId,
     });
 
     const ids = page.items.map((h) => h.id);

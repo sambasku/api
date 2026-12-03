@@ -6,6 +6,7 @@ import {
 import { commentRevisions, comments, users, words } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { activeSponsorTierSql } from '@/shared/database/active-sponsor-sql';
+import { authorNotBlockedByViewer } from '@/shared/database/drizzle/user-block-filter';
 import type {
   Comment,
   CommentImage,
@@ -165,11 +166,15 @@ export class CommentRepositoryImpl implements CommentRepository {
       inArray(comments.status, PUBLIC_STATUSES),
       isNull(comments.deletedAt),
       params.cursor ? lt(comments.id, params.cursor) : undefined,
+      authorNotBlockedByViewer(params.viewerId, comments.userId),
     );
     return this.page(where, params.limit);
   }
 
-  async listRepliesByParentIds(parentIds: string[]): Promise<Comment[]> {
+  async listRepliesByParentIds(
+    parentIds: string[],
+    viewerId?: string | null,
+  ): Promise<Comment[]> {
     if (parentIds.length === 0) return [];
     const rows = await this.selectBase()
       .where(
@@ -177,6 +182,7 @@ export class CommentRepositoryImpl implements CommentRepository {
           inArray(comments.parentId, parentIds),
           inArray(comments.status, PUBLIC_STATUSES),
           isNull(comments.deletedAt),
+          authorNotBlockedByViewer(viewerId, comments.userId),
         ),
       )
       .orderBy(comments.createdAt, comments.id);

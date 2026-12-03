@@ -163,6 +163,8 @@ export interface DiscussionListFilter {
   sort?: DiscussionListSort;
   /** Default desc. Diabaikan untuk alias latest/popular (selalu desc). */
   order?: DiscussionListOrder;
+  /** Viewer login: sembunyikan author yang diblokir. */
+  viewerId?: string | null;
 }
 
 /** Normalisasi sort wire → kunci kanonik + arah. */

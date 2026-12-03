@@ -51,11 +51,13 @@ export class ListArticleCommentsUseCase {
     articleId: string,
     cursor: string | undefined,
     limit: number,
+    viewerId?: string | null,
   ): Promise<CursorPage<ArticleComment>> {
     return this.repo.listComments(articleId, {
       status: 'published',
       cursor,
       limit,
+      viewerId,
     });
   }
 

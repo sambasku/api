@@ -226,7 +226,12 @@ export class CommentController {
   }
 
   async listByWord(c: Context, wordId: string, query: ListCommentsQueryBody) {
-    const page = await this.deps.listByWord.execute(wordId, query);
+    const viewerId =
+      (c as Context<{ Variables: AppVariables }>).get('user')?.user_id ?? null;
+    const page = await this.deps.listByWord.execute(wordId, {
+      ...query,
+      viewerId,
+    });
     const repo = this.deps.ugcLemmaLinks;
     const flatAll = page.items.flatMap((cm) => [cm, ...(cm.replies ?? [])]);
     const lemmaMap = new Map<string, readonly unknown[]>();

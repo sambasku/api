@@ -31,6 +31,8 @@ export interface PlaceCommentListFilter {
   status?: "published";
   cursor?: string;
   limit: number;
+  /** Viewer login: sembunyikan author yang diblokir. */
+  viewerId?: string | null;
 }
 
 export interface PlaceImageInput {

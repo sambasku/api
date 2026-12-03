@@ -112,6 +112,7 @@ export * from "./jinye.schema";
 export * from "./jinye-views.schema";
 export * from "./jinye-reports.schema";
 export * from "./content-reports.schema";
+export * from "./user-blocks.schema";
 export * from "./jinye-lemma-links.schema";
 export * from "./discussion-lemma-links.schema";
 export * from "./translations.schema";
