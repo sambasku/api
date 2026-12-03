@@ -1653,6 +1653,13 @@
       "when": 1801699000000,
       "tag": "0235_legal-ugc-2026-12-03",
       "breakpoints": true
+    },
+    {
+      "idx": 236,
+      "version": "6",
+      "when": 1801700000000,
+      "tag": "0236_legal-baleho-ads-2026-12-04",
+      "breakpoints": true
     }
   ]
 }

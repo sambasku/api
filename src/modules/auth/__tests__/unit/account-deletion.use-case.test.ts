@@ -10,6 +10,8 @@ import type { AuditLogRepository } from '@/modules/audit/domain/repositories/aud
 import type { PublicImageStoragePort } from '@/modules/public-image/application/ports/public-image-storage.port';
 import type { ImageStoragePort } from '@/modules/image/application/ports/image-storage.port';
 import type { PronunciationStoragePort } from '@/modules/word/application/ports/pronunciation-storage.port';
+import type { AuthIdentityRepository } from '../../domain/repositories/auth-identity.repository';
+import type { AppleTokenClientPort } from '../../application/ports/apple-token-client.port';
 
 const USER_ID = '01TESTULIDUSERID00000000';
 
@@ -51,7 +53,14 @@ function makeUser(overrides: Partial<User> = {}): User {
   };
 }
 
-function makeDeps(user: User | null, compareResult = true) {
+function makeDeps(
+  user: User | null,
+  compareResult = true,
+  opts: {
+    appleLinked?: boolean;
+    appleConfigured?: boolean;
+  } = {},
+) {
   const userRepo = {
     findById: vi.fn().mockResolvedValue(user),
     findByEmail: vi.fn().mockResolvedValue(user),
@@ -76,6 +85,15 @@ function makeDeps(user: User | null, compareResult = true) {
   const privateImages = { deleteFile: vi.fn().mockResolvedValue(undefined), providerName: 'imagekit' } as unknown as ImageStoragePort;
   const auditRepo = { record: vi.fn().mockResolvedValue(undefined) } as unknown as AuditLogRepository;
   const audioStorage = { delete: vi.fn().mockResolvedValue(undefined), providerName: 'github' } as unknown as PronunciationStoragePort;
+  const identityRepo = {
+    findActiveByUserAndProvider: vi.fn().mockResolvedValue(
+      opts.appleLinked ? { id: 'id-apple', provider: 'apple', providerUserId: 'sub' } : null,
+    ),
+  } as unknown as AuthIdentityRepository;
+  const appleTokenClient = {
+    isConfigured: vi.fn().mockReturnValue(opts.appleConfigured ?? false),
+    revokeWithAuthorizationCode: vi.fn().mockResolvedValue(undefined),
+  } as unknown as AppleTokenClientPort;
 
   return {
     userRepo,
@@ -85,6 +103,8 @@ function makeDeps(user: User | null, compareResult = true) {
     mailer,
     auditRepo,
     audioStorage,
+    identityRepo,
+    appleTokenClient,
     useCase: new AccountDeletionUseCase(
       userRepo,
       hasher,
@@ -96,6 +116,8 @@ function makeDeps(user: User | null, compareResult = true) {
       auditRepo,
       'https://sambasku.test/hapus-akun',
       audioStorage,
+      identityRepo,
+      appleTokenClient,
     ),
   };
 }
@@ -188,5 +210,46 @@ describe('AccountDeletionUseCase', () => {
 
     expect(userRepo.findByEmail).toHaveBeenCalledWith('tester@test.com');
     expect(mailer.sendAccountDeletionEmail).toHaveBeenCalled();
+  });
+
+  it('akun Apple + SIWA configured tanpa authorization_code → APPLE_REAUTH_REQUIRED', async () => {
+    const { useCase, erasure, appleTokenClient } = makeDeps(makeUser({ passwordHash: null }), true, {
+      appleLinked: true,
+      appleConfigured: true,
+    });
+
+    await expect(
+      useCase.deleteOwn({ userId: USER_ID, confirmation: 'HAPUS' }),
+    ).rejects.toMatchObject({ errorCode: 'APPLE_REAUTH_REQUIRED' });
+    expect(appleTokenClient.revokeWithAuthorizationCode).not.toHaveBeenCalled();
+    expect(erasure.erase).not.toHaveBeenCalled();
+  });
+
+  it('akun Apple + authorization_code → revoke lalu hapus', async () => {
+    const { useCase, erasure, appleTokenClient } = makeDeps(makeUser({ passwordHash: null }), true, {
+      appleLinked: true,
+      appleConfigured: true,
+    });
+
+    await useCase.deleteOwn({
+      userId: USER_ID,
+      confirmation: 'HAPUS',
+      appleAuthorizationCode: 'auth-code-xyz',
+    });
+
+    expect(appleTokenClient.revokeWithAuthorizationCode).toHaveBeenCalledWith('auth-code-xyz');
+    expect(erasure.erase).toHaveBeenCalledWith(USER_ID);
+  });
+
+  it('SIWA tidak configured → hapus tanpa revoke meski Apple linked', async () => {
+    const { useCase, erasure, appleTokenClient } = makeDeps(makeUser({ passwordHash: null }), true, {
+      appleLinked: true,
+      appleConfigured: false,
+    });
+
+    await useCase.deleteOwn({ userId: USER_ID, confirmation: 'HAPUS' });
+
+    expect(appleTokenClient.revokeWithAuthorizationCode).not.toHaveBeenCalled();
+    expect(erasure.erase).toHaveBeenCalledWith(USER_ID);
   });
 });

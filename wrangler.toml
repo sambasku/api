@@ -17,6 +17,9 @@
 #        npx wrangler secret put SUPABASE_SECRET_KEY  # chat write (Postgres)
 #        npx wrangler secret put LIVEKIT_API_SECRET   # voice experimental
 #        npx wrangler secret put TURN_SECRET   # voice experimental
+#        npx wrangler secret put APPLE_TEAM_ID
+#        npx wrangler secret put APPLE_KEY_ID
+#        npx wrangler secret put APPLE_PRIVATE_KEY   # isi PEM AuthKey_*.p8
 #        LIVEKIT_API_KEY / LIVEKIT_URL / LIVEKIT_ROOM_NAME → [vars] (bukan secret)
 #        …
 #   3. npx wrangler deploy

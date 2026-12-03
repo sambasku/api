@@ -169,6 +169,11 @@ const envSchema = z.object({
   // Sign in with Apple: bundle ID native iOS (= aud identity token).
   // Kosong = POST /api/v1/auth/apple → 503 APPLE_AUTH_UNAVAILABLE.
   APPLE_CLIENT_ID: z.string().optional(),
+  // Secret untuk client_secret JWT + /auth/revoke saat hapus akun (5.1.1(v)).
+  // docs/env/apple_siwa/README.md. Kosong = revoke dilewati (dev lokal).
+  APPLE_TEAM_ID: z.string().optional(),
+  APPLE_KEY_ID: z.string().optional(),
+  APPLE_PRIVATE_KEY: z.string().optional(),
 
   // Gateway OpenWA (self-hosted). Kosong = kirim WA no-op.
   // BASE_URL tanpa garis miring akhir. API key = role operator.

@@ -59,6 +59,7 @@ import {
 import { AccountDeletionUseCase } from "@/modules/auth/application/use-cases/account-deletion.use-case";
 import { AccountErasureRepositoryImpl } from "@/modules/auth/infrastructure/account-erasure.repository.impl";
 import { AccountDeletionTokenRepositoryImpl } from "@/modules/auth/infrastructure/account-deletion-token.repository.impl";
+import { AppleTokenClient } from "@/modules/auth/infrastructure/apple-token-client";
 import { createAuthRoutes } from "@/modules/auth/presentation/v1/auth.routes";
 import {
   createAdminStickerRoutes,
@@ -66,6 +67,12 @@ import {
 } from "@/modules/sticker/presentation/v1/sticker.routes";
 
 export function registerCoreRoutes(app: OpenAPIHono<{ Variables: AppVariables }>): void {
+  const appleTokenClient = new AppleTokenClient({
+    clientId: env.APPLE_CLIENT_ID,
+    teamId: env.APPLE_TEAM_ID,
+    keyId: env.APPLE_KEY_ID,
+    privateKeyPem: env.APPLE_PRIVATE_KEY,
+  });
   const accountDeletion = new AccountDeletionUseCase(
     di.userRepo,
     di.hasher,
@@ -77,6 +84,8 @@ export function registerCoreRoutes(app: OpenAPIHono<{ Variables: AppVariables }>
     di.auditRepo,
     `${env.webAppUrl}/hapus-akun`,
     di.pronunciationStorage,
+    di.identityRepo,
+    appleTokenClient,
   );
   app.route(
     "/api/v1/auth",
