@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   assertVoiceRoomJoinAllowed,
   livekitHttpBase,
+  muteVoiceParticipantMic,
+  removeVoiceParticipant,
   VOICE_ROOM_MAX_PARTICIPANTS,
 } from '../../infrastructure/livekit-room-service';
 
@@ -128,6 +130,68 @@ describe('assertVoiceRoomJoinAllowed', () => {
     );
     await expect(assertVoiceRoomJoinAllowed(input)).rejects.toMatchObject({
       errorCode: 'VOICE_UNAVAILABLE',
+    });
+  });
+});
+
+describe('removeVoiceParticipant / muteVoiceParticipantMic', () => {
+  const modInput = {
+    wsUrl: 'wss://voice.example.com',
+    apiKey: 'APItest',
+    apiSecret: 'secret',
+    room: 'lobby',
+    identity: 'u-bad',
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('calls RemoveParticipant Twirp', async () => {
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await removeVoiceParticipant(modInput);
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('RemoveParticipant'),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ room: 'lobby', identity: 'u-bad' }),
+      }),
+    );
+  });
+
+  it('mutes AUDIO MICROPHONE tracks', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes('ListParticipants')) {
+        return new Response(
+          JSON.stringify({
+            participants: [
+              {
+                identity: 'u-bad',
+                tracks: [
+                  { sid: 'TR_mic', type: 'AUDIO', source: 'MICROPHONE' },
+                  { sid: 'TR_cam', type: 'VIDEO', source: 'CAMERA' },
+                ],
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('{}', { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await muteVoiceParticipantMic(modInput);
+    expect(result.mutedCount).toBe(1);
+    const muteCall = fetchMock.mock.calls.find((c) =>
+      String(c[0]).includes('MutePublishedTrack'),
+    ) as [string, RequestInit] | undefined;
+    expect(muteCall).toBeTruthy();
+    expect(JSON.parse(String(muteCall![1].body))).toMatchObject({
+      track_sid: 'TR_mic',
+      muted: true,
+      identity: 'u-bad',
     });
   });
 });

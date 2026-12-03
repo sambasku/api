@@ -74,9 +74,12 @@ import { createChatAdminRoutes } from "@/modules/chat/presentation/v1/chat-admin
 import { ListChatModerationSnapshotsUseCase } from "@/modules/chat/application/use-cases/list-chat-moderation-snapshots.use-case";
 import { MintVoiceTokenUseCase } from "@/modules/voice/application/mint-voice-token.use-case";
 import { MintTurnCredentialsUseCase } from "@/modules/voice/application/mint-turn-credentials.use-case";
+import { ModerateVoiceUseCase } from "@/modules/voice/application/moderate-voice.use-case";
 import { RecordVoiceRoomEventUseCase } from "@/modules/voice/application/record-voice-room-event.use-case";
 import { VoiceRoomEventsRepository } from "@/modules/voice/infrastructure/voice-room-events.repository";
+import { VoiceKickDenialRepository } from "@/modules/voice/infrastructure/voice-kick-denial.repository";
 import { GetVoiceRoomSummaryUseCase } from "@/modules/voice/application/get-voice-room-summary.use-case";
+import { assertVoiceRoomJoinAllowed } from "@/modules/voice/infrastructure/livekit-room-service";
 import { VoiceController } from "@/modules/voice/presentation/v1/voice.controller";
 import { createVoiceRoutes } from "@/modules/voice/presentation/v1/voice.routes";
 import { PantunRepositoryImpl } from "@/modules/pantun/infrastructure/pantun.repository.impl";
@@ -443,8 +446,14 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
 
   // Voice room LiveKit (experimental): mint JWT pendek untuk mobile.
   const voiceRoomEventsRepo = new VoiceRoomEventsRepository(db);
+  const voiceKickDenialRepo = new VoiceKickDenialRepository(db);
   const voiceController = new VoiceController(
-    new MintVoiceTokenUseCase(di.appSettingsRepo, di.userRepo),
+    new MintVoiceTokenUseCase(
+      di.appSettingsRepo,
+      di.userRepo,
+      assertVoiceRoomJoinAllowed,
+      voiceKickDenialRepo,
+    ),
     new RecordVoiceRoomEventUseCase(
       voiceRoomEventsRepo,
       chatRepo,
@@ -453,6 +462,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     ),
     new MintTurnCredentialsUseCase(),
     new GetVoiceRoomSummaryUseCase(di.appSettingsRepo),
+    new ModerateVoiceUseCase(di.userRepo, voiceKickDenialRepo),
   );
   app.route(
     "/api/v1/voice",

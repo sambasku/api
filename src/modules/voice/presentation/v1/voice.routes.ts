@@ -55,6 +55,21 @@ const voiceRoomSummaryResponseSchema = z.object({
   }),
 });
 
+const voiceModerateBodySchema = z.object({
+  identity: z.string().min(1).max(64),
+});
+
+const voiceModerateResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({
+    action: z.enum(['kick', 'mute']),
+    identity: z.string(),
+    room: z.string(),
+    denied_until: z.string().nullable(),
+    muted_count: z.number().int().nullable(),
+  }),
+});
+
 export interface VoiceRoutesDeps {
   controller: VoiceController;
   authenticate: MiddlewareHandler<{ Variables: AppVariables }>;
@@ -172,9 +187,79 @@ export function createVoiceRoutes(deps: VoiceRoutesDeps) {
     },
   });
 
+  const kickRoute = createRoute({
+    method: 'post',
+    path: '/moderate/kick',
+    tags: ['Voice'],
+    summary: 'Kick peserta voice (verifikator) + deny remint 15 menit',
+    request: {
+      body: { required: true, content: json(voiceModerateBodySchema) },
+    },
+    responses: {
+      200: {
+        description: 'Peserta dikeluarkan',
+        content: json(voiceModerateResponseSchema),
+      },
+      400: {
+        description: 'Self / body tidak valid',
+        content: json(errorResponseSchema),
+      },
+      403: {
+        description: 'Bukan verifikator / target sesama moderator',
+        content: json(errorResponseSchema),
+      },
+      404: {
+        description: 'User tidak ditemukan',
+        content: json(errorResponseSchema),
+      },
+      503: {
+        description: 'LiveKit belum dikonfigurasi / tidak terjangkau',
+        content: json(errorResponseSchema),
+      },
+    },
+  });
+
+  const muteRoute = createRoute({
+    method: 'post',
+    path: '/moderate/mute',
+    tags: ['Voice'],
+    summary: 'Mute mic peserta voice (verifikator)',
+    request: {
+      body: { required: true, content: json(voiceModerateBodySchema) },
+    },
+    responses: {
+      200: {
+        description: 'Mic di-mute',
+        content: json(voiceModerateResponseSchema),
+      },
+      400: {
+        description: 'Self / body tidak valid',
+        content: json(errorResponseSchema),
+      },
+      403: {
+        description: 'Bukan verifikator / target sesama moderator',
+        content: json(errorResponseSchema),
+      },
+      404: {
+        description: 'User tidak ditemukan',
+        content: json(errorResponseSchema),
+      },
+      409: {
+        description: 'Tidak ada track audio aktif',
+        content: json(errorResponseSchema),
+      },
+      503: {
+        description: 'LiveKit belum dikonfigurasi / tidak terjangkau',
+        content: json(errorResponseSchema),
+      },
+    },
+  });
+
   routes.openapi(tokenRoute, (c) => deps.controller.mint(c) as never);
   routes.openapi(turnCredsRoute, (c) => deps.controller.turnCreds(c) as never);
   routes.openapi(eventRoute, (c) => deps.controller.event(c) as never);
+  routes.openapi(kickRoute, (c) => deps.controller.moderate(c, 'kick') as never);
+  routes.openapi(muteRoute, (c) => deps.controller.moderate(c, 'mute') as never);
 
   return routes;
 }

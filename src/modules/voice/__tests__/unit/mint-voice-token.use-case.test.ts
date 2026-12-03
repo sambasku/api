@@ -123,4 +123,21 @@ describe('MintVoiceTokenUseCase', () => {
       ServiceUnavailableError,
     );
   });
+
+  it('rejects remint when kick denial active', async () => {
+    settingsRepo.getByKeys.mockResolvedValue([
+      { key: 'voice.room_enabled', value: 'true' },
+    ]);
+    const kickDenials = { isDenied: vi.fn().mockResolvedValue(true) };
+    const uc = new MintVoiceTokenUseCase(
+      settingsRepo as never,
+      userRepo as never,
+      roomGate,
+      kickDenials,
+    );
+    await expect(uc.execute('u1', 'dev-a')).rejects.toMatchObject({
+      errorCode: 'VOICE_KICKED',
+    });
+    expect(roomGate).not.toHaveBeenCalled();
+  });
 });
