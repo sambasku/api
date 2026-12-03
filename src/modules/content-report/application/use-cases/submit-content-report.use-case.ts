@@ -2,6 +2,8 @@ import type { AuditLogRepository } from '@/modules/audit/domain/repositories/aud
 import {
   contentReportSubtitle,
   notifyReportToGroup,
+  reportGroupDedupeKey,
+  type ReportGroupCooldown,
 } from '@/modules/wa/application/notify-report-to-group';
 import type { ExplorationGroupNotifier } from '@/modules/wa/application/ports/exploration-group-notifier.port';
 import {
@@ -39,6 +41,7 @@ export class SubmitContentReportUseCase {
     private readonly reports: ContentReportRepository,
     private readonly auditRepo: AuditLogRepository,
     private readonly groupNotifier?: ExplorationGroupNotifier,
+    private readonly reportCooldown?: ReportGroupCooldown,
   ) {}
 
   async execute(cmd: SubmitContentReportCommand): Promise<SubmitContentReportResult> {
@@ -118,10 +121,18 @@ export class SubmitContentReportUseCase {
       requestId: cmd.requestId ?? null,
     });
 
-    await notifyReportToGroup(this.groupNotifier, {
-      subtitle: contentReportSubtitle(cmd.targetType),
-      userId: cmd.userId,
-    });
+    await notifyReportToGroup(
+      this.groupNotifier,
+      {
+        subtitle: contentReportSubtitle(cmd.targetType),
+        userId: cmd.userId,
+        dedupeKey: reportGroupDedupeKey(
+          `content:${cmd.targetType}`,
+          cmd.targetId,
+        ),
+      },
+      this.reportCooldown,
+    );
 
     return { report: row, created: true };
   }

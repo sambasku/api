@@ -546,6 +546,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       pantunRepo,
       di.auditRepo,
       di.explorationGroupNotifier,
+      di.reportGroupCooldown,
     ),
     list: new ListPantunReportsUseCase(pantunReportRepo),
     resolve: new ResolvePantunReportUseCase(
@@ -631,6 +632,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       jinyeRepo,
       di.auditRepo,
       di.explorationGroupNotifier,
+      di.reportGroupCooldown,
     ),
     list: new ListJinyeReportsUseCase(jinyeReportRepo),
     resolve: new ResolveJinyeReportUseCase(
@@ -799,6 +801,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       contentReportRepo,
       di.auditRepo,
       di.explorationGroupNotifier,
+      di.reportGroupCooldown,
     ),
     list: new ListContentReportsUseCase(contentReportRepo),
     resolve: new ResolveContentReportUseCase(contentReportRepo, di.auditRepo),

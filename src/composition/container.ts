@@ -637,6 +637,11 @@ import { ActivityEventFeedRepositoryImpl } from "@/modules/activity/infrastructu
 import { RecordActivityEventUseCase } from "@/modules/activity/application/use-cases/record-activity-event.use-case";
 import { WaMessageLogRepositoryImpl } from "@/modules/wa/infrastructure/wa-message.repository.impl";
 import { OpenWaExplorationGroupNotifier } from "@/modules/wa/infrastructure/openwa-exploration-group.notifier";
+import { WaGroupNotifyCooldownRepository } from "@/modules/wa/infrastructure/wa-group-notify-cooldown.repository";
+import {
+  WA_REPORT_GROUP_DEDUPE_TTL_MS,
+  type ReportGroupCooldown,
+} from "@/modules/wa/application/notify-report-to-group";
 import { UgcAbuseEventRepositoryImpl } from "@/shared/moderation/ugc-abuse-event.repository";
 import {
   RecordAbuseSignalUseCase,
@@ -1287,6 +1292,13 @@ export const explorationGroupNotifier = new OpenWaExplorationGroupNotifier(
   new WaMessageLogRepositoryImpl(db),
   appSettingsRepo,
 );
+const waGroupNotifyCooldownRepo = new WaGroupNotifyCooldownRepository(db);
+/** Dedupe kabar WA laporan UGC per target (TTL 15 menit). */
+export const reportGroupCooldown: ReportGroupCooldown = {
+  get: (key) => waGroupNotifyCooldownRepo.get(key),
+  touch: (key) => waGroupNotifyCooldownRepo.touch(key),
+  ttlMs: WA_REPORT_GROUP_DEDUPE_TTL_MS,
+};
 export const placeController = new PlaceController(
   new CreatePlaceUseCase(placeRepo, placeCategoryRepo, activityEvents, recordEntityChange),
   new UpdatePlaceUseCase(placeRepo, placeCategoryRepo, activityEvents, recordEntityChange),
@@ -1655,6 +1667,7 @@ export const usahaReportController = new UsahaReportController(
     usahaRepo,
     auditRepo,
     explorationGroupNotifier,
+    reportGroupCooldown,
   ),
 );
 export const listMyUsahaUc = new ListMyUsahaUseCase(

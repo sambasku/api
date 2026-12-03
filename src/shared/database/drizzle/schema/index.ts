@@ -114,6 +114,7 @@ export * from "./jinye-reports.schema";
 export * from "./content-reports.schema";
 export * from "./user-blocks.schema";
 export * from "./voice-kick-denials.schema";
+export * from "./wa-group-notify-cooldowns.schema";
 export * from "./jinye-lemma-links.schema";
 export * from "./discussion-lemma-links.schema";
 export * from "./translations.schema";

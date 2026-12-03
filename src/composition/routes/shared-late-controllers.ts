@@ -27,6 +27,7 @@ export const wordReportController = new WordReportController({
     di.wordRepo,
     di.auditRepo,
     di.explorationGroupNotifier,
+    di.reportGroupCooldown,
   ),
   list: new ListWordReportsUseCase(di.wordReportRepo),
   resolve: new ResolveWordReportUseCase(di.wordReportRepo, di.auditRepo),

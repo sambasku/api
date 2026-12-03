@@ -1639,6 +1639,13 @@
       "when": 1801697000000,
       "tag": "0233_voice_kick_denials",
       "breakpoints": true
+    },
+    {
+      "idx": 234,
+      "version": "6",
+      "when": 1801698000000,
+      "tag": "0234_wa_group_notify_cooldowns",
+      "breakpoints": true
     }
   ]
 }

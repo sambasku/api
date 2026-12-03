@@ -59,4 +59,52 @@ describe('notifyReportToGroup', () => {
     ).resolves.toBeUndefined();
     expect(notify).toHaveBeenCalled();
   });
+
+  it('dedupeKey dalam TTL → skip kirim, tidak touch', async () => {
+    const notify = vi.fn().mockResolvedValue(undefined);
+    const get = vi.fn().mockResolvedValue(new Date(Date.now() - 60_000));
+    const touch = vi.fn().mockResolvedValue(undefined);
+    await notifyReportToGroup(
+      { notify },
+      {
+        subtitle: 'Chat',
+        userId: 'u1',
+        dedupeKey: 'content:chat_message:01MSG',
+      },
+      { get, touch, ttlMs: 15 * 60_000 },
+    );
+    expect(notify).not.toHaveBeenCalled();
+    expect(touch).not.toHaveBeenCalled();
+  });
+
+  it('dedupeKey kedaluwarsa → kirim + touch', async () => {
+    const notify = vi.fn().mockResolvedValue(undefined);
+    const get = vi.fn().mockResolvedValue(new Date(Date.now() - 20 * 60_000));
+    const touch = vi.fn().mockResolvedValue(undefined);
+    await notifyReportToGroup(
+      { notify },
+      {
+        subtitle: 'Chat',
+        userId: 'u1',
+        dedupeKey: 'content:chat_message:01MSG',
+      },
+      { get, touch, ttlMs: 15 * 60_000 },
+    );
+    expect(notify).toHaveBeenCalledOnce();
+    expect(touch).toHaveBeenCalledWith('content:chat_message:01MSG');
+  });
+
+  it('tanpa dedupeKey → selalu kirim meski ada cooldown store', async () => {
+    const notify = vi.fn().mockResolvedValue(undefined);
+    const get = vi.fn();
+    const touch = vi.fn();
+    await notifyReportToGroup(
+      { notify },
+      { subtitle: 'Masalah', userId: 'u1' },
+      { get, touch, ttlMs: 15 * 60_000 },
+    );
+    expect(notify).toHaveBeenCalledOnce();
+    expect(get).not.toHaveBeenCalled();
+    expect(touch).not.toHaveBeenCalled();
+  });
 });
