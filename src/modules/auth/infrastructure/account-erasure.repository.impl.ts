@@ -1,17 +1,27 @@
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, or } from 'drizzle-orm';
 import {
   accountDeletionTokens,
   authIdentities,
+  bjAppliedOps,
+  bjEvents,
+  bjFamilies,
+  bjFamilyChildren,
+  bjPersons,
+  bjTreeMembers,
+  bjTrees,
   bookmarks,
   bugReports,
+  contentReports,
   deviceTokens,
   emailVerificationOtps,
   notifications,
   passwordResetTokens,
   refreshTokens,
+  userBlocks,
   usernameChanges,
   users,
   verifierApplications,
+  wordAudios,
   wordReports,
 } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
@@ -67,6 +77,30 @@ export class AccountErasureRepositoryImpl implements AccountErasureRepository {
       await tx.delete(emailVerificationOtps).where(eq(emailVerificationOtps.userId, userId));
       await tx.delete(authIdentities).where(eq(authIdentities.userId, userId));
       await tx.delete(verifierApplications).where(eq(verifierApplications.userId, userId));
+      await tx
+        .delete(userBlocks)
+        .where(or(eq(userBlocks.blockerId, userId), eq(userBlocks.blockedId, userId)));
+
+      // Silsilah milik user dihapus total (data keluarga = data pribadi);
+      // keanggotaan di silsilah orang lain cukup dilepas.
+      const ownedTrees = tx
+        .select({ id: bjTrees.id })
+        .from(bjTrees)
+        .where(eq(bjTrees.ownerUserId, userId));
+      for (const table of [bjAppliedOps, bjEvents, bjFamilyChildren, bjFamilies, bjPersons, bjTreeMembers]) {
+        await tx.delete(table).where(inArray(table.treeId, ownedTrees));
+      }
+      await tx.delete(bjTrees).where(eq(bjTrees.ownerUserId, userId));
+      await tx.delete(bjTreeMembers).where(eq(bjTreeMembers.userId, userId));
+
+      const audios = await tx
+        .select({
+          provider: wordAudios.provider,
+          path: wordAudios.providerFileId,
+          sha: wordAudios.sha,
+        })
+        .from(wordAudios)
+        .where(and(eq(wordAudios.createdBy, userId), isNull(wordAudios.deletedAt)));
 
       const now = new Date();
       await tx
@@ -83,6 +117,14 @@ export class AccountErasureRepositoryImpl implements AccountErasureRepository {
         .update(wordReports)
         .set({ note: null, updatedAt: now })
         .where(eq(wordReports.userId, userId));
+      await tx
+        .update(contentReports)
+        .set({ note: null, updatedAt: now })
+        .where(eq(contentReports.userId, userId));
+      await tx
+        .update(wordAudios)
+        .set({ status: 'rejected', speakerName: null, isPrimary: false, deletedAt: now })
+        .where(and(eq(wordAudios.createdBy, userId), isNull(wordAudios.deletedAt)));
       await tx
         .update(passwordResetTokens)
         .set({ isUsed: true })
@@ -128,6 +170,7 @@ export class AccountErasureRepositoryImpl implements AccountErasureRepository {
             ? { path: user.avatarProviderFileId, sha: user.avatarSha }
             : null,
         privateFileIds,
+        audioFiles: audios,
       };
     });
   }

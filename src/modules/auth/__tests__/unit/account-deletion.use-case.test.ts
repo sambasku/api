@@ -9,6 +9,7 @@ import type { MailerPort } from '../../application/ports/mailer.port';
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
 import type { PublicImageStoragePort } from '@/modules/public-image/application/ports/public-image-storage.port';
 import type { ImageStoragePort } from '@/modules/image/application/ports/image-storage.port';
+import type { PronunciationStoragePort } from '@/modules/word/application/ports/pronunciation-storage.port';
 
 const USER_ID = '01TESTULIDUSERID00000000';
 
@@ -60,7 +61,7 @@ function makeDeps(user: User | null, compareResult = true) {
     hash: vi.fn(),
   } as unknown as PasswordHasherPort;
   const erasure = {
-    erase: vi.fn().mockResolvedValue({ avatar: null, privateFileIds: [] }),
+    erase: vi.fn().mockResolvedValue({ avatar: null, privateFileIds: [], audioFiles: [] }),
   } as unknown as AccountErasureRepository;
   const deletionTokens = {
     create: vi.fn().mockResolvedValue({}),
@@ -74,6 +75,7 @@ function makeDeps(user: User | null, compareResult = true) {
   const publicImages = { delete: vi.fn().mockResolvedValue(undefined), providerName: 'github' } as unknown as PublicImageStoragePort;
   const privateImages = { deleteFile: vi.fn().mockResolvedValue(undefined), providerName: 'imagekit' } as unknown as ImageStoragePort;
   const auditRepo = { record: vi.fn().mockResolvedValue(undefined) } as unknown as AuditLogRepository;
+  const audioStorage = { delete: vi.fn().mockResolvedValue(undefined), providerName: 'github' } as unknown as PronunciationStoragePort;
 
   return {
     userRepo,
@@ -82,6 +84,7 @@ function makeDeps(user: User | null, compareResult = true) {
     deletionTokens,
     mailer,
     auditRepo,
+    audioStorage,
     useCase: new AccountDeletionUseCase(
       userRepo,
       hasher,
@@ -92,11 +95,30 @@ function makeDeps(user: User | null, compareResult = true) {
       privateImages,
       auditRepo,
       'https://sambasku.test/hapus-akun',
+      audioStorage,
     ),
   };
 }
 
 describe('AccountDeletionUseCase', () => {
+  it('hapus file rekaman pelafalan milik user (provider storage saja)', async () => {
+    const { useCase, erasure, audioStorage } = makeDeps(makeUser());
+    vi.mocked(erasure.erase).mockResolvedValue({
+      avatar: null,
+      privateFileIds: [],
+      audioFiles: [
+        { provider: 'github', path: 'assets/audio/a.m4a', sha: 'sha-a' },
+        { provider: 'lain', path: 'x.m4a', sha: 'sha-x' },
+        { provider: 'github', path: 'tanpa-sha.m4a', sha: null },
+      ],
+    });
+
+    await useCase.deleteOwn({ userId: USER_ID, password: 'Password123', confirmation: 'HAPUS' }, 'req-1');
+
+    expect(audioStorage.delete).toHaveBeenCalledTimes(1);
+    expect(audioStorage.delete).toHaveBeenCalledWith('assets/audio/a.m4a', 'sha-a');
+  });
+
   it('deleteOwn dengan kata sandi benar menghapus akun', async () => {
     const { useCase, erasure, hasher, auditRepo } = makeDeps(makeUser());
 

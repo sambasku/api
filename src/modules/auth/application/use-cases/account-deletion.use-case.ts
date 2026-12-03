@@ -1,6 +1,7 @@
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
 import type { ImageStoragePort } from '@/modules/image/application/ports/image-storage.port';
 import type { PublicImageStoragePort } from '@/modules/public-image/application/ports/public-image-storage.port';
+import type { PronunciationStoragePort } from '@/modules/word/application/ports/pronunciation-storage.port';
 import { ANONIM_USER_ID } from '@/shared/constants/anonim';
 import { ForbiddenError, UnauthorizedError, ValidationError } from '@/shared/errors/app-error';
 import { Email } from '../../domain/value-objects/email.vo';
@@ -25,6 +26,7 @@ export class AccountDeletionUseCase {
     private readonly privateImages: ImageStoragePort,
     private readonly auditRepo: AuditLogRepository,
     private readonly deletionPageUrl: string,
+    private readonly pronunciationStorage?: PronunciationStoragePort,
   ) {}
 
   /** Akun yang sedang masuk. Kata sandi wajib jika akun punya password. */
@@ -125,6 +127,13 @@ export class AccountDeletionUseCase {
     }
     for (const fileId of artifacts.privateFileIds) {
       await this.privateImages.deleteFile(fileId);
+    }
+    const audioStorage = this.pronunciationStorage;
+    if (audioStorage) {
+      for (const audio of artifacts.audioFiles) {
+        if (audio.provider !== audioStorage.providerName || !audio.sha) continue;
+        await audioStorage.delete(audio.path, audio.sha);
+      }
     }
     await this.auditRepo.record({
       userId,

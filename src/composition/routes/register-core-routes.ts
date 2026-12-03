@@ -76,6 +76,7 @@ export function registerCoreRoutes(app: OpenAPIHono<{ Variables: AppVariables }>
     di.imageStorage,
     di.auditRepo,
     `${env.webAppUrl}/hapus-akun`,
+    di.pronunciationStorage,
   );
   app.route(
     "/api/v1/auth",
