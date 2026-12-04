@@ -237,6 +237,23 @@ export const bjAssetPurgeQueue = sqliteTable(
   (t) => [index('idx_bj_asset_purge_pending').on(t.createdAt)],
 );
 
+/** Tautan publik read-only (Phase 5F). Soft-revoke via revoked_at. */
+export const bjPublicShares = sqliteTable(
+  'bj_public_shares',
+  {
+    slug: text('slug').primaryKey(),
+    treeId: text('tree_id')
+      .notNull()
+      .references(() => bjTrees.id),
+    includeLiving: integer('include_living').notNull().default(0),
+    revAtPublish: integer('rev_at_publish').notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: text('created_at').notNull(),
+    revokedAt: text('revoked_at'),
+  },
+  (t) => [index('idx_bj_public_shares_tree').on(t.treeId)],
+);
+
 /** Audit trail push: satu baris per op applied (Phase 5A). */
 export const bjHistory = sqliteTable(
   'bj_history',

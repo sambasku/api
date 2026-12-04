@@ -12,6 +12,7 @@ import {
   bjPersonAppellations,
   bjPersons,
   bjPlaces,
+  bjPublicShares,
   bjTreeInvites,
   bjTreeMembers,
   bjTrees,
@@ -723,5 +724,40 @@ export class BejelujorSyncRepository {
       this.db.insert(bjPlaces).values(part),
     );
     await this.db.batch(statements as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
+  }
+
+  async insertPublicShare(row: typeof bjPublicShares.$inferInsert): Promise<void> {
+    await this.db.insert(bjPublicShares).values(row);
+  }
+
+  async listPublicShares(treeId: string) {
+    return this.db
+      .select()
+      .from(bjPublicShares)
+      .where(and(eq(bjPublicShares.treeId, treeId), isNull(bjPublicShares.revokedAt)))
+      .orderBy(desc(bjPublicShares.createdAt));
+  }
+
+  async findPublicShareBySlug(slug: string) {
+    const [row] = await this.db
+      .select()
+      .from(bjPublicShares)
+      .where(and(eq(bjPublicShares.slug, slug), isNull(bjPublicShares.revokedAt)))
+      .limit(1);
+    return row ?? null;
+  }
+
+  async revokePublicShare(treeId: string, slug: string, at: string): Promise<boolean> {
+    const result = await this.db
+      .update(bjPublicShares)
+      .set({ revokedAt: at })
+      .where(
+        and(
+          eq(bjPublicShares.treeId, treeId),
+          eq(bjPublicShares.slug, slug),
+          isNull(bjPublicShares.revokedAt),
+        ),
+      );
+    return (result.rowsAffected ?? 0) > 0;
   }
 }

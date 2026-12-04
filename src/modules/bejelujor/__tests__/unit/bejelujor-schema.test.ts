@@ -30,6 +30,7 @@ describe('skema bj_* (migrasi 0227)', () => {
       'bj_person_appellations',
       'bj_persons',
       'bj_places',
+      'bj_public_shares',
       'bj_tree_invites',
       'bj_tree_members',
       'bj_trees',

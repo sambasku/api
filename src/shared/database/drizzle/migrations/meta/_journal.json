@@ -1702,6 +1702,13 @@
       "when": 1801706000000,
       "tag": "0242_bejelujor_history",
       "breakpoints": true
+    },
+    {
+      "idx": 243,
+      "version": "6",
+      "when": 1801707000000,
+      "tag": "0243_bejelujor_public_shares",
+      "breakpoints": true
     }
   ]
 }
