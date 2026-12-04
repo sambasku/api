@@ -63,12 +63,38 @@ function graph(partial?: Partial<PublicGraphInput>): PublicGraphInput {
       { id: 'a1', personId: 'alive', value: 'Pakcik', sortOrder: 0 },
       { id: 'a2', personId: 'dead', value: 'Datuk', sortOrder: 0 },
     ],
+    personTitles: [
+      {
+        id: 't1',
+        personId: 'alive',
+        title: 'Datu muda',
+        grantedBy: null,
+        note: null,
+        sortOrder: 0,
+        dateText: null,
+        dateKind: null,
+        dateFrom: null,
+        dateTo: null,
+      },
+      {
+        id: 't2',
+        personId: 'dead',
+        title: 'Panglima',
+        grantedBy: 'Sultan',
+        note: null,
+        sortOrder: 0,
+        dateText: '1900',
+        dateKind: 'about',
+        dateFrom: '1900',
+        dateTo: null,
+      },
+    ],
     ...partial,
   };
 }
 
 describe('maskPublicGraph', () => {
-  it('mask living: nama diganti, event/petuturan living hilang, relasi tetap', () => {
+  it('mask living: nama diganti, event/petuturan/gelar living hilang, relasi tetap', () => {
     const out = maskPublicGraph(graph(), false);
     const alive = out.persons.find((p) => p.id === 'alive')!;
     expect(alive.name).toBe(LIVING_MASK_LABEL);
@@ -82,11 +108,13 @@ describe('maskPublicGraph', () => {
 
     expect(out.events.map((e) => e.id)).toEqual(['e2']);
     expect(out.person_appellations.map((a) => a.id)).toEqual(['a2']);
+    expect(out.person_titles.map((t) => t.id)).toEqual(['t2']);
     expect(out.families).toHaveLength(1);
     expect(out.family_children).toHaveLength(1);
     expect(JSON.stringify(out)).not.toContain('Budi Hidup');
     expect(JSON.stringify(out)).not.toContain('rahasia');
     expect(JSON.stringify(out)).not.toContain('1990');
+    expect(JSON.stringify(out)).not.toContain('Datu muda');
   });
 
   it('include_living true: data living utuh', () => {
@@ -94,5 +122,6 @@ describe('maskPublicGraph', () => {
     expect(out.persons.find((p) => p.id === 'alive')?.name).toBe('Budi Hidup');
     expect(out.events.map((e) => e.id).sort()).toEqual(['e1', 'e2']);
     expect(out.person_appellations).toHaveLength(2);
+    expect(out.person_titles).toHaveLength(2);
   });
 });

@@ -215,6 +215,33 @@ export const bjPersonAppellations = sqliteTable(
   ],
 );
 
+// Gelar adat per orang (Phase 6C). Multi-baris free text + tanggal Phase 1.
+// Pola sama appellation/events: id ULID, pk komposit (tree_id, id), tombstone.
+export const bjPersonTitles = sqliteTable(
+  'bj_person_titles',
+  {
+    id: text('id').notNull(),
+    treeId: text('tree_id').notNull().references(() => bjTrees.id),
+    personId: text('person_id').notNull(),
+    title: text('title').notNull(),
+    grantedBy: text('granted_by'),
+    note: text('note'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    dateText: text('date_text'),
+    dateKind: text('date_kind', { enum: BJ_DATE_KINDS }),
+    dateFrom: text('date_from'),
+    dateTo: text('date_to'),
+    updatedAt: text('updated_at').notNull(),
+    rev: integer('rev').notNull(),
+    updatedBy: text('updated_by'),
+    deletedAt: text('deleted_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.treeId, t.id] }),
+    index('idx_bj_person_titles_tree_rev').on(t.treeId, t.rev),
+  ],
+);
+
 // Op yang sudah diterapkan server. Dipakai untuk idempotensi push: op_id
 // yang diulang (respons hilang) dibalas applied, tidak ditulis ulang.
 export const bjAppliedOps = sqliteTable(

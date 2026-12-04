@@ -34,6 +34,19 @@ export type PublicAppellationRow = {
   sort_order: number;
 };
 
+export type PublicPersonTitleRow = {
+  id: string;
+  person_id: string;
+  title: string;
+  granted_by: string | null;
+  note: string | null;
+  sort_order: number;
+  date_text: string | null;
+  date_kind: string | null;
+  date_from: string | null;
+  date_to: string | null;
+};
+
 export type PublicFamilyRow = {
   id: string;
   partner1_id: string | null;
@@ -93,6 +106,18 @@ export type PublicGraphInput = {
     value: string;
     sortOrder: number;
   }>;
+  personTitles?: Array<{
+    id: string;
+    personId: string;
+    title: string;
+    grantedBy: string | null;
+    note: string | null;
+    sortOrder: number;
+    dateText: string | null;
+    dateKind: string | null;
+    dateFrom: string | null;
+    dateTo: string | null;
+  }>;
 };
 
 function isLivingFlag(v: number | null | undefined): boolean {
@@ -109,6 +134,7 @@ export function maskPublicGraph(
   family_children: PublicChildLink[];
   events: PublicEventRow[];
   person_appellations: PublicAppellationRow[];
+  person_titles: PublicPersonTitleRow[];
 } {
   const livingIds = new Set<string>();
   for (const p of graph.persons) {
@@ -173,6 +199,23 @@ export function maskPublicGraph(
     });
   }
 
+  const person_titles: PublicPersonTitleRow[] = [];
+  for (const t of graph.personTitles ?? []) {
+    if (!includeLiving && livingIds.has(t.personId)) continue;
+    person_titles.push({
+      id: t.id,
+      person_id: t.personId,
+      title: t.title,
+      granted_by: t.grantedBy,
+      note: t.note,
+      sort_order: t.sortOrder,
+      date_text: t.dateText,
+      date_kind: t.dateKind,
+      date_from: t.dateFrom,
+      date_to: t.dateTo,
+    });
+  }
+
   return {
     persons,
     families: graph.families.map((f) => ({
@@ -190,5 +233,6 @@ export function maskPublicGraph(
     })),
     events,
     person_appellations,
+    person_titles,
   };
 }

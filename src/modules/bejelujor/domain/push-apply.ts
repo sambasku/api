@@ -65,6 +65,18 @@ export interface AppellationRow extends BaseRow {
   value: string;
   sort_order: number;
 }
+export interface PersonTitleRow extends BaseRow {
+  id: string;
+  person_id: string;
+  title: string;
+  granted_by: string | null;
+  note: string | null;
+  sort_order: number;
+  date_text: string | null;
+  date_kind: string | null;
+  date_from: string | null;
+  date_to: string | null;
+}
 
 export interface SyncModel {
   /** Silsilah yang sedang dipush. Op `tree` harus menunjuk id ini. */
@@ -77,6 +89,7 @@ export interface SyncModel {
   links: Map<string, LinkRow>;
   events: Map<string, EventRow>;
   appellations: Map<string, AppellationRow>;
+  person_titles: Map<string, PersonTitleRow>;
 }
 
 export type OpRejectCode =
@@ -132,6 +145,7 @@ export interface ApplyResult {
     links: string[];
     events: string[];
     appellations: string[];
+    person_titles: string[];
   };
   /** Satu entri per op yang benar-benar menulis. */
   history: HistoryEntry[];
@@ -193,6 +207,9 @@ const COLUMN_RULES: Record<string, (v: unknown) => boolean> = {
   place: textOrNull(200),
   // Appellation: wajib non-null, maks 60 char, non-kosong setelah trim.
   value: (v) => typeof v === 'string' && v.trim().length > 0 && v.length <= 60,
+  // Person title: pemberi gelar + catatan opsional.
+  granted_by: textOrNull(200),
+  note: textOrNull(2000),
 };
 
 function fieldsValid(fields: Record<string, unknown>): boolean {
@@ -204,7 +221,7 @@ function keyOf(op: SyncOp): string {
   return op.id!;
 }
 
-type AnyRow = PersonRow | FamilyRow | LinkRow | EventRow | AppellationRow;
+type AnyRow = PersonRow | FamilyRow | LinkRow | EventRow | AppellationRow | PersonTitleRow;
 
 function mapOf(model: SyncModel, entity: OpEntity): Map<string, AnyRow> {
   switch (entity) {
@@ -220,6 +237,8 @@ function mapOf(model: SyncModel, entity: OpEntity): Map<string, AnyRow> {
       return model.events as Map<string, AnyRow>;
     case 'appellation':
       return model.appellations as Map<string, AnyRow>;
+    case 'person_title':
+      return model.person_titles as Map<string, AnyRow>;
   }
 }
 
@@ -282,6 +301,20 @@ function defaultsFor(op: SyncOp, now: string, ctx: ApplyContext): AnyRow {
         sort_order: 0,
         ...meta,
       } satisfies AppellationRow;
+    case 'person_title':
+      return {
+        id: op.id!,
+        person_id: '',
+        title: '',
+        granted_by: null,
+        note: null,
+        sort_order: 0,
+        date_text: null,
+        date_kind: null,
+        date_from: null,
+        date_to: null,
+        ...meta,
+      } satisfies PersonTitleRow;
   }
 }
 
@@ -308,6 +341,10 @@ function refCode(model: SyncModel, row: AnyRow, entity: OpEntity): OpRejectCode 
   }
   if (entity === 'appellation') {
     const r = row as AppellationRow;
+    return check(model.persons, r.person_id);
+  }
+  if (entity === 'person_title') {
+    const r = row as PersonTitleRow;
     return check(model.persons, r.person_id);
   }
   return null;
@@ -380,6 +417,13 @@ export function applyOp(model: SyncModel, op: SyncOp, ctx: ApplyContext): { code
       return { code: 'FIELD_REQUIRED', changed: false };
     }
   }
+  if (op.entity === 'person_title') {
+    const r = next as PersonTitleRow;
+    // `title` COLUMN_RULE juga dipakai event (nullable); gelar wajib string non-kosong.
+    if (!r.person_id || typeof r.title !== 'string' || !r.title.trim()) {
+      return { code: 'FIELD_REQUIRED', changed: false };
+    }
+  }
   const ref = refCode(model, next, op.entity);
   if (ref) return { code: ref, changed: false };
 
@@ -440,6 +484,7 @@ export function applyOps(
     links: [],
     events: [],
     appellations: [],
+    person_titles: [],
   };
 
   for (const op of ops) {
@@ -486,7 +531,8 @@ export function applyOps(
     else if (op.entity === 'family') changed.families.push(key);
     else if (op.entity === 'family_child') changed.links.push(key);
     else if (op.entity === 'event') changed.events.push(key);
-    else changed.appellations.push(key);
+    else if (op.entity === 'appellation') changed.appellations.push(key);
+    else if (op.entity === 'person_title') changed.person_titles.push(key);
   }
   return { results, changed, history, conflicted };
 }

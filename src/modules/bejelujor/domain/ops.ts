@@ -17,6 +17,8 @@ const BJ_MAX_CHILD_LINKS = BJ_MAX_PERSONS * 2;
 const BJ_MAX_EVENTS = BJ_MAX_PERSONS * 2;
 /** Petuturan panggilan: rata-rata tak banyak per orang, cap 10/orang. */
 const BJ_MAX_APPELLATIONS = BJ_MAX_PERSONS * 10;
+/** Gelar adat: cap 10/orang (sama appellation). */
+const BJ_MAX_PERSON_TITLES = BJ_MAX_PERSONS * 10;
 /** Nilai panggilan (free text pendek: Paklong, Maklong, dst). */
 export const BJ_APPELLATION_MAX_LEN = 60;
 /** Cap per orang supaya UI tidak kebanjiran. */
@@ -124,6 +126,38 @@ export const snapshotSchema = z.object({
     .max(BJ_MAX_APPELLATIONS)
     .optional()
     .default([]),
+  // Opsional: snapshot dari klien pre-6C tidak mengirim ini.
+  person_titles: z
+    .array(
+      z.object({
+        id: ulid,
+        person_id: ulid,
+        title: z.string().trim().min(1).max(120),
+        granted_by: z.string().max(200).nullable().optional(),
+        note: z.string().max(2000).nullable().optional(),
+        sort_order: z.number().int().min(0).max(100_000),
+        date_text: z.string().max(100).nullable().optional(),
+        date_kind: z
+          .enum([
+            'exact',
+            'about',
+            'before',
+            'after',
+            'between',
+            'range',
+            'estimated',
+            'calculated',
+          ])
+          .nullable()
+          .optional(),
+        date_from: z.string().max(10).nullable().optional(),
+        date_to: z.string().max(10).nullable().optional(),
+        updated_at: isoTime,
+      }),
+    )
+    .max(BJ_MAX_PERSON_TITLES)
+    .optional()
+    .default([]),
 });
 export type SnapshotBody = z.infer<typeof snapshotSchema>;
 
@@ -155,6 +189,17 @@ export const OP_FIELDS = {
     'place',
   ],
   appellation: ['person_id', 'value', 'sort_order'],
+  person_title: [
+    'person_id',
+    'title',
+    'granted_by',
+    'note',
+    'sort_order',
+    'date_text',
+    'date_kind',
+    'date_from',
+    'date_to',
+  ],
 } as const;
 
 export type OpEntity = keyof typeof OP_FIELDS;
@@ -164,7 +209,15 @@ const opFieldValue = z.union([z.string().max(5000), z.number(), z.null()]);
 export const syncOpSchema = z
   .object({
     op_id: ulid,
-    entity: z.enum(['tree', 'person', 'family', 'family_child', 'event', 'appellation']),
+    entity: z.enum([
+      'tree',
+      'person',
+      'family',
+      'family_child',
+      'event',
+      'appellation',
+      'person_title',
+    ]),
     action: z.enum(['upsert', 'delete']),
     id: ulid.optional(),
     family_id: ulid.optional(),

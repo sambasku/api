@@ -76,6 +76,7 @@ describe('Bejelujor lifecycle: hard-delete / fork / notifikasi', () => {
       'bj_family_children',
       'bj_events',
       'bj_person_appellations',
+      'bj_person_titles',
       'bj_places',
       'bj_applied_ops',
       'bj_tree_invites',

@@ -10,6 +10,7 @@ import {
   bjFamilyChildren,
   bjHistory,
   bjPersonAppellations,
+  bjPersonTitles,
   bjPersons,
   bjPlaces,
   bjPublicShares,
@@ -25,6 +26,7 @@ import type {
   HistoryEntry,
   LinkRow,
   PersonRow,
+  PersonTitleRow,
   SyncModel,
 } from '../domain/push-apply';
 
@@ -50,6 +52,7 @@ export interface SnapshotWrite {
   familyChildren: Array<typeof bjFamilyChildren.$inferInsert>;
   events: Array<typeof bjEvents.$inferInsert>;
   appellations: Array<typeof bjPersonAppellations.$inferInsert>;
+  personTitles: Array<typeof bjPersonTitles.$inferInsert>;
 }
 
 export interface TreeMembership {
@@ -78,6 +81,7 @@ export interface PushWrite {
     links: string[];
     events: string[];
     appellations: string[];
+    person_titles: string[];
   };
   appliedOpIds: string[];
   history: HistoryEntry[];
@@ -156,6 +160,25 @@ function appellationFromDb(r: typeof bjPersonAppellations.$inferSelect): Appella
     person_id: r.personId,
     value: r.value,
     sort_order: r.sortOrder,
+    updated_at: r.updatedAt,
+    rev: r.rev,
+    updated_by: r.updatedBy,
+    deleted_at: r.deletedAt,
+  };
+}
+
+function personTitleFromDb(r: typeof bjPersonTitles.$inferSelect): PersonTitleRow {
+  return {
+    id: r.id,
+    person_id: r.personId,
+    title: r.title,
+    granted_by: r.grantedBy ?? null,
+    note: r.note ?? null,
+    sort_order: r.sortOrder,
+    date_text: r.dateText ?? null,
+    date_kind: r.dateKind ?? null,
+    date_from: r.dateFrom ?? null,
+    date_to: r.dateTo ?? null,
     updated_at: r.updatedAt,
     rev: r.rev,
     updated_by: r.updatedBy,
@@ -246,6 +269,26 @@ function appellationToDb(treeId: string, a: AppellationRow): typeof bjPersonAppe
   };
 }
 
+function personTitleToDb(treeId: string, t: PersonTitleRow): typeof bjPersonTitles.$inferInsert {
+  return {
+    id: t.id,
+    treeId,
+    personId: t.person_id,
+    title: t.title,
+    grantedBy: t.granted_by,
+    note: t.note,
+    sortOrder: t.sort_order,
+    dateText: t.date_text,
+    dateKind: (t.date_kind as typeof bjPersonTitles.$inferInsert.dateKind) ?? null,
+    dateFrom: t.date_from,
+    dateTo: t.date_to,
+    updatedAt: t.updated_at,
+    rev: t.rev,
+    updatedBy: t.updated_by,
+    deletedAt: t.deleted_at,
+  };
+}
+
 export class BejelujorSyncRepository {
   constructor(private readonly db: AppDatabase) {}
 
@@ -295,55 +338,63 @@ export class BejelujorSyncRepository {
    * `limit` baris (urut rev), termasuk tombstone.
    */
   async pullBatch(treeId: string, since: number, limit: number) {
-    const [persons, families, familyChildren, events, appellations] = await this.db.batch([
-      this.db
-        .select()
-        .from(bjPersons)
-        .where(and(eq(bjPersons.treeId, treeId), gt(bjPersons.rev, since)))
-        .orderBy(asc(bjPersons.rev), asc(bjPersons.id))
-        .limit(limit),
-      this.db
-        .select()
-        .from(bjFamilies)
-        .where(and(eq(bjFamilies.treeId, treeId), gt(bjFamilies.rev, since)))
-        .orderBy(asc(bjFamilies.rev), asc(bjFamilies.id))
-        .limit(limit),
-      this.db
-        .select()
-        .from(bjFamilyChildren)
-        .where(and(eq(bjFamilyChildren.treeId, treeId), gt(bjFamilyChildren.rev, since)))
-        .orderBy(
-          asc(bjFamilyChildren.rev),
-          asc(bjFamilyChildren.familyId),
-          asc(bjFamilyChildren.personId),
-        )
-        .limit(limit),
-      this.db
-        .select()
-        .from(bjEvents)
-        .where(and(eq(bjEvents.treeId, treeId), gt(bjEvents.rev, since)))
-        .orderBy(asc(bjEvents.rev), asc(bjEvents.id))
-        .limit(limit),
-      this.db
-        .select()
-        .from(bjPersonAppellations)
-        .where(and(eq(bjPersonAppellations.treeId, treeId), gt(bjPersonAppellations.rev, since)))
-        .orderBy(asc(bjPersonAppellations.rev), asc(bjPersonAppellations.id))
-        .limit(limit),
-    ]);
+    const [persons, families, familyChildren, events, appellations, personTitles] =
+      await this.db.batch([
+        this.db
+          .select()
+          .from(bjPersons)
+          .where(and(eq(bjPersons.treeId, treeId), gt(bjPersons.rev, since)))
+          .orderBy(asc(bjPersons.rev), asc(bjPersons.id))
+          .limit(limit),
+        this.db
+          .select()
+          .from(bjFamilies)
+          .where(and(eq(bjFamilies.treeId, treeId), gt(bjFamilies.rev, since)))
+          .orderBy(asc(bjFamilies.rev), asc(bjFamilies.id))
+          .limit(limit),
+        this.db
+          .select()
+          .from(bjFamilyChildren)
+          .where(and(eq(bjFamilyChildren.treeId, treeId), gt(bjFamilyChildren.rev, since)))
+          .orderBy(
+            asc(bjFamilyChildren.rev),
+            asc(bjFamilyChildren.familyId),
+            asc(bjFamilyChildren.personId),
+          )
+          .limit(limit),
+        this.db
+          .select()
+          .from(bjEvents)
+          .where(and(eq(bjEvents.treeId, treeId), gt(bjEvents.rev, since)))
+          .orderBy(asc(bjEvents.rev), asc(bjEvents.id))
+          .limit(limit),
+        this.db
+          .select()
+          .from(bjPersonAppellations)
+          .where(and(eq(bjPersonAppellations.treeId, treeId), gt(bjPersonAppellations.rev, since)))
+          .orderBy(asc(bjPersonAppellations.rev), asc(bjPersonAppellations.id))
+          .limit(limit),
+        this.db
+          .select()
+          .from(bjPersonTitles)
+          .where(and(eq(bjPersonTitles.treeId, treeId), gt(bjPersonTitles.rev, since)))
+          .orderBy(asc(bjPersonTitles.rev), asc(bjPersonTitles.id))
+          .limit(limit),
+      ]);
     return {
       persons: persons as Array<typeof bjPersons.$inferSelect>,
       families: families as Array<typeof bjFamilies.$inferSelect>,
       familyChildren: familyChildren as Array<typeof bjFamilyChildren.$inferSelect>,
       events: events as Array<typeof bjEvents.$inferSelect>,
       appellations: appellations as Array<typeof bjPersonAppellations.$inferSelect>,
+      personTitles: personTitles as Array<typeof bjPersonTitles.$inferSelect>,
     };
   }
 
   /**
    * Satu `db.batch` (1 subrequest) untuk push: keanggotaan, seluruh baris tree
-   * (termasuk tombstone, dibutuhkan untuk cek graph), event/appellation yang
-   * disentuh, dan op_id yang sudah pernah diterapkan.
+   * (termasuk tombstone, dibutuhkan untuk cek graph), event/appellation/title
+   * yang disentuh, dan op_id yang sudah pernah diterapkan.
    */
   async loadPushState(
     treeId: string,
@@ -351,30 +402,38 @@ export class BejelujorSyncRepository {
     opIds: string[],
     eventIds: string[],
     appellationIds: string[],
+    personTitleIds: string[],
   ): Promise<PushState> {
-    const [membership, persons, families, links, events, appellations, applied] = await this.db.batch([
-      this.membershipQuery(treeId, userId),
-      this.db.select().from(bjPersons).where(eq(bjPersons.treeId, treeId)),
-      this.db.select().from(bjFamilies).where(eq(bjFamilies.treeId, treeId)),
-      this.db.select().from(bjFamilyChildren).where(eq(bjFamilyChildren.treeId, treeId)),
-      this.db
-        .select()
-        .from(bjEvents)
-        .where(and(eq(bjEvents.treeId, treeId), idsIn(bjEvents.id, eventIds))),
-      this.db
-        .select()
-        .from(bjPersonAppellations)
-        .where(
-          and(
-            eq(bjPersonAppellations.treeId, treeId),
-            idsIn(bjPersonAppellations.id, appellationIds),
+    const [membership, persons, families, links, events, appellations, personTitles, applied] =
+      await this.db.batch([
+        this.membershipQuery(treeId, userId),
+        this.db.select().from(bjPersons).where(eq(bjPersons.treeId, treeId)),
+        this.db.select().from(bjFamilies).where(eq(bjFamilies.treeId, treeId)),
+        this.db.select().from(bjFamilyChildren).where(eq(bjFamilyChildren.treeId, treeId)),
+        this.db
+          .select()
+          .from(bjEvents)
+          .where(and(eq(bjEvents.treeId, treeId), idsIn(bjEvents.id, eventIds))),
+        this.db
+          .select()
+          .from(bjPersonAppellations)
+          .where(
+            and(
+              eq(bjPersonAppellations.treeId, treeId),
+              idsIn(bjPersonAppellations.id, appellationIds),
+            ),
           ),
-        ),
-      this.db
-        .select({ opId: bjAppliedOps.opId })
-        .from(bjAppliedOps)
-        .where(idsIn(bjAppliedOps.opId, opIds)),
-    ]);
+        this.db
+          .select()
+          .from(bjPersonTitles)
+          .where(
+            and(eq(bjPersonTitles.treeId, treeId), idsIn(bjPersonTitles.id, personTitleIds)),
+          ),
+        this.db
+          .select({ opId: bjAppliedOps.opId })
+          .from(bjAppliedOps)
+          .where(idsIn(bjAppliedOps.opId, opIds)),
+      ]);
 
     const membershipRow = (membership as TreeMembership[])[0] ?? null;
     const model: SyncModel = {
@@ -385,6 +444,7 @@ export class BejelujorSyncRepository {
       links: new Map(),
       events: new Map(),
       appellations: new Map(),
+      person_titles: new Map(),
     };
     for (const r of persons as Array<typeof bjPersons.$inferSelect>) {
       model.persons.set(r.id, personFromDb(r));
@@ -400,6 +460,9 @@ export class BejelujorSyncRepository {
     }
     for (const r of appellations as Array<typeof bjPersonAppellations.$inferSelect>) {
       model.appellations.set(r.id, appellationFromDb(r));
+    }
+    for (const r of personTitles as Array<typeof bjPersonTitles.$inferSelect>) {
+      model.person_titles.set(r.id, personTitleFromDb(r));
     }
 
     return {
@@ -439,6 +502,7 @@ export class BejelujorSyncRepository {
       this.db.delete(bjTreeInvites).where(eq(bjTreeInvites.treeId, treeId)),
       this.db.delete(bjTreeMembers).where(eq(bjTreeMembers.treeId, treeId)),
       this.db.delete(bjPersonAppellations).where(eq(bjPersonAppellations.treeId, treeId)),
+      this.db.delete(bjPersonTitles).where(eq(bjPersonTitles.treeId, treeId)),
       this.db.delete(bjEvents).where(eq(bjEvents.treeId, treeId)),
       this.db.delete(bjFamilyChildren).where(eq(bjFamilyChildren.treeId, treeId)),
       this.db.delete(bjFamilies).where(eq(bjFamilies.treeId, treeId)),
@@ -514,6 +578,18 @@ export class BejelujorSyncRepository {
           }),
       );
     }
+    for (const key of changed.person_titles) {
+      const v = personTitleToDb(treeId, model.person_titles.get(key)!);
+      statements.push(
+        this.db
+          .insert(bjPersonTitles)
+          .values(v)
+          .onConflictDoUpdate({
+            target: [bjPersonTitles.treeId, bjPersonTitles.id],
+            set: v,
+          }),
+      );
+    }
     for (const rows of chunked(write.appliedOpIds, INSERT_CHUNK)) {
       statements.push(
         this.db.insert(bjAppliedOps).values(
@@ -562,6 +638,9 @@ export class BejelujorSyncRepository {
       ),
       ...chunked(write.appellations, INSERT_CHUNK).map((rows) =>
         this.db.insert(bjPersonAppellations).values(rows),
+      ),
+      ...chunked(write.personTitles, INSERT_CHUNK).map((rows) =>
+        this.db.insert(bjPersonTitles).values(rows),
       ),
     ];
     type Statement = (typeof statements)[number];
@@ -693,33 +772,40 @@ export class BejelujorSyncRepository {
       .where(and(eq(bjTrees.id, treeId), isNull(bjTrees.deletedAt)))
       .limit(1);
     if (!tree) return null;
-    const [persons, families, links, events, appellations, places] = await Promise.all([
-      this.db
-        .select()
-        .from(bjPersons)
-        .where(and(eq(bjPersons.treeId, treeId), isNull(bjPersons.deletedAt))),
-      this.db
-        .select()
-        .from(bjFamilies)
-        .where(and(eq(bjFamilies.treeId, treeId), isNull(bjFamilies.deletedAt))),
-      this.db
-        .select()
-        .from(bjFamilyChildren)
-        .where(and(eq(bjFamilyChildren.treeId, treeId), isNull(bjFamilyChildren.deletedAt))),
-      this.db
-        .select()
-        .from(bjEvents)
-        .where(and(eq(bjEvents.treeId, treeId), isNull(bjEvents.deletedAt))),
-      this.db
-        .select()
-        .from(bjPersonAppellations)
-        .where(and(eq(bjPersonAppellations.treeId, treeId), isNull(bjPersonAppellations.deletedAt))),
-      this.db
-        .select()
-        .from(bjPlaces)
-        .where(and(eq(bjPlaces.treeId, treeId), isNull(bjPlaces.deletedAt))),
-    ]);
-    return { tree, persons, families, links, events, appellations, places };
+    const [persons, families, links, events, appellations, personTitles, places] =
+      await Promise.all([
+        this.db
+          .select()
+          .from(bjPersons)
+          .where(and(eq(bjPersons.treeId, treeId), isNull(bjPersons.deletedAt))),
+        this.db
+          .select()
+          .from(bjFamilies)
+          .where(and(eq(bjFamilies.treeId, treeId), isNull(bjFamilies.deletedAt))),
+        this.db
+          .select()
+          .from(bjFamilyChildren)
+          .where(and(eq(bjFamilyChildren.treeId, treeId), isNull(bjFamilyChildren.deletedAt))),
+        this.db
+          .select()
+          .from(bjEvents)
+          .where(and(eq(bjEvents.treeId, treeId), isNull(bjEvents.deletedAt))),
+        this.db
+          .select()
+          .from(bjPersonAppellations)
+          .where(
+            and(eq(bjPersonAppellations.treeId, treeId), isNull(bjPersonAppellations.deletedAt)),
+          ),
+        this.db
+          .select()
+          .from(bjPersonTitles)
+          .where(and(eq(bjPersonTitles.treeId, treeId), isNull(bjPersonTitles.deletedAt))),
+        this.db
+          .select()
+          .from(bjPlaces)
+          .where(and(eq(bjPlaces.treeId, treeId), isNull(bjPlaces.deletedAt))),
+      ]);
+    return { tree, persons, families, links, events, appellations, personTitles, places };
   }
 
   async insertPlaces(rows: Array<typeof bjPlaces.$inferInsert>): Promise<void> {

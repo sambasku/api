@@ -74,6 +74,14 @@ function assertSnapshotIntegrity(body: SnapshotBody): void {
       throw new BadRequestError('REFERENCE_NOT_FOUND', 'Petuturan merujuk orang yang tidak ada.');
     }
   }
+  const personTitleIds = new Set<string>();
+  for (const t of body.person_titles) {
+    if (personTitleIds.has(t.id)) throw new BadRequestError('DUPLICATE_ID', 'ID gelar adat ganda.');
+    personTitleIds.add(t.id);
+    if (!personIds.has(t.person_id)) {
+      throw new BadRequestError('REFERENCE_NOT_FOUND', 'Gelar adat merujuk orang yang tidak ada.');
+    }
+  }
 }
 
 /** Aturan graph atas state lengkap snapshot. Pelanggaran pertama menggagalkan semuanya. */
@@ -130,9 +138,19 @@ export class BejelujorSyncService {
     const appellationIds = body.ops
       .filter((o) => o.entity === 'appellation' && o.id)
       .map((o) => o.id!);
+    const personTitleIds = body.ops
+      .filter((o) => o.entity === 'person_title' && o.id)
+      .map((o) => o.id!);
 
     for (let attempt = 1; attempt <= PUSH_MAX_ATTEMPTS; attempt++) {
-      const state = await this.repo.loadPushState(treeId, userId, opIds, eventIds, appellationIds);
+      const state = await this.repo.loadPushState(
+        treeId,
+        userId,
+        opIds,
+        eventIds,
+        appellationIds,
+        personTitleIds,
+      );
       if (!state.membership) {
         throw new NotFoundError('TREE_NOT_FOUND', 'Silsilah tidak ditemukan.');
       }
@@ -167,6 +185,7 @@ export class BejelujorSyncService {
         ...result.changed.links,
         ...result.changed.events,
         ...result.changed.appellations,
+        ...result.changed.person_titles,
       ];
       if (writes.length === 0) {
         return { rev: oldRev, applied, rejected, conflicted };
@@ -341,6 +360,22 @@ export class BejelujorSyncService {
         rev: 1,
         updatedBy: userId,
       })),
+      personTitles: graph.personTitles.map((t) => ({
+        id: generateId(),
+        treeId: newTreeId,
+        personId: personMap.get(t.personId)!,
+        title: t.title,
+        grantedBy: t.grantedBy ?? null,
+        note: t.note ?? null,
+        sortOrder: t.sortOrder,
+        dateText: t.dateText ?? null,
+        dateKind: t.dateKind ?? null,
+        dateFrom: t.dateFrom ?? null,
+        dateTo: t.dateTo ?? null,
+        updatedAt: now,
+        rev: 1,
+        updatedBy: userId,
+      })),
     });
     await this.repo.insertPlaces(
       graph.places.map((p) => ({
@@ -423,6 +458,7 @@ export class BejelujorSyncService {
         family_children: raw.familyChildren,
         events: raw.events,
         person_appellations: raw.appellations,
+        person_titles: raw.personTitles,
       },
       this.pullPageRows,
       since,
@@ -487,6 +523,20 @@ export class BejelujorSyncService {
         sort_order: a.sortOrder,
         updated_at: a.updatedAt,
         ...wireCommon(a),
+      })),
+      person_titles: page.tables.person_titles.map((t) => ({
+        id: t.id,
+        person_id: t.personId,
+        title: t.title,
+        granted_by: t.grantedBy ?? null,
+        note: t.note ?? null,
+        sort_order: t.sortOrder,
+        date_text: t.dateText ?? null,
+        date_kind: t.dateKind ?? null,
+        date_from: t.dateFrom ?? null,
+        date_to: t.dateTo ?? null,
+        updated_at: t.updatedAt,
+        ...wireCommon(t),
       })),
     };
   }
@@ -576,6 +626,22 @@ export class BejelujorSyncService {
           value: a.value,
           sortOrder: a.sort_order,
           updatedAt: a.updated_at,
+          rev: 1,
+          updatedBy: userId,
+        })),
+        personTitles: body.person_titles.map((t) => ({
+          id: t.id,
+          treeId,
+          personId: t.person_id,
+          title: t.title,
+          grantedBy: t.granted_by ?? null,
+          note: t.note ?? null,
+          sortOrder: t.sort_order,
+          dateText: t.date_text ?? null,
+          dateKind: t.date_kind ?? null,
+          dateFrom: t.date_from ?? null,
+          dateTo: t.date_to ?? null,
+          updatedAt: t.updated_at,
           rev: 1,
           updatedBy: userId,
         })),

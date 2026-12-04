@@ -28,6 +28,7 @@ describe('skema bj_* (migrasi 0227)', () => {
       'bj_family_children',
       'bj_history',
       'bj_person_appellations',
+      'bj_person_titles',
       'bj_persons',
       'bj_places',
       'bj_public_shares',
