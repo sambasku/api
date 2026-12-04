@@ -143,6 +143,8 @@ export const bjEvents = sqliteTable(
     personId: text('person_id'),
     familyId: text('family_id'),
     type: text('type').notNull(),
+    /** GEDCOM TYPE (EVEN) / deskripsi GRAD|OCCU. Opsional. */
+    title: text('title'),
     dateText: text('date_text'),
     dateKind: text('date_kind', { enum: BJ_DATE_KINDS }),
     dateFrom: text('date_from'),

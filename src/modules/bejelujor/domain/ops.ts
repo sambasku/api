@@ -81,6 +81,8 @@ export const snapshotSchema = z.object({
         person_id: ulid.nullable(),
         family_id: ulid.nullable(),
         type: z.string().min(1).max(40),
+        // Opsional: klien lama tanpa life-event title.
+        title: z.string().trim().max(80).nullable().optional(),
         date_text: z.string().max(100).nullable(),
         // Opsional: klien pre-phase-1 tidak mengirim tanggal terstruktur.
         date_kind: z
@@ -140,6 +142,7 @@ export const OP_FIELDS = {
     'person_id',
     'family_id',
     'type',
+    'title',
     'date_text',
     'date_kind',
     'date_from',

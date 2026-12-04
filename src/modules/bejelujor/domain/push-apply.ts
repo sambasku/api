@@ -51,6 +51,7 @@ export interface EventRow extends BaseRow {
   person_id: string | null;
   family_id: string | null;
   type: string;
+  title: string | null;
   date_text: string | null;
   date_kind: string | null;
   date_from: string | null;
@@ -156,7 +157,10 @@ const isoPartialOrNull = (v: unknown) =>
   v === null || (typeof v === 'string' && (v.length === 0 || ISO_PARTIAL_RE.test(v)));
 
 const COLUMN_RULES: Record<string, (v: unknown) => boolean> = {
-  title: (v) => typeof v === 'string' && v.trim().length > 0 && v.length <= 120,
+  // Dipakai tree (wajib non-kosong di op tree) dan event.title (nullable GEDCOM TYPE).
+  title: (v) =>
+    v === null ||
+    (typeof v === 'string' && v.trim().length > 0 && v.length <= 120),
   name: textOrNull(200),
   given: textOrNull(100),
   surname: textOrNull(100),
@@ -252,6 +256,7 @@ function defaultsFor(op: SyncOp, now: string, ctx: ApplyContext): AnyRow {
         person_id: null,
         family_id: null,
         type: '',
+        title: null,
         date_text: null,
         date_kind: null,
         date_from: null,

@@ -19,6 +19,7 @@ export type PublicEventRow = {
   person_id: string | null;
   family_id: string | null;
   type: string;
+  title: string | null;
   date_text: string | null;
   date_kind: string | null;
   date_from: string | null;
@@ -77,6 +78,7 @@ export type PublicGraphInput = {
     personId: string | null;
     familyId: string | null;
     type: string;
+    title?: string | null;
     dateText: string | null;
     dateKind: string | null;
     dateFrom: string | null;
@@ -149,6 +151,7 @@ export function maskPublicGraph(
       person_id: e.personId,
       family_id: e.familyId,
       type: e.type,
+      title: e.title ?? null,
       date_text: e.dateText,
       date_kind: e.dateKind,
       date_from: e.dateFrom,
