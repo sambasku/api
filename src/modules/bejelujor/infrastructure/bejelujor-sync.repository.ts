@@ -727,7 +727,9 @@ export class BejelujorSyncRepository {
     const statements = chunked(rows, INSERT_CHUNK).map((part) =>
       this.db.insert(bjPlaces).values(part),
     );
-    await this.db.batch(statements as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
+    // Drizzle insert builder ≠ BatchItem secara nominal; pola sama insertSnapshot.
+    type Statement = (typeof statements)[number];
+    await this.db.batch(statements as unknown as [Statement, ...Statement[]]);
   }
 
   async insertPublicShare(row: typeof bjPublicShares.$inferInsert): Promise<void> {

@@ -2,6 +2,8 @@ import { generateId } from '@/shared/utils/ulid';
 import type { OpEntity, SyncOp } from './ops';
 import { OP_FIELDS } from './ops';
 
+type OpFieldMap = NonNullable<SyncOp['fields']>;
+
 export interface HistoryWireItem {
   id: string;
   entity: OpEntity;
@@ -14,13 +16,17 @@ export interface HistoryWireItem {
   at: string;
 }
 
-/** Ambil hanya kolom yang boleh di op fields. */
-function pickFields(entity: OpEntity, row: Record<string, unknown> | null): Record<string, unknown> {
+/** Ambil hanya kolom yang boleh di op fields (tipe wire sync). */
+function pickFields(entity: OpEntity, row: Record<string, unknown> | null): OpFieldMap {
   if (!row) return {};
   const allowed = OP_FIELDS[entity] as readonly string[];
-  const out: Record<string, unknown> = {};
+  const out: OpFieldMap = {};
   for (const key of allowed) {
-    if (key in row) out[key] = row[key];
+    if (!(key in row)) continue;
+    const v = row[key];
+    if (typeof v === 'string' || typeof v === 'number' || v === null) {
+      out[key] = v;
+    }
   }
   return out;
 }

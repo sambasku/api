@@ -53,7 +53,16 @@ function appWith(opts: {
     createBejelujorMediaRoutes({
       storage: opts.storage,
       repo: {
-        findMembership: vi.fn(async () => (role ? { role } : null)),
+        findMembership: vi.fn(async () =>
+          role
+            ? {
+                treeId: TREE_ID,
+                title: 'Uji',
+                rev: 1,
+                role,
+              }
+            : null,
+        ),
       },
       authenticate,
     }),
