@@ -100,6 +100,25 @@ describe('BejelujorSyncService.push', () => {
     expect(JSON.parse(history[0]!.beforeJson!).name).toBe('Y');
   });
 
+  it('listHistory mengembalikan item person terbaru', async () => {
+    const ctx = await setup();
+    const { service, ids } = ctx;
+    await service.push(OWNER, ids.tree, {
+      ops: [op({ entity: 'person', action: 'upsert', id: ids.a, fields: { name: 'A1' } })],
+    });
+    const listed = await service.listHistory(OWNER, ids.tree, {
+      entity: 'person',
+      entity_id: ids.a,
+    });
+    expect(listed.items.length).toBeGreaterThanOrEqual(1);
+    expect(listed.items[0]).toMatchObject({
+      entity: 'person',
+      entity_id: ids.a,
+      op: 'update',
+      actor_user_id: OWNER,
+    });
+  });
+
   it('dua push ke kolom berbeda orang yang sama: keduanya tersimpan', async () => {
     const ctx = await setup();
     const { service, ids } = ctx;

@@ -95,5 +95,18 @@ export function createBejelujorSyncRoutes(deps: BejelujorSyncRoutesDeps) {
     return c.json({ success: true as const, data }, 201);
   });
 
+  routes.get('/trees/:id/history', auth, perUser(60), async (c) => {
+    const entity = c.req.query('entity') || undefined;
+    const entityId = c.req.query('entity_id') || undefined;
+    const limitRaw = c.req.query('limit');
+    const limit = limitRaw && /^\d{1,3}$/.test(limitRaw) ? Number(limitRaw) : undefined;
+    const data = await deps.service.listHistory(userIdOf(c), treeIdOf(c), {
+      entity,
+      entity_id: entityId,
+      limit,
+    });
+    return c.json({ success: true as const, data });
+  });
+
   return routes;
 }

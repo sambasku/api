@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNull, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import type { SQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
@@ -652,6 +652,32 @@ export class BejelujorSyncRepository {
         ),
       );
     return (result.rowsAffected ?? 0) > 0;
+  }
+
+  /** Riwayat push, terbaru dulu. Retention default 180 hari. */
+  async listHistory(
+    treeId: string,
+    opts: { entity?: string; entityId?: string; limit: number; sinceAt: string },
+  ) {
+    const conds = [eq(bjHistory.treeId, treeId), gte(bjHistory.at, opts.sinceAt)];
+    if (opts.entity) conds.push(eq(bjHistory.entity, opts.entity));
+    if (opts.entityId) conds.push(eq(bjHistory.entityId, opts.entityId));
+    return this.db
+      .select({
+        id: bjHistory.id,
+        entity: bjHistory.entity,
+        entityId: bjHistory.entityId,
+        rev: bjHistory.rev,
+        op: bjHistory.op,
+        beforeJson: bjHistory.beforeJson,
+        afterJson: bjHistory.afterJson,
+        actorUserId: bjHistory.actorUserId,
+        at: bjHistory.at,
+      })
+      .from(bjHistory)
+      .where(and(...conds))
+      .orderBy(desc(bjHistory.at))
+      .limit(opts.limit);
   }
 
   /** Semua baris aktif (bukan tombstone) untuk fork. */

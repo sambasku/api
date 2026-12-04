@@ -190,6 +190,39 @@ export class BejelujorSyncService {
     );
   }
 
+  /**
+   * Riwayat edit (Phase 5B). Anggota aktif. Retention 180 hari.
+   */
+  async listHistory(
+    userId: string,
+    treeId: string,
+    query: { entity?: string; entity_id?: string; limit?: number },
+  ) {
+    const membership = await this.repo.findMembership(treeId, userId);
+    if (!membership) throw new NotFoundError('TREE_NOT_FOUND', 'Silsilah tidak ditemukan.');
+    const limit = Math.min(Math.max(query.limit ?? 50, 1), 100);
+    const sinceAt = new Date(Date.parse(this.now()) - 180 * 24 * 60 * 60 * 1000).toISOString();
+    const rows = await this.repo.listHistory(treeId, {
+      entity: query.entity,
+      entityId: query.entity_id,
+      limit,
+      sinceAt,
+    });
+    return {
+      items: rows.map((r) => ({
+        id: r.id,
+        entity: r.entity,
+        entity_id: r.entityId,
+        rev: r.rev,
+        op: r.op,
+        before: r.beforeJson ? (JSON.parse(r.beforeJson) as unknown) : null,
+        after: r.afterJson ? (JSON.parse(r.afterJson) as unknown) : null,
+        actor_user_id: r.actorUserId,
+        at: r.at,
+      })),
+    };
+  }
+
   /** Hard-delete silsilah untuk semua anggota. Hanya owner. */
   async deleteTree(userId: string, treeId: string): Promise<{ id: string }> {
     const membership = await this.repo.findMembership(treeId, userId);
