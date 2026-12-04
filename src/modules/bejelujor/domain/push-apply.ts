@@ -110,6 +110,16 @@ export interface HistoryEntry {
   after: unknown | null;
 }
 
+/** Konflik LWW terlihat: base_rev klien < rev server, apply tetap jalan (Phase 5C). */
+export interface ConflictEntry {
+  entity: OpEntity;
+  id: string;
+  /** Field yang dikirim klien (patch). */
+  mine: Record<string, unknown>;
+  /** Baris server sebelum patch. */
+  theirs: unknown;
+}
+
 export interface ApplyResult {
   results: OpResult[];
   /** Kunci baris yang berubah, per tabel. */
@@ -123,6 +133,7 @@ export interface ApplyResult {
   };
   /** Satu entri per op yang benar-benar menulis. */
   history: HistoryEntry[];
+  conflicted: ConflictEntry[];
 }
 
 const ulidOrNull = (v: unknown) => v === null || (typeof v === 'string' && BJ_ULID_RE.test(v));
@@ -407,6 +418,7 @@ export function applyOps(
   const seen = new Set(alreadyApplied);
   const results: OpResult[] = [];
   const history: HistoryEntry[] = [];
+  const conflicted: ConflictEntry[] = [];
   const changed: ApplyResult['changed'] = {
     tree: false,
     persons: [],
@@ -423,6 +435,24 @@ export function applyOps(
     }
     seen.add(op.op_id);
     const before = snapshotBefore(model, op);
+    // Konflik: klien mengedit dari rev lama. Apply tetap (LWW); laporkan saja.
+    if (
+      op.action === 'upsert' &&
+      op.entity !== 'tree' &&
+      before &&
+      typeof before === 'object' &&
+      before !== null &&
+      'rev' in before &&
+      typeof (before as { rev: unknown }).rev === 'number' &&
+      op.base_rev < (before as { rev: number }).rev
+    ) {
+      conflicted.push({
+        entity: op.entity,
+        id: keyOf(op),
+        mine: { ...(op.fields ?? {}) },
+        theirs: before,
+      });
+    }
     const { code, changed: didChange } = applyOp(model, op, ctx);
     results.push({ op_id: op.op_id, code, changed: didChange, duplicate: false });
     if (code || !didChange) continue;
@@ -444,5 +474,5 @@ export function applyOps(
     else if (op.entity === 'event') changed.events.push(key);
     else changed.appellations.push(key);
   }
-  return { results, changed, history };
+  return { results, changed, history, conflicted };
 }

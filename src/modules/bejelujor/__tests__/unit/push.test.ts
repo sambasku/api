@@ -100,6 +100,32 @@ describe('BejelujorSyncService.push', () => {
     expect(JSON.parse(history[0]!.beforeJson!).name).toBe('Y');
   });
 
+  it('base_rev lama: apply tetap dan conflicted terisi', async () => {
+    const ctx = await setup();
+    const { service, ids } = ctx;
+    await service.push(OWNER, ids.tree, {
+      ops: [op({ entity: 'person', action: 'upsert', id: ids.a, fields: { name: 'Server' } })],
+    });
+    const stale = op({
+      entity: 'person',
+      action: 'upsert',
+      id: ids.a,
+      base_rev: 1,
+      fields: { name: 'HP' },
+    });
+    const res = await service.push(OWNER, ids.tree, { ops: [stale] });
+    expect(res.rejected).toEqual([]);
+    expect(res.conflicted).toEqual([
+      expect.objectContaining({
+        entity: 'person',
+        id: ids.a,
+        mine: { name: 'HP' },
+      }),
+    ]);
+    const row = await personRow(ctx, ids.a);
+    expect(row.name).toBe('HP');
+  });
+
   it('listHistory mengembalikan item person terbaru', async () => {
     const ctx = await setup();
     const { service, ids } = ctx;

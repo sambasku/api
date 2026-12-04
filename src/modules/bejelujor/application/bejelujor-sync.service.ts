@@ -154,6 +154,12 @@ export class BejelujorSyncService {
       const rejected = result.results
         .filter((r) => r.code !== null)
         .map((r) => ({ op_id: r.op_id, code: r.code! }));
+      const conflicted = result.conflicted.map((c) => ({
+        entity: c.entity,
+        id: c.id,
+        mine: c.mine,
+        theirs: c.theirs,
+      }));
       const writes = [
         ...(result.changed.tree ? ['tree'] : []),
         ...result.changed.persons,
@@ -163,7 +169,7 @@ export class BejelujorSyncService {
         ...result.changed.appellations,
       ];
       if (writes.length === 0) {
-        return { rev: oldRev, applied, rejected };
+        return { rev: oldRev, applied, rejected, conflicted };
       }
 
       const bumped = await this.repo.bumpTreeRev(treeId, oldRev, newRev, now);
@@ -182,7 +188,7 @@ export class BejelujorSyncService {
         appliedOpIds: appliedNow,
         history: result.history,
       });
-      return { rev: newRev, applied, rejected };
+      return { rev: newRev, applied, rejected, conflicted };
     }
     throw new ConflictError(
       'REV_CONFLICT',
