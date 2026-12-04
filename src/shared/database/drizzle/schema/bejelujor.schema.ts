@@ -242,6 +242,49 @@ export const bjPersonTitles = sqliteTable(
   ],
 );
 
+/** Cara perolehan marga (Phase 6D). */
+export const BJ_CLAN_ACQUIRED_KINDS = ['birth', 'marriage', 'adoption'] as const;
+
+// Katalog marga flat per silsilah (Phase 6D). Tanpa parent_id.
+export const bjClans = sqliteTable(
+  'bj_clans',
+  {
+    id: text('id').notNull(),
+    treeId: text('tree_id').notNull().references(() => bjTrees.id),
+    name: text('name').notNull(),
+    updatedAt: text('updated_at').notNull(),
+    rev: integer('rev').notNull(),
+    updatedBy: text('updated_by'),
+    deletedAt: text('deleted_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.treeId, t.id] }),
+    index('idx_bj_clans_tree_rev').on(t.treeId, t.rev),
+  ],
+);
+
+// Link orang ↔ marga (Phase 6D). ULID id (bukan PK komposit person+clan)
+// supaya op sync seragam seperti appellation/person_title.
+export const bjPersonClans = sqliteTable(
+  'bj_person_clans',
+  {
+    id: text('id').notNull(),
+    treeId: text('tree_id').notNull().references(() => bjTrees.id),
+    personId: text('person_id').notNull(),
+    clanId: text('clan_id').notNull(),
+    acquiredKind: text('acquired_kind', { enum: BJ_CLAN_ACQUIRED_KINDS }).notNull(),
+    sortOrder: integer('sort_order').notNull().default(0),
+    updatedAt: text('updated_at').notNull(),
+    rev: integer('rev').notNull(),
+    updatedBy: text('updated_by'),
+    deletedAt: text('deleted_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.treeId, t.id] }),
+    index('idx_bj_person_clans_tree_rev').on(t.treeId, t.rev),
+  ],
+);
+
 // Op yang sudah diterapkan server. Dipakai untuk idempotensi push: op_id
 // yang diulang (respons hilang) dibalas applied, tidak ditulis ulang.
 export const bjAppliedOps = sqliteTable(

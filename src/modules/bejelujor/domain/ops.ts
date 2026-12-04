@@ -19,6 +19,10 @@ const BJ_MAX_EVENTS = BJ_MAX_PERSONS * 2;
 const BJ_MAX_APPELLATIONS = BJ_MAX_PERSONS * 10;
 /** Gelar adat: cap 10/orang (sama appellation). */
 const BJ_MAX_PERSON_TITLES = BJ_MAX_PERSONS * 10;
+/** Katalog marga flat per silsilah (Phase 6D). */
+const BJ_MAX_CLANS = 500;
+/** Link orang↔marga: cap 5/orang. */
+const BJ_MAX_PERSON_CLANS = BJ_MAX_PERSONS * 5;
 /** Nilai panggilan (free text pendek: Paklong, Maklong, dst). */
 export const BJ_APPELLATION_MAX_LEN = 60;
 /** Cap per orang supaya UI tidak kebanjiran. */
@@ -158,6 +162,32 @@ export const snapshotSchema = z.object({
     .max(BJ_MAX_PERSON_TITLES)
     .optional()
     .default([]),
+  // Opsional: snapshot dari klien pre-6D tidak mengirim ini.
+  clans: z
+    .array(
+      z.object({
+        id: ulid,
+        name: z.string().trim().min(1).max(120),
+        updated_at: isoTime,
+      }),
+    )
+    .max(BJ_MAX_CLANS)
+    .optional()
+    .default([]),
+  person_clans: z
+    .array(
+      z.object({
+        id: ulid,
+        person_id: ulid,
+        clan_id: ulid,
+        acquired_kind: z.enum(['birth', 'marriage', 'adoption']),
+        sort_order: z.number().int().min(0).max(100_000),
+        updated_at: isoTime,
+      }),
+    )
+    .max(BJ_MAX_PERSON_CLANS)
+    .optional()
+    .default([]),
 });
 export type SnapshotBody = z.infer<typeof snapshotSchema>;
 
@@ -200,6 +230,8 @@ export const OP_FIELDS = {
     'date_from',
     'date_to',
   ],
+  clan: ['name'],
+  person_clan: ['person_id', 'clan_id', 'acquired_kind', 'sort_order'],
 } as const;
 
 export type OpEntity = keyof typeof OP_FIELDS;
@@ -217,6 +249,8 @@ export const syncOpSchema = z
       'event',
       'appellation',
       'person_title',
+      'clan',
+      'person_clan',
     ]),
     action: z.enum(['upsert', 'delete']),
     id: ulid.optional(),

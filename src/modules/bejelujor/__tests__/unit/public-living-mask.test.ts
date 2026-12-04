@@ -89,6 +89,26 @@ function graph(partial?: Partial<PublicGraphInput>): PublicGraphInput {
         dateTo: null,
       },
     ],
+    clans: [
+      { id: 'c1', name: 'Suku A' },
+      { id: 'c2', name: 'Suku B' },
+    ],
+    personClans: [
+      {
+        id: 'pc1',
+        personId: 'alive',
+        clanId: 'c1',
+        acquiredKind: 'birth',
+        sortOrder: 0,
+      },
+      {
+        id: 'pc2',
+        personId: 'dead',
+        clanId: 'c2',
+        acquiredKind: 'marriage',
+        sortOrder: 0,
+      },
+    ],
     ...partial,
   };
 }
@@ -109,6 +129,8 @@ describe('maskPublicGraph', () => {
     expect(out.events.map((e) => e.id)).toEqual(['e2']);
     expect(out.person_appellations.map((a) => a.id)).toEqual(['a2']);
     expect(out.person_titles.map((t) => t.id)).toEqual(['t2']);
+    expect(out.clans.map((c) => c.id).sort()).toEqual(['c1', 'c2']);
+    expect(out.person_clans.map((pc) => pc.id)).toEqual(['pc2']);
     expect(out.families).toHaveLength(1);
     expect(out.family_children).toHaveLength(1);
     expect(JSON.stringify(out)).not.toContain('Budi Hidup');
@@ -123,5 +145,7 @@ describe('maskPublicGraph', () => {
     expect(out.events.map((e) => e.id).sort()).toEqual(['e1', 'e2']);
     expect(out.person_appellations).toHaveLength(2);
     expect(out.person_titles).toHaveLength(2);
+    expect(out.clans).toHaveLength(2);
+    expect(out.person_clans).toHaveLength(2);
   });
 });

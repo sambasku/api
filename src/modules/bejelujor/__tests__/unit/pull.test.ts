@@ -99,6 +99,8 @@ describe('BejelujorSyncService.pull', () => {
     expect(res.persons[0]).toMatchObject({ rev: 1, updated_by: 'user-owner', deleted_at: null });
     expect(res.person_appellations).toEqual([]);
     expect(res.person_titles).toEqual([]);
+    expect(res.clans).toEqual([]);
+    expect(res.person_clans).toEqual([]);
   });
 
   it('snapshot dengan person_appellations ikut terbawa di pull since 0', async () => {

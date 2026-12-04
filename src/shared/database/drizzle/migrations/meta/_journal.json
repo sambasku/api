@@ -1730,6 +1730,13 @@
       "when": 1801710000000,
       "tag": "0246_bejelujor_person_titles",
       "breakpoints": true
+    },
+    {
+      "idx": 247,
+      "version": "6",
+      "when": 1801711000000,
+      "tag": "0247_bejelujor_clans",
+      "breakpoints": true
     }
   ]
 }

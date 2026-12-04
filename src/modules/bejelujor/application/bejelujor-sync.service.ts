@@ -82,6 +82,19 @@ function assertSnapshotIntegrity(body: SnapshotBody): void {
       throw new BadRequestError('REFERENCE_NOT_FOUND', 'Gelar adat merujuk orang yang tidak ada.');
     }
   }
+  const clanIds = new Set<string>();
+  for (const c of body.clans) {
+    if (clanIds.has(c.id)) throw new BadRequestError('DUPLICATE_ID', 'ID marga ganda.');
+    clanIds.add(c.id);
+  }
+  const personClanIds = new Set<string>();
+  for (const pc of body.person_clans) {
+    if (personClanIds.has(pc.id)) throw new BadRequestError('DUPLICATE_ID', 'ID link marga ganda.');
+    personClanIds.add(pc.id);
+    if (!personIds.has(pc.person_id) || !clanIds.has(pc.clan_id)) {
+      throw new BadRequestError('REFERENCE_NOT_FOUND', 'Link marga merujuk data yang tidak ada.');
+    }
+  }
 }
 
 /** Aturan graph atas state lengkap snapshot. Pelanggaran pertama menggagalkan semuanya. */
@@ -141,6 +154,17 @@ export class BejelujorSyncService {
     const personTitleIds = body.ops
       .filter((o) => o.entity === 'person_title' && o.id)
       .map((o) => o.id!);
+    const clanIdSet = new Set<string>();
+    for (const o of body.ops) {
+      if (o.entity === 'clan' && o.id) clanIdSet.add(o.id);
+      if (o.entity === 'person_clan' && o.fields?.clan_id && typeof o.fields.clan_id === 'string') {
+        clanIdSet.add(o.fields.clan_id);
+      }
+    }
+    const clanIds = [...clanIdSet];
+    const personClanIds = body.ops
+      .filter((o) => o.entity === 'person_clan' && o.id)
+      .map((o) => o.id!);
 
     for (let attempt = 1; attempt <= PUSH_MAX_ATTEMPTS; attempt++) {
       const state = await this.repo.loadPushState(
@@ -150,6 +174,8 @@ export class BejelujorSyncService {
         eventIds,
         appellationIds,
         personTitleIds,
+        clanIds,
+        personClanIds,
       );
       if (!state.membership) {
         throw new NotFoundError('TREE_NOT_FOUND', 'Silsilah tidak ditemukan.');
@@ -186,6 +212,8 @@ export class BejelujorSyncService {
         ...result.changed.events,
         ...result.changed.appellations,
         ...result.changed.person_titles,
+        ...result.changed.clans,
+        ...result.changed.person_clans,
       ];
       if (writes.length === 0) {
         return { rev: oldRev, applied, rejected, conflicted };
@@ -281,6 +309,7 @@ export class BejelujorSyncService {
     const newTreeId = generateId();
     const personMap = new Map(graph.persons.map((p) => [p.id, generateId()]));
     const familyMap = new Map(graph.families.map((f) => [f.id, generateId()]));
+    const clanMap = new Map(graph.clans.map((c) => [c.id, generateId()]));
     const placeMap = new Map(graph.places.map((p) => [p.id, generateId()]));
     const mapPerson = (id: string | null) => (id ? (personMap.get(id) ?? null) : null);
     const mapFamily = (id: string | null) => (id ? (familyMap.get(id) ?? null) : null);
@@ -376,6 +405,25 @@ export class BejelujorSyncService {
         rev: 1,
         updatedBy: userId,
       })),
+      clans: graph.clans.map((c) => ({
+        id: clanMap.get(c.id)!,
+        treeId: newTreeId,
+        name: c.name,
+        updatedAt: now,
+        rev: 1,
+        updatedBy: userId,
+      })),
+      personClans: graph.personClans.map((pc) => ({
+        id: generateId(),
+        treeId: newTreeId,
+        personId: personMap.get(pc.personId)!,
+        clanId: clanMap.get(pc.clanId)!,
+        acquiredKind: pc.acquiredKind,
+        sortOrder: pc.sortOrder,
+        updatedAt: now,
+        rev: 1,
+        updatedBy: userId,
+      })),
     });
     await this.repo.insertPlaces(
       graph.places.map((p) => ({
@@ -459,6 +507,8 @@ export class BejelujorSyncService {
         events: raw.events,
         person_appellations: raw.appellations,
         person_titles: raw.personTitles,
+        clans: raw.clans,
+        person_clans: raw.personClans,
       },
       this.pullPageRows,
       since,
@@ -537,6 +587,21 @@ export class BejelujorSyncService {
         date_to: t.dateTo ?? null,
         updated_at: t.updatedAt,
         ...wireCommon(t),
+      })),
+      clans: page.tables.clans.map((c) => ({
+        id: c.id,
+        name: c.name,
+        updated_at: c.updatedAt,
+        ...wireCommon(c),
+      })),
+      person_clans: page.tables.person_clans.map((pc) => ({
+        id: pc.id,
+        person_id: pc.personId,
+        clan_id: pc.clanId,
+        acquired_kind: pc.acquiredKind,
+        sort_order: pc.sortOrder,
+        updated_at: pc.updatedAt,
+        ...wireCommon(pc),
       })),
     };
   }
@@ -642,6 +707,25 @@ export class BejelujorSyncService {
           dateFrom: t.date_from ?? null,
           dateTo: t.date_to ?? null,
           updatedAt: t.updated_at,
+          rev: 1,
+          updatedBy: userId,
+        })),
+        clans: body.clans.map((c) => ({
+          id: c.id,
+          treeId,
+          name: c.name,
+          updatedAt: c.updated_at,
+          rev: 1,
+          updatedBy: userId,
+        })),
+        personClans: body.person_clans.map((pc) => ({
+          id: pc.id,
+          treeId,
+          personId: pc.person_id,
+          clanId: pc.clan_id,
+          acquiredKind: pc.acquired_kind,
+          sortOrder: pc.sort_order,
+          updatedAt: pc.updated_at,
           rev: 1,
           updatedBy: userId,
         })),

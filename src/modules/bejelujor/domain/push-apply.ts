@@ -77,6 +77,17 @@ export interface PersonTitleRow extends BaseRow {
   date_from: string | null;
   date_to: string | null;
 }
+export interface ClanRow extends BaseRow {
+  id: string;
+  name: string;
+}
+export interface PersonClanRow extends BaseRow {
+  id: string;
+  person_id: string;
+  clan_id: string;
+  acquired_kind: 'birth' | 'marriage' | 'adoption';
+  sort_order: number;
+}
 
 export interface SyncModel {
   /** Silsilah yang sedang dipush. Op `tree` harus menunjuk id ini. */
@@ -90,6 +101,8 @@ export interface SyncModel {
   events: Map<string, EventRow>;
   appellations: Map<string, AppellationRow>;
   person_titles: Map<string, PersonTitleRow>;
+  clans: Map<string, ClanRow>;
+  person_clans: Map<string, PersonClanRow>;
 }
 
 export type OpRejectCode =
@@ -146,6 +159,8 @@ export interface ApplyResult {
     events: string[];
     appellations: string[];
     person_titles: string[];
+    clans: string[];
+    person_clans: string[];
   };
   /** Satu entri per op yang benar-benar menulis. */
   history: HistoryEntry[];
@@ -210,6 +225,9 @@ const COLUMN_RULES: Record<string, (v: unknown) => boolean> = {
   // Person title: pemberi gelar + catatan opsional.
   granted_by: textOrNull(200),
   note: textOrNull(2000),
+  // Clan / person_clan (Phase 6D).
+  clan_id: ulidOrNull,
+  acquired_kind: (v) => v === 'birth' || v === 'marriage' || v === 'adoption',
 };
 
 function fieldsValid(fields: Record<string, unknown>): boolean {
@@ -221,7 +239,15 @@ function keyOf(op: SyncOp): string {
   return op.id!;
 }
 
-type AnyRow = PersonRow | FamilyRow | LinkRow | EventRow | AppellationRow | PersonTitleRow;
+type AnyRow =
+  | PersonRow
+  | FamilyRow
+  | LinkRow
+  | EventRow
+  | AppellationRow
+  | PersonTitleRow
+  | ClanRow
+  | PersonClanRow;
 
 function mapOf(model: SyncModel, entity: OpEntity): Map<string, AnyRow> {
   switch (entity) {
@@ -239,6 +265,10 @@ function mapOf(model: SyncModel, entity: OpEntity): Map<string, AnyRow> {
       return model.appellations as Map<string, AnyRow>;
     case 'person_title':
       return model.person_titles as Map<string, AnyRow>;
+    case 'clan':
+      return model.clans as Map<string, AnyRow>;
+    case 'person_clan':
+      return model.person_clans as Map<string, AnyRow>;
   }
 }
 
@@ -315,6 +345,21 @@ function defaultsFor(op: SyncOp, now: string, ctx: ApplyContext): AnyRow {
         date_to: null,
         ...meta,
       } satisfies PersonTitleRow;
+    case 'clan':
+      return {
+        id: op.id!,
+        name: '',
+        ...meta,
+      } satisfies ClanRow;
+    case 'person_clan':
+      return {
+        id: op.id!,
+        person_id: '',
+        clan_id: '',
+        acquired_kind: 'birth',
+        sort_order: 0,
+        ...meta,
+      } satisfies PersonClanRow;
   }
 }
 
@@ -346,6 +391,10 @@ function refCode(model: SyncModel, row: AnyRow, entity: OpEntity): OpRejectCode 
   if (entity === 'person_title') {
     const r = row as PersonTitleRow;
     return check(model.persons, r.person_id);
+  }
+  if (entity === 'person_clan') {
+    const r = row as PersonClanRow;
+    return check(model.persons, r.person_id) ?? check(model.clans, r.clan_id);
   }
   return null;
 }
@@ -424,6 +473,19 @@ export function applyOp(model: SyncModel, op: SyncOp, ctx: ApplyContext): { code
       return { code: 'FIELD_REQUIRED', changed: false };
     }
   }
+  if (op.entity === 'clan') {
+    const r = next as ClanRow;
+    if (typeof r.name !== 'string' || !r.name.trim()) {
+      return { code: 'FIELD_REQUIRED', changed: false };
+    }
+  }
+  if (op.entity === 'person_clan') {
+    const r = next as PersonClanRow;
+    const kinds = new Set(['birth', 'marriage', 'adoption']);
+    if (!r.person_id || !r.clan_id || !kinds.has(r.acquired_kind)) {
+      return { code: 'FIELD_REQUIRED', changed: false };
+    }
+  }
   const ref = refCode(model, next, op.entity);
   if (ref) return { code: ref, changed: false };
 
@@ -485,6 +547,8 @@ export function applyOps(
     events: [],
     appellations: [],
     person_titles: [],
+    clans: [],
+    person_clans: [],
   };
 
   for (const op of ops) {
@@ -533,6 +597,8 @@ export function applyOps(
     else if (op.entity === 'event') changed.events.push(key);
     else if (op.entity === 'appellation') changed.appellations.push(key);
     else if (op.entity === 'person_title') changed.person_titles.push(key);
+    else if (op.entity === 'clan') changed.clans.push(key);
+    else if (op.entity === 'person_clan') changed.person_clans.push(key);
   }
   return { results, changed, history, conflicted };
 }

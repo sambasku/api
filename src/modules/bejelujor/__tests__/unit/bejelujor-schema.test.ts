@@ -23,11 +23,13 @@ describe('skema bj_* (migrasi 0227)', () => {
     expect(rows.rows.map((r) => r.name)).toEqual([
       'bj_applied_ops',
       'bj_asset_purge_queue',
+      'bj_clans',
       'bj_events',
       'bj_families',
       'bj_family_children',
       'bj_history',
       'bj_person_appellations',
+      'bj_person_clans',
       'bj_person_titles',
       'bj_persons',
       'bj_places',

@@ -5,11 +5,13 @@ import type { AppDatabase } from '@/shared/database/drizzle/client';
 import {
   bjAppliedOps,
   bjAssetPurgeQueue,
+  bjClans,
   bjEvents,
   bjFamilies,
   bjFamilyChildren,
   bjHistory,
   bjPersonAppellations,
+  bjPersonClans,
   bjPersonTitles,
   bjPersons,
   bjPlaces,
@@ -21,10 +23,12 @@ import {
 import { generateId } from '@/shared/utils/ulid';
 import type {
   AppellationRow,
+  ClanRow,
   EventRow,
   FamilyRow,
   HistoryEntry,
   LinkRow,
+  PersonClanRow,
   PersonRow,
   PersonTitleRow,
   SyncModel,
@@ -53,6 +57,8 @@ export interface SnapshotWrite {
   events: Array<typeof bjEvents.$inferInsert>;
   appellations: Array<typeof bjPersonAppellations.$inferInsert>;
   personTitles: Array<typeof bjPersonTitles.$inferInsert>;
+  clans: Array<typeof bjClans.$inferInsert>;
+  personClans: Array<typeof bjPersonClans.$inferInsert>;
 }
 
 export interface TreeMembership {
@@ -82,6 +88,8 @@ export interface PushWrite {
     events: string[];
     appellations: string[];
     person_titles: string[];
+    clans: string[];
+    person_clans: string[];
   };
   appliedOpIds: string[];
   history: HistoryEntry[];
@@ -179,6 +187,31 @@ function personTitleFromDb(r: typeof bjPersonTitles.$inferSelect): PersonTitleRo
     date_kind: r.dateKind ?? null,
     date_from: r.dateFrom ?? null,
     date_to: r.dateTo ?? null,
+    updated_at: r.updatedAt,
+    rev: r.rev,
+    updated_by: r.updatedBy,
+    deleted_at: r.deletedAt,
+  };
+}
+
+function clanFromDb(r: typeof bjClans.$inferSelect): ClanRow {
+  return {
+    id: r.id,
+    name: r.name,
+    updated_at: r.updatedAt,
+    rev: r.rev,
+    updated_by: r.updatedBy,
+    deleted_at: r.deletedAt,
+  };
+}
+
+function personClanFromDb(r: typeof bjPersonClans.$inferSelect): PersonClanRow {
+  return {
+    id: r.id,
+    person_id: r.personId,
+    clan_id: r.clanId,
+    acquired_kind: r.acquiredKind,
+    sort_order: r.sortOrder,
     updated_at: r.updatedAt,
     rev: r.rev,
     updated_by: r.updatedBy,
@@ -289,6 +322,33 @@ function personTitleToDb(treeId: string, t: PersonTitleRow): typeof bjPersonTitl
   };
 }
 
+function clanToDb(treeId: string, c: ClanRow): typeof bjClans.$inferInsert {
+  return {
+    id: c.id,
+    treeId,
+    name: c.name,
+    updatedAt: c.updated_at,
+    rev: c.rev,
+    updatedBy: c.updated_by,
+    deletedAt: c.deleted_at,
+  };
+}
+
+function personClanToDb(treeId: string, pc: PersonClanRow): typeof bjPersonClans.$inferInsert {
+  return {
+    id: pc.id,
+    treeId,
+    personId: pc.person_id,
+    clanId: pc.clan_id,
+    acquiredKind: pc.acquired_kind,
+    sortOrder: pc.sort_order,
+    updatedAt: pc.updated_at,
+    rev: pc.rev,
+    updatedBy: pc.updated_by,
+    deletedAt: pc.deleted_at,
+  };
+}
+
 export class BejelujorSyncRepository {
   constructor(private readonly db: AppDatabase) {}
 
@@ -338,7 +398,7 @@ export class BejelujorSyncRepository {
    * `limit` baris (urut rev), termasuk tombstone.
    */
   async pullBatch(treeId: string, since: number, limit: number) {
-    const [persons, families, familyChildren, events, appellations, personTitles] =
+    const [persons, families, familyChildren, events, appellations, personTitles, clans, personClans] =
       await this.db.batch([
         this.db
           .select()
@@ -380,6 +440,18 @@ export class BejelujorSyncRepository {
           .where(and(eq(bjPersonTitles.treeId, treeId), gt(bjPersonTitles.rev, since)))
           .orderBy(asc(bjPersonTitles.rev), asc(bjPersonTitles.id))
           .limit(limit),
+        this.db
+          .select()
+          .from(bjClans)
+          .where(and(eq(bjClans.treeId, treeId), gt(bjClans.rev, since)))
+          .orderBy(asc(bjClans.rev), asc(bjClans.id))
+          .limit(limit),
+        this.db
+          .select()
+          .from(bjPersonClans)
+          .where(and(eq(bjPersonClans.treeId, treeId), gt(bjPersonClans.rev, since)))
+          .orderBy(asc(bjPersonClans.rev), asc(bjPersonClans.id))
+          .limit(limit),
       ]);
     return {
       persons: persons as Array<typeof bjPersons.$inferSelect>,
@@ -388,13 +460,15 @@ export class BejelujorSyncRepository {
       events: events as Array<typeof bjEvents.$inferSelect>,
       appellations: appellations as Array<typeof bjPersonAppellations.$inferSelect>,
       personTitles: personTitles as Array<typeof bjPersonTitles.$inferSelect>,
+      clans: clans as Array<typeof bjClans.$inferSelect>,
+      personClans: personClans as Array<typeof bjPersonClans.$inferSelect>,
     };
   }
 
   /**
    * Satu `db.batch` (1 subrequest) untuk push: keanggotaan, seluruh baris tree
-   * (termasuk tombstone, dibutuhkan untuk cek graph), event/appellation/title
-   * yang disentuh, dan op_id yang sudah pernah diterapkan.
+   * (termasuk tombstone, dibutuhkan untuk cek graph), event/appellation/title/
+   * clan/person_clan yang disentuh, dan op_id yang sudah pernah diterapkan.
    */
   async loadPushState(
     treeId: string,
@@ -403,37 +477,58 @@ export class BejelujorSyncRepository {
     eventIds: string[],
     appellationIds: string[],
     personTitleIds: string[],
+    _clanIds: string[],
+    personClanIds: string[],
   ): Promise<PushState> {
-    const [membership, persons, families, links, events, appellations, personTitles, applied] =
-      await this.db.batch([
-        this.membershipQuery(treeId, userId),
-        this.db.select().from(bjPersons).where(eq(bjPersons.treeId, treeId)),
-        this.db.select().from(bjFamilies).where(eq(bjFamilies.treeId, treeId)),
-        this.db.select().from(bjFamilyChildren).where(eq(bjFamilyChildren.treeId, treeId)),
-        this.db
-          .select()
-          .from(bjEvents)
-          .where(and(eq(bjEvents.treeId, treeId), idsIn(bjEvents.id, eventIds))),
-        this.db
-          .select()
-          .from(bjPersonAppellations)
-          .where(
-            and(
-              eq(bjPersonAppellations.treeId, treeId),
-              idsIn(bjPersonAppellations.id, appellationIds),
-            ),
+    const [
+      membership,
+      persons,
+      families,
+      links,
+      events,
+      appellations,
+      personTitles,
+      clans,
+      personClans,
+      applied,
+    ] = await this.db.batch([
+      this.membershipQuery(treeId, userId),
+      this.db.select().from(bjPersons).where(eq(bjPersons.treeId, treeId)),
+      this.db.select().from(bjFamilies).where(eq(bjFamilies.treeId, treeId)),
+      this.db.select().from(bjFamilyChildren).where(eq(bjFamilyChildren.treeId, treeId)),
+      this.db
+        .select()
+        .from(bjEvents)
+        .where(and(eq(bjEvents.treeId, treeId), idsIn(bjEvents.id, eventIds))),
+      this.db
+        .select()
+        .from(bjPersonAppellations)
+        .where(
+          and(
+            eq(bjPersonAppellations.treeId, treeId),
+            idsIn(bjPersonAppellations.id, appellationIds),
           ),
-        this.db
-          .select()
-          .from(bjPersonTitles)
-          .where(
-            and(eq(bjPersonTitles.treeId, treeId), idsIn(bjPersonTitles.id, personTitleIds)),
-          ),
-        this.db
-          .select({ opId: bjAppliedOps.opId })
-          .from(bjAppliedOps)
-          .where(idsIn(bjAppliedOps.opId, opIds)),
-      ]);
+        ),
+      this.db
+        .select()
+        .from(bjPersonTitles)
+        .where(
+          and(eq(bjPersonTitles.treeId, treeId), idsIn(bjPersonTitles.id, personTitleIds)),
+        ),
+      // ponytail: full load clans (≤500) so person_clan update tanpa fields.clan_id
+      // tetap lolos refCode. clanIds dari service tetap dikumpulkan untuk ops baru.
+      this.db.select().from(bjClans).where(eq(bjClans.treeId, treeId)),
+      this.db
+        .select()
+        .from(bjPersonClans)
+        .where(
+          and(eq(bjPersonClans.treeId, treeId), idsIn(bjPersonClans.id, personClanIds)),
+        ),
+      this.db
+        .select({ opId: bjAppliedOps.opId })
+        .from(bjAppliedOps)
+        .where(idsIn(bjAppliedOps.opId, opIds)),
+    ]);
 
     const membershipRow = (membership as TreeMembership[])[0] ?? null;
     const model: SyncModel = {
@@ -445,6 +540,8 @@ export class BejelujorSyncRepository {
       events: new Map(),
       appellations: new Map(),
       person_titles: new Map(),
+      clans: new Map(),
+      person_clans: new Map(),
     };
     for (const r of persons as Array<typeof bjPersons.$inferSelect>) {
       model.persons.set(r.id, personFromDb(r));
@@ -463,6 +560,12 @@ export class BejelujorSyncRepository {
     }
     for (const r of personTitles as Array<typeof bjPersonTitles.$inferSelect>) {
       model.person_titles.set(r.id, personTitleFromDb(r));
+    }
+    for (const r of clans as Array<typeof bjClans.$inferSelect>) {
+      model.clans.set(r.id, clanFromDb(r));
+    }
+    for (const r of personClans as Array<typeof bjPersonClans.$inferSelect>) {
+      model.person_clans.set(r.id, personClanFromDb(r));
     }
 
     return {
@@ -503,6 +606,8 @@ export class BejelujorSyncRepository {
       this.db.delete(bjTreeMembers).where(eq(bjTreeMembers.treeId, treeId)),
       this.db.delete(bjPersonAppellations).where(eq(bjPersonAppellations.treeId, treeId)),
       this.db.delete(bjPersonTitles).where(eq(bjPersonTitles.treeId, treeId)),
+      this.db.delete(bjPersonClans).where(eq(bjPersonClans.treeId, treeId)),
+      this.db.delete(bjClans).where(eq(bjClans.treeId, treeId)),
       this.db.delete(bjEvents).where(eq(bjEvents.treeId, treeId)),
       this.db.delete(bjFamilyChildren).where(eq(bjFamilyChildren.treeId, treeId)),
       this.db.delete(bjFamilies).where(eq(bjFamilies.treeId, treeId)),
@@ -590,6 +695,30 @@ export class BejelujorSyncRepository {
           }),
       );
     }
+    for (const key of changed.clans) {
+      const v = clanToDb(treeId, model.clans.get(key)!);
+      statements.push(
+        this.db
+          .insert(bjClans)
+          .values(v)
+          .onConflictDoUpdate({
+            target: [bjClans.treeId, bjClans.id],
+            set: v,
+          }),
+      );
+    }
+    for (const key of changed.person_clans) {
+      const v = personClanToDb(treeId, model.person_clans.get(key)!);
+      statements.push(
+        this.db
+          .insert(bjPersonClans)
+          .values(v)
+          .onConflictDoUpdate({
+            target: [bjPersonClans.treeId, bjPersonClans.id],
+            set: v,
+          }),
+      );
+    }
     for (const rows of chunked(write.appliedOpIds, INSERT_CHUNK)) {
       statements.push(
         this.db.insert(bjAppliedOps).values(
@@ -641,6 +770,12 @@ export class BejelujorSyncRepository {
       ),
       ...chunked(write.personTitles, INSERT_CHUNK).map((rows) =>
         this.db.insert(bjPersonTitles).values(rows),
+      ),
+      ...chunked(write.clans, INSERT_CHUNK).map((rows) =>
+        this.db.insert(bjClans).values(rows),
+      ),
+      ...chunked(write.personClans, INSERT_CHUNK).map((rows) =>
+        this.db.insert(bjPersonClans).values(rows),
       ),
     ];
     type Statement = (typeof statements)[number];
@@ -772,7 +907,7 @@ export class BejelujorSyncRepository {
       .where(and(eq(bjTrees.id, treeId), isNull(bjTrees.deletedAt)))
       .limit(1);
     if (!tree) return null;
-    const [persons, families, links, events, appellations, personTitles, places] =
+    const [persons, families, links, events, appellations, personTitles, clans, personClans, places] =
       await Promise.all([
         this.db
           .select()
@@ -802,10 +937,29 @@ export class BejelujorSyncRepository {
           .where(and(eq(bjPersonTitles.treeId, treeId), isNull(bjPersonTitles.deletedAt))),
         this.db
           .select()
+          .from(bjClans)
+          .where(and(eq(bjClans.treeId, treeId), isNull(bjClans.deletedAt))),
+        this.db
+          .select()
+          .from(bjPersonClans)
+          .where(and(eq(bjPersonClans.treeId, treeId), isNull(bjPersonClans.deletedAt))),
+        this.db
+          .select()
           .from(bjPlaces)
           .where(and(eq(bjPlaces.treeId, treeId), isNull(bjPlaces.deletedAt))),
       ]);
-    return { tree, persons, families, links, events, appellations, personTitles, places };
+    return {
+      tree,
+      persons,
+      families,
+      links,
+      events,
+      appellations,
+      personTitles,
+      clans,
+      personClans,
+      places,
+    };
   }
 
   async insertPlaces(rows: Array<typeof bjPlaces.$inferInsert>): Promise<void> {

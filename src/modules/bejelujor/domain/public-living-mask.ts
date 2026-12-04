@@ -47,6 +47,19 @@ export type PublicPersonTitleRow = {
   date_to: string | null;
 };
 
+export type PublicClanRow = {
+  id: string;
+  name: string;
+};
+
+export type PublicPersonClanRow = {
+  id: string;
+  person_id: string;
+  clan_id: string;
+  acquired_kind: string;
+  sort_order: number;
+};
+
 export type PublicFamilyRow = {
   id: string;
   partner1_id: string | null;
@@ -118,6 +131,17 @@ export type PublicGraphInput = {
     dateFrom: string | null;
     dateTo: string | null;
   }>;
+  clans?: Array<{
+    id: string;
+    name: string;
+  }>;
+  personClans?: Array<{
+    id: string;
+    personId: string;
+    clanId: string;
+    acquiredKind: string;
+    sortOrder: number;
+  }>;
 };
 
 function isLivingFlag(v: number | null | undefined): boolean {
@@ -135,6 +159,8 @@ export function maskPublicGraph(
   events: PublicEventRow[];
   person_appellations: PublicAppellationRow[];
   person_titles: PublicPersonTitleRow[];
+  clans: PublicClanRow[];
+  person_clans: PublicPersonClanRow[];
 } {
   const livingIds = new Set<string>();
   for (const p of graph.persons) {
@@ -216,6 +242,24 @@ export function maskPublicGraph(
     });
   }
 
+  // Katalog marga: semua non-deleted (nama katalog bukan identitas orang).
+  const clans: PublicClanRow[] = (graph.clans ?? []).map((c) => ({
+    id: c.id,
+    name: c.name,
+  }));
+
+  const person_clans: PublicPersonClanRow[] = [];
+  for (const pc of graph.personClans ?? []) {
+    if (!includeLiving && livingIds.has(pc.personId)) continue;
+    person_clans.push({
+      id: pc.id,
+      person_id: pc.personId,
+      clan_id: pc.clanId,
+      acquired_kind: pc.acquiredKind,
+      sort_order: pc.sortOrder,
+    });
+  }
+
   return {
     persons,
     families: graph.families.map((f) => ({
@@ -234,5 +278,7 @@ export function maskPublicGraph(
     events,
     person_appellations,
     person_titles,
+    clans,
+    person_clans,
   };
 }
