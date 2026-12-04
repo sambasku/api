@@ -60,6 +60,11 @@ export const snapshotSchema = z.object({
         partner1_id: ulid.nullable(),
         partner2_id: ulid.nullable(),
         relation_status: z.string().max(40).nullable(),
+        // Opsional: klien pre-6B tidak mengirim.
+        marriage_kind: z
+          .enum(['resmi', 'adat', 'siri', 'kawin_lari', 'tidak_tercatat'])
+          .nullable()
+          .optional(),
         updated_at: isoTime,
       }),
     )
@@ -136,7 +141,7 @@ export const OP_FIELDS = {
     'is_living',
     'notes',
   ],
-  family: ['partner1_id', 'partner2_id', 'relation_status'],
+  family: ['partner1_id', 'partner2_id', 'relation_status', 'marriage_kind'],
   family_child: ['pedigree', 'sort_order'],
   event: [
     'person_id',

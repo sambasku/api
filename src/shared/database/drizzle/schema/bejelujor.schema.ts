@@ -92,6 +92,8 @@ export const bjFamilies = sqliteTable(
     partner1Id: text('partner1_id'),
     partner2Id: text('partner2_id'),
     relationStatus: text('relation_status'),
+    /** Cara kawin: resmi|adat|siri|kawin_lari|tidak_tercatat (Phase 6B). */
+    marriageKind: text('marriage_kind'),
     updatedAt: text('updated_at').notNull(),
     rev: integer('rev').notNull(),
     updatedBy: text('updated_by'),

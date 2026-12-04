@@ -39,6 +39,7 @@ export interface FamilyRow extends BaseRow {
   partner1_id: string | null;
   partner2_id: string | null;
   relation_status: string | null;
+  marriage_kind: string | null;
 }
 export interface LinkRow extends BaseRow {
   family_id: string;
@@ -173,6 +174,13 @@ const COLUMN_RULES: Record<string, (v: unknown) => boolean> = {
   partner1_id: ulidOrNull,
   partner2_id: ulidOrNull,
   relation_status: textOrNull(40),
+  marriage_kind: (v) =>
+    v === null ||
+    v === 'resmi' ||
+    v === 'adat' ||
+    v === 'siri' ||
+    v === 'kawin_lari' ||
+    v === 'tidak_tercatat',
   person_id: ulidOrNull,
   family_id: ulidOrNull,
   pedigree: (v) => typeof v === 'string' && v.length > 0 && v.length <= 20,
@@ -240,6 +248,7 @@ function defaultsFor(op: SyncOp, now: string, ctx: ApplyContext): AnyRow {
         partner1_id: null,
         partner2_id: null,
         relation_status: null,
+        marriage_kind: null,
         ...meta,
       } satisfies FamilyRow;
     case 'family_child':

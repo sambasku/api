@@ -39,6 +39,7 @@ export type PublicFamilyRow = {
   partner1_id: string | null;
   partner2_id: string | null;
   relation_status: string | null;
+  marriage_kind: string | null;
 };
 
 export type PublicChildLink = {
@@ -66,6 +67,7 @@ export type PublicGraphInput = {
     partner1Id: string | null;
     partner2Id: string | null;
     relationStatus: string | null;
+    marriageKind?: string | null;
   }>;
   links: Array<{
     familyId: string;
@@ -178,6 +180,7 @@ export function maskPublicGraph(
       partner1_id: f.partner1Id,
       partner2_id: f.partner2Id,
       relation_status: f.relationStatus,
+      marriage_kind: f.marriageKind ?? null,
     })),
     family_children: graph.links.map((l) => ({
       family_id: l.familyId,
