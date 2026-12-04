@@ -118,6 +118,28 @@ export const bjEvents = sqliteTable(
   ],
 );
 
+// Petuturan panggilan kekerabatan Sambas (Paklong, Maklong, dst.). Multi-baris
+// free text per orang, hanya tampil di detail (bukan kartu kanvas). Identik
+// pola dengan `bj_events`: id ULID, pk komposit (tree_id, id), tombstone.
+export const bjPersonAppellations = sqliteTable(
+  'bj_person_appellations',
+  {
+    id: text('id').notNull(),
+    treeId: text('tree_id').notNull().references(() => bjTrees.id),
+    personId: text('person_id').notNull(),
+    value: text('value').notNull(),
+    sortOrder: integer('sort_order').notNull().default(0),
+    updatedAt: text('updated_at').notNull(),
+    rev: integer('rev').notNull(),
+    updatedBy: text('updated_by'),
+    deletedAt: text('deleted_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.treeId, t.id] }),
+    index('idx_bj_person_appellations_tree_rev').on(t.treeId, t.rev),
+  ],
+);
+
 // Op yang sudah diterapkan server. Dipakai untuk idempotensi push: op_id
 // yang diulang (respons hilang) dibalas applied, tidak ditulis ulang.
 export const bjAppliedOps = sqliteTable(

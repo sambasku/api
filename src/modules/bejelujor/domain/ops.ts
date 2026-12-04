@@ -15,6 +15,12 @@ export const BJ_PULL_PAGE_ROWS = 5000;
 const BJ_MAX_FAMILIES = BJ_MAX_PERSONS;
 const BJ_MAX_CHILD_LINKS = BJ_MAX_PERSONS * 2;
 const BJ_MAX_EVENTS = BJ_MAX_PERSONS * 2;
+/** Petuturan panggilan: rata-rata tak banyak per orang, cap 10/orang. */
+const BJ_MAX_APPELLATIONS = BJ_MAX_PERSONS * 10;
+/** Nilai panggilan (free text pendek: Paklong, Maklong, dst). */
+export const BJ_APPELLATION_MAX_LEN = 60;
+/** Cap per orang supaya UI tidak kebanjiran. */
+export const BJ_APPELLATIONS_PER_PERSON = 20;
 
 // Crockford base32, 26 karakter. Huruf besar atau kecil sama-sama sah:
 // paket ulid di Dart menulis toString() huruf kecil. Simpan apa adanya, jangan diubah hurufnya.
@@ -75,6 +81,20 @@ export const snapshotSchema = z.object({
       }),
     )
     .max(BJ_MAX_EVENTS),
+  // Opsional: snapshot dari klien pre-phase-0 tidak mengirim ini.
+  person_appellations: z
+    .array(
+      z.object({
+        id: ulid,
+        person_id: ulid,
+        value: z.string().trim().min(1).max(BJ_APPELLATION_MAX_LEN),
+        sort_order: z.number().int().min(0).max(100_000),
+        updated_at: isoTime,
+      }),
+    )
+    .max(BJ_MAX_APPELLATIONS)
+    .optional()
+    .default([]),
 });
 export type SnapshotBody = z.infer<typeof snapshotSchema>;
 
@@ -85,6 +105,7 @@ export const OP_FIELDS = {
   family: ['partner1_id', 'partner2_id', 'relation_status'],
   family_child: ['pedigree', 'sort_order'],
   event: ['person_id', 'family_id', 'type', 'date_text', 'place'],
+  appellation: ['person_id', 'value', 'sort_order'],
 } as const;
 
 export type OpEntity = keyof typeof OP_FIELDS;
@@ -94,7 +115,7 @@ const opFieldValue = z.union([z.string().max(5000), z.number(), z.null()]);
 export const syncOpSchema = z
   .object({
     op_id: ulid,
-    entity: z.enum(['tree', 'person', 'family', 'family_child', 'event']),
+    entity: z.enum(['tree', 'person', 'family', 'family_child', 'event', 'appellation']),
     action: z.enum(['upsert', 'delete']),
     id: ulid.optional(),
     family_id: ulid.optional(),

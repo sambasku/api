@@ -4,6 +4,7 @@ import {
   bjEvents,
   bjFamilies,
   bjFamilyChildren,
+  bjPersonAppellations,
   bjPersons,
   bjTreeMembers,
   bjTrees,
@@ -502,6 +503,7 @@ export async function truncateAll(db: AppDatabase): Promise<void> {
   for (const table of [
     // Bejelujor online: anak dulu, lalu bj_trees (FK tree_id)
     bjAppliedOps,
+    bjPersonAppellations,
     bjEvents,
     bjFamilyChildren,
     bjFamilies,

@@ -228,6 +228,81 @@ describe('BejelujorSyncService.push', () => {
     const pulled = await service.pull(OWNER, ids.tree, 1);
     expect(pulled.persons).toEqual([expect.objectContaining({ id: ids.a, name: 'Terbaca', rev: 2 })]);
   });
+
+  it('upsert panggilan terbaca di tabel bj_person_appellations lalu di pull', async () => {
+    const ctx = await setup();
+    const { db, service, ids } = ctx;
+    const appId = generateId();
+
+    const res = await service.push(OWNER, ids.tree, {
+      ops: [
+        op({
+          entity: 'appellation',
+          action: 'upsert',
+          id: appId,
+          fields: { person_id: ids.a, value: 'Paklong', sort_order: 0 },
+        }),
+      ],
+    });
+    expect(res.rejected).toEqual([]);
+    const [row] = await db
+      .select()
+      .from(schema.bjPersonAppellations)
+      .where(eq(schema.bjPersonAppellations.id, appId));
+    expect(row).toMatchObject({ value: 'Paklong', personId: ids.a, rev: 2 });
+
+    const pulled = await service.pull(OWNER, ids.tree, 1);
+    expect(pulled.person_appellations).toEqual([
+      expect.objectContaining({ id: appId, value: 'Paklong', person_id: ids.a, rev: 2 }),
+    ]);
+  });
+
+  it('panggilan menunjuk orang yang sudah dihapus = ENTITY_DELETED', async () => {
+    const { service, ids } = await setup();
+    await service.push(OWNER, ids.tree, {
+      ops: [op({ entity: 'person', action: 'delete', id: ids.y })],
+    });
+    const appId = generateId();
+    const res = await service.push(OWNER, ids.tree, {
+      ops: [
+        op({
+          entity: 'appellation',
+          action: 'upsert',
+          id: appId,
+          fields: { person_id: ids.y, value: 'Pakcik', sort_order: 0 },
+        }),
+      ],
+    });
+    expect(res.rejected).toEqual([{ op_id: expect.any(String), code: 'ENTITY_DELETED' }]);
+  });
+
+  it('delete panggilan jadi tombstone dan muncul di pull', async () => {
+    const ctx = await setup();
+    const { db, service, ids } = ctx;
+    const appId = generateId();
+    await service.push(OWNER, ids.tree, {
+      ops: [
+        op({
+          entity: 'appellation',
+          action: 'upsert',
+          id: appId,
+          fields: { person_id: ids.a, value: 'Paklong', sort_order: 0 },
+        }),
+      ],
+    });
+    await service.push(OWNER, ids.tree, {
+      ops: [op({ entity: 'appellation', action: 'delete', id: appId })],
+    });
+    const [row] = await db
+      .select()
+      .from(schema.bjPersonAppellations)
+      .where(eq(schema.bjPersonAppellations.id, appId));
+    expect(row!.deletedAt).toBe(NOW);
+    const pulled = await service.pull(OWNER, ids.tree, 2);
+    expect(pulled.person_appellations).toEqual([
+      expect.objectContaining({ id: appId, deleted_at: NOW }),
+    ]);
+  });
 });
 
 describe('opsBodySchema', () => {

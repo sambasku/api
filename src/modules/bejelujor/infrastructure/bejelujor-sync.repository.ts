@@ -7,11 +7,13 @@ import {
   bjEvents,
   bjFamilies,
   bjFamilyChildren,
+  bjPersonAppellations,
   bjPersons,
   bjTreeMembers,
   bjTrees,
 } from '@/shared/database/drizzle/schema/bejelujor.schema';
 import type {
+  AppellationRow,
   EventRow,
   FamilyRow,
   LinkRow,
@@ -40,6 +42,7 @@ export interface SnapshotWrite {
   families: Array<typeof bjFamilies.$inferInsert>;
   familyChildren: Array<typeof bjFamilyChildren.$inferInsert>;
   events: Array<typeof bjEvents.$inferInsert>;
+  appellations: Array<typeof bjPersonAppellations.$inferInsert>;
 }
 
 export interface TreeMembership {
@@ -61,7 +64,14 @@ export interface PushWrite {
   userId: string;
   now: string;
   model: SyncModel;
-  changed: { tree: boolean; persons: string[]; families: string[]; links: string[]; events: string[] };
+  changed: {
+    tree: boolean;
+    persons: string[];
+    families: string[];
+    links: string[];
+    events: string[];
+    appellations: string[];
+  };
   appliedOpIds: string[];
 }
 
@@ -115,6 +125,19 @@ function eventFromDb(r: typeof bjEvents.$inferSelect): EventRow {
     type: r.type,
     date_text: r.dateText,
     place: r.place,
+    updated_at: r.updatedAt,
+    rev: r.rev,
+    updated_by: r.updatedBy,
+    deleted_at: r.deletedAt,
+  };
+}
+
+function appellationFromDb(r: typeof bjPersonAppellations.$inferSelect): AppellationRow {
+  return {
+    id: r.id,
+    person_id: r.personId,
+    value: r.value,
+    sort_order: r.sortOrder,
     updated_at: r.updatedAt,
     rev: r.rev,
     updated_by: r.updatedBy,
@@ -181,6 +204,20 @@ function eventToDb(treeId: string, e: EventRow): typeof bjEvents.$inferInsert {
   };
 }
 
+function appellationToDb(treeId: string, a: AppellationRow): typeof bjPersonAppellations.$inferInsert {
+  return {
+    id: a.id,
+    treeId,
+    personId: a.person_id,
+    value: a.value,
+    sortOrder: a.sort_order,
+    updatedAt: a.updated_at,
+    rev: a.rev,
+    updatedBy: a.updated_by,
+    deletedAt: a.deleted_at,
+  };
+}
+
 export class BejelujorSyncRepository {
   constructor(private readonly db: AppDatabase) {}
 
@@ -225,11 +262,11 @@ export class BejelujorSyncRepository {
   }
 
   /**
-   * Empat SELECT dalam satu `db.batch` (satu subrequest). Tiap tabel mengambil
+   * Lima SELECT dalam satu `db.batch` (satu subrequest). Tiap tabel mengambil
    * `limit` baris (urut rev), termasuk tombstone.
    */
   async pullBatch(treeId: string, since: number, limit: number) {
-    const [persons, families, familyChildren, events] = await this.db.batch([
+    const [persons, families, familyChildren, events, appellations] = await this.db.batch([
       this.db
         .select()
         .from(bjPersons)
@@ -258,22 +295,35 @@ export class BejelujorSyncRepository {
         .where(and(eq(bjEvents.treeId, treeId), gt(bjEvents.rev, since)))
         .orderBy(asc(bjEvents.rev), asc(bjEvents.id))
         .limit(limit),
+      this.db
+        .select()
+        .from(bjPersonAppellations)
+        .where(and(eq(bjPersonAppellations.treeId, treeId), gt(bjPersonAppellations.rev, since)))
+        .orderBy(asc(bjPersonAppellations.rev), asc(bjPersonAppellations.id))
+        .limit(limit),
     ]);
     return {
       persons: persons as Array<typeof bjPersons.$inferSelect>,
       families: families as Array<typeof bjFamilies.$inferSelect>,
       familyChildren: familyChildren as Array<typeof bjFamilyChildren.$inferSelect>,
       events: events as Array<typeof bjEvents.$inferSelect>,
+      appellations: appellations as Array<typeof bjPersonAppellations.$inferSelect>,
     };
   }
 
   /**
    * Satu `db.batch` (1 subrequest) untuk push: keanggotaan, seluruh baris tree
-   * (termasuk tombstone, dibutuhkan untuk cek graph), event yang disentuh, dan
-   * op_id yang sudah pernah diterapkan.
+   * (termasuk tombstone, dibutuhkan untuk cek graph), event/appellation yang
+   * disentuh, dan op_id yang sudah pernah diterapkan.
    */
-  async loadPushState(treeId: string, userId: string, opIds: string[], eventIds: string[]): Promise<PushState> {
-    const [membership, persons, families, links, events, applied] = await this.db.batch([
+  async loadPushState(
+    treeId: string,
+    userId: string,
+    opIds: string[],
+    eventIds: string[],
+    appellationIds: string[],
+  ): Promise<PushState> {
+    const [membership, persons, families, links, events, appellations, applied] = await this.db.batch([
       this.membershipQuery(treeId, userId),
       this.db.select().from(bjPersons).where(eq(bjPersons.treeId, treeId)),
       this.db.select().from(bjFamilies).where(eq(bjFamilies.treeId, treeId)),
@@ -282,6 +332,15 @@ export class BejelujorSyncRepository {
         .select()
         .from(bjEvents)
         .where(and(eq(bjEvents.treeId, treeId), idsIn(bjEvents.id, eventIds))),
+      this.db
+        .select()
+        .from(bjPersonAppellations)
+        .where(
+          and(
+            eq(bjPersonAppellations.treeId, treeId),
+            idsIn(bjPersonAppellations.id, appellationIds),
+          ),
+        ),
       this.db
         .select({ opId: bjAppliedOps.opId })
         .from(bjAppliedOps)
@@ -296,6 +355,7 @@ export class BejelujorSyncRepository {
       families: new Map(),
       links: new Map(),
       events: new Map(),
+      appellations: new Map(),
     };
     for (const r of persons as Array<typeof bjPersons.$inferSelect>) {
       model.persons.set(r.id, personFromDb(r));
@@ -308,6 +368,9 @@ export class BejelujorSyncRepository {
     }
     for (const r of events as Array<typeof bjEvents.$inferSelect>) {
       model.events.set(r.id, eventFromDb(r));
+    }
+    for (const r of appellations as Array<typeof bjPersonAppellations.$inferSelect>) {
+      model.appellations.set(r.id, appellationFromDb(r));
     }
 
     return {
@@ -391,6 +454,18 @@ export class BejelujorSyncRepository {
           .onConflictDoUpdate({ target: [bjEvents.treeId, bjEvents.id], set: v }),
       );
     }
+    for (const key of changed.appellations) {
+      const v = appellationToDb(treeId, model.appellations.get(key)!);
+      statements.push(
+        this.db
+          .insert(bjPersonAppellations)
+          .values(v)
+          .onConflictDoUpdate({
+            target: [bjPersonAppellations.treeId, bjPersonAppellations.id],
+            set: v,
+          }),
+      );
+    }
     for (const rows of chunked(write.appliedOpIds, INSERT_CHUNK)) {
       statements.push(
         this.db.insert(bjAppliedOps).values(
@@ -418,6 +493,9 @@ export class BejelujorSyncRepository {
       ),
       ...chunked(write.events, INSERT_CHUNK).map((rows) =>
         this.db.insert(bjEvents).values(rows),
+      ),
+      ...chunked(write.appellations, INSERT_CHUNK).map((rows) =>
+        this.db.insert(bjPersonAppellations).values(rows),
       ),
     ];
     type Statement = (typeof statements)[number];

@@ -61,6 +61,14 @@ function assertSnapshotIntegrity(body: SnapshotBody): void {
       throw new BadRequestError('REFERENCE_NOT_FOUND', 'Peristiwa merujuk data yang tidak ada.');
     }
   }
+  const appellationIds = new Set<string>();
+  for (const a of body.person_appellations) {
+    if (appellationIds.has(a.id)) throw new BadRequestError('DUPLICATE_ID', 'ID petuturan ganda.');
+    appellationIds.add(a.id);
+    if (!personIds.has(a.person_id)) {
+      throw new BadRequestError('REFERENCE_NOT_FOUND', 'Petuturan merujuk orang yang tidak ada.');
+    }
+  }
 }
 
 /** Aturan graph atas state lengkap snapshot. Pelanggaran pertama menggagalkan semuanya. */
@@ -110,9 +118,12 @@ export class BejelujorSyncService {
   async push(userId: string, treeId: string, body: OpsBody) {
     const opIds = body.ops.map((o) => o.op_id);
     const eventIds = body.ops.filter((o) => o.entity === 'event' && o.id).map((o) => o.id!);
+    const appellationIds = body.ops
+      .filter((o) => o.entity === 'appellation' && o.id)
+      .map((o) => o.id!);
 
     for (let attempt = 1; attempt <= PUSH_MAX_ATTEMPTS; attempt++) {
-      const state = await this.repo.loadPushState(treeId, userId, opIds, eventIds);
+      const state = await this.repo.loadPushState(treeId, userId, opIds, eventIds, appellationIds);
       if (!state.membership) {
         throw new NotFoundError('TREE_NOT_FOUND', 'Silsilah tidak ditemukan.');
       }
@@ -140,6 +151,7 @@ export class BejelujorSyncService {
         ...result.changed.families,
         ...result.changed.links,
         ...result.changed.events,
+        ...result.changed.appellations,
       ];
       if (writes.length === 0) {
         return { rev: oldRev, applied, rejected };
@@ -195,6 +207,7 @@ export class BejelujorSyncService {
         families: raw.families,
         family_children: raw.familyChildren,
         events: raw.events,
+        person_appellations: raw.appellations,
       },
       this.pullPageRows,
       since,
@@ -241,6 +254,14 @@ export class BejelujorSyncService {
         place: e.place,
         updated_at: e.updatedAt,
         ...wireCommon(e),
+      })),
+      person_appellations: page.tables.person_appellations.map((a) => ({
+        id: a.id,
+        person_id: a.personId,
+        value: a.value,
+        sort_order: a.sortOrder,
+        updated_at: a.updatedAt,
+        ...wireCommon(a),
       })),
     };
   }
@@ -310,6 +331,16 @@ export class BejelujorSyncService {
           dateText: e.date_text,
           place: e.place,
           updatedAt: e.updated_at,
+          rev: 1,
+          updatedBy: userId,
+        })),
+        appellations: body.person_appellations.map((a) => ({
+          id: a.id,
+          treeId,
+          personId: a.person_id,
+          value: a.value,
+          sortOrder: a.sort_order,
+          updatedAt: a.updated_at,
           rev: 1,
           updatedBy: userId,
         })),

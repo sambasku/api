@@ -49,6 +49,12 @@ export interface EventRow extends BaseRow {
   date_text: string | null;
   place: string | null;
 }
+export interface AppellationRow extends BaseRow {
+  id: string;
+  person_id: string;
+  value: string;
+  sort_order: number;
+}
 
 export interface SyncModel {
   /** Silsilah yang sedang dipush. Op `tree` harus menunjuk id ini. */
@@ -60,6 +66,7 @@ export interface SyncModel {
   /** Kunci `${family_id}|${person_id}` */
   links: Map<string, LinkRow>;
   events: Map<string, EventRow>;
+  appellations: Map<string, AppellationRow>;
 }
 
 export type OpRejectCode =
@@ -89,7 +96,14 @@ export interface OpResult {
 export interface ApplyResult {
   results: OpResult[];
   /** Kunci baris yang berubah, per tabel. */
-  changed: { tree: boolean; persons: string[]; families: string[]; links: string[]; events: string[] };
+  changed: {
+    tree: boolean;
+    persons: string[];
+    families: string[];
+    links: string[];
+    events: string[];
+    appellations: string[];
+  };
 }
 
 const ulidOrNull = (v: unknown) => v === null || (typeof v === 'string' && BJ_ULID_RE.test(v));
@@ -112,6 +126,8 @@ const COLUMN_RULES: Record<string, (v: unknown) => boolean> = {
   type: (v) => typeof v === 'string' && v.length > 0 && v.length <= 40,
   date_text: textOrNull(100),
   place: textOrNull(200),
+  // Appellation: wajib non-null, maks 60 char, non-kosong setelah trim.
+  value: (v) => typeof v === 'string' && v.trim().length > 0 && v.length <= 60,
 };
 
 function fieldsValid(fields: Record<string, unknown>): boolean {
@@ -123,7 +139,7 @@ function keyOf(op: SyncOp): string {
   return op.id!;
 }
 
-type AnyRow = PersonRow | FamilyRow | LinkRow | EventRow;
+type AnyRow = PersonRow | FamilyRow | LinkRow | EventRow | AppellationRow;
 
 function mapOf(model: SyncModel, entity: OpEntity): Map<string, AnyRow> {
   switch (entity) {
@@ -137,6 +153,8 @@ function mapOf(model: SyncModel, entity: OpEntity): Map<string, AnyRow> {
       return model.links as Map<string, AnyRow>;
     case 'event':
       return model.events as Map<string, AnyRow>;
+    case 'appellation':
+      return model.appellations as Map<string, AnyRow>;
   }
 }
 
@@ -173,6 +191,15 @@ function defaultsFor(op: SyncOp, now: string, ctx: ApplyContext): AnyRow {
         place: null,
         ...meta,
       } satisfies EventRow;
+    case 'appellation':
+      return {
+        id: op.id!,
+        // person_id ditimpa oleh fields upsert; defaults saja cukup.
+        person_id: '',
+        value: '',
+        sort_order: 0,
+        ...meta,
+      } satisfies AppellationRow;
   }
 }
 
@@ -196,6 +223,10 @@ function refCode(model: SyncModel, row: AnyRow, entity: OpEntity): OpRejectCode 
   if (entity === 'event') {
     const r = row as EventRow;
     return check(model.persons, r.person_id) ?? check(model.families, r.family_id);
+  }
+  if (entity === 'appellation') {
+    const r = row as AppellationRow;
+    return check(model.persons, r.person_id);
   }
   return null;
 }
@@ -261,6 +292,12 @@ export function applyOp(model: SyncModel, op: SyncOp, ctx: ApplyContext): { code
   if (op.entity === 'event' && !(next as EventRow).type) {
     return { code: 'FIELD_REQUIRED', changed: false };
   }
+  if (op.entity === 'appellation') {
+    const r = next as AppellationRow;
+    if (!r.person_id || !r.value.trim()) {
+      return { code: 'FIELD_REQUIRED', changed: false };
+    }
+  }
   const ref = refCode(model, next, op.entity);
   if (ref) return { code: ref, changed: false };
 
@@ -290,7 +327,14 @@ export function applyOps(
 ): ApplyResult {
   const seen = new Set(alreadyApplied);
   const results: OpResult[] = [];
-  const changed: ApplyResult['changed'] = { tree: false, persons: [], families: [], links: [], events: [] };
+  const changed: ApplyResult['changed'] = {
+    tree: false,
+    persons: [],
+    families: [],
+    links: [],
+    events: [],
+    appellations: [],
+  };
 
   for (const op of ops) {
     if (seen.has(op.op_id)) {
@@ -309,7 +353,8 @@ export function applyOps(
     if (op.entity === 'person') changed.persons.push(key);
     else if (op.entity === 'family') changed.families.push(key);
     else if (op.entity === 'family_child') changed.links.push(key);
-    else changed.events.push(key);
+    else if (op.entity === 'event') changed.events.push(key);
+    else changed.appellations.push(key);
   }
   return { results, changed };
 }

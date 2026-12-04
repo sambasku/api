@@ -97,6 +97,39 @@ describe('BejelujorSyncService.pull', () => {
     expect(res).toMatchObject({ rev: 1, my_role: 'owner', has_more: false, next_since: null });
     expect(res.persons).toHaveLength(3);
     expect(res.persons[0]).toMatchObject({ rev: 1, updated_by: 'user-owner', deleted_at: null });
+    expect(res.person_appellations).toEqual([]);
+  });
+
+  it('snapshot dengan person_appellations ikut terbawa di pull since 0', async () => {
+    const { service } = await setup();
+    const body = snapshot(1);
+    const personId = body.persons[0]!.id;
+    const appellationId = generateId();
+    const fullBody = {
+      ...body,
+      person_appellations: [
+        {
+          id: appellationId,
+          person_id: personId,
+          value: 'Paklong',
+          sort_order: 0,
+          updated_at: NOW,
+        },
+      ],
+    };
+    await service.createFromSnapshot('user-owner', fullBody);
+
+    const res = await service.pull('user-owner', body.tree.id, 0);
+    expect(res.person_appellations).toHaveLength(1);
+    expect(res.person_appellations[0]).toMatchObject({
+      id: appellationId,
+      person_id: personId,
+      value: 'Paklong',
+      sort_order: 0,
+      rev: 1,
+      updated_by: 'user-owner',
+      deleted_at: null,
+    });
   });
 
   it('since = rev terbaru tidak mengirim apa pun', async () => {
