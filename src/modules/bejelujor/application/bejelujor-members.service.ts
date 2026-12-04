@@ -27,7 +27,14 @@ export class BejelujorMembersService {
   async listMembers(userId: string, treeId: string) {
     await this.requireMember(treeId, userId);
     const members = await this.repo.listMembers(treeId);
-    return { members };
+    return {
+      members: members.map((m) => ({
+        user_id: m.userId,
+        role: m.role,
+        joined_at: m.joinedAt,
+        invited_by: m.invitedBy,
+      })),
+    };
   }
 
   async listInvites(userId: string, treeId: string) {
@@ -35,7 +42,11 @@ export class BejelujorMembersService {
     const invites = await this.repo.listInvites(treeId);
     return {
       invites: invites.map((i) => ({
-        ...i,
+        token: i.token,
+        role: i.role,
+        created_by: i.createdBy,
+        created_at: i.createdAt,
+        expires_at: i.expiresAt,
         url: this.inviteUrl(i.token),
       })),
     };

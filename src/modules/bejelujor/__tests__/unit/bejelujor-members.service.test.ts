@@ -66,7 +66,7 @@ describe('BejelujorMembersService', () => {
     expect(membership?.role).toBe('editor');
 
     const listed = await members.listMembers('user-owner', body.tree.id);
-    expect(listed.members.map((m) => m.userId).sort()).toEqual(['user-editor', 'user-owner']);
+    expect(listed.members.map((m) => m.user_id).sort()).toEqual(['user-editor', 'user-owner']);
   });
 
   it('viewer tidak bisa push; editor bisa', async () => {
