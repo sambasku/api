@@ -9,8 +9,8 @@ import type { AppVariables } from '@/shared/types';
 import { generateId } from '@/shared/utils/ulid';
 import { BJ_ULID_RE } from '../../domain/ops';
 
-/** Batas foto Bejelujor (spec: sisi 1024 px, JPEG q80, ditolak di atas 512 KB). */
-export const DEV_UPLOAD_MAX_BYTES = 512 * 1024;
+/** Batas foto Bejelujor (spec: sisi 1024 px, JPEG q90, ditolak di atas 1.5 MB). */
+export const DEV_UPLOAD_MAX_BYTES = 1536 * 1024;
 const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
 const DOWNLOAD_URL_TTL_SECONDS = 600;
 
@@ -27,7 +27,7 @@ class DevUploadTooLargeError extends AppError {
   statusCode = 413;
   errorCode = 'FOTO_TERLALU_BESAR';
   constructor() {
-    super('Foto terlalu besar. Batas 512 KB, kecilkan dulu ya.');
+    super('Foto terlalu besar. Batas 1,5 MB, kecilkan dulu ya.');
   }
 }
 

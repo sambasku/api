@@ -168,6 +168,7 @@ import {
   createBejelujorDevCloudinaryRoutes,
   shouldMountBejelujorDevRoutes,
 } from "@/modules/bejelujor/presentation/v1/bejelujor-dev-cloudinary.routes";
+import { createBejelujorMediaRoutes } from "@/modules/bejelujor/presentation/v1/bejelujor-media.routes";
 import { createPrivateImageStorage } from "@/shared/storage/cloudinary/private-image-storage";
 import { env } from "@/shared/config/env";
 import { db } from "@/shared/database/drizzle/client";
@@ -176,12 +177,15 @@ import { BejelujorSyncService } from "@/modules/bejelujor/application/bejelujor-
 import { BejelujorSyncRepository } from "@/modules/bejelujor/infrastructure/bejelujor-sync.repository";
 
 export function registerExploreRoutes(app: OpenAPIHono<{ Variables: AppVariables }>): void {
+  const bejelujorRepo = new BejelujorSyncRepository(db);
+  const privateImages = createPrivateImageStorage();
+
   // Uji unggah foto privat Bejelujor dari DevTool mobile. Tidak ada di production.
   if (shouldMountBejelujorDevRoutes(env.NODE_ENV)) {
     app.route(
       "/api/v1/bejelujor/dev/cloudinary",
       createBejelujorDevCloudinaryRoutes({
-        storage: createPrivateImageStorage(),
+        storage: privateImages,
         authenticate: di.authenticate,
       }),
     );
@@ -191,7 +195,17 @@ export function registerExploreRoutes(app: OpenAPIHono<{ Variables: AppVariables
   app.route(
     "/api/v1/bejelujor",
     createBejelujorSyncRoutes({
-      service: new BejelujorSyncService({ repo: new BejelujorSyncRepository(db) }),
+      service: new BejelujorSyncService({ repo: bejelujorRepo }),
+      authenticate: di.authenticate,
+    }),
+  );
+
+  // Foto privat Cloudinary per media (owner/editor silsilah online).
+  app.route(
+    "/api/v1/bejelujor",
+    createBejelujorMediaRoutes({
+      storage: privateImages,
+      repo: bejelujorRepo,
       authenticate: di.authenticate,
     }),
   );

@@ -77,7 +77,7 @@ describe('bejelujor dev cloudinary routes', () => {
     expect(body.data.expires_in).toBe(600);
   });
 
-  it('file di atas 512 KB 413', async () => {
+  it('file di atas 1.5 MB 413', async () => {
     const big = new Uint8Array(DEV_UPLOAD_MAX_BYTES + 1);
     big.set(JPEG);
     const storage = fakeStorage();
