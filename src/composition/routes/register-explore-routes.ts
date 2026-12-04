@@ -173,7 +173,9 @@ import { createPrivateImageStorage } from "@/shared/storage/cloudinary/private-i
 import { env } from "@/shared/config/env";
 import { db } from "@/shared/database/drizzle/client";
 import { createBejelujorSyncRoutes } from "@/modules/bejelujor/presentation/v1/bejelujor-sync.routes";
+import { createBejelujorMembersRoutes } from "@/modules/bejelujor/presentation/v1/bejelujor-members.routes";
 import { BejelujorSyncService } from "@/modules/bejelujor/application/bejelujor-sync.service";
+import { BejelujorMembersService } from "@/modules/bejelujor/application/bejelujor-members.service";
 import { BejelujorSyncRepository } from "@/modules/bejelujor/infrastructure/bejelujor-sync.repository";
 
 export function registerExploreRoutes(app: OpenAPIHono<{ Variables: AppVariables }>): void {
@@ -196,6 +198,15 @@ export function registerExploreRoutes(app: OpenAPIHono<{ Variables: AppVariables
     "/api/v1/bejelujor",
     createBejelujorSyncRoutes({
       service: new BejelujorSyncService({ repo: bejelujorRepo }),
+      authenticate: di.authenticate,
+    }),
+  );
+
+  // Anggota + undangan (Phase 5).
+  app.route(
+    "/api/v1/bejelujor",
+    createBejelujorMembersRoutes({
+      service: new BejelujorMembersService({ repo: bejelujorRepo }),
       authenticate: di.authenticate,
     }),
   );

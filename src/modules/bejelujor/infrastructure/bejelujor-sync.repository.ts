@@ -9,6 +9,7 @@ import {
   bjFamilyChildren,
   bjPersonAppellations,
   bjPersons,
+  bjTreeInvites,
   bjTreeMembers,
   bjTrees,
 } from '@/shared/database/drizzle/schema/bejelujor.schema';
@@ -251,6 +252,7 @@ export class BejelujorSyncRepository {
         and(
           eq(bjTreeMembers.treeId, treeId),
           eq(bjTreeMembers.userId, userId),
+          isNull(bjTreeMembers.revokedAt),
           isNull(bjTrees.deletedAt),
         ),
       )
@@ -516,5 +518,96 @@ export class BejelujorSyncRepository {
     ];
     type Statement = (typeof statements)[number];
     await this.db.batch(statements as unknown as [Statement, ...Statement[]]);
+  }
+
+  /** Anggota aktif (tanpa yang di-revoke). */
+  async listMembers(treeId: string) {
+    return this.db
+      .select({
+        userId: bjTreeMembers.userId,
+        role: bjTreeMembers.role,
+        joinedAt: bjTreeMembers.joinedAt,
+        invitedBy: bjTreeMembers.invitedBy,
+      })
+      .from(bjTreeMembers)
+      .where(and(eq(bjTreeMembers.treeId, treeId), isNull(bjTreeMembers.revokedAt)));
+  }
+
+  async insertInvite(row: typeof bjTreeInvites.$inferInsert): Promise<void> {
+    await this.db.insert(bjTreeInvites).values(row);
+  }
+
+  async findInvite(token: string) {
+    const [row] = await this.db
+      .select()
+      .from(bjTreeInvites)
+      .where(eq(bjTreeInvites.token, token))
+      .limit(1);
+    return row ?? null;
+  }
+
+  async listInvites(treeId: string) {
+    return this.db
+      .select({
+        token: bjTreeInvites.token,
+        role: bjTreeInvites.role,
+        createdBy: bjTreeInvites.createdBy,
+        createdAt: bjTreeInvites.createdAt,
+        expiresAt: bjTreeInvites.expiresAt,
+        revokedAt: bjTreeInvites.revokedAt,
+      })
+      .from(bjTreeInvites)
+      .where(and(eq(bjTreeInvites.treeId, treeId), isNull(bjTreeInvites.revokedAt)));
+  }
+
+  async revokeInvite(token: string, at: string): Promise<boolean> {
+    const result = await this.db
+      .update(bjTreeInvites)
+      .set({ revokedAt: at })
+      .where(and(eq(bjTreeInvites.token, token), isNull(bjTreeInvites.revokedAt)));
+    return (result.rowsAffected ?? 0) > 0;
+  }
+
+  /** Terima undangan: aktifkan anggota (insert atau clear revoke). */
+  async upsertMember(row: {
+    treeId: string;
+    userId: string;
+    role: 'editor' | 'viewer';
+    invitedBy: string;
+    joinedAt: string;
+  }): Promise<void> {
+    await this.db
+      .insert(bjTreeMembers)
+      .values({
+        treeId: row.treeId,
+        userId: row.userId,
+        role: row.role,
+        joinedAt: row.joinedAt,
+        invitedBy: row.invitedBy,
+        revokedAt: null,
+      })
+      .onConflictDoUpdate({
+        target: [bjTreeMembers.treeId, bjTreeMembers.userId],
+        set: {
+          role: row.role,
+          invitedBy: row.invitedBy,
+          joinedAt: row.joinedAt,
+          revokedAt: null,
+        },
+      });
+  }
+
+  async revokeMember(treeId: string, userId: string, at: string): Promise<boolean> {
+    const result = await this.db
+      .update(bjTreeMembers)
+      .set({ revokedAt: at })
+      .where(
+        and(
+          eq(bjTreeMembers.treeId, treeId),
+          eq(bjTreeMembers.userId, userId),
+          isNull(bjTreeMembers.revokedAt),
+        ),
+      );
+    return (result.rowsAffected ?? 0) > 0;
   }
 }

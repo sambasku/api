@@ -24,6 +24,8 @@ export const bjTrees = sqliteTable('bj_trees', {
   deletedAt: text('deleted_at'),
 });
 
+export const BJ_INVITE_ROLES = ['editor', 'viewer'] as const;
+
 export const bjTreeMembers = sqliteTable(
   'bj_tree_members',
   {
@@ -31,11 +33,30 @@ export const bjTreeMembers = sqliteTable(
     userId: text('user_id').notNull(),
     role: text('role', { enum: BJ_TREE_ROLES }).notNull(),
     joinedAt: text('joined_at').notNull(),
+    /** Null untuk pemilik saat createFromSnapshot. */
+    invitedBy: text('invited_by'),
+    /** Soft-revoke: baris tetap ada, sync ditolak. */
+    revokedAt: text('revoked_at'),
   },
   (t) => [
     primaryKey({ columns: [t.treeId, t.userId] }),
     index('idx_bj_tree_members_user').on(t.userId),
   ],
+);
+
+/** Link undangan reusable sampai revoked/expired (Phase 5). */
+export const bjTreeInvites = sqliteTable(
+  'bj_tree_invites',
+  {
+    token: text('token').primaryKey(),
+    treeId: text('tree_id').notNull().references(() => bjTrees.id),
+    role: text('role', { enum: BJ_INVITE_ROLES }).notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: text('created_at').notNull(),
+    expiresAt: text('expires_at').notNull(),
+    revokedAt: text('revoked_at'),
+  },
+  (t) => [index('idx_bj_tree_invites_tree').on(t.treeId)],
 );
 
 export const bjPersons = sqliteTable(
