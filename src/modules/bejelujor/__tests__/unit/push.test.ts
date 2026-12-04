@@ -474,6 +474,119 @@ describe('BejelujorSyncService.push', () => {
   });
 });
 
+describe('BejelujorSyncService.push: Phase 6B–6D', () => {
+  it('marriage_kind, person_title, clan + person_clan tersimpan dan terbaca di pull', async () => {
+    const { service, ids, db } = await setup();
+    const titleId = generateId();
+    const clanId = generateId();
+    const personClanId = generateId();
+
+    const res = await service.push(OWNER, ids.tree, {
+      ops: [
+        op({
+          entity: 'family',
+          action: 'upsert',
+          id: ids.f1,
+          fields: {
+            partner1_id: ids.a,
+            partner2_id: ids.x,
+            marriage_kind: 'adat',
+          },
+        }),
+        op({
+          entity: 'person_title',
+          action: 'upsert',
+          id: titleId,
+          fields: {
+            person_id: ids.a,
+            title: 'Datuk',
+            granted_by: 'Kerajaan',
+            sort_order: 0,
+            date_kind: 'exact',
+            date_from: '1990-01-01',
+          },
+        }),
+        op({
+          entity: 'clan',
+          action: 'upsert',
+          id: clanId,
+          fields: { name: 'Suku Uji' },
+        }),
+        op({
+          entity: 'person_clan',
+          action: 'upsert',
+          id: personClanId,
+          fields: {
+            person_id: ids.a,
+            clan_id: clanId,
+            acquired_kind: 'birth',
+            sort_order: 0,
+          },
+        }),
+      ],
+    });
+    expect(res.rejected).toEqual([]);
+
+    const [fam] = await db.select().from(schema.bjFamilies).where(eq(schema.bjFamilies.id, ids.f1));
+    expect(fam!.marriageKind).toBe('adat');
+    const [title] = await db
+      .select()
+      .from(schema.bjPersonTitles)
+      .where(eq(schema.bjPersonTitles.id, titleId));
+    expect(title).toMatchObject({ title: 'Datuk', grantedBy: 'Kerajaan', personId: ids.a });
+    const [clan] = await db.select().from(schema.bjClans).where(eq(schema.bjClans.id, clanId));
+    expect(clan!.name).toBe('Suku Uji');
+    const [pc] = await db
+      .select()
+      .from(schema.bjPersonClans)
+      .where(eq(schema.bjPersonClans.id, personClanId));
+    expect(pc).toMatchObject({
+      personId: ids.a,
+      clanId,
+      acquiredKind: 'birth',
+    });
+
+    const pulled = await service.pull(OWNER, ids.tree, 1);
+    expect(pulled.families).toEqual([
+      expect.objectContaining({ id: ids.f1, marriage_kind: 'adat' }),
+    ]);
+    expect(pulled.person_titles).toEqual([
+      expect.objectContaining({ id: titleId, title: 'Datuk', person_id: ids.a }),
+    ]);
+    expect(pulled.clans).toEqual([expect.objectContaining({ id: clanId, name: 'Suku Uji' })]);
+    expect(pulled.person_clans).toEqual([
+      expect.objectContaining({
+        id: personClanId,
+        person_id: ids.a,
+        clan_id: clanId,
+        acquired_kind: 'birth',
+      }),
+    ]);
+  });
+
+  it('person_clan ke clan yang tidak ada = REFERENCE_NOT_FOUND', async () => {
+    const { service, ids } = await setup();
+    const res = await service.push(OWNER, ids.tree, {
+      ops: [
+        op({
+          entity: 'person_clan',
+          action: 'upsert',
+          id: generateId(),
+          fields: {
+            person_id: ids.a,
+            clan_id: generateId(),
+            acquired_kind: 'marriage',
+            sort_order: 0,
+          },
+        }),
+      ],
+    });
+    expect(res.rejected).toEqual([
+      { op_id: expect.any(String), code: 'REFERENCE_NOT_FOUND' },
+    ]);
+  });
+});
+
 describe('opsBodySchema', () => {
   it('menolak lebih dari 200 op per push', () => {
     const ops = Array.from({ length: 201 }, () =>
