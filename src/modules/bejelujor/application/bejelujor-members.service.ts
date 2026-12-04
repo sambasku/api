@@ -1,4 +1,5 @@
 import { ForbiddenError, NotFoundError, ValidationError } from '@/shared/errors/app-error';
+import type { RecordActivityEventUseCase } from '@/modules/activity/application/use-cases/record-activity-event.use-case';
 import type { RecordInboxNotificationUseCase } from '@/modules/notification/application/use-cases/record-inbox-notification.use-case';
 import type { NotifyUserUseCase } from '@/modules/device/application/use-cases/notify-user.use-case';
 import { generateId } from '@/shared/utils/ulid';
@@ -15,6 +16,7 @@ export interface BejelujorMembersServiceDeps {
   publicBaseUrl?: string;
   inbox?: RecordInboxNotificationUseCase;
   notifyUser?: NotifyUserUseCase;
+  activityEvents?: RecordActivityEventUseCase;
 }
 
 export class BejelujorMembersService {
@@ -23,6 +25,7 @@ export class BejelujorMembersService {
   private readonly publicBaseUrl: string;
   private readonly inbox?: RecordInboxNotificationUseCase;
   private readonly notifyUser?: NotifyUserUseCase;
+  private readonly activityEvents?: RecordActivityEventUseCase;
 
   constructor(deps: BejelujorMembersServiceDeps) {
     this.repo = deps.repo;
@@ -30,6 +33,7 @@ export class BejelujorMembersService {
     this.publicBaseUrl = (deps.publicBaseUrl ?? 'https://sambasku.com').replace(/\/$/, '');
     this.inbox = deps.inbox;
     this.notifyUser = deps.notifyUser;
+    this.activityEvents = deps.activityEvents;
   }
 
   async listMembers(userId: string, treeId: string) {
@@ -75,6 +79,15 @@ export class BejelujorMembersService {
       createdBy: userId,
       createdAt: now,
       expiresAt,
+    });
+    const membership = await this.repo.findMembership(treeId, userId);
+    const title = membership?.title?.trim() || 'silsilah';
+    await this.activityEvents?.safe({
+      kind: 'bejelujor_member_invited',
+      actorId: userId,
+      targetId: treeId,
+      dedupeKey: `bejelujor_member_invited:${treeId}:${token}`,
+      payload: `Mengundang anggota ke silsilah "${title}"`,
     });
     return { token, role, expires_at: expiresAt, url: this.inviteUrl(token) };
   }

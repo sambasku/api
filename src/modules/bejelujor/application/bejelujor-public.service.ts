@@ -1,3 +1,4 @@
+import type { RecordActivityEventUseCase } from '@/modules/activity/application/use-cases/record-activity-event.use-case';
 import { ForbiddenError, NotFoundError, ValidationError } from '@/shared/errors/app-error';
 import { generateId } from '@/shared/utils/ulid';
 import { maskPublicGraph } from '../domain/public-living-mask';
@@ -7,17 +8,20 @@ export interface BejelujorPublicServiceDeps {
   repo: BejelujorSyncRepository;
   now?: () => string;
   publicBaseUrl?: string;
+  activityEvents?: RecordActivityEventUseCase;
 }
 
 export class BejelujorPublicService {
   private readonly repo: BejelujorSyncRepository;
   private readonly now: () => string;
   private readonly publicBaseUrl: string;
+  private readonly activityEvents?: RecordActivityEventUseCase;
 
   constructor(deps: BejelujorPublicServiceDeps) {
     this.repo = deps.repo;
     this.now = deps.now ?? (() => new Date().toISOString());
     this.publicBaseUrl = (deps.publicBaseUrl ?? 'https://sambasku.com').replace(/\/$/, '');
+    this.activityEvents = deps.activityEvents;
   }
 
   async createShare(
@@ -44,6 +48,15 @@ export class BejelujorPublicService {
       revAtPublish: tree.rev,
       createdBy: userId,
       createdAt: now,
+    });
+    const membership = await this.repo.findMembership(treeId, userId);
+    const title = membership?.title?.trim() || 'silsilah';
+    await this.activityEvents?.safe({
+      kind: 'bejelujor_tree_shared',
+      actorId: userId,
+      targetId: treeId,
+      dedupeKey: `bejelujor_tree_shared:${treeId}:${slug}`,
+      payload: `Membagikan silsilah "${title}" ke publik`,
     });
     return {
       slug,

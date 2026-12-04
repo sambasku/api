@@ -63,6 +63,8 @@ export const ACTIVITY_EVENT_KINDS = [
   'community_published',
   'leaderboard_rank_shared',
   'user_avatar_updated',
+  'bejelujor_member_invited',
+  'bejelujor_tree_shared',
 ] as const;
 
 export type ActivityEventKind = (typeof ACTIVITY_EVENT_KINDS)[number];
@@ -162,6 +164,9 @@ case 'announcement':
       return 'leaderboard_rank';
     case 'user_avatar_updated':
       return 'avatar_update';
+    case 'bejelujor_member_invited':
+    case 'bejelujor_tree_shared':
+      return 'bejelujor';
   }
 }
 

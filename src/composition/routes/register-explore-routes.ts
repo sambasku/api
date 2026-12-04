@@ -216,6 +216,7 @@ export function registerExploreRoutes(app: OpenAPIHono<{ Variables: AppVariables
         repo: bejelujorRepo,
         inbox: di.recordInbox,
         notifyUser: di.notifyUser,
+        activityEvents: di.activityEvents,
       }),
       authenticate: di.authenticate,
     }),
@@ -227,6 +228,7 @@ export function registerExploreRoutes(app: OpenAPIHono<{ Variables: AppVariables
     createBejelujorPublicRoutes({
       service: new BejelujorPublicService({
         repo: bejelujorRepo,
+        activityEvents: di.activityEvents,
       }),
       authenticate: di.authenticate,
     }),

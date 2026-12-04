@@ -101,6 +101,8 @@ announcement: 'announcement',
   community_published: 'community',
   leaderboard_rank_shared: 'leaderboard_rank',
   user_avatar_updated: 'avatar_update',
+  bejelujor_member_invited: 'bejelujor',
+  bejelujor_tree_shared: 'bejelujor',
 };
 
 /** Label aksi per kind (badan feed; lemma diresolve terpisah). */
@@ -160,6 +162,8 @@ announcement: 'Pengumuman',
   community_published: 'Menambahkan komunitas',
   leaderboard_rank_shared: 'Membagikan posisi papan peringkat',
   user_avatar_updated: 'Mengubah foto profil',
+  bejelujor_member_invited: 'Mengundang anggota silsilah',
+  bejelujor_tree_shared: 'Membagikan silsilah publik',
 };
 
 /** Entity type votes untuk kind event vote (legacy hydration #94). */
