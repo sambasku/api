@@ -180,6 +180,7 @@ export class BejelujorSyncService {
         model: state.model,
         changed: result.changed,
         appliedOpIds: appliedNow,
+        history: result.history,
       });
       return { rev: newRev, applied, rejected };
     }

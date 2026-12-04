@@ -68,6 +68,36 @@ describe('BejelujorSyncService.push', () => {
     expect(row).toMatchObject({ name: 'Pak A', notes: 'catatan awal', rev: 2, updatedBy: OWNER });
     const [tree] = await db.select().from(schema.bjTrees).where(eq(schema.bjTrees.id, ids.tree));
     expect(tree!.rev).toBe(2);
+
+    const history = await db
+      .select()
+      .from(schema.bjHistory)
+      .where(and(eq(schema.bjHistory.treeId, ids.tree), eq(schema.bjHistory.entityId, ids.a)));
+    expect(history).toHaveLength(1);
+    expect(history[0]).toMatchObject({
+      entity: 'person',
+      op: 'update',
+      rev: 2,
+      actorUserId: OWNER,
+    });
+    expect(JSON.parse(history[0]!.beforeJson!).name).toBe('A');
+    expect(JSON.parse(history[0]!.afterJson!).name).toBe('Pak A');
+  });
+
+  it('delete menulis history op=delete dengan after_json null', async () => {
+    const ctx = await setup();
+    const { service, ids, db } = ctx;
+    await service.push(OWNER, ids.tree, {
+      ops: [op({ entity: 'person', action: 'delete', id: ids.y })],
+    });
+    const history = await db
+      .select()
+      .from(schema.bjHistory)
+      .where(eq(schema.bjHistory.entityId, ids.y));
+    expect(history).toHaveLength(1);
+    expect(history[0]?.op).toBe('delete');
+    expect(history[0]?.afterJson).toBeNull();
+    expect(JSON.parse(history[0]!.beforeJson!).name).toBe('Y');
   });
 
   it('dua push ke kolom berbeda orang yang sama: keduanya tersimpan', async () => {

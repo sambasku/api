@@ -1695,6 +1695,13 @@
       "when": 1801705000000,
       "tag": "0241_bejelujor_asset_purge_queue",
       "breakpoints": true
+    },
+    {
+      "idx": 242,
+      "version": "6",
+      "when": 1801706000000,
+      "tag": "0242_bejelujor_history",
+      "breakpoints": true
     }
   ]
 }

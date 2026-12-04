@@ -236,3 +236,26 @@ export const bjAssetPurgeQueue = sqliteTable(
   },
   (t) => [index('idx_bj_asset_purge_pending').on(t.createdAt)],
 );
+
+/** Audit trail push: satu baris per op applied (Phase 5A). */
+export const bjHistory = sqliteTable(
+  'bj_history',
+  {
+    id: text('id').primaryKey(),
+    treeId: text('tree_id')
+      .notNull()
+      .references(() => bjTrees.id),
+    entity: text('entity').notNull(),
+    entityId: text('entity_id').notNull(),
+    rev: integer('rev').notNull(),
+    op: text('op', { enum: ['create', 'update', 'delete'] }).notNull(),
+    beforeJson: text('before_json'),
+    afterJson: text('after_json'),
+    actorUserId: text('actor_user_id').notNull(),
+    at: text('at').notNull(),
+  },
+  (t) => [
+    index('idx_bj_history_entity').on(t.treeId, t.entity, t.entityId, t.rev),
+    index('idx_bj_history_actor').on(t.treeId, t.actorUserId, t.at),
+  ],
+);

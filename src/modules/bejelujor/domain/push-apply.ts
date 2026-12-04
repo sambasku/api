@@ -101,6 +101,15 @@ export interface OpResult {
   duplicate: boolean;
 }
 
+/** Snapshot audit untuk satu op applied (Phase 5A). */
+export interface HistoryEntry {
+  entity: OpEntity;
+  entityId: string;
+  op: 'create' | 'update' | 'delete';
+  before: unknown | null;
+  after: unknown | null;
+}
+
 export interface ApplyResult {
   results: OpResult[];
   /** Kunci baris yang berubah, per tabel. */
@@ -112,6 +121,8 @@ export interface ApplyResult {
     events: string[];
     appellations: string[];
   };
+  /** Satu entri per op yang benar-benar menulis. */
+  history: HistoryEntry[];
 }
 
 const ulidOrNull = (v: unknown) => v === null || (typeof v === 'string' && BJ_ULID_RE.test(v));
@@ -364,6 +375,28 @@ export function applyOp(model: SyncModel, op: SyncOp, ctx: ApplyContext): { code
   return { code: null, changed: true };
 }
 
+function cloneJson<T>(v: T): T {
+  return JSON.parse(JSON.stringify(v)) as T;
+}
+
+function snapshotBefore(model: SyncModel, op: SyncOp): unknown | null {
+  if (op.entity === 'tree') return { title: model.title };
+  const prev = mapOf(model, op.entity).get(keyOf(op));
+  return prev ? cloneJson(prev) : null;
+}
+
+function snapshotAfter(model: SyncModel, op: SyncOp): unknown | null {
+  if (op.action === 'delete') return null;
+  if (op.entity === 'tree') return { title: model.title };
+  const row = mapOf(model, op.entity).get(keyOf(op));
+  return row ? cloneJson(row) : null;
+}
+
+function historyOpKind(op: SyncOp, hadBefore: boolean): HistoryEntry['op'] {
+  if (op.action === 'delete') return 'delete';
+  return hadBefore ? 'update' : 'create';
+}
+
 /** Terapkan semua op berurutan. `alreadyApplied` = op_id yang sudah pernah diterima server. */
 export function applyOps(
   model: SyncModel,
@@ -373,6 +406,7 @@ export function applyOps(
 ): ApplyResult {
   const seen = new Set(alreadyApplied);
   const results: OpResult[] = [];
+  const history: HistoryEntry[] = [];
   const changed: ApplyResult['changed'] = {
     tree: false,
     persons: [],
@@ -388,9 +422,17 @@ export function applyOps(
       continue;
     }
     seen.add(op.op_id);
+    const before = snapshotBefore(model, op);
     const { code, changed: didChange } = applyOp(model, op, ctx);
     results.push({ op_id: op.op_id, code, changed: didChange, duplicate: false });
     if (code || !didChange) continue;
+    history.push({
+      entity: op.entity,
+      entityId: op.entity === 'tree' ? model.treeId : keyOf(op),
+      op: historyOpKind(op, before !== null),
+      before,
+      after: snapshotAfter(model, op),
+    });
     if (op.entity === 'tree') {
       changed.tree = true;
       continue;
@@ -402,5 +444,5 @@ export function applyOps(
     else if (op.entity === 'event') changed.events.push(key);
     else changed.appellations.push(key);
   }
-  return { results, changed };
+  return { results, changed, history };
 }

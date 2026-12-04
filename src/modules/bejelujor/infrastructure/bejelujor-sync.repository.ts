@@ -8,6 +8,7 @@ import {
   bjEvents,
   bjFamilies,
   bjFamilyChildren,
+  bjHistory,
   bjPersonAppellations,
   bjPersons,
   bjPlaces,
@@ -20,6 +21,7 @@ import type {
   AppellationRow,
   EventRow,
   FamilyRow,
+  HistoryEntry,
   LinkRow,
   PersonRow,
   SyncModel,
@@ -77,6 +79,7 @@ export interface PushWrite {
     appellations: string[];
   };
   appliedOpIds: string[];
+  history: HistoryEntry[];
 }
 
 // ---- mapping: baris drizzle (camelCase) <-> model push (snake_case) ----
@@ -426,6 +429,7 @@ export class BejelujorSyncRepository {
         publicIdPrefix: `bejelujor/${treeId}/`,
         createdAt: now,
       }),
+      this.db.delete(bjHistory).where(eq(bjHistory.treeId, treeId)),
       this.db.delete(bjAppliedOps).where(eq(bjAppliedOps.treeId, treeId)),
       this.db.delete(bjTreeInvites).where(eq(bjTreeInvites.treeId, treeId)),
       this.db.delete(bjTreeMembers).where(eq(bjTreeMembers.treeId, treeId)),
@@ -440,7 +444,7 @@ export class BejelujorSyncRepository {
     await this.db.batch(statements as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
   }
 
-  /** Upsert baris yang berubah + catatan op_id, dalam satu `db.batch`. */
+  /** Upsert baris yang berubah + catatan op_id + history, dalam satu `db.batch`. */
   async writePushChanges(write: PushWrite): Promise<void> {
     const { treeId, model, changed } = write;
     const statements: BatchItem<'sqlite'>[] = [];
@@ -509,6 +513,24 @@ export class BejelujorSyncRepository {
       statements.push(
         this.db.insert(bjAppliedOps).values(
           rows.map((opId) => ({ opId, treeId, rev: write.rev, createdAt: write.now })),
+        ),
+      );
+    }
+    for (const rows of chunked(write.history, INSERT_CHUNK)) {
+      statements.push(
+        this.db.insert(bjHistory).values(
+          rows.map((h) => ({
+            id: generateId(),
+            treeId,
+            entity: h.entity,
+            entityId: h.entityId,
+            rev: write.rev,
+            op: h.op,
+            beforeJson: h.before == null ? null : JSON.stringify(h.before),
+            afterJson: h.after == null ? null : JSON.stringify(h.after),
+            actorUserId: write.userId,
+            at: write.now,
+          })),
         ),
       );
     }
