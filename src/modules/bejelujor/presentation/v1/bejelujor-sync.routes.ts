@@ -90,5 +90,10 @@ export function createBejelujorSyncRoutes(deps: BejelujorSyncRoutesDeps) {
     return c.json({ success: true as const, data });
   });
 
+  routes.post('/trees/:id/fork', auth, perUser(5), async (c) => {
+    const data = await deps.service.forkTree(userIdOf(c), treeIdOf(c));
+    return c.json({ success: true as const, data }, 201);
+  });
+
   return routes;
 }

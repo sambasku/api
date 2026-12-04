@@ -40,6 +40,8 @@ export const inboxNotificationTypeSchema = z.enum([
   'baleho_placement_approved',
   'baleho_placement_rejected',
   'baleho_placement_ending_soon',
+  'bejelujor_access_revoked',
+  'bejelujor_tree_deleted',
 ]);
 
 export const notificationTargetKindSchema = z.enum([
@@ -57,6 +59,7 @@ export const notificationTargetKindSchema = z.enum([
   'day',
   'level',
   'baleho_placement',
+  'bejelujor_tree',
 ]);
 
 export const notificationActionKindSchema = z.enum([
@@ -71,6 +74,7 @@ export const notificationActionKindSchema = z.enum([
   'photo',
   'url',
   'baleho_placement',
+  'bejelujor_tree',
 ]);
 
 export const listNotificationsQuerySchema = z.object({

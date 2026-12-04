@@ -223,3 +223,16 @@ export const bjAppliedOps = sqliteTable(
   },
   (t) => [index('idx_bj_applied_ops_tree').on(t.treeId)],
 );
+
+/** Prefix Cloudinary `bejelujor/{treeId}/` menunggu Action purge. */
+export const bjAssetPurgeQueue = sqliteTable(
+  'bj_asset_purge_queue',
+  {
+    id: text('id').primaryKey(),
+    treeId: text('tree_id').notNull(),
+    publicIdPrefix: text('public_id_prefix').notNull(),
+    createdAt: text('created_at').notNull(),
+    purgedAt: text('purged_at'),
+  },
+  (t) => [index('idx_bj_asset_purge_pending').on(t.createdAt)],
+);

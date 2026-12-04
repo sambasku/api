@@ -1,4 +1,6 @@
 import { ForbiddenError, NotFoundError, ValidationError } from '@/shared/errors/app-error';
+import type { RecordInboxNotificationUseCase } from '@/modules/notification/application/use-cases/record-inbox-notification.use-case';
+import type { NotifyUserUseCase } from '@/modules/device/application/use-cases/notify-user.use-case';
 import { generateId } from '@/shared/utils/ulid';
 import type { BejelujorSyncRepository } from '../infrastructure/bejelujor-sync.repository';
 
@@ -11,17 +13,23 @@ export interface BejelujorMembersServiceDeps {
   now?: () => string;
   /** Base URL untuk path undangan (tanpa slash akhir). */
   publicBaseUrl?: string;
+  inbox?: RecordInboxNotificationUseCase;
+  notifyUser?: NotifyUserUseCase;
 }
 
 export class BejelujorMembersService {
   private readonly repo: BejelujorSyncRepository;
   private readonly now: () => string;
   private readonly publicBaseUrl: string;
+  private readonly inbox?: RecordInboxNotificationUseCase;
+  private readonly notifyUser?: NotifyUserUseCase;
 
   constructor(deps: BejelujorMembersServiceDeps) {
     this.repo = deps.repo;
     this.now = deps.now ?? (() => new Date().toISOString());
     this.publicBaseUrl = (deps.publicBaseUrl ?? 'https://sambasku.com').replace(/\/$/, '');
+    this.inbox = deps.inbox;
+    this.notifyUser = deps.notifyUser;
   }
 
   async listMembers(userId: string, treeId: string) {
@@ -117,7 +125,7 @@ export class BejelujorMembersService {
   }
 
   async revokeMember(userId: string, treeId: string, targetUserId: string) {
-    await this.requireOwner(treeId, userId);
+    const membership = await this.requireOwner(treeId, userId);
     if (targetUserId === userId) {
       throw new ForbiddenError('CANNOT_REVOKE_SELF', 'Pemilik tidak bisa mencabut dirinya sendiri.');
     }
@@ -127,6 +135,7 @@ export class BejelujorMembersService {
     }
     const ok = await this.repo.revokeMember(treeId, targetUserId, this.now());
     if (!ok) throw new NotFoundError('MEMBER_NOT_FOUND', 'Anggota tidak ditemukan.');
+    await this.notifyRevoked(userId, treeId, membership.title, targetUserId);
     return { user_id: targetUserId };
   }
 
@@ -146,5 +155,43 @@ export class BejelujorMembersService {
       throw new ForbiddenError('FORBIDDEN_ROLE', 'Hanya pemilik yang bisa mengelola undangan.');
     }
     return membership;
+  }
+
+  private async notifyRevoked(
+    actorId: string,
+    treeId: string,
+    title: string,
+    targetUserId: string,
+  ): Promise<void> {
+    if (this.inbox) {
+      await this.inbox.execute({
+        userId: targetUserId,
+        actorId,
+        type: 'bejelujor_access_revoked',
+        targetKind: 'bejelujor_tree',
+        targetId: treeId,
+        actionKind: 'bejelujor_tree',
+        actionValue: '/bejelujor',
+        title: 'Akses silsilah dicabut',
+        body: `Aksesmu ke silsilah "${title}" dicabut pemilik. Salinan lokal di HP tidak ikut dihapus otomatis.`,
+      });
+    }
+    if (this.notifyUser) {
+      try {
+        await this.notifyUser.execute({
+          userId: targetUserId,
+          actorId,
+          title: 'Akses silsilah dicabut',
+          body: `Aksesmu ke silsilah "${title}" dicabut.`,
+          data: {
+            target_kind: 'bejelujor_tree',
+            target_id: treeId,
+            action_kind: 'bejelujor_tree',
+          },
+        });
+      } catch {
+        // Best-effort.
+      }
+    }
   }
 }

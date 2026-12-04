@@ -4,15 +4,18 @@ import type { SQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import {
   bjAppliedOps,
+  bjAssetPurgeQueue,
   bjEvents,
   bjFamilies,
   bjFamilyChildren,
   bjPersonAppellations,
   bjPersons,
+  bjPlaces,
   bjTreeInvites,
   bjTreeMembers,
   bjTrees,
 } from '@/shared/database/drizzle/schema/bejelujor.schema';
+import { generateId } from '@/shared/utils/ulid';
 import type {
   AppellationRow,
   EventRow,
@@ -411,12 +414,30 @@ export class BejelujorSyncRepository {
     return rows.length === 1;
   }
 
-  /** Tombstone silsilah. Anggota berikutnya mendapat 404 saat pull. */
-  async softDeleteTree(treeId: string, now: string): Promise<void> {
-    await this.db
-      .update(bjTrees)
-      .set({ deletedAt: now, updatedAt: now })
-      .where(and(eq(bjTrees.id, treeId), isNull(bjTrees.deletedAt)));
+  /**
+   * Hard-delete silsilah + anak FK. Antrean prefix Cloudinary untuk Action
+   * purge (tidak memblokir hapus DB).
+   */
+  async hardDeleteTree(treeId: string, now: string): Promise<void> {
+    const statements: BatchItem<'sqlite'>[] = [
+      this.db.insert(bjAssetPurgeQueue).values({
+        id: generateId(),
+        treeId,
+        publicIdPrefix: `bejelujor/${treeId}/`,
+        createdAt: now,
+      }),
+      this.db.delete(bjAppliedOps).where(eq(bjAppliedOps.treeId, treeId)),
+      this.db.delete(bjTreeInvites).where(eq(bjTreeInvites.treeId, treeId)),
+      this.db.delete(bjTreeMembers).where(eq(bjTreeMembers.treeId, treeId)),
+      this.db.delete(bjPersonAppellations).where(eq(bjPersonAppellations.treeId, treeId)),
+      this.db.delete(bjEvents).where(eq(bjEvents.treeId, treeId)),
+      this.db.delete(bjFamilyChildren).where(eq(bjFamilyChildren.treeId, treeId)),
+      this.db.delete(bjFamilies).where(eq(bjFamilies.treeId, treeId)),
+      this.db.delete(bjPlaces).where(eq(bjPlaces.treeId, treeId)),
+      this.db.delete(bjPersons).where(eq(bjPersons.treeId, treeId)),
+      this.db.delete(bjTrees).where(eq(bjTrees.id, treeId)),
+    ];
+    await this.db.batch(statements as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
   }
 
   /** Upsert baris yang berubah + catatan op_id, dalam satu `db.batch`. */
@@ -609,5 +630,50 @@ export class BejelujorSyncRepository {
         ),
       );
     return (result.rowsAffected ?? 0) > 0;
+  }
+
+  /** Semua baris aktif (bukan tombstone) untuk fork. */
+  async loadActiveGraph(treeId: string) {
+    const [tree] = await this.db
+      .select()
+      .from(bjTrees)
+      .where(and(eq(bjTrees.id, treeId), isNull(bjTrees.deletedAt)))
+      .limit(1);
+    if (!tree) return null;
+    const [persons, families, links, events, appellations, places] = await Promise.all([
+      this.db
+        .select()
+        .from(bjPersons)
+        .where(and(eq(bjPersons.treeId, treeId), isNull(bjPersons.deletedAt))),
+      this.db
+        .select()
+        .from(bjFamilies)
+        .where(and(eq(bjFamilies.treeId, treeId), isNull(bjFamilies.deletedAt))),
+      this.db
+        .select()
+        .from(bjFamilyChildren)
+        .where(and(eq(bjFamilyChildren.treeId, treeId), isNull(bjFamilyChildren.deletedAt))),
+      this.db
+        .select()
+        .from(bjEvents)
+        .where(and(eq(bjEvents.treeId, treeId), isNull(bjEvents.deletedAt))),
+      this.db
+        .select()
+        .from(bjPersonAppellations)
+        .where(and(eq(bjPersonAppellations.treeId, treeId), isNull(bjPersonAppellations.deletedAt))),
+      this.db
+        .select()
+        .from(bjPlaces)
+        .where(and(eq(bjPlaces.treeId, treeId), isNull(bjPlaces.deletedAt))),
+    ]);
+    return { tree, persons, families, links, events, appellations, places };
+  }
+
+  async insertPlaces(rows: Array<typeof bjPlaces.$inferInsert>): Promise<void> {
+    if (rows.length === 0) return;
+    const statements = chunked(rows, INSERT_CHUNK).map((part) =>
+      this.db.insert(bjPlaces).values(part),
+    );
+    await this.db.batch(statements as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
   }
 }

@@ -5,6 +5,9 @@ import {
   NotFoundError,
 } from '@/shared/errors/app-error';
 import { isUniqueViolation } from '@/shared/database/drizzle/sqlite-errors';
+import type { RecordInboxNotificationUseCase } from '@/modules/notification/application/use-cases/record-inbox-notification.use-case';
+import type { NotifyUserUseCase } from '@/modules/device/application/use-cases/notify-user.use-case';
+import { generateId } from '@/shared/utils/ulid';
 import {
   findViolation,
   type GraphFamily,
@@ -25,6 +28,8 @@ export interface BejelujorSyncServiceDeps {
   now?: () => string;
   /** Default BJ_PULL_PAGE_ROWS. Tes memakai nilai kecil. */
   pullPageRows?: number;
+  inbox?: RecordInboxNotificationUseCase;
+  notifyUser?: NotifyUserUseCase;
 }
 
 /** Referensi harus menunjuk baris yang ada di snapshot yang sama. ID ganda ditolak. */
@@ -103,11 +108,15 @@ export class BejelujorSyncService {
   private readonly repo: BejelujorSyncRepository;
   private readonly now: () => string;
   private readonly pullPageRows: number;
+  private readonly inbox?: RecordInboxNotificationUseCase;
+  private readonly notifyUser?: NotifyUserUseCase;
 
   constructor(deps: BejelujorSyncServiceDeps) {
     this.repo = deps.repo;
     this.now = deps.now ?? (() => new Date().toISOString());
     this.pullPageRows = deps.pullPageRows ?? BJ_PULL_PAGE_ROWS;
+    this.inbox = deps.inbox;
+    this.notifyUser = deps.notifyUser;
   }
 
   /**
@@ -180,15 +189,179 @@ export class BejelujorSyncService {
     );
   }
 
-  /** Hapus silsilah untuk semua anggota. Hanya owner. */
+  /** Hard-delete silsilah untuk semua anggota. Hanya owner. */
   async deleteTree(userId: string, treeId: string): Promise<{ id: string }> {
     const membership = await this.repo.findMembership(treeId, userId);
     if (!membership) throw new NotFoundError('TREE_NOT_FOUND', 'Silsilah tidak ditemukan.');
     if (membership.role !== 'owner') {
       throw new ForbiddenError('FORBIDDEN_ROLE', 'Hanya pemilik yang bisa menghapus silsilah.');
     }
-    await this.repo.softDeleteTree(treeId, this.now());
+    const title = membership.title;
+    const members = await this.repo.listMembers(treeId);
+    await this.repo.hardDeleteTree(treeId, this.now());
+    await this.notifyTreeDeleted(
+      userId,
+      treeId,
+      title,
+      members.map((m) => m.userId),
+    );
     return { id: treeId };
+  }
+
+  /**
+   * Salinan mandiri: ID baru, pemanggil jadi owner. Media Cloudinary tidak
+   * ikut disalin (teks + relasi saja).
+   */
+  async forkTree(userId: string, sourceTreeId: string): Promise<{ id: string; rev: number }> {
+    const membership = await this.repo.findMembership(sourceTreeId, userId);
+    if (!membership) throw new NotFoundError('TREE_NOT_FOUND', 'Silsilah tidak ditemukan.');
+    const graph = await this.repo.loadActiveGraph(sourceTreeId);
+    if (!graph) throw new NotFoundError('TREE_NOT_FOUND', 'Silsilah tidak ditemukan.');
+
+    const now = this.now();
+    const newTreeId = generateId();
+    const personMap = new Map(graph.persons.map((p) => [p.id, generateId()]));
+    const familyMap = new Map(graph.families.map((f) => [f.id, generateId()]));
+    const placeMap = new Map(graph.places.map((p) => [p.id, generateId()]));
+    const mapPerson = (id: string | null) => (id ? (personMap.get(id) ?? null) : null);
+    const mapFamily = (id: string | null) => (id ? (familyMap.get(id) ?? null) : null);
+    const mapPlace = (id: string | null) => (id ? (placeMap.get(id) ?? null) : null);
+
+    await this.repo.insertSnapshot({
+      tree: {
+        id: newTreeId,
+        title: `${graph.tree.title} (salinan)`,
+        ownerUserId: userId,
+        rev: 1,
+        createdAt: now,
+        updatedAt: now,
+      },
+      member: { treeId: newTreeId, userId, role: 'owner', joinedAt: now },
+      persons: graph.persons.map((p) => ({
+        id: personMap.get(p.id)!,
+        treeId: newTreeId,
+        name: p.name,
+        given: p.given,
+        surname: p.surname,
+        prefix: p.prefix,
+        suffix: p.suffix,
+        nickname: p.nickname,
+        sex: p.sex,
+        isLiving: p.isLiving,
+        notes: p.notes,
+        updatedAt: now,
+        rev: 1,
+        updatedBy: userId,
+      })),
+      families: graph.families.map((f) => ({
+        id: familyMap.get(f.id)!,
+        treeId: newTreeId,
+        partner1Id: mapPerson(f.partner1Id),
+        partner2Id: mapPerson(f.partner2Id),
+        relationStatus: f.relationStatus,
+        updatedAt: now,
+        rev: 1,
+        updatedBy: userId,
+      })),
+      familyChildren: graph.links.map((l) => ({
+        treeId: newTreeId,
+        familyId: familyMap.get(l.familyId)!,
+        personId: personMap.get(l.personId)!,
+        pedigree: l.pedigree,
+        sortOrder: l.sortOrder,
+        updatedAt: now,
+        rev: 1,
+        updatedBy: userId,
+      })),
+      events: graph.events.map((e) => ({
+        id: generateId(),
+        treeId: newTreeId,
+        personId: mapPerson(e.personId),
+        familyId: mapFamily(e.familyId),
+        type: e.type,
+        dateText: e.dateText,
+        dateKind: e.dateKind,
+        dateFrom: e.dateFrom,
+        dateTo: e.dateTo,
+        place: e.place,
+        placeId: mapPlace(e.placeId),
+        updatedAt: now,
+        rev: 1,
+        updatedBy: userId,
+      })),
+      appellations: graph.appellations.map((a) => ({
+        id: generateId(),
+        treeId: newTreeId,
+        personId: personMap.get(a.personId)!,
+        value: a.value,
+        sortOrder: a.sortOrder,
+        updatedAt: now,
+        rev: 1,
+        updatedBy: userId,
+      })),
+    });
+    await this.repo.insertPlaces(
+      graph.places.map((p) => ({
+        id: placeMap.get(p.id)!,
+        treeId: newTreeId,
+        displayName: p.displayName,
+        shortLabel: p.shortLabel,
+        lat: p.lat,
+        lng: p.lng,
+        countryCode: p.countryCode,
+        admin1: p.admin1,
+        admin2: p.admin2,
+        osmType: p.osmType,
+        osmId: p.osmId,
+        updatedAt: now,
+        rev: 1,
+        updatedBy: userId,
+      })),
+    );
+    return { id: newTreeId, rev: 1 };
+  }
+
+  private async notifyTreeDeleted(
+    actorId: string,
+    treeId: string,
+    title: string,
+    memberIds: string[],
+  ): Promise<void> {
+    const recipients = memberIds.filter((id) => id !== actorId);
+    await Promise.all(
+      recipients.map(async (userId) => {
+        if (this.inbox) {
+          await this.inbox.execute({
+            userId,
+            actorId,
+            type: 'bejelujor_tree_deleted',
+            targetKind: 'bejelujor_tree',
+            targetId: treeId,
+            actionKind: 'bejelujor_tree',
+            actionValue: '/bejelujor',
+            title: 'Silsilah bersama dihapus',
+            body: `Silsilah "${title}" dihapus dari cloud. Sync ke akun ini sudah tidak tersedia.`,
+          });
+        }
+        if (this.notifyUser) {
+          try {
+            await this.notifyUser.execute({
+              userId,
+              actorId,
+              title: 'Silsilah bersama dihapus',
+              body: `Silsilah "${title}" dihapus dari cloud.`,
+              data: {
+                target_kind: 'bejelujor_tree',
+                target_id: treeId,
+                action_kind: 'bejelujor_tree',
+              },
+            });
+          } catch {
+            // Best-effort push.
+          }
+        }
+      }),
+    );
   }
 
   /**

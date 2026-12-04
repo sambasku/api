@@ -197,7 +197,11 @@ export function registerExploreRoutes(app: OpenAPIHono<{ Variables: AppVariables
   app.route(
     "/api/v1/bejelujor",
     createBejelujorSyncRoutes({
-      service: new BejelujorSyncService({ repo: bejelujorRepo }),
+      service: new BejelujorSyncService({
+        repo: bejelujorRepo,
+        inbox: di.recordInbox,
+        notifyUser: di.notifyUser,
+      }),
       authenticate: di.authenticate,
     }),
   );
@@ -206,7 +210,11 @@ export function registerExploreRoutes(app: OpenAPIHono<{ Variables: AppVariables
   app.route(
     "/api/v1/bejelujor",
     createBejelujorMembersRoutes({
-      service: new BejelujorMembersService({ repo: bejelujorRepo }),
+      service: new BejelujorMembersService({
+        repo: bejelujorRepo,
+        inbox: di.recordInbox,
+        notifyUser: di.notifyUser,
+      }),
       authenticate: di.authenticate,
     }),
   );
