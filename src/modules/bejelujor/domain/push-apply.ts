@@ -25,6 +25,11 @@ export interface BaseRow {
 export interface PersonRow extends BaseRow {
   id: string;
   name: string | null;
+  given: string | null;
+  surname: string | null;
+  prefix: string | null;
+  suffix: string | null;
+  nickname: string | null;
   sex: 'M' | 'F' | 'U';
   is_living: 0 | 1 | null;
   notes: string | null;
@@ -47,6 +52,9 @@ export interface EventRow extends BaseRow {
   family_id: string | null;
   type: string;
   date_text: string | null;
+  date_kind: string | null;
+  date_from: string | null;
+  date_to: string | null;
   place: string | null;
 }
 export interface AppellationRow extends BaseRow {
@@ -110,9 +118,29 @@ const ulidOrNull = (v: unknown) => v === null || (typeof v === 'string' && BJ_UL
 const textOrNull = (max: number) => (v: unknown) =>
   v === null || (typeof v === 'string' && v.length <= max);
 
+const DATE_KINDS = new Set([
+  'exact',
+  'about',
+  'before',
+  'after',
+  'between',
+  'range',
+  'estimated',
+  'calculated',
+]);
+/** ISO partial: YYYY | YYYY-MM | YYYY-MM-DD. */
+const ISO_PARTIAL_RE = /^\d{4}(-\d{2}(-\d{2})?)?$/;
+const isoPartialOrNull = (v: unknown) =>
+  v === null || (typeof v === 'string' && (v.length === 0 || ISO_PARTIAL_RE.test(v)));
+
 const COLUMN_RULES: Record<string, (v: unknown) => boolean> = {
   title: (v) => typeof v === 'string' && v.trim().length > 0 && v.length <= 120,
   name: textOrNull(200),
+  given: textOrNull(100),
+  surname: textOrNull(100),
+  prefix: textOrNull(60),
+  suffix: textOrNull(60),
+  nickname: textOrNull(100),
   sex: (v) => v === 'M' || v === 'F' || v === 'U',
   is_living: (v) => v === 0 || v === 1 || v === null,
   notes: textOrNull(5000),
@@ -125,6 +153,9 @@ const COLUMN_RULES: Record<string, (v: unknown) => boolean> = {
   sort_order: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 100_000,
   type: (v) => typeof v === 'string' && v.length > 0 && v.length <= 40,
   date_text: textOrNull(100),
+  date_kind: (v) => v === null || (typeof v === 'string' && DATE_KINDS.has(v)),
+  date_from: isoPartialOrNull,
+  date_to: isoPartialOrNull,
   place: textOrNull(200),
   // Appellation: wajib non-null, maks 60 char, non-kosong setelah trim.
   value: (v) => typeof v === 'string' && v.trim().length > 0 && v.length <= 60,
@@ -164,7 +195,19 @@ function defaultsFor(op: SyncOp, now: string, ctx: ApplyContext): AnyRow {
     case 'tree':
       throw new Error('op tree tidak disimpan sebagai baris');
     case 'person':
-      return { id: op.id!, name: null, sex: 'U', is_living: null, notes: null, ...meta } satisfies PersonRow;
+      return {
+        id: op.id!,
+        name: null,
+        given: null,
+        surname: null,
+        prefix: null,
+        suffix: null,
+        nickname: null,
+        sex: 'U',
+        is_living: null,
+        notes: null,
+        ...meta,
+      } satisfies PersonRow;
     case 'family':
       return {
         id: op.id!,
@@ -188,6 +231,9 @@ function defaultsFor(op: SyncOp, now: string, ctx: ApplyContext): AnyRow {
         family_id: null,
         type: '',
         date_text: null,
+        date_kind: null,
+        date_from: null,
+        date_to: null,
         place: null,
         ...meta,
       } satisfies EventRow;

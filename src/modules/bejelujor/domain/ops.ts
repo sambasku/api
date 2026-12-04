@@ -40,6 +40,12 @@ export const snapshotSchema = z.object({
       z.object({
         id: ulid,
         name: z.string().max(200).nullable(),
+        // Opsional: klien pre-phase-1 tidak mengirim field nama terstruktur.
+        given: z.string().max(100).nullable().optional(),
+        surname: z.string().max(100).nullable().optional(),
+        prefix: z.string().max(60).nullable().optional(),
+        suffix: z.string().max(60).nullable().optional(),
+        nickname: z.string().max(100).nullable().optional(),
         sex: sexSchema,
         is_living: livingSchema,
         notes: z.string().max(5000).nullable(),
@@ -76,6 +82,22 @@ export const snapshotSchema = z.object({
         family_id: ulid.nullable(),
         type: z.string().min(1).max(40),
         date_text: z.string().max(100).nullable(),
+        // Opsional: klien pre-phase-1 tidak mengirim tanggal terstruktur.
+        date_kind: z
+          .enum([
+            'exact',
+            'about',
+            'before',
+            'after',
+            'between',
+            'range',
+            'estimated',
+            'calculated',
+          ])
+          .nullable()
+          .optional(),
+        date_from: z.string().max(10).nullable().optional(),
+        date_to: z.string().max(10).nullable().optional(),
         place: z.string().max(200).nullable(),
         updated_at: isoTime,
       }),
@@ -101,10 +123,29 @@ export type SnapshotBody = z.infer<typeof snapshotSchema>;
 /** Kolom yang boleh diubah lewat op, per entity. Kolom lain ditolak. */
 export const OP_FIELDS = {
   tree: ['title'],
-  person: ['name', 'sex', 'is_living', 'notes'],
+  person: [
+    'name',
+    'given',
+    'surname',
+    'prefix',
+    'suffix',
+    'nickname',
+    'sex',
+    'is_living',
+    'notes',
+  ],
   family: ['partner1_id', 'partner2_id', 'relation_status'],
   family_child: ['pedigree', 'sort_order'],
-  event: ['person_id', 'family_id', 'type', 'date_text', 'place'],
+  event: [
+    'person_id',
+    'family_id',
+    'type',
+    'date_text',
+    'date_kind',
+    'date_from',
+    'date_to',
+    'place',
+  ],
   appellation: ['person_id', 'value', 'sort_order'],
 } as const;
 

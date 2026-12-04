@@ -43,6 +43,11 @@ export const bjPersons = sqliteTable(
     id: text('id').notNull(),
     treeId: text('tree_id').notNull().references(() => bjTrees.id),
     name: text('name'),
+    given: text('given'),
+    surname: text('surname'),
+    prefix: text('prefix'),
+    suffix: text('suffix'),
+    nickname: text('nickname'),
     sex: text('sex', { enum: BJ_PERSON_SEX }).notNull().default('U'),
     isLiving: integer('is_living'),
     notes: text('notes'),
@@ -97,6 +102,17 @@ export const bjFamilyChildren = sqliteTable(
   ],
 );
 
+export const BJ_DATE_KINDS = [
+  'exact',
+  'about',
+  'before',
+  'after',
+  'between',
+  'range',
+  'estimated',
+  'calculated',
+] as const;
+
 export const bjEvents = sqliteTable(
   'bj_events',
   {
@@ -106,6 +122,9 @@ export const bjEvents = sqliteTable(
     familyId: text('family_id'),
     type: text('type').notNull(),
     dateText: text('date_text'),
+    dateKind: text('date_kind', { enum: BJ_DATE_KINDS }),
+    dateFrom: text('date_from'),
+    dateTo: text('date_to'),
     place: text('place'),
     updatedAt: text('updated_at').notNull(),
     rev: integer('rev').notNull(),

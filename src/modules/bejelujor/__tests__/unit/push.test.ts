@@ -303,6 +303,100 @@ describe('BejelujorSyncService.push', () => {
       expect.objectContaining({ id: appId, deleted_at: NOW }),
     ]);
   });
+
+  it('nama terstruktur + tanggal GEDCOM tersimpan dan terbaca di pull', async () => {
+    const { service, ids, db } = await setup();
+    const eventId = generateId();
+
+    const res = await service.push(OWNER, ids.tree, {
+      ops: [
+        op({
+          entity: 'person',
+          action: 'upsert',
+          id: ids.a,
+          fields: {
+            name: 'Pak Haji Udin bin Hasan',
+            given: 'Udin',
+            surname: 'bin Hasan',
+            prefix: 'Pak Haji',
+            nickname: 'Din',
+          },
+        }),
+        op({
+          entity: 'event',
+          action: 'upsert',
+          id: eventId,
+          fields: {
+            person_id: ids.a,
+            type: 'birt',
+            date_kind: 'about',
+            date_from: '1950',
+            date_text: null,
+            place: 'Pontianak',
+          },
+        }),
+      ],
+    });
+    expect(res.rejected).toEqual([]);
+
+    const [person] = await db
+      .select()
+      .from(schema.bjPersons)
+      .where(eq(schema.bjPersons.id, ids.a));
+    expect(person!.given).toBe('Udin');
+    expect(person!.surname).toBe('bin Hasan');
+    expect(person!.prefix).toBe('Pak Haji');
+    expect(person!.nickname).toBe('Din');
+
+    const [event] = await db
+      .select()
+      .from(schema.bjEvents)
+      .where(eq(schema.bjEvents.id, eventId));
+    expect(event!.dateKind).toBe('about');
+    expect(event!.dateFrom).toBe('1950');
+
+    const pulled = await service.pull(OWNER, ids.tree, 1);
+    expect(pulled.persons).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: ids.a,
+          given: 'Udin',
+          surname: 'bin Hasan',
+          prefix: 'Pak Haji',
+          nickname: 'Din',
+        }),
+      ]),
+    );
+    expect(pulled.events).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: eventId,
+          date_kind: 'about',
+          date_from: '1950',
+        }),
+      ]),
+    );
+  });
+
+  it('date_kind / date_from invalid ditolak INVALID_FIELD', async () => {
+    const { service, ids } = await setup();
+    const res = await service.push(OWNER, ids.tree, {
+      ops: [
+        op({
+          entity: 'event',
+          action: 'upsert',
+          id: generateId(),
+          fields: {
+            person_id: ids.a,
+            type: 'birt',
+            date_kind: 'kira-kira',
+            date_from: 'ABT 1950',
+          },
+        }),
+      ],
+    });
+    expect(res.rejected.map((r) => r.code)).toEqual(['INVALID_FIELD']);
+  });
 });
 
 describe('opsBodySchema', () => {
