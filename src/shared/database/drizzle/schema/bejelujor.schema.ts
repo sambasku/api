@@ -2,6 +2,7 @@ import {
   index,
   integer,
   primaryKey,
+  real,
   sqliteTable,
   text,
 } from 'drizzle-orm/sqlite-core';
@@ -126,6 +127,8 @@ export const bjEvents = sqliteTable(
     dateFrom: text('date_from'),
     dateTo: text('date_to'),
     place: text('place'),
+    /** FK ke bj_places.id (Phase 3). Teks `place` tetap fallback. */
+    placeId: text('place_id'),
     updatedAt: text('updated_at').notNull(),
     rev: integer('rev').notNull(),
     updatedBy: text('updated_by'),
@@ -134,6 +137,34 @@ export const bjEvents = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.treeId, t.id] }),
     index('idx_bj_events_tree_rev').on(t.treeId, t.rev),
+  ],
+);
+
+// Tempat terstruktur Nominatim (Phase 3). Sync ops entity `place` menyusul;
+// kolom sudah ada supaya event.place_id bisa di-wire tanpa migrasi kedua.
+export const bjPlaces = sqliteTable(
+  'bj_places',
+  {
+    id: text('id').notNull(),
+    treeId: text('tree_id').notNull().references(() => bjTrees.id),
+    displayName: text('display_name').notNull(),
+    shortLabel: text('short_label').notNull(),
+    lat: real('lat').notNull(),
+    lng: real('lng').notNull(),
+    countryCode: text('country_code'),
+    admin1: text('admin1'),
+    admin2: text('admin2'),
+    osmType: text('osm_type'),
+    osmId: text('osm_id'),
+    updatedAt: text('updated_at').notNull(),
+    rev: integer('rev').notNull(),
+    updatedBy: text('updated_by'),
+    deletedAt: text('deleted_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.treeId, t.id] }),
+    index('idx_bj_places_tree_rev').on(t.treeId, t.rev),
+    index('idx_bj_places_osm').on(t.treeId, t.osmType, t.osmId),
   ],
 );
 

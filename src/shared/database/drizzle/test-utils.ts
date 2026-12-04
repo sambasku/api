@@ -6,6 +6,7 @@ import {
   bjFamilyChildren,
   bjPersonAppellations,
   bjPersons,
+  bjPlaces,
   bjTreeMembers,
   bjTrees,
 } from "./schema/bejelujor.schema";
@@ -505,6 +506,7 @@ export async function truncateAll(db: AppDatabase): Promise<void> {
     bjAppliedOps,
     bjPersonAppellations,
     bjEvents,
+    bjPlaces,
     bjFamilyChildren,
     bjFamilies,
     bjPersons,
