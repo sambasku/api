@@ -165,6 +165,7 @@ export function createTuturAdatRoutes(deps: TuturAdatRoutesDeps) {
       path: '/me/contributions',
       tags: ['Tutur Adat'],
       summary: 'Riwayat usulan milik user',
+      request: { query: entryCommentsQuerySchema },
       responses: { 200: okResponse('Daftar usulan') },
     }),
     createRoute({

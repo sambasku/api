@@ -440,7 +440,7 @@ export class TuturAdatController {
 
   async listMyContributions(c: Context<{ Variables: AppVariables }>) {
     const user = this.requireUser(c);
-    const q = c.req.valid('query' as never) as {
+    const q = (c.req.valid('query' as never) ?? {}) as {
       cursor?: string;
       limit?: number;
     };

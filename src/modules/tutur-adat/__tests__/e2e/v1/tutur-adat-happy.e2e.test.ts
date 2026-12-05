@@ -128,6 +128,17 @@ describe.skipIf(!hasTestDb)('Tutur Adat E2E - happy path', () => {
     );
   });
 
+  it('GET /me/contributions tanpa query tidak 500', async () => {
+    const res = await get('/api/v1/tutur-adat/me/contributions', verifierToken);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      success: boolean;
+      data: { items: unknown[]; next_cursor: string | null; has_more: boolean };
+    };
+    expect(body.success).toBe(true);
+    expect(Array.isArray(body.data.items)).toBe(true);
+  });
+
   it('clap + revisi entri (update admin + restore)', async () => {
     const put = async (path: string, body: unknown, token?: string) =>
       app.request(path, {
