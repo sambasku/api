@@ -21,13 +21,13 @@ function compareCommentNewestFirst(a: JinyeComment, b: JinyeComment): number {
 export class ListJinyeCommentsUseCase {
   constructor(private readonly repo: JinyeRepository) {}
 
-  async execute(jinyeId: string): Promise<JinyeComment[]> {
+  async execute(jinyeId: string, viewerId?: string | null): Promise<JinyeComment[]> {
     const jinye = await this.repo.findById(jinyeId);
     if (!jinye || jinye.status !== 'published') {
       throw new NotFoundError('JINYE_NOT_FOUND', 'Jinye tidak ditemukan');
     }
 
-    const flat = await this.repo.listCommentsByJinyeId(jinyeId);
+    const flat = await this.repo.listCommentsByJinyeId(jinyeId, viewerId);
     const tops: JinyeComment[] = [];
     const byId = new Map<string, JinyeComment>();
 

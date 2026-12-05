@@ -1,6 +1,7 @@
 import { attachCommentRepliesTwoLevel } from '@/shared/comment/comment-threading';
 import { and, desc, eq, gt, gte, getTableColumns, inArray, isNull, lt, or, asc, sql, count } from "drizzle-orm";
 import type { AppDatabase } from "@/shared/database/drizzle/client";
+import { authorNotBlockedByViewer } from '@/shared/database/drizzle/user-block-filter';
 import { events, eventPlaces } from "@/shared/database/drizzle/schema/events.schema";
 import { eventImages } from "@/shared/database/drizzle/schema/event-images.schema";
 import { eventComments, eventCommentRevisions } from "@/shared/database/drizzle/schema/event-comments.schema";
@@ -657,7 +658,10 @@ export class EventRepositoryImpl implements EventRepository {
     // (satu kolom sort by id desc, bukan composite - lihat rule keyset).
     if (filter.cursor) conditions.push(lt(eventComments.id, filter.cursor));
 
-    const rows = await this.db
+        const blockFilter = authorNotBlockedByViewer(filter.viewerId, eventComments.userId);
+    if (blockFilter) conditions.push(blockFilter);
+
+const rows = await this.db
       .select({
         c: eventComments,
         username: users.username,
@@ -697,6 +701,8 @@ export class EventRepositoryImpl implements EventRepository {
     if (topIds.length > 0) {
       const replyConds = [inArray(eventComments.parentId, topIds)];
       if (filter.status) replyConds.push(eq(eventComments.status, filter.status));
+      const replyBlock = authorNotBlockedByViewer(filter.viewerId, eventComments.userId);
+      if (replyBlock) replyConds.push(replyBlock);
       const replyRows = await this.db
         .select({
           c: eventComments,

@@ -553,7 +553,12 @@ export class PlaceController {
   async listComments(c: Context<{ Variables: AppVariables }>) {
     const { id } = c.req.valid("param" as never) as { id: string };
     const q = c.req.valid("query" as never) as { cursor?: string; limit: number };
-    const page = await this.comments.listComments.execute(id, q.cursor, q.limit);
+    const page = await this.comments.listComments.execute(
+      id,
+      q.cursor,
+      q.limit,
+      c.get("user")?.user_id ?? null,
+    );
     const repo = this.comments.ugcLemmaLinks;
     const items = await attachLemmaLinksToNestedCommentWireItems(
       repo,

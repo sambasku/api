@@ -5,6 +5,8 @@ export const deleteOwnAccountSchema = z.object({
     message: 'Ketik HAPUS untuk mengonfirmasi',
   }),
   password: z.string().optional(),
+  /** Wajib bila akun tertaut Apple dan server punya kredensial SIWA revoke. */
+  apple_authorization_code: z.string().min(1).optional(),
 });
 
 export type DeleteOwnAccountBody = z.infer<typeof deleteOwnAccountSchema>;

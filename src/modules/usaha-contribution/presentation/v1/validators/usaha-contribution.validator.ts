@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EXPLORE_MARKDOWN_MAX } from '@/shared/markdown/markdown.utils';
 
 function optionalCoord(schema: z.ZodNumber) {
   return z.preprocess(
@@ -30,7 +31,7 @@ export const submitUsahaContributionBodySchema = z
   .object({
     name: z.string().trim().min(3).max(200),
     region_id: z.string().min(1).max(120),
-    description: z.string().max(8000).nullable().optional(),
+    description: z.string().max(EXPLORE_MARKDOWN_MAX).nullable().optional(),
     category_id: z
       .string()
       .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
@@ -99,7 +100,7 @@ export const submitSuggestEditBodySchema = z
   .object({
     usaha_slug: z.string().trim().min(1).max(120),
     name: z.string().trim().min(3).max(200).optional(),
-    description: z.string().max(8000).nullable().optional(),
+    description: z.string().max(EXPLORE_MARKDOWN_MAX).nullable().optional(),
     category_id: z
       .string()
       .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)

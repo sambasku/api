@@ -121,4 +121,32 @@ it('search FTS pantun + balasan pakai <= 3 query', async () => {
     expect(replies.length).toBe(5);
     expect(queryCount).toBeLessThanOrEqual(2);
   });
+
+  it('viewer yang memblokir penulis tidak melihat pantun + balasannya', async () => {
+    const { PantunRepositoryImpl } = await import(
+      '@/modules/pantun/infrastructure/pantun.repository.impl'
+    );
+    const schema = await import('@/shared/database/drizzle/schema');
+    await db.insert(schema.users).values({
+      id: 'u_pqc_viewer',
+      username: 'pqcviewer',
+      displayName: 'PQ Viewer',
+      email: 'pqcviewer@test.com',
+      passwordHash: 'bukan-hash-login',
+    }).onConflictDoNothing();
+    await db.insert(schema.userBlocks).values({
+      blockerId: 'u_pqc_viewer',
+      blockedId: 'u_pqc1',
+    }).onConflictDoNothing();
+
+    queryCount = 0;
+    const repo = new PantunRepositoryImpl(db);
+    const page = await repo.list({ limit: 25, status: 'published', viewerId: 'u_pqc_viewer' });
+    const replies = await repo.listReplies(`01PQC${String(0).padStart(21, '0')}`, 'u_pqc_viewer');
+    expect(page.items).toHaveLength(0);
+    expect(replies).toHaveLength(0);
+    expect(await repo.searchPublished('girang', 20, 'u_pqc_viewer')).toHaveLength(0);
+    expect((await repo.searchPublished('girang', 20)).length).toBeGreaterThan(0);
+    expect(queryCount).toBeLessThanOrEqual(4);
+  });
 });

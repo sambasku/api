@@ -41,6 +41,7 @@ function toSponsorship(
     id: row.id,
     userId: row.userId ?? null,
     usahaId: row.usahaId ?? null,
+    kind: row.kind,
     name: row.name,
     description: row.description ?? null,
     logoUrl: row.logoUrl ?? null,
@@ -157,7 +158,10 @@ export class AboutRepositoryImpl implements AboutRepository {
       .where(
         and(
           activeSponsorshipConds(),
+          eq(sponsorships.kind, 'usaha'),
           sql`${sponsorships.usahaId} is not null`,
+          sql`${sponsorships.logoUrl} is not null`,
+          sql`trim(${sponsorships.logoUrl}) != ''`,
           inArray(sponsorships.tier, ['emas', 'intan', 'mustika']),
         ),
       )
@@ -220,6 +224,7 @@ export class AboutRepositoryImpl implements AboutRepository {
       .values({
         userId: data.userId ?? null,
         usahaId: data.usahaId ?? null,
+        kind: data.kind ?? 'perorangan',
         name: data.name,
         description: data.description ?? null,
         logoUrl: data.logoUrl ?? null,
@@ -248,6 +253,7 @@ export class AboutRepositoryImpl implements AboutRepository {
     if (data.username !== undefined) patch.username = data.username;
     if (data.userId !== undefined) patch.userId = data.userId;
     if (data.usahaId !== undefined) patch.usahaId = data.usahaId;
+    if (data.kind !== undefined) patch.kind = data.kind;
     if (data.tier !== undefined) patch.tier = data.tier;
     if (data.since !== undefined) patch.since = data.since;
     if (data.endsOn !== undefined) patch.endsOn = data.endsOn;
@@ -312,6 +318,8 @@ export class AboutRepositoryImpl implements AboutRepository {
         .set({
           deletedAt: null,
           updatedAt: new Date(),
+          kind: 'perorangan',
+          usahaId: null,
           name: existing.name || user.displayName || user.username,
           username: user.username,
           logoUrl: existing.logoUrl ?? user.avatarUrl ?? null,
@@ -323,6 +331,7 @@ export class AboutRepositoryImpl implements AboutRepository {
 
     return this.createSponsorship({
       userId,
+      kind: 'perorangan',
       name: user.displayName || user.username,
       username: user.username,
       logoUrl: user.avatarUrl ?? null,

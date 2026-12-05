@@ -10,6 +10,10 @@ import {
   NotFoundError,
   ValidationError,
 } from '@/shared/errors/app-error';
+import {
+  assertAllowedMarkdownImages,
+  stripMarkdown,
+} from '@/shared/markdown/markdown.utils';
 import { isVerifierRole } from '@/modules/word/application/utils/resolve-publication';
 import {
   COMMUNITY_CATEGORY_DEFAULT,
@@ -174,7 +178,7 @@ export class CommunityUseCases {
         { field: 'name', message: 'Nama komunitas minimal 2 karakter' },
       ]);
     }
-    const description = this.normalizeDescription(input.description);
+    const description = this.normalizeDescription(input.description, 10);
     const logoUrl = assertHttpsUrl('logo_url', input.logoUrl);
     const categoryId = await this.requireCategoryId(
       input.categoryId ?? COMMUNITY_CATEGORY_DEFAULT,
@@ -333,7 +337,7 @@ export class CommunityUseCases {
     };
   }
 
-  private normalizeDescription(raw: string): string {
+  private normalizeDescription(raw: string, minPlainLength = 1): string {
     const description = raw.trim();
     if (description.length < 1) {
       throw new ValidationError([
@@ -348,6 +352,15 @@ export class CommunityUseCases {
         },
       ]);
     }
+    if (minPlainLength > 1 && stripMarkdown(description).length < minPlainLength) {
+      throw new ValidationError([
+        {
+          field: 'description',
+          message: `Deskripsi minimal ${minPlainLength} karakter`,
+        },
+      ]);
+    }
+    assertAllowedMarkdownImages(description, 'description');
     return description;
   }
 

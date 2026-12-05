@@ -21,7 +21,11 @@ export interface PublicUserRepository {
    * Suggest user untuk mention (autocomplete @username). Prefix-match,
    * hanya user aktif, belum soft-delete. Baris publik saja.
    */
-  suggestByUsernamePrefix(prefix: string, limit: number): Promise<MentionUserRow[]>;
+  suggestByUsernamePrefix(
+    prefix: string,
+    limit: number,
+    viewerId?: string | null,
+  ): Promise<MentionUserRow[]>;
 
   loadStats(userId: string): Promise<PublicProfileStatsBundle>;
 

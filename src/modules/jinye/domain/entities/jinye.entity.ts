@@ -83,6 +83,8 @@ export interface JinyeListFilter {
   status?: JinyeStatus | 'all';
   /** Exclude id (mis. pin sudah diambil terpisah). */
   excludeId?: string;
+  /** Viewer login: sembunyikan author yang diblokir. */
+  viewerId?: string | null;
 }
 
 export interface JinyeComment {

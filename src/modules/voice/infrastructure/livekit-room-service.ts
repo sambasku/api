@@ -105,8 +105,65 @@ async function twirp<T>(
   }
 }
 
+interface LivekitTrackInfo {
+  sid?: string;
+  type?: string | number;
+  source?: string | number;
+  muted?: boolean;
+}
+
 interface ListParticipantsResponse {
-  participants?: Array<{ identity?: string; metadata?: string }>;
+  participants?: Array<{
+    identity?: string;
+    metadata?: string;
+    tracks?: LivekitTrackInfo[];
+  }>;
+}
+
+export interface LivekitModerateInput {
+  wsUrl: string;
+  apiKey: string;
+  apiSecret: string;
+  room: string;
+}
+
+async function roomServiceBearer(
+  input: LivekitModerateInput,
+): Promise<{ base: string; bearer: string }> {
+  const base = livekitHttpBase(input.wsUrl);
+  if (!base.startsWith('http')) {
+    throw new ServiceUnavailableError(
+      'VOICE_UNAVAILABLE',
+      'URL voice server tidak valid.',
+    );
+  }
+  const bearer = await mintLivekitServerToken({
+    apiKey: input.apiKey,
+    apiSecret: input.apiSecret,
+    room: input.room,
+    ttlSec: 60,
+  });
+  return { base, bearer };
+}
+
+function isAudioMicrophoneTrack(track: LivekitTrackInfo): boolean {
+  const type = track.type;
+  const source = track.source;
+  const isAudio =
+    type === 'AUDIO' ||
+    type === 'audio' ||
+    type === 0 ||
+    type === '0';
+  const isMic =
+    source == null ||
+    source === 'MICROPHONE' ||
+    source === 'microphone' ||
+    source === 2 ||
+    source === '2' ||
+    source === 'SOURCE_UNKNOWN' ||
+    source === 0 ||
+    source === '0';
+  return Boolean(track.sid) && isAudio && isMic;
 }
 
 export type LivekitRoomReadInput = Pick<
@@ -229,4 +286,84 @@ export async function assertVoiceRoomJoinAllowed(
       { max, count: participants.length },
     );
   }
+}
+
+/** Kick: RemoveParticipant. Token ikut dicabut (LiveKit). */
+export async function removeVoiceParticipant(
+  input: LivekitModerateInput & { identity: string },
+): Promise<void> {
+  const { base, bearer } = await roomServiceBearer(input);
+  try {
+    await twirp(
+      base,
+      'RemoveParticipant',
+      { room: input.room, identity: input.identity },
+      bearer,
+    );
+  } catch (e) {
+    // Sudah keluar / tidak ada: tetap OK untuk kick + deny remint.
+    if (e instanceof Error && (e as { code?: string }).code === 'ROOM_NOT_FOUND') {
+      return;
+    }
+    const msg = e instanceof Error ? e.message : '';
+    if (/not found|does not exist|participant/i.test(msg)) return;
+    if (e instanceof ServiceUnavailableError) throw e;
+    throw new ServiceUnavailableError(
+      'VOICE_UNAVAILABLE',
+      'Voice server lagi bermasalah. Coba lagi nanti ya.',
+    );
+  }
+}
+
+/**
+ * Mute mic: ListParticipants → MutePublishedTrack untuk tiap track audio/mic.
+ * return jumlah track yang di-mute.
+ */
+export async function muteVoiceParticipantMic(
+  input: LivekitModerateInput & { identity: string },
+): Promise<{ mutedCount: number }> {
+  const { base, bearer } = await roomServiceBearer(input);
+
+  let participants: NonNullable<ListParticipantsResponse['participants']> = [];
+  try {
+    const listed = await twirp<ListParticipantsResponse>(
+      base,
+      'ListParticipants',
+      { room: input.room },
+      bearer,
+    );
+    participants = listed.participants ?? [];
+  } catch (e) {
+    if (e instanceof Error && (e as { code?: string }).code === 'ROOM_NOT_FOUND') {
+      return { mutedCount: 0 };
+    }
+    if (e instanceof ServiceUnavailableError) throw e;
+    throw new ServiceUnavailableError(
+      'VOICE_UNAVAILABLE',
+      'Voice server tidak terjangkau. Coba lagi nanti ya.',
+    );
+  }
+
+  const target = participants.find((p) => p.identity === input.identity);
+  if (!target) {
+    return { mutedCount: 0 };
+  }
+
+  const tracks = (target.tracks ?? []).filter(isAudioMicrophoneTrack);
+  let mutedCount = 0;
+  for (const track of tracks) {
+    await twirp(
+      base,
+      'MutePublishedTrack',
+      {
+        room: input.room,
+        identity: input.identity,
+        track_sid: track.sid,
+        muted: true,
+      },
+      bearer,
+    );
+    mutedCount += 1;
+  }
+  return { mutedCount };
 }

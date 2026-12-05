@@ -14,6 +14,7 @@ import type { RegionRepository } from '@/modules/region/domain/repositories/regi
 import { ANONIM_USER_ID } from '@/shared/constants/anonim';
 import type { ExplorationGroupNotifier } from '@/modules/wa/application/ports/exploration-group-notifier.port';
 import { BadRequestError, ConflictError, NotFoundError } from '@/shared/errors/app-error';
+import { assertAllowedMarkdownImages } from '@/shared/markdown/markdown.utils';
 import { isVerifierRole } from '@/modules/word/application/utils/resolve-publication';
 import { composePlaceRejectDisplay } from '../domain/place-reject-reason';
 import type {
@@ -312,6 +313,7 @@ async reject(id: string, reasonCode: string, reasonText?: string | null, actorId
   }
 
   private async assertPayload(payload: ContributionPayload): Promise<ContributionPayload> {
+    assertAllowedMarkdownImages(payload.shortDescription, 'short_description');
     const hasLat = payload.lat != null;
     const hasLng = payload.lng != null;
     if (hasLat !== hasLng) {

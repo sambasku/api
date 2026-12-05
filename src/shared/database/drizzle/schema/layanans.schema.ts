@@ -27,6 +27,8 @@ export const layanans = sqliteTable(
     regionId: text('region_id').notNull(),
     villageId: text('village_id'),
     note: text('note'),
+    /** Deskripsi panjang opsional (Markdown). */
+    description: text('description'),
     publishStatus: text('publish_status', { enum: LAYANAN_PUBLISH_STATUSES })
       .notNull()
       .default('published'),

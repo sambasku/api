@@ -369,18 +369,55 @@ describe.skipIf(!hasTestDb)('About E2E - team / contributors / verifiers / spons
 
     const today = new Date().toISOString().slice(0, 10);
 
-    // 1) Tanpa FK
+    // 0) kind=usaha tanpa logo → 400
+    const usahaNoLogo = await post(
+      '/api/v1/admin/sponsorships',
+      {
+        name: `Usaha NoLogo ${stamp}`,
+        since: today,
+        kind: 'usaha',
+        tier: 'perak',
+      },
+      adminToken,
+    );
+    expect(usahaNoLogo.status).toBe(400);
+
+    // 1) Perorangan tanpa foto + tanpa FK
     const noFk = await post(
       '/api/v1/admin/sponsorships',
       {
         name: `Org NoFK ${stamp}`,
         since: today,
+        kind: 'perorangan',
         tier: 'emas',
-        logo_url: 'https://cdn.example.com/nofk.png',
       },
       adminToken,
     );
     expect(noFk.status).toBe(200);
+    const noFkBody = (await noFk.json()) as {
+      data: { kind: string; usaha_id: string | null; logo_url: string | null };
+    };
+    expect(noFkBody.data.kind).toBe('perorangan');
+    expect(noFkBody.data.logo_url).toBeNull();
+
+    // 1b) Perorangan kirim usaha_id → dipaksa null
+    const peroranganUsaha = await post(
+      '/api/v1/admin/sponsorships',
+      {
+        name: `Perorangan DropUsaha ${stamp}`,
+        since: today,
+        kind: 'perorangan',
+        usaha_id: mustikaUsaha.id,
+        logo_url: 'https://cdn.example.com/person.png',
+      },
+      adminToken,
+    );
+    expect(peroranganUsaha.status).toBe(200);
+    const peroranganUsahaBody = (await peroranganUsaha.json()) as {
+      data: { usaha_id: string | null; kind: string };
+    };
+    expect(peroranganUsahaBody.data.kind).toBe('perorangan');
+    expect(peroranganUsahaBody.data.usaha_id).toBeNull();
 
     // 2) Usaha + Mustika → splash + lencana
     const mustikaSp = await post(
@@ -388,6 +425,7 @@ describe.skipIf(!hasTestDb)('About E2E - team / contributors / verifiers / spons
       {
         name: `Usaha Mustika ${stamp}`,
         since: today,
+        kind: 'usaha',
         tier: 'mustika',
         usaha_id: mustikaUsaha.id,
         logo_url: 'https://cdn.example.com/mustika.png',
@@ -402,6 +440,7 @@ describe.skipIf(!hasTestDb)('About E2E - team / contributors / verifiers / spons
       {
         name: `Usaha Perak ${stamp}`,
         since: today,
+        kind: 'usaha',
         tier: 'perak',
         usaha_id: perakUsaha.id,
         logo_url: 'https://cdn.example.com/perak.png',
@@ -424,6 +463,7 @@ describe.skipIf(!hasTestDb)('About E2E - team / contributors / verifiers / spons
       {
         name: `User Only ${stamp}`,
         since: today,
+        kind: 'perorangan',
         tier: 'intan',
         user_id: sponsorUser.id,
         logo_url: 'https://cdn.example.com/user.png',
@@ -431,32 +471,41 @@ describe.skipIf(!hasTestDb)('About E2E - team / contributors / verifiers / spons
       adminToken,
     );
     expect(userOnly.status).toBe(200);
-    expect((await userOnly.json()).data.usaha_id).toBeNull();
+    const userOnlyBody = (await userOnly.json()) as {
+      data: { usaha_id: string | null };
+    };
+    expect(userOnlyBody.data.usaha_id).toBeNull();
 
     const splash = await get('/api/v1/about/sponsorships/splash');
     expect(splash.status).toBe(200);
-    const splashItems = (await splash.json()).data.items as Array<{
-      name: string;
-      tier: string;
-      usaha_id: string | null;
-    }>;
+    const splashJson = (await splash.json()) as {
+      data: { items: Array<{ name: string; tier: string; usaha_id: string | null; kind: string }> };
+    };
+    const splashItems = splashJson.data.items;
     expect(splashItems.some((i) => i.name === `Usaha Mustika ${stamp}`)).toBe(true);
     expect(splashItems.some((i) => i.name === `Usaha Perak ${stamp}`)).toBe(false);
     expect(splashItems.some((i) => i.name === `Org NoFK ${stamp}`)).toBe(false);
     expect(splashItems.some((i) => i.name === `User Only ${stamp}`)).toBe(false);
+    expect(splashItems.some((i) => i.name === `Perorangan DropUsaha ${stamp}`)).toBe(false);
 
     const pub = await get('/api/v1/about/sponsorships');
-    const pubItems = (await pub.json()).data.items as Array<{
-      name: string;
-      avatar_url: string | null;
-      usaha_image_url: string | null;
-      logo_url: string | null;
-      user_id: string | null;
-      usaha_id: string | null;
-      username: string | null;
-      user_display_name: string | null;
-      usaha_slug: string | null;
-    }>;
+    const pubJson = (await pub.json()) as {
+      data: {
+        items: Array<{
+          name: string;
+          kind: string;
+          avatar_url: string | null;
+          usaha_image_url: string | null;
+          logo_url: string | null;
+          user_id: string | null;
+          usaha_id: string | null;
+          username: string | null;
+          user_display_name: string | null;
+          usaha_slug: string | null;
+        }>;
+      };
+    };
+    const pubItems = pubJson.data.items;
     expect(pubItems.some((i) => i.name === `Org NoFK ${stamp}`)).toBe(true);
     expect(pubItems.some((i) => i.name === `User Only ${stamp}`)).toBe(true);
     expect(pubItems.some((i) => i.name === `Usaha Perak ${stamp}`)).toBe(true);
@@ -464,6 +513,7 @@ describe.skipIf(!hasTestDb)('About E2E - team / contributors / verifiers / spons
     const userOnlyItem = pubItems.find((i) => i.name === `User Only ${stamp}`);
     expect(userOnlyItem).toBeTruthy();
     expect(userOnlyItem!.user_id).toBe(sponsorUser.id);
+    expect(userOnlyItem!.kind).toBe('perorangan');
     expect(userOnlyItem).toHaveProperty('avatar_url');
     expect(userOnlyItem).toHaveProperty('usaha_image_url');
     expect(userOnlyItem).toHaveProperty('user_display_name');
@@ -472,6 +522,7 @@ describe.skipIf(!hasTestDb)('About E2E - team / contributors / verifiers / spons
 
     const usahaPerakItem = pubItems.find((i) => i.name === `Usaha Perak ${stamp}`);
     expect(usahaPerakItem).toBeTruthy();
+    expect(usahaPerakItem!.kind).toBe('usaha');
     expect(usahaPerakItem!.usaha_id).toBe(perakUsaha.id);
     expect(usahaPerakItem).toHaveProperty('usaha_slug');
     expect(usahaPerakItem!.usaha_slug).toBeTruthy();
@@ -479,17 +530,23 @@ describe.skipIf(!hasTestDb)('About E2E - team / contributors / verifiers / spons
 
     const detailMustika = await get(`/api/v1/usaha/${mustikaUsaha.slug}`);
     expect(detailMustika.status).toBe(200);
-    expect((await detailMustika.json()).data.sponsor_tier).toBe('mustika');
+    const detailMustikaBody = (await detailMustika.json()) as {
+      data: { sponsor_tier: string | null };
+    };
+    expect(detailMustikaBody.data.sponsor_tier).toBe('mustika');
 
     const detailPerak = await get(`/api/v1/usaha/${perakUsaha.slug}`);
     expect(detailPerak.status).toBe(200);
-    expect((await detailPerak.json()).data.sponsor_tier).toBe('perak');
+    const detailPerakBody = (await detailPerak.json()) as {
+      data: { sponsor_tier: string | null };
+    };
+    expect(detailPerakBody.data.sponsor_tier).toBe('perak');
 
     const list = await get('/api/v1/usaha?limit=100');
-    const listItems = (await list.json()).data.items as Array<{
-      slug: string;
-      sponsor_tier: string | null;
-    }>;
+    const listJson = (await list.json()) as {
+      data: { items: Array<{ slug: string; sponsor_tier: string | null }> };
+    };
+    const listItems = listJson.data.items;
     expect(
       listItems.find((i) => i.slug === mustikaUsaha.slug)?.sponsor_tier,
     ).toBe('mustika');

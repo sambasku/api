@@ -13,6 +13,7 @@ import {
   type ExplorationGroupNotifier,
 } from "@/modules/wa/application/ports/exploration-group-notifier.port";
 import { ANONIM_USER_ID } from "@/shared/constants/anonim";
+import { assertAllowedMarkdownImages } from "@/shared/markdown/markdown.utils";
 import {
   toChangeCtx,
   type EntityChangeContext,
@@ -110,6 +111,7 @@ export class CreateEventUseCase {
     input: CreateEventInput,
     ctx?: Partial<EntityChangeContext>,
   ): Promise<EventListItem> {
+    assertAllowedMarkdownImages(input.description, "description");
     if (
       input.startsAt &&
       input.endsAt &&
@@ -186,6 +188,9 @@ export class UpdateEventUseCase {
     input: UpdateEventInput,
     ctx?: Partial<EntityChangeContext>,
   ): Promise<EventListItem> {
+    if (input.description !== undefined) {
+      assertAllowedMarkdownImages(input.description, "description");
+    }
     const existing = await this.repo.findById(input.id);
     if (!existing) {
       throw new NotFoundError("EVENT_NOT_FOUND", "Event tidak ditemukan");

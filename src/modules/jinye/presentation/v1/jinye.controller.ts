@@ -341,6 +341,7 @@ export class JinyeController {
       userId: q.user_id,
       username: q.username,
       wordId: q.word_id,
+      viewerId: c.get('user')?.user_id ?? null,
     });
     return c.json({
       data: page.items.map((j) =>
@@ -647,7 +648,10 @@ export class JinyeController {
     const viewerIsAdmin = roles.some((r) =>
       ['admin', 'root', 'reviewer', 'editor'].includes(r),
     );
-    const items = await this.deps.listComments.execute(jinyeId);
+    const items = await this.deps.listComments.execute(
+      jinyeId,
+      c.get('user')?.user_id ?? null,
+    );
     // Staging URL hanya untuk author komen / admin (sama detail Jinye).
     const wireOne = (item: JinyeComment): ReturnType<typeof toCommentWire> =>
       toCommentWire(item, {

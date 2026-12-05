@@ -83,6 +83,7 @@ import {
   createMeProfileRoutes,
   createPublicUserRoutes,
 } from "@/modules/user/presentation/v1/user.routes";
+import { createUserBlockRoutes } from "@/modules/user-block/presentation/v1/user-block.routes";
 import { createPublicImageRoutes } from "@/modules/public-image/presentation/v1/public-image.routes";
 import { createDeviceRoutes } from "@/modules/device/presentation/v1/device.routes";
 import { ListMyNotificationsUseCase } from "@/modules/notification/application/use-cases/list-my-notifications.use-case";
@@ -133,6 +134,7 @@ export function registerDictionaryRoutes(app: OpenAPIHono<{ Variables: AppVariab
     createWordCommentRoutes({
       controller: di.commentController,
       authenticate: di.authenticate,
+      softAuthenticate: di.softAuthenticate,
       requireApprovedClient: di.requireCommentWriteClient,
       onUgcRateLimited: di.onUgcRateLimited,
     }),
@@ -269,6 +271,14 @@ export function registerDictionaryRoutes(app: OpenAPIHono<{ Variables: AppVariab
       controller: di.userController,
       authenticate: di.authenticate,
       requireApprovedClient: di.requireProfileWriteClient,
+    }),
+  );
+  app.route(
+    "/api/v1/users/me/blocks",
+    createUserBlockRoutes({
+      controller: di.userBlockController,
+      authenticate: di.authenticate,
+      requireLegalConsent: di.requireLegalConsent,
     }),
   );
   // Contributors/verifiers SEBELUM /:username (hindari bentrok path).

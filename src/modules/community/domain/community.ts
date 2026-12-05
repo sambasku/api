@@ -1,3 +1,4 @@
+import { EXPLORE_MARKDOWN_MAX } from '@/shared/markdown/markdown.utils';
 import type {
   CommunityFeaturedKind,
   CommunityPublishStatus,
@@ -10,7 +11,7 @@ export type {
   CommunityProposalStatus,
 };
 
-export const COMMUNITY_DESC_MAX = 320;
+export const COMMUNITY_DESC_MAX = EXPLORE_MARKDOWN_MAX;
 export const COMMUNITY_PENDING_CAP = 10;
 /** Fallback bila client tidak kirim kategori. */
 export const COMMUNITY_CATEGORY_DEFAULT = 'lain';

@@ -74,7 +74,13 @@ export class PhotoCommentController {
       ref: string;
     };
     const q = c.req.valid('query' as never) as { cursor?: string; limit: number };
-    const page = await this.deps.listComments.execute(kind, ref, q.cursor, q.limit);
+    const page = await this.deps.listComments.execute(
+      kind,
+      ref,
+      q.cursor,
+      q.limit,
+      c.get('user')?.user_id ?? null,
+    );
     const items = await attachLemmaLinksToNestedCommentWireItems(
       this.deps.ugcLemmaLinks,
       'photo_comment',

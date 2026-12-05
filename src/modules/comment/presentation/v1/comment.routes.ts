@@ -29,6 +29,8 @@ const json = <T extends z.ZodType>(schema: T) => ({
 export interface CommentRoutesDeps {
   controller: CommentController;
   authenticate: MiddlewareHandler<{ Variables: AppVariables }>;
+  /** Optional: isi viewer untuk filter blokir di GET list. */
+  softAuthenticate?: MiddlewareHandler<{ Variables: AppVariables }>;
   /** Gate azp + scope comment.write pada tulis komentar. */
   requireApprovedClient?: MiddlewareHandler<{ Variables: AppVariables }>;
   /** Gate persetujuan legal untuk tulis komentar (403 CONSENT_REQUIRED). */
@@ -47,6 +49,10 @@ export function createWordCommentRoutes(deps: CommentRoutesDeps) {
 
   // List: baca publik - tier 100/menit per IP (Section 15)
   routes.use('/:wordId/comments', rateLimit({ points: 100, duration: 60 }));
+  // Soft auth di GET supaya filter blokir jalan bila user login.
+  if (deps.softAuthenticate) {
+    routes.on('get', '/:wordId/comments', deps.softAuthenticate);
+  }
   // Tulis: login (semua role) + azp gate + tier tulis 30/menit per user_id.
   // routes.on('post', ...) - BUKAN use() - supaya GET list tetap publik.
   routes.on(

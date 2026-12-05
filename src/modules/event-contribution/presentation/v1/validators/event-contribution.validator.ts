@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EXPLORE_MARKDOWN_MAX } from "@/shared/markdown/markdown.utils";
 import { opaqueId } from "@/shared/validation/id";
 import {
   eventCategorySchema,
@@ -36,7 +37,7 @@ export const submitEventContributionBodySchema = z
     /** Slug dari pengusul diabaikan - slug final dibuat saat approve. */
     slug: z.string().max(120).optional(),
     name: z.string().min(1).max(200),
-    description: z.string().max(8000).default(""),
+    description: z.string().max(EXPLORE_MARKDOWN_MAX).default(""),
     category_id: eventCategorySchema,
     /** Tanggal mulai wajib di usulan. */
     starts_at: z.coerce.date(),

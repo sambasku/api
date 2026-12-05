@@ -24,11 +24,13 @@ export class ListCuisineCommentsUseCase {
     cuisineId: string,
     cursor: string | undefined,
     limit: number,
+    viewerId?: string | null,
   ): Promise<CursorPage<CuisineComment>> {
     return this.repo.listComments(cuisineId, {
       status: 'published',
       cursor,
       limit,
+      viewerId,
     });
   }
 

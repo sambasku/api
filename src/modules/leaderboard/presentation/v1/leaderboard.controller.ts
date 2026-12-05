@@ -54,7 +54,7 @@ export class LeaderboardController {
   async pointsHistory(c: Context, username: string, limit: number) {
     const result = await this.deps.getPointsHistory.execute({ username, limit });
     c.header('Cache-Control', 'public, max-age=300');
-    return c.json({ success: true as const, ...result });
+    return c.json({ success: true as const, data: result });
   }
 
   async shareMyRank(c: Context<{ Variables: AppVariables }>) {

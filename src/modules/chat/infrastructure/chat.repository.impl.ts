@@ -4,6 +4,7 @@ import { isVerifierRole } from '@/modules/word/application/utils/resolve-publica
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { activeSponsorTierSql } from '@/shared/database/active-sponsor-sql';
 import { highestUserRoleSql } from '@/shared/database/highest-user-role-sql';
+import { authorNotBlockedByViewer } from '@/shared/database/drizzle/user-block-filter';
 import {
   chatMessageDeletions,
   chatMessageModerationSnapshots,
@@ -178,6 +179,8 @@ export class ChatRepositoryImpl implements ChatRepository {
   async list(filter: ListChatMessagesFilter): Promise<ListChatMessagesResult> {
     const limit = Math.min(Math.max(filter.limit || 50, 1), 100);
     const conds = [eq(chatMessages.channel, filter.channel)];
+    const blockFilter = authorNotBlockedByViewer(filter.viewerId, chatMessages.userId);
+    if (blockFilter) conds.push(blockFilter);
 
     const hasBefore = filter.beforeCreatedAt && filter.beforeId;
     const hasAfter = filter.afterCreatedAt && filter.afterId;

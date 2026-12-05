@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EXPLORE_MARKDOWN_MAX } from '@/shared/markdown/markdown.utils';
 import { LAYANAN_PHONES_MAX, LAYANAN_PHONES_MIN } from '../../domain/layanan';
 
 const optionalText = z.string().trim().max(500).nullish();
@@ -29,6 +30,7 @@ export const layananFieldsSchema = z.object({
   region_id: z.string().trim().min(1).max(80),
   village_id: z.string().trim().max(80).nullish(),
   note: optionalText,
+  description: z.string().trim().max(EXPLORE_MARKDOWN_MAX).nullish(),
 });
 
 export const listLayananQuerySchema = z.object({

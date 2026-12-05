@@ -602,6 +602,11 @@ import { DeviceController } from "@/modules/device/presentation/v1/device.contro
 import { NotificationRepositoryImpl } from "@/modules/notification/infrastructure/notification.repository.impl";
 import { NotificationPushCooldownRepositoryImpl } from "@/modules/notification/infrastructure/notification-push-cooldown.repository.impl";
 import { RecordInboxNotificationUseCase } from "@/modules/notification/application/use-cases/record-inbox-notification.use-case";
+import { UserBlockRepositoryImpl } from "@/modules/user-block/infrastructure/user-block.repository.impl";
+import { BlockUserUseCase } from "@/modules/user-block/application/use-cases/block-user.use-case";
+import { UnblockUserUseCase } from "@/modules/user-block/application/use-cases/unblock-user.use-case";
+import { ListMyBlocksUseCase } from "@/modules/user-block/application/use-cases/list-my-blocks.use-case";
+import { UserBlockController } from "@/modules/user-block/presentation/v1/user-block.controller";
 import { ReviewPushCooldownGate } from "@/modules/notification/application/use-cases/review-push-cooldown-gate";
 import { WordCommentPushCooldownGate } from "@/modules/notification/application/use-cases/word-comment-push-cooldown-gate";
 import { PhotoCommentRepositoryImpl } from "@/modules/photo-comment/infrastructure/photo-comment.repository.impl";
@@ -632,6 +637,11 @@ import { ActivityEventFeedRepositoryImpl } from "@/modules/activity/infrastructu
 import { RecordActivityEventUseCase } from "@/modules/activity/application/use-cases/record-activity-event.use-case";
 import { WaMessageLogRepositoryImpl } from "@/modules/wa/infrastructure/wa-message.repository.impl";
 import { OpenWaExplorationGroupNotifier } from "@/modules/wa/infrastructure/openwa-exploration-group.notifier";
+import { WaGroupNotifyCooldownRepository } from "@/modules/wa/infrastructure/wa-group-notify-cooldown.repository";
+import {
+  WA_REPORT_GROUP_DEDUPE_TTL_MS,
+  type ReportGroupCooldown,
+} from "@/modules/wa/application/notify-report-to-group";
 import { UgcAbuseEventRepositoryImpl } from "@/shared/moderation/ugc-abuse-event.repository";
 import {
   RecordAbuseSignalUseCase,
@@ -659,17 +669,27 @@ export const resetTokenRepo = new PasswordResetTokenRepositoryImpl(db);
 export const deviceTokenRepo = new DeviceTokenRepositoryImpl(db);
 export const pushSender = createPushSender();
 export const notificationRepo = new NotificationRepositoryImpl(db);
+export const userBlockRepo = new UserBlockRepositoryImpl(db);
+export const userBlockController = new UserBlockController({
+  block: new BlockUserUseCase(userBlockRepo, userRepo),
+  unblock: new UnblockUserUseCase(userBlockRepo),
+  list: new ListMyBlocksUseCase(userBlockRepo),
+});
 export const notifyUser = new NotifyUserUseCase(
   deviceTokenRepo,
   pushSender,
   notificationRepo,
+  userBlockRepo,
 );
 export const syncUserInboxBadge = new SyncUserInboxBadgeUseCase(
   deviceTokenRepo,
   pushSender,
   notificationRepo,
 );
-export const recordInbox = new RecordInboxNotificationUseCase(notificationRepo);
+export const recordInbox = new RecordInboxNotificationUseCase(
+  notificationRepo,
+  userBlockRepo,
+);
 export const notificationPushCooldownRepo = new NotificationPushCooldownRepositoryImpl(
   db,
 );
@@ -1272,6 +1292,13 @@ export const explorationGroupNotifier = new OpenWaExplorationGroupNotifier(
   new WaMessageLogRepositoryImpl(db),
   appSettingsRepo,
 );
+const waGroupNotifyCooldownRepo = new WaGroupNotifyCooldownRepository(db);
+/** Dedupe kabar WA laporan UGC per target (TTL 15 menit). */
+export const reportGroupCooldown: ReportGroupCooldown = {
+  get: (key) => waGroupNotifyCooldownRepo.get(key),
+  touch: (key) => waGroupNotifyCooldownRepo.touch(key),
+  ttlMs: WA_REPORT_GROUP_DEDUPE_TTL_MS,
+};
 export const placeController = new PlaceController(
   new CreatePlaceUseCase(placeRepo, placeCategoryRepo, activityEvents, recordEntityChange),
   new UpdatePlaceUseCase(placeRepo, placeCategoryRepo, activityEvents, recordEntityChange),
@@ -1622,7 +1649,7 @@ export const balehoUseCases = new BalehoUseCases(
 );
 export const balehoController = new BalehoController(balehoUseCases, imageStorage);
 export const petakateUseCases = new PetakateUseCases(
-  new PetakateRepositoryImpl(db, appSettingsRepo),
+  new PetakateRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo),
 );
 export const petakateController = new PetakateController(petakateUseCases);
 export const usahaClaimUseCases = new UsahaClaimUseCases(
@@ -1635,7 +1662,13 @@ export const usahaClaimUseCases = new UsahaClaimUseCases(
 );
 export const usahaClaimController = new UsahaClaimController(usahaClaimUseCases);
 export const usahaReportController = new UsahaReportController(
-  new UsahaReportUseCases(new UsahaReportRepositoryImpl(db), usahaRepo, auditRepo),
+  new UsahaReportUseCases(
+    new UsahaReportRepositoryImpl(db),
+    usahaRepo,
+    auditRepo,
+    explorationGroupNotifier,
+    reportGroupCooldown,
+  ),
 );
 export const listMyUsahaUc = new ListMyUsahaUseCase(
   usahaRepo,

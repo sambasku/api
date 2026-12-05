@@ -1,4 +1,18 @@
 import { eq, getTableName, sql } from "drizzle-orm";
+import {
+  bjAppliedOps,
+  bjEvents,
+  bjFamilies,
+  bjFamilyChildren,
+  bjClans,
+  bjPersonAppellations,
+  bjPersonClans,
+  bjPersonTitles,
+  bjPersons,
+  bjPlaces,
+  bjTreeMembers,
+  bjTrees,
+} from "./schema/bejelujor.schema";
 import type { AppDatabase } from "./client";
 import { ensureTestDbReady } from "./test-client";
 import {
@@ -89,6 +103,14 @@ discussions,
   articles,
   encyclopediaTags,
   encyclopediaCategories,
+  tuturAdatCommentRevisions,
+  tuturAdatComments,
+  tuturAdatReports,
+  tuturAdatContributions,
+  tuturAdatEntryTags,
+  tuturAdatEntries,
+  tuturAdatTags,
+  tuturAdatCategories,
   webImportDetails,
   webImports,
   userConsents,
@@ -142,6 +164,9 @@ discussions,
   jinyeComments,
   jinyeRevisions,
   jinyeLemmaLinks,
+  contentReports,
+  userBlocks,
+  voiceKickDenials,
   jinyeReports,
   jinye,
   discussionLemmaLinks,
@@ -150,6 +175,7 @@ discussions,
   photoLoves,
   petakateGuesses,
   petakatePlays,
+  petakateDailyAssignments,
   petakateHistory,
   placeCommentRevisions,
   placeComments,
@@ -401,6 +427,17 @@ export async function reseedTestReferenceData(db: AppDatabase): Promise<void> {
     )
     .onConflictDoNothing();
 
+  // Seed sama dengan migrasi 0248_tutur_adat (truncateAll menghapus katalog).
+  await db
+    .insert(tuturAdatCategories)
+    .values([
+      { id: "serapah", name: "Serapah", sortOrder: 10, status: "published" as const, createdAt: now },
+      { id: "pantan", name: "Pantan", sortOrder: 20, status: "published" as const, createdAt: now },
+      { id: "punji", name: "Punji", sortOrder: 30, status: "published" as const, createdAt: now },
+      { id: "lainnya", name: "Lainnya", sortOrder: 99, status: "published" as const, createdAt: now },
+    ])
+    .onConflictDoNothing();
+
   await db
     .insert(eventCategories)
     .values(
@@ -487,6 +524,19 @@ export async function truncateAll(db: AppDatabase): Promise<void> {
     await db.run(sql`update users set active_border_id = null`);
   }
   for (const table of [
+    // Bejelujor online: anak dulu, lalu bj_trees (FK tree_id)
+    bjAppliedOps,
+    bjPersonAppellations,
+    bjPersonClans,
+    bjPersonTitles,
+    bjClans,
+    bjEvents,
+    bjPlaces,
+    bjFamilyChildren,
+    bjFamilies,
+    bjPersons,
+    bjTreeMembers,
+    bjTrees,
     auditLogs,
     wordReports,
     wordCardShares,
@@ -544,6 +594,11 @@ export async function truncateAll(db: AppDatabase): Promise<void> {
     // Detail impor web FK words + web_imports - sebelum keduanya.
     webImportDetails,
     webImports,
+    // FK words.id - sebelum words (CI SQLITE_CONSTRAINT pada delete words).
+    petakateGuesses,
+    petakatePlays,
+    petakateDailyAssignments,
+    petakateHistory,
     words,
     // Anak users (FK proposed_by/reviewed_by) - sebelum users.
     categorySuggestions,
@@ -627,6 +682,15 @@ culinaryCategories,
       articles,
       encyclopediaTags,
       encyclopediaCategories,
+      // Tutur Adat (FK users) - anak dulu
+      tuturAdatCommentRevisions,
+      tuturAdatComments,
+      tuturAdatReports,
+      tuturAdatContributions,
+      tuturAdatEntryTags,
+      tuturAdatEntries,
+      tuturAdatTags,
+      tuturAdatCategories,
 // Pantun (FK user_id/category_id) - anak dulu
 pantunReports,
 pantunReplyRevisions,
@@ -637,6 +701,9 @@ pantuns,
     jinyeComments,
     jinyeRevisions,
     jinyeLemmaLinks,
+    contentReports,
+    userBlocks,
+    voiceKickDenials,
     jinyeReports,
     jinye,
     discussionLemmaLinks,

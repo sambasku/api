@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import { entityCommentWireSchema } from '@/shared/comment/entity-comment-response.schema';
+import {
+  CUISINE_INGREDIENTS_MD_MAX,
+  EXPLORE_MARKDOWN_MAX,
+} from '@/shared/markdown/markdown.utils';
 import { opaqueId } from '@/shared/validation/id';
 
 const httpsUrl = z.string().url().startsWith('https://');
@@ -75,7 +79,7 @@ const cuisineBodyFields = {
     .max(120)
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug hanya huruf kecil, angka, hyphen'),
   name: z.string().trim().min(1).max(200),
-  description: z.string().max(8000).nullable().optional(),
+  description: z.string().max(EXPLORE_MARKDOWN_MAX).nullable().optional(),
   category_id: z
     .string()
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
@@ -83,7 +87,7 @@ const cuisineBodyFields = {
     .optional(),
   origin_region: z.string().max(160).nullable().optional(),
   images: z.array(cuisineImageSchema).max(20).optional(),
-  ingredients: z.array(z.string().trim().min(1).max(120)).max(60).optional(),
+  ingredients: z.string().max(CUISINE_INGREDIENTS_MD_MAX).nullable().optional(),
   serving_suggestion: z.string().max(1000).nullable().optional(),
   tags: z.array(z.string().trim().min(1).max(40)).max(30).optional(),
   sources: z.array(cuisineSourceSchema).max(20).optional(),
@@ -187,7 +191,7 @@ export const cuisineResponseSchema = z.object({
   category: culinaryCategoryRefSchema.nullable(),
   origin_region: z.string().nullable(),
   images: z.array(cuisineImageResponseSchema),
-  ingredients: z.array(z.string()),
+  ingredients: z.string().nullable(),
   serving_suggestion: z.string().nullable(),
   tags: z.array(z.string()),
   sources: z.array(cuisineSourceResponseSchema),

@@ -5,6 +5,10 @@ import type { MintVoiceTokenUseCase } from '../../application/mint-voice-token.u
 import type { MintTurnCredentialsUseCase } from '../../application/mint-turn-credentials.use-case';
 import type { RecordVoiceRoomEventUseCase } from '../../application/record-voice-room-event.use-case';
 import type { GetVoiceRoomSummaryUseCase } from '../../application/get-voice-room-summary.use-case';
+import type {
+  ModerateVoiceAction,
+  ModerateVoiceUseCase,
+} from '../../application/moderate-voice.use-case';
 
 export class VoiceController {
   constructor(
@@ -12,6 +16,7 @@ export class VoiceController {
     private readonly recordEvent: RecordVoiceRoomEventUseCase,
     private readonly mintTurnCreds: MintTurnCredentialsUseCase,
     private readonly roomSummary: GetVoiceRoomSummaryUseCase,
+    private readonly moderateVoice?: ModerateVoiceUseCase,
   ) {}
 
   /** Jumlah peserta voice room untuk pengamat chat (tanpa join LiveKit). */
@@ -80,5 +85,38 @@ export class VoiceController {
         platform: body.platform,
       })
       .then((data) => c.json({ success: true as const, data }, 200));
+  }
+
+  moderate(c: Context<{ Variables: AppVariables }>, action: ModerateVoiceAction) {
+    const user = c.get('user');
+    if (!user?.user_id) {
+      throw new UnauthorizedError();
+    }
+    if (!this.moderateVoice) {
+      throw new UnauthorizedError();
+    }
+    const body = c.req.valid('json' as never) as { identity: string };
+    return this.moderateVoice
+      .execute({
+        actorId: user.user_id,
+        actorRoles: user.roles,
+        identity: body.identity,
+        action,
+      })
+      .then((data) =>
+        c.json(
+          {
+            success: true as const,
+            data: {
+              action: data.action,
+              identity: data.identity,
+              room: data.room,
+              denied_until: data.deniedUntil ?? null,
+              muted_count: data.mutedCount ?? null,
+            },
+          },
+          200,
+        ),
+      );
   }
 }

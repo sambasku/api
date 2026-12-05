@@ -103,6 +103,7 @@ export interface ListChatMessagesCommand {
   beforeId?: string;
   afterCreatedAt?: Date;
   afterId?: string;
+  viewerId?: string | null;
 }
 
 export class ListChatMessagesUseCase {
@@ -149,6 +150,7 @@ export class ListChatMessagesUseCase {
       beforeId: cmd.beforeId,
       afterCreatedAt: cmd.afterCreatedAt,
       afterId: cmd.afterId,
+      viewerId: cmd.viewerId,
     });
   }
 }

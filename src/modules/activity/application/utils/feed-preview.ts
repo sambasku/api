@@ -183,6 +183,7 @@ export function resolveFeedPreview(row: FeedPreviewRow): FeedPreview {
       url = commentPreviewUrl(row.karyaCommentImagePublicUrl, row.karyaCommentImageUrl);
       break;
     case 'article_comment_created':
+    case 'tutur_adat_comment_created':
       url = commentPreviewUrl(row.articleCommentImagePublicUrl, row.articleCommentImageUrl);
       break;
     default:

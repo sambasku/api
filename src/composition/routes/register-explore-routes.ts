@@ -164,8 +164,86 @@ import {
 } from "@/modules/language/presentation/v1/language.routes";
 import { createCategoryRoutes } from "@/modules/category/presentation/v1/category.routes";
 import { createEntityChangeHistoryRoutes } from "@/modules/change-history/presentation/v1/change-history.routes";
+import {
+  createBejelujorDevCloudinaryRoutes,
+  shouldMountBejelujorDevRoutes,
+} from "@/modules/bejelujor/presentation/v1/bejelujor-dev-cloudinary.routes";
+import { createBejelujorMediaRoutes } from "@/modules/bejelujor/presentation/v1/bejelujor-media.routes";
+import { createPrivateImageStorage } from "@/shared/storage/cloudinary/private-image-storage";
+import { env } from "@/shared/config/env";
+import { db } from "@/shared/database/drizzle/client";
+import { createBejelujorSyncRoutes } from "@/modules/bejelujor/presentation/v1/bejelujor-sync.routes";
+import { createBejelujorMembersRoutes } from "@/modules/bejelujor/presentation/v1/bejelujor-members.routes";
+import { createBejelujorPublicRoutes } from "@/modules/bejelujor/presentation/v1/bejelujor-public.routes";
+import { BejelujorSyncService } from "@/modules/bejelujor/application/bejelujor-sync.service";
+import { BejelujorMembersService } from "@/modules/bejelujor/application/bejelujor-members.service";
+import { BejelujorPublicService } from "@/modules/bejelujor/application/bejelujor-public.service";
+import { BejelujorSyncRepository } from "@/modules/bejelujor/infrastructure/bejelujor-sync.repository";
 
 export function registerExploreRoutes(app: OpenAPIHono<{ Variables: AppVariables }>): void {
+  const bejelujorRepo = new BejelujorSyncRepository(db);
+  const privateImages = createPrivateImageStorage();
+
+  // Uji unggah foto privat Bejelujor dari DevTool mobile. Tidak ada di production.
+  if (shouldMountBejelujorDevRoutes(env.NODE_ENV)) {
+    app.route(
+      "/api/v1/bejelujor/dev/cloudinary",
+      createBejelujorDevCloudinaryRoutes({
+        storage: privateImages,
+        authenticate: di.authenticate,
+      }),
+    );
+  }
+
+  // Silsilah online (phase 3): snapshot, pull, push, hapus. Semua wajib login.
+  app.route(
+    "/api/v1/bejelujor",
+    createBejelujorSyncRoutes({
+      service: new BejelujorSyncService({
+        repo: bejelujorRepo,
+        inbox: di.recordInbox,
+        notifyUser: di.notifyUser,
+      }),
+      authenticate: di.authenticate,
+    }),
+  );
+
+  // Anggota + undangan (Phase 5).
+  app.route(
+    "/api/v1/bejelujor",
+    createBejelujorMembersRoutes({
+      service: new BejelujorMembersService({
+        repo: bejelujorRepo,
+        inbox: di.recordInbox,
+        notifyUser: di.notifyUser,
+        activityEvents: di.activityEvents,
+      }),
+      authenticate: di.authenticate,
+    }),
+  );
+
+  // Tautan publik + living mask (Phase 5F).
+  app.route(
+    "/api/v1/bejelujor",
+    createBejelujorPublicRoutes({
+      service: new BejelujorPublicService({
+        repo: bejelujorRepo,
+        activityEvents: di.activityEvents,
+      }),
+      authenticate: di.authenticate,
+    }),
+  );
+
+  // Foto privat Cloudinary per media (owner/editor silsilah online).
+  app.route(
+    "/api/v1/bejelujor",
+    createBejelujorMediaRoutes({
+      storage: privateImages,
+      repo: bejelujorRepo,
+      authenticate: di.authenticate,
+    }),
+  );
+
   // Places CRUD - katalog wisata/kuliner/budaya (SoT Turso).
   app.route(
     "/api/v1/admin/places",

@@ -400,6 +400,7 @@ export class DiscussionController {
       cursor: query.cursor,
       sort: query.sort,
       order: query.order,
+      viewerId: this.optionalUser(c)?.user_id ?? null,
     });
     return c.json({
       success: true as const,

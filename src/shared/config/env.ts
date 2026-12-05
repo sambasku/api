@@ -53,6 +53,11 @@ const envSchema = z.object({
   IMAGEKIT_PUBLIC_KEY: z.string().optional(),
   IMAGEKIT_URL_ENDPOINT: z.string().optional(), // mis. https://ik.imagekit.io/akun
 
+  // Foto privat (Bejelujor) - Cloudinary type=authenticated.
+  // Format cloudinary://<api_key>:<api_secret>@<cloud_name>. Secret, bukan [vars].
+  // Kosong: endpoint foto privat membalas 503 CLOUDINARY_UNAVAILABLE.
+  CLOUDINARY_URL: z.string().optional(),
+
   // Gambar publik (kata + avatar) - GitHub Contents API + jsDelivr.
   // Terpisah dari IMAGEKIT_* (laporan bug / bukti verifikator tetap ImageKit).
   // Tanpa kredensial: POST /api/v1/images dan avatar balas 503
@@ -164,6 +169,11 @@ const envSchema = z.object({
   // Sign in with Apple: bundle ID native iOS (= aud identity token).
   // Kosong = POST /api/v1/auth/apple → 503 APPLE_AUTH_UNAVAILABLE.
   APPLE_CLIENT_ID: z.string().optional(),
+  // Secret untuk client_secret JWT + /auth/revoke saat hapus akun (5.1.1(v)).
+  // docs/env/apple_siwa/README.md. Kosong = revoke dilewati (dev lokal).
+  APPLE_TEAM_ID: z.string().optional(),
+  APPLE_KEY_ID: z.string().optional(),
+  APPLE_PRIVATE_KEY: z.string().optional(),
 
   // Gateway OpenWA (self-hosted). Kosong = kirim WA no-op.
   // BASE_URL tanpa garis miring akhir. API key = role operator.

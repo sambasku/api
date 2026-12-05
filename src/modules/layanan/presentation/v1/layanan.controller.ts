@@ -42,6 +42,7 @@ function fieldsFrom(body: z.infer<typeof layananFieldsSchema>): LayananFields {
     regionId: body.region_id,
     villageId: body.village_id ?? null,
     note: body.note ?? null,
+    description: body.description ?? null,
   };
 }
 
@@ -74,6 +75,7 @@ function toLayananWire(
     village_id: row.villageId,
     village_name: row.villageName,
     note: row.note,
+    description: row.description ?? null,
     updated_at: (row.updatedAt ?? row.createdAt).toISOString(),
     author: row.author
       ? {
@@ -112,6 +114,7 @@ function toContributionWire(row: LayananContribution) {
       region_id: row.payload.regionId,
       village_id: row.payload.villageId,
       note: row.payload.note,
+      description: row.payload.description ?? null,
     },
     revision_note: row.revisionNote,
     reject_reason_code: row.rejectReasonCode,

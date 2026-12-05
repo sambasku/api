@@ -1,6 +1,7 @@
 import { ANONIM_USER_ID } from '@/shared/constants/anonim';
 import { CSV_IMPORTER_USER_ID } from '@/shared/constants/csv-importer';
 import type { NotificationRepository } from '@/modules/notification/domain/repositories/notification.repository';
+import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
 import type { DeviceTokenRepository } from '../../domain/repositories/device-token.repository';
 import { clampAppIconBadge } from '../app-icon-badge';
 import type { PushSenderPort } from '../ports/push-sender.port';
@@ -28,6 +29,7 @@ export class NotifyUserUseCase {
     private readonly deviceTokenRepo: DeviceTokenRepository,
     private readonly pushSender: PushSenderPort,
     private readonly notificationRepo?: NotificationRepository,
+    private readonly userBlocks?: Pick<UserBlockRepository, 'isBlocked'>,
   ) {}
 
   async execute(cmd: NotifyUserCommand): Promise<void> {
@@ -46,6 +48,18 @@ export class NotifyUserUseCase {
       if (cmd.actorId && cmd.actorId === cmd.userId) {
         log('info', 'push skipped: actor adalah penerima (self-notify)', {
           user_id: cmd.userId,
+        });
+        return;
+      }
+
+      if (
+        cmd.actorId &&
+        this.userBlocks &&
+        (await this.userBlocks.isBlocked(cmd.userId, cmd.actorId))
+      ) {
+        log('info', 'push skipped: penerima memblokir actor', {
+          user_id: cmd.userId,
+          actor_id: cmd.actorId,
         });
         return;
       }

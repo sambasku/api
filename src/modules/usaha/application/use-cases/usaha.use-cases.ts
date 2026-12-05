@@ -7,6 +7,7 @@ import {
   UnauthorizedError,
 } from '@/shared/errors/app-error';
 import { ANONIM_USER_ID } from '@/shared/constants/anonim';
+import { assertAllowedMarkdownImages } from '@/shared/markdown/markdown.utils';
 import {
   toChangeCtx,
   type EntityChangeContext,
@@ -130,6 +131,7 @@ export class CreateUsahaUseCase {
     input: CreateUsahaInput,
     ctx?: Partial<EntityChangeContext>,
   ): Promise<UsahaListItem> {
+    assertAllowedMarkdownImages(input.description, 'description');
     await assertCategory(this.repo, input.categoryId);
     const kec = await resolveKecamatan(this.regions, input.regionId);
     const desa = await resolveDesa(this.regions, input.villageId, kec.id);
@@ -162,6 +164,9 @@ export class UpdateUsahaUseCase {
     input: UpdateUsahaInput,
     ctx?: Partial<EntityChangeContext>,
   ): Promise<UsahaListItem> {
+    if (input.description !== undefined) {
+      assertAllowedMarkdownImages(input.description, 'description');
+    }
     const existing = await this.repo.findById(input.id);
     if (!existing) {
       throw new NotFoundError('USAHA_NOT_FOUND', 'Usaha tidak ditemukan');

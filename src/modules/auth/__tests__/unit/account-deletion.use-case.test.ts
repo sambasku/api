@@ -9,6 +9,9 @@ import type { MailerPort } from '../../application/ports/mailer.port';
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
 import type { PublicImageStoragePort } from '@/modules/public-image/application/ports/public-image-storage.port';
 import type { ImageStoragePort } from '@/modules/image/application/ports/image-storage.port';
+import type { PronunciationStoragePort } from '@/modules/word/application/ports/pronunciation-storage.port';
+import type { AuthIdentityRepository } from '../../domain/repositories/auth-identity.repository';
+import type { AppleTokenClientPort } from '../../application/ports/apple-token-client.port';
 
 const USER_ID = '01TESTULIDUSERID00000000';
 
@@ -50,7 +53,14 @@ function makeUser(overrides: Partial<User> = {}): User {
   };
 }
 
-function makeDeps(user: User | null, compareResult = true) {
+function makeDeps(
+  user: User | null,
+  compareResult = true,
+  opts: {
+    appleLinked?: boolean;
+    appleConfigured?: boolean;
+  } = {},
+) {
   const userRepo = {
     findById: vi.fn().mockResolvedValue(user),
     findByEmail: vi.fn().mockResolvedValue(user),
@@ -60,7 +70,7 @@ function makeDeps(user: User | null, compareResult = true) {
     hash: vi.fn(),
   } as unknown as PasswordHasherPort;
   const erasure = {
-    erase: vi.fn().mockResolvedValue({ avatar: null, privateFileIds: [] }),
+    erase: vi.fn().mockResolvedValue({ avatar: null, privateFileIds: [], audioFiles: [] }),
   } as unknown as AccountErasureRepository;
   const deletionTokens = {
     create: vi.fn().mockResolvedValue({}),
@@ -74,6 +84,16 @@ function makeDeps(user: User | null, compareResult = true) {
   const publicImages = { delete: vi.fn().mockResolvedValue(undefined), providerName: 'github' } as unknown as PublicImageStoragePort;
   const privateImages = { deleteFile: vi.fn().mockResolvedValue(undefined), providerName: 'imagekit' } as unknown as ImageStoragePort;
   const auditRepo = { record: vi.fn().mockResolvedValue(undefined) } as unknown as AuditLogRepository;
+  const audioStorage = { delete: vi.fn().mockResolvedValue(undefined), providerName: 'github' } as unknown as PronunciationStoragePort;
+  const identityRepo = {
+    findActiveByUserAndProvider: vi.fn().mockResolvedValue(
+      opts.appleLinked ? { id: 'id-apple', provider: 'apple', providerUserId: 'sub' } : null,
+    ),
+  } as unknown as AuthIdentityRepository;
+  const appleTokenClient = {
+    isConfigured: vi.fn().mockReturnValue(opts.appleConfigured ?? false),
+    revokeWithAuthorizationCode: vi.fn().mockResolvedValue(undefined),
+  } as unknown as AppleTokenClientPort;
 
   return {
     userRepo,
@@ -82,6 +102,9 @@ function makeDeps(user: User | null, compareResult = true) {
     deletionTokens,
     mailer,
     auditRepo,
+    audioStorage,
+    identityRepo,
+    appleTokenClient,
     useCase: new AccountDeletionUseCase(
       userRepo,
       hasher,
@@ -92,11 +115,32 @@ function makeDeps(user: User | null, compareResult = true) {
       privateImages,
       auditRepo,
       'https://sambasku.test/hapus-akun',
+      audioStorage,
+      identityRepo,
+      appleTokenClient,
     ),
   };
 }
 
 describe('AccountDeletionUseCase', () => {
+  it('hapus file rekaman pelafalan milik user (provider storage saja)', async () => {
+    const { useCase, erasure, audioStorage } = makeDeps(makeUser());
+    vi.mocked(erasure.erase).mockResolvedValue({
+      avatar: null,
+      privateFileIds: [],
+      audioFiles: [
+        { provider: 'github', path: 'assets/audio/a.m4a', sha: 'sha-a' },
+        { provider: 'lain', path: 'x.m4a', sha: 'sha-x' },
+        { provider: 'github', path: 'tanpa-sha.m4a', sha: null },
+      ],
+    });
+
+    await useCase.deleteOwn({ userId: USER_ID, password: 'Password123', confirmation: 'HAPUS' }, 'req-1');
+
+    expect(audioStorage.delete).toHaveBeenCalledTimes(1);
+    expect(audioStorage.delete).toHaveBeenCalledWith('assets/audio/a.m4a', 'sha-a');
+  });
+
   it('deleteOwn dengan kata sandi benar menghapus akun', async () => {
     const { useCase, erasure, hasher, auditRepo } = makeDeps(makeUser());
 
@@ -166,5 +210,46 @@ describe('AccountDeletionUseCase', () => {
 
     expect(userRepo.findByEmail).toHaveBeenCalledWith('tester@test.com');
     expect(mailer.sendAccountDeletionEmail).toHaveBeenCalled();
+  });
+
+  it('akun Apple + SIWA configured tanpa authorization_code → APPLE_REAUTH_REQUIRED', async () => {
+    const { useCase, erasure, appleTokenClient } = makeDeps(makeUser({ passwordHash: null }), true, {
+      appleLinked: true,
+      appleConfigured: true,
+    });
+
+    await expect(
+      useCase.deleteOwn({ userId: USER_ID, confirmation: 'HAPUS' }),
+    ).rejects.toMatchObject({ errorCode: 'APPLE_REAUTH_REQUIRED' });
+    expect(appleTokenClient.revokeWithAuthorizationCode).not.toHaveBeenCalled();
+    expect(erasure.erase).not.toHaveBeenCalled();
+  });
+
+  it('akun Apple + authorization_code → revoke lalu hapus', async () => {
+    const { useCase, erasure, appleTokenClient } = makeDeps(makeUser({ passwordHash: null }), true, {
+      appleLinked: true,
+      appleConfigured: true,
+    });
+
+    await useCase.deleteOwn({
+      userId: USER_ID,
+      confirmation: 'HAPUS',
+      appleAuthorizationCode: 'auth-code-xyz',
+    });
+
+    expect(appleTokenClient.revokeWithAuthorizationCode).toHaveBeenCalledWith('auth-code-xyz');
+    expect(erasure.erase).toHaveBeenCalledWith(USER_ID);
+  });
+
+  it('SIWA tidak configured → hapus tanpa revoke meski Apple linked', async () => {
+    const { useCase, erasure, appleTokenClient } = makeDeps(makeUser({ passwordHash: null }), true, {
+      appleLinked: true,
+      appleConfigured: false,
+    });
+
+    await useCase.deleteOwn({ userId: USER_ID, confirmation: 'HAPUS' });
+
+    expect(appleTokenClient.revokeWithAuthorizationCode).not.toHaveBeenCalled();
+    expect(erasure.erase).toHaveBeenCalledWith(USER_ID);
   });
 });
