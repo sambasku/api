@@ -5,7 +5,7 @@ ON CONFLICT(`id`) DO UPDATE SET
   `name` = excluded.`name`,
   `status` = excluded.`status`,
   `sort_order` = excluded.`sort_order`;
-
+--> statement-breakpoint
 -- Pastikan Lainnya selalu terakhir di katalog.
 UPDATE `tutur_adat_categories`
 SET `sort_order` = 99
