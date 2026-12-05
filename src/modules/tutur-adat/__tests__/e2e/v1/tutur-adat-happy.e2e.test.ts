@@ -123,9 +123,14 @@ describe.skipIf(!hasTestDb)('Tutur Adat E2E - happy path', () => {
       data: { items: Array<{ id: string }> };
     };
     expect(cats.success).toBe(true);
-    expect(cats.data.items.map((c) => c.id).sort()).toEqual(
-      ['lainnya', 'pantan', 'punji', 'serapah'],
-    );
+    expect(cats.data.items.map((c) => c.id)).toEqual([
+      'serapah',
+      'pantan',
+      'punji',
+      'syair',
+      'lainnya',
+    ]);
+    expect(cats.data.items.at(-1)?.id).toBe('lainnya');
   });
 
   it('GET /me/contributions tanpa query tidak 500', async () => {

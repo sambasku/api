@@ -1751,6 +1751,13 @@
       "when": 1801713000000,
       "tag": "0249_tutur_adat_clap_revisions",
       "breakpoints": true
+    },
+    {
+      "idx": 250,
+      "version": "6",
+      "when": 1801714000000,
+      "tag": "0250_tutur_adat_category_syair",
+      "breakpoints": true
     }
   ]
 }

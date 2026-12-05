@@ -434,6 +434,7 @@ export async function reseedTestReferenceData(db: AppDatabase): Promise<void> {
       { id: "serapah", name: "Serapah", sortOrder: 10, status: "published" as const, createdAt: now },
       { id: "pantan", name: "Pantan", sortOrder: 20, status: "published" as const, createdAt: now },
       { id: "punji", name: "Punji", sortOrder: 30, status: "published" as const, createdAt: now },
+      { id: "syair", name: "Syair", sortOrder: 40, status: "published" as const, createdAt: now },
       { id: "lainnya", name: "Lainnya", sortOrder: 99, status: "published" as const, createdAt: now },
     ])
     .onConflictDoNothing();

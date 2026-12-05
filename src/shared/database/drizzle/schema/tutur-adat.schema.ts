@@ -9,7 +9,7 @@ import {
 import { generateId } from '@/shared/utils/ulid';
 import { users } from './users.schema';
 
-/** Katalog kategori Tutur Adat (serapah, pantan, punji, lainnya). */
+/** Katalog kategori Tutur Adat (serapah, pantan, punji, syair, lainnya). */
 export const tuturAdatCategories = sqliteTable(
   'tutur_adat_categories',
   {
