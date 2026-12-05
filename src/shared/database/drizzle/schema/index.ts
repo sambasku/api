@@ -101,6 +101,7 @@ export * from "./mobile-releases.schema";
 export * from "./pantun.schema";
 export * from "./pantun-reports.schema";
 export * from "./encyclopedia.schema";
+export * from "./tutur-adat.schema";
 export * from "./article-views.schema";
 export * from "./content-links.schema";
 export * from "./sponsorships.schema";

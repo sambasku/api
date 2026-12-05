@@ -28,6 +28,7 @@ export type ActivityKind =
 | 'culinary'
 | 'pantun'
 | 'article'
+| 'tutur_adat'
 | 'jinye'
   | 'chat'
   | 'leaderboard_rank'

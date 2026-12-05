@@ -103,6 +103,14 @@ discussions,
   articles,
   encyclopediaTags,
   encyclopediaCategories,
+  tuturAdatCommentRevisions,
+  tuturAdatComments,
+  tuturAdatReports,
+  tuturAdatContributions,
+  tuturAdatEntryTags,
+  tuturAdatEntries,
+  tuturAdatTags,
+  tuturAdatCategories,
   webImportDetails,
   webImports,
   userConsents,
@@ -419,6 +427,17 @@ export async function reseedTestReferenceData(db: AppDatabase): Promise<void> {
     )
     .onConflictDoNothing();
 
+  // Seed sama dengan migrasi 0248_tutur_adat (truncateAll menghapus katalog).
+  await db
+    .insert(tuturAdatCategories)
+    .values([
+      { id: "serapah", name: "Serapah", sortOrder: 10, status: "published" as const, createdAt: now },
+      { id: "pantan", name: "Pantan", sortOrder: 20, status: "published" as const, createdAt: now },
+      { id: "punji", name: "Punji", sortOrder: 30, status: "published" as const, createdAt: now },
+      { id: "lainnya", name: "Lainnya", sortOrder: 99, status: "published" as const, createdAt: now },
+    ])
+    .onConflictDoNothing();
+
   await db
     .insert(eventCategories)
     .values(
@@ -663,6 +682,15 @@ culinaryCategories,
       articles,
       encyclopediaTags,
       encyclopediaCategories,
+      // Tutur Adat (FK users) - anak dulu
+      tuturAdatCommentRevisions,
+      tuturAdatComments,
+      tuturAdatReports,
+      tuturAdatContributions,
+      tuturAdatEntryTags,
+      tuturAdatEntries,
+      tuturAdatTags,
+      tuturAdatCategories,
 // Pantun (FK user_id/category_id) - anak dulu
 pantunReports,
 pantunReplyRevisions,

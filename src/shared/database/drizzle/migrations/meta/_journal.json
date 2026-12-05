@@ -1737,6 +1737,20 @@
       "when": 1801711000000,
       "tag": "0247_bejelujor_clans",
       "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "6",
+      "when": 1801712000000,
+      "tag": "0248_tutur_adat",
+      "breakpoints": true
+    },
+    {
+      "idx": 249,
+      "version": "6",
+      "when": 1801713000000,
+      "tag": "0249_tutur_adat_clap_revisions",
+      "breakpoints": true
     }
   ]
 }
