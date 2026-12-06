@@ -45,8 +45,93 @@ export class BejelujorMembersService {
         role: m.role,
         joined_at: m.joinedAt,
         invited_by: m.invitedBy,
+        username: m.username && m.username !== 'anonim' ? m.username : null,
+        display_name:
+          (m.displayName && m.displayName.trim()) ||
+          (m.username && m.username !== 'anonim' ? m.username : null),
+        avatar_url: m.avatarUrl ?? null,
+        linked_person_id: m.linkedPersonId ?? null,
       })),
     };
+  }
+
+  /**
+   * Kaitkan person ke profil anggota aktif. Owner/editor saja. 1:1 per pohon.
+   */
+  async linkPerson(
+    actorId: string,
+    treeId: string,
+    personId: string,
+    targetUserId: string,
+  ) {
+    await this.requireEditor(treeId, actorId);
+    if (!targetUserId.trim()) {
+      throw new ValidationError([{ field: 'user_id', message: 'ID anggota wajib diisi.' }]);
+    }
+    const person = await this.repo.findPerson(treeId, personId);
+    if (!person || person.deletedAt) {
+      throw new NotFoundError('PERSON_NOT_FOUND', 'Orang di silsilah tidak ditemukan.');
+    }
+    const target = await this.repo.findMembership(treeId, targetUserId);
+    if (!target) {
+      throw new ValidationError([
+        {
+          field: 'user_id',
+          message: 'Hanya anggota aktif silsilah yang bisa dikaitkan ke profil.',
+        },
+      ]);
+    }
+    if (person.linkedUserId && person.linkedUserId !== targetUserId) {
+      throw new ValidationError([
+        {
+          field: 'user_id',
+          message: 'Orang ini sudah dikaitkan ke anggota lain. Lepas dulu ya.',
+        },
+      ]);
+    }
+    const existing = await this.repo.findPersonLinkedToUser(treeId, targetUserId);
+    if (existing && existing.id !== personId) {
+      throw new ValidationError([
+        {
+          field: 'user_id',
+          message: 'Anggota ini sudah dikaitkan ke orang lain di silsilah.',
+        },
+      ]);
+    }
+    if (person.linkedUserId === targetUserId) {
+      return {
+        person_id: personId,
+        user_id: targetUserId,
+        rev: (await this.repo.findTree(treeId))?.rev ?? 0,
+      };
+    }
+    const { rev } = await this.repo.setPersonLinkedUser({
+      treeId,
+      personId,
+      linkedUserId: targetUserId,
+      actorUserId: actorId,
+      at: this.now(),
+    });
+    return { person_id: personId, user_id: targetUserId, rev };
+  }
+
+  async unlinkPerson(actorId: string, treeId: string, personId: string) {
+    await this.requireEditor(treeId, actorId);
+    const person = await this.repo.findPerson(treeId, personId);
+    if (!person || person.deletedAt) {
+      throw new NotFoundError('PERSON_NOT_FOUND', 'Orang di silsilah tidak ditemukan.');
+    }
+    if (!person.linkedUserId) {
+      return { person_id: personId, user_id: null, rev: (await this.repo.findTree(treeId))?.rev ?? 0 };
+    }
+    const { rev } = await this.repo.setPersonLinkedUser({
+      treeId,
+      personId,
+      linkedUserId: null,
+      actorUserId: actorId,
+      at: this.now(),
+    });
+    return { person_id: personId, user_id: null, rev };
   }
 
   async listInvites(userId: string, treeId: string) {
@@ -59,15 +144,86 @@ export class BejelujorMembersService {
         created_by: i.createdBy,
         created_at: i.createdAt,
         expires_at: i.expiresAt,
+        invitee_user_id: i.inviteeUserId ?? null,
         url: this.inviteUrl(i.token),
       })),
     };
   }
 
-  async createInvite(userId: string, treeId: string, role: InviteRole) {
+  /** Undangan terarah aktif untuk user yang login. */
+  async listPendingInvites(userId: string) {
+    const now = this.now();
+    const rows = await this.repo.listPendingInvitesForUser(userId, now);
+    return {
+      invites: rows.map((i) => ({
+        token: i.token,
+        role: i.role,
+        tree_id: i.treeId,
+        tree_title: i.treeTitle?.trim() || 'silsilah',
+        created_at: i.createdAt,
+        expires_at: i.expiresAt,
+        invited_by: {
+          user_id: i.createdBy,
+          username:
+            i.inviterUsername && i.inviterUsername !== 'anonim'
+              ? i.inviterUsername
+              : null,
+          display_name:
+            (i.inviterDisplayName && i.inviterDisplayName.trim()) ||
+            (i.inviterUsername && i.inviterUsername !== 'anonim'
+              ? i.inviterUsername
+              : null),
+          avatar_url: i.inviterAvatarUrl ?? null,
+        },
+        url: this.inviteUrl(i.token),
+      })),
+    };
+  }
+
+  async createInvite(
+    userId: string,
+    treeId: string,
+    role: InviteRole,
+    username?: string | null,
+  ) {
     await this.requireOwner(treeId, userId);
     if (role !== 'editor' && role !== 'viewer') {
       throw new ValidationError([{ field: 'role', message: 'Peran undangan harus editor atau viewer.' }]);
+    }
+    let inviteeUserId: string | null = null;
+    const handle = username?.trim().replace(/^@/, '').toLowerCase() ?? '';
+    if (handle) {
+      const target = await this.repo.findPublicUserByUsername(handle);
+      if (!target) {
+        throw new NotFoundError('USER_NOT_FOUND', 'Username tidak ditemukan.');
+      }
+      if (target.id === userId) {
+        throw new ValidationError([
+          { field: 'username', message: 'Kamu tidak bisa mengundang diri sendiri.' },
+        ]);
+      }
+      const tree = await this.repo.findTree(treeId);
+      if (tree?.ownerUserId === target.id) {
+        throw new ValidationError([
+          { field: 'username', message: 'Orang itu sudah pemilik silsilah ini.' },
+        ]);
+      }
+      const membership = await this.repo.findMembership(treeId, target.id);
+      if (membership) {
+        throw new ValidationError([
+          { field: 'username', message: 'Orang itu sudah anggota silsilah ini.' },
+        ]);
+      }
+      const pending = await this.repo.findActiveDirectedInvite(treeId, target.id);
+      if (pending) {
+        throw new ValidationError([
+          {
+            field: 'username',
+            message: 'Undangan untuk orang itu sudah ada. Cabut dulu atau tunggu kedaluwarsa.',
+          },
+        ]);
+      }
+      inviteeUserId = target.id;
     }
     const now = this.now();
     const token = generateId();
@@ -79,6 +235,7 @@ export class BejelujorMembersService {
       createdBy: userId,
       createdAt: now,
       expiresAt,
+      inviteeUserId,
     });
     const membership = await this.repo.findMembership(treeId, userId);
     const title = membership?.title?.trim() || 'silsilah';
@@ -89,7 +246,16 @@ export class BejelujorMembersService {
       dedupeKey: `bejelujor_member_invited:${treeId}:${token}`,
       payload: `Mengundang anggota ke silsilah "${title}"`,
     });
-    return { token, role, expires_at: expiresAt, url: this.inviteUrl(token) };
+    if (inviteeUserId) {
+      await this.notifyInviteReceived(userId, treeId, title, inviteeUserId, token);
+    }
+    return {
+      token,
+      role,
+      expires_at: expiresAt,
+      url: this.inviteUrl(token),
+      invitee_user_id: inviteeUserId,
+    };
   }
 
   async acceptInvite(userId: string, token: string) {
@@ -100,6 +266,12 @@ export class BejelujorMembersService {
     const now = this.now();
     if (Date.parse(invite.expiresAt) <= Date.parse(now)) {
       throw new ForbiddenError('INVITE_EXPIRED', 'Undangan sudah kedaluwarsa. Minta link baru ya.');
+    }
+    if (invite.inviteeUserId && invite.inviteeUserId !== userId) {
+      throw new ForbiddenError(
+        'INVITE_NOT_FOR_YOU',
+        'Undangan ini ditujukan ke akun lain.',
+      );
     }
     const tree = await this.repo.findTree(invite.treeId);
     if (!tree || tree.deletedAt) {
@@ -119,11 +291,31 @@ export class BejelujorMembersService {
       invitedBy: invite.createdBy,
       joinedAt: now,
     });
+    // Undangan terarah sekali pakai setelah accept.
+    if (invite.inviteeUserId) {
+      await this.repo.revokeInvite(token, now);
+    }
     return {
       tree_id: invite.treeId,
       role: invite.role,
       my_role: invite.role,
     };
+  }
+
+  async declineInvite(userId: string, token: string) {
+    const invite = await this.repo.findInvite(token);
+    if (!invite || invite.revokedAt) {
+      throw new NotFoundError('INVITE_NOT_FOUND', 'Undangan tidak ditemukan atau sudah dicabut.');
+    }
+    if (!invite.inviteeUserId || invite.inviteeUserId !== userId) {
+      throw new ForbiddenError(
+        'INVITE_NOT_FOR_YOU',
+        'Hanya penerima undangan yang bisa menolak.',
+      );
+    }
+    const ok = await this.repo.revokeInvite(token, this.now());
+    if (!ok) throw new NotFoundError('INVITE_NOT_FOUND', 'Undangan tidak ditemukan atau sudah dicabut.');
+    return { token };
   }
 
   async revokeInvite(userId: string, treeId: string, token: string) {
@@ -146,8 +338,10 @@ export class BejelujorMembersService {
     if (tree?.ownerUserId === targetUserId) {
       throw new ForbiddenError('CANNOT_REVOKE_OWNER', 'Pemilik silsilah tidak bisa dicabut.');
     }
-    const ok = await this.repo.revokeMember(treeId, targetUserId, this.now());
+    const at = this.now();
+    const ok = await this.repo.revokeMember(treeId, targetUserId, at);
     if (!ok) throw new NotFoundError('MEMBER_NOT_FOUND', 'Anggota tidak ditemukan.');
+    await this.repo.clearPersonLinksForUser(treeId, targetUserId, userId, at);
     await this.notifyRevoked(userId, treeId, membership.title, targetUserId);
     return { user_id: targetUserId };
   }
@@ -166,6 +360,17 @@ export class BejelujorMembersService {
     const membership = await this.requireMember(treeId, userId);
     if (membership.role !== 'owner') {
       throw new ForbiddenError('FORBIDDEN_ROLE', 'Hanya pemilik yang bisa mengelola undangan.');
+    }
+    return membership;
+  }
+
+  private async requireEditor(treeId: string, userId: string) {
+    const membership = await this.requireMember(treeId, userId);
+    if (membership.role !== 'owner' && membership.role !== 'editor') {
+      throw new ForbiddenError(
+        'FORBIDDEN_ROLE',
+        'Hanya pemilik atau editor yang bisa mengkaitkan profil.',
+      );
     }
     return membership;
   }
@@ -200,6 +405,47 @@ export class BejelujorMembersService {
             target_kind: 'bejelujor_tree',
             target_id: treeId,
             action_kind: 'bejelujor_tree',
+          },
+        });
+      } catch {
+        // Best-effort.
+      }
+    }
+  }
+
+  private async notifyInviteReceived(
+    actorId: string,
+    treeId: string,
+    title: string,
+    inviteeUserId: string,
+    token: string,
+  ): Promise<void> {
+    const path = `/bejelujor/invite/${token}`;
+    if (this.inbox) {
+      await this.inbox.execute({
+        userId: inviteeUserId,
+        actorId,
+        type: 'bejelujor_invite_received',
+        targetKind: 'bejelujor_tree',
+        targetId: treeId,
+        actionKind: 'bejelujor_tree',
+        actionValue: path,
+        title: 'Undangan silsilah',
+        body: `Kamu diundang ke silsilah "${title}". Buka untuk terima atau tolak.`,
+      });
+    }
+    if (this.notifyUser) {
+      try {
+        await this.notifyUser.execute({
+          userId: inviteeUserId,
+          actorId,
+          title: 'Undangan silsilah',
+          body: `Kamu diundang ke silsilah "${title}".`,
+          data: {
+            target_kind: 'bejelujor_tree',
+            target_id: treeId,
+            action_kind: 'bejelujor_tree',
+            action_value: path,
           },
         });
       } catch {

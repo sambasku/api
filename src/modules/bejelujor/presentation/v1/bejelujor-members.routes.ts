@@ -10,6 +10,11 @@ import type { BejelujorMembersService } from '../../application/bejelujor-member
 const treeIdPattern = BJ_ULID_RE;
 const inviteRoleSchema = z.object({
   role: z.enum(['editor', 'viewer']),
+  username: z.string().trim().min(1).max(100).optional(),
+});
+
+const linkPersonSchema = z.object({
+  user_id: z.string().trim().min(1).max(40),
 });
 
 export interface BejelujorMembersRoutesDeps {
@@ -65,13 +70,23 @@ export function createBejelujorMembersRoutes(deps: BejelujorMembersRoutesDeps) {
     return c.json({ success: true as const, data });
   });
 
+  routes.get('/invites/pending', auth, perUser(30), async (c) => {
+    const data = await deps.service.listPendingInvites(userIdOf(c));
+    return c.json({ success: true as const, data });
+  });
+
   routes.post('/trees/:id/invites', auth, perUser(10), async (c) => {
     const raw: unknown = await c.req.json().catch(() => null);
     const parsed = inviteRoleSchema.safeParse(raw);
     if (!parsed.success) {
       throw new ValidationError([{ field: 'role', message: 'Peran undangan harus editor atau viewer.' }]);
     }
-    const data = await deps.service.createInvite(userIdOf(c), treeIdOf(c), parsed.data.role);
+    const data = await deps.service.createInvite(
+      userIdOf(c),
+      treeIdOf(c),
+      parsed.data.role,
+      parsed.data.username,
+    );
     return c.json({ success: true as const, data }, 201);
   });
 
@@ -85,12 +100,45 @@ export function createBejelujorMembersRoutes(deps: BejelujorMembersRoutesDeps) {
     return c.json({ success: true as const, data });
   });
 
+  routes.post('/invites/:token/decline', auth, perUser(10), async (c) => {
+    const data = await deps.service.declineInvite(userIdOf(c), tokenOf(c));
+    return c.json({ success: true as const, data });
+  });
+
   routes.delete('/trees/:id/members/:userId', auth, perUser(10), async (c) => {
     const target = c.req.param('userId') ?? '';
     if (!target) {
       throw new ValidationError([{ field: 'userId', message: 'ID anggota tidak valid.' }]);
     }
     const data = await deps.service.revokeMember(userIdOf(c), treeIdOf(c), target);
+    return c.json({ success: true as const, data });
+  });
+
+  routes.put('/trees/:id/persons/:personId/linked-user', auth, perUser(20), async (c) => {
+    const personId = c.req.param('personId') ?? '';
+    if (!treeIdPattern.test(personId)) {
+      throw new ValidationError([{ field: 'personId', message: 'ID orang tidak valid.' }]);
+    }
+    const raw: unknown = await c.req.json().catch(() => null);
+    const parsed = linkPersonSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new ValidationError([{ field: 'user_id', message: 'ID anggota wajib diisi.' }]);
+    }
+    const data = await deps.service.linkPerson(
+      userIdOf(c),
+      treeIdOf(c),
+      personId,
+      parsed.data.user_id,
+    );
+    return c.json({ success: true as const, data });
+  });
+
+  routes.delete('/trees/:id/persons/:personId/linked-user', auth, perUser(20), async (c) => {
+    const personId = c.req.param('personId') ?? '';
+    if (!treeIdPattern.test(personId)) {
+      throw new ValidationError([{ field: 'personId', message: 'ID orang tidak valid.' }]);
+    }
+    const data = await deps.service.unlinkPerson(userIdOf(c), treeIdOf(c), personId);
     return c.json({ success: true as const, data });
   });
 

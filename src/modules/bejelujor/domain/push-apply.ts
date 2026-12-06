@@ -33,6 +33,8 @@ export interface PersonRow extends BaseRow {
   sex: 'M' | 'F' | 'U';
   is_living: 0 | 1 | null;
   notes: string | null;
+  /** Server-managed; bukan OP_FIELDS. Dipertahankan saat push agar tidak tertimpa. */
+  linked_user_id: string | null;
 }
 export interface FamilyRow extends BaseRow {
   id: string;
@@ -289,6 +291,7 @@ function defaultsFor(op: SyncOp, now: string, ctx: ApplyContext): AnyRow {
         sex: 'U',
         is_living: null,
         notes: null,
+        linked_user_id: null,
         ...meta,
       } satisfies PersonRow;
     case 'family':
