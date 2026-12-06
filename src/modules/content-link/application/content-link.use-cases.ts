@@ -96,10 +96,8 @@ export class ReplaceContentLinksUseCase {
 
     const resolvedTargets = await this.resolver.resolve(related);
     if (resolvedTargets.length !== related.length) {
-      throw new BadRequestError(
-        'RELATED_NOT_FOUND',
-        'Satu atau lebih tautan tidak ditemukan atau belum tayang',
-      );
+      const detail = await this.resolver.describeUnresolved(related, resolvedTargets);
+      throw new BadRequestError(detail.errorCode, detail.message);
     }
 
     const seen = new Set<string>();

@@ -87,6 +87,32 @@ describe('ReplaceContentLinksUseCase', () => {
     ).rejects.toMatchObject({ errorCode: 'VALIDATION_ERROR' });
   });
 
+  it('resolve gagal memakai pesan dari describeUnresolved', async () => {
+    const repo = {
+      replaceForAnchor: vi.fn(),
+      listForEndpoint: vi.fn(),
+    } as unknown as ContentLinkRepository;
+    const resolver = {
+      resolve: vi.fn().mockResolvedValue([]),
+      describeUnresolved: vi.fn().mockResolvedValue({
+        errorCode: 'RELATED_WORD_NOT_ELIGIBLE',
+        message:
+          'Kosakata "besaprah" belum bisa dipakai sebagai referensi. Pilih kata yang sudah diverifikasi atau punya setidaknya satu makna yang sudah diverifikasi.',
+      }),
+    } as unknown as ResolveContentLinks;
+    const uc = new ReplaceContentLinksUseCase(repo, resolver);
+    await expect(
+      uc.execute({
+        anchor: { kind: 'article', id: '01ART' },
+        related: [{ kind: 'word', id: '01WORD' }],
+        createdBy: null,
+      }),
+    ).rejects.toMatchObject({
+      errorCode: 'RELATED_WORD_NOT_ELIGIBLE',
+    });
+    expect(resolver.describeUnresolved).toHaveBeenCalled();
+  });
+
   it('self-link ditolak setelah resolve', async () => {
     const repo = {
       replaceForAnchor: vi.fn(),

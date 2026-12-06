@@ -19,6 +19,8 @@ export interface ListWordsQuery {
   category?: string;
   /** Role dari soft auth - gate verifikator (pending_review + published). */
   viewerRoles?: string[];
+  /** Picker referensi konten: published + verif atau makna verif. */
+  referenceEligible?: boolean;
 }
 
 export interface ListWordsResult extends CursorPage<WordSummary> {
@@ -45,16 +47,29 @@ export class ListWordsUseCase {
 
     const gate = publicReadGate(query.viewerRoles);
     // Query is_verified dari klien diabaikan; gate publik memaksa verified.
-    const { items, nextCursor, hasMore } = await this.wordRepo.listAtoZ({
-      q: query.q.trim(),
-      letter: query.letter,
-      limit: query.limit,
-      wordType: query.wordType,
-      category: query.category?.trim() || undefined,
-      cursor,
-      ...(gate.statuses ? { statuses: gate.statuses } : { published: true }),
-      ...(gate.isVerified === true ? { isVerified: true } : {}),
-    });
+    // reference_eligible = filter picker tautan; abaikan gate verifikator.
+    const { items, nextCursor, hasMore } = await this.wordRepo.listAtoZ(
+      query.referenceEligible
+        ? {
+            q: query.q.trim(),
+            letter: query.letter,
+            limit: query.limit,
+            wordType: query.wordType,
+            category: query.category?.trim() || undefined,
+            cursor,
+            referenceEligible: true,
+          }
+        : {
+            q: query.q.trim(),
+            letter: query.letter,
+            limit: query.limit,
+            wordType: query.wordType,
+            category: query.category?.trim() || undefined,
+            cursor,
+            ...(gate.statuses ? { statuses: gate.statuses } : { published: true }),
+            ...(gate.isVerified === true ? { isVerified: true } : {}),
+          },
+    );
 
     return {
       items,

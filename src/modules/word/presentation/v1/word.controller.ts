@@ -780,6 +780,7 @@ export class WordController {
       cursor: query.cursor,
       wordType: query.word_type,
       isVerified: query.is_verified,
+      referenceEligible: query.reference_eligible,
       category: query.category,
       viewerRoles,
     });

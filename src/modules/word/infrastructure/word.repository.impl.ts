@@ -38,6 +38,7 @@ import {
   wordImportSessions,
 } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
+import { wordReferenceEligibleSql } from '@/modules/content-link/domain/word-reference-eligible';
 import type { WordSearchIndex } from '../domain/ports/word-search-index';
 import {
   publicAccountDisplayName,
@@ -1697,13 +1698,17 @@ memberLemma: string;
     // Gate publik: published + verified. Verifikator: statuses (pending+published).
     const where = and(
       isNull(words.deletedAt),
-      params.statuses?.length
-        ? inArray(words.status, params.statuses)
-        : eq(words.status, 'published'),
+      params.referenceEligible
+        ? wordReferenceEligibleSql()
+        : params.statuses?.length
+          ? inArray(words.status, params.statuses)
+          : eq(words.status, 'published'),
       q ? ilikeCompat(words.lemma, `%${escapeLike(q)}%`) : browseSafeUsageLabelsSql(),
       letter ? sql`${lemmaAz} LIKE ${`${escapeLike(letter)}%`}` : undefined,
       params.wordType ? eq(words.wordType, params.wordType) : undefined,
-      params.isVerified === undefined ? undefined : eq(words.isVerified, params.isVerified),
+      params.referenceEligible || params.isVerified === undefined
+        ? undefined
+        : eq(words.isVerified, params.isVerified),
       // Filter kategori (api#50): satukan id & nama dalam satu EXISTS -
       // 1 subquery inline (bukan query tambahan).
       params.category
