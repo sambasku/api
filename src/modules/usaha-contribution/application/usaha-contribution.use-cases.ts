@@ -189,12 +189,13 @@ export class UsahaContributionUseCases {
       // Anonim tidak bisa mengklaim (tidak ada akun penerima).
       wantsClaim: input.wantsClaim && !anon,
     });
-    await this.notifyGroup(userId, 'Usaha', payload.name);
     if (actorRoles && isVerifierRole(actorRoles)) {
       await this.approve(created.id, userId);
       const approved = await this.contrib.findById(created.id);
+      await this.notifyGroup(userId, 'Usaha', payload.name);
       if (approved) return approved;
     }
+    await this.notifyGroup(userId, 'Usaha', payload.name);
     return created;
   }
 
@@ -329,16 +330,14 @@ export class UsahaContributionUseCases {
       payload,
       baseUpdatedAt: usaha.updatedAt ?? usaha.createdAt,
     });
-    await this.notifyGroup(
-      userId,
-      'Usaha (perbaikan)',
-      payloadName(payload) ?? usaha.name,
-    );
+    const perbaikanName = payloadName(payload) ?? usaha.name;
     if (actorRoles && isVerifierRole(actorRoles)) {
       await this.approve(created.id, userId);
       const approved = await this.contrib.findById(created.id);
+      await this.notifyGroup(userId, 'Usaha (perbaikan)', perbaikanName);
       if (approved) return approved;
     }
+    await this.notifyGroup(userId, 'Usaha (perbaikan)', perbaikanName);
     return created;
   }
 
@@ -402,16 +401,14 @@ export class UsahaContributionUseCases {
       payload,
       baseUpdatedAt: usaha.updatedAt ?? usaha.createdAt,
     });
-    await this.notifyGroup(
-      userId,
-      'Usaha (perbaikan)',
-      payloadName(payload) ?? usaha.name,
-    );
+    const perbaikanName = payloadName(payload) ?? usaha.name;
     if (actorRoles && isVerifierRole(actorRoles)) {
       await this.approve(created.id, userId);
       const approved = await this.contrib.findById(created.id);
+      await this.notifyGroup(userId, 'Usaha (perbaikan)', perbaikanName);
       if (approved) return approved;
     }
+    await this.notifyGroup(userId, 'Usaha (perbaikan)', perbaikanName);
     return created;
   }
 

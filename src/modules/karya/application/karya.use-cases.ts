@@ -172,9 +172,11 @@ private readonly changes?: RecordEntityChange,
       karyaId: kind === 'new' ? null : karyaId!,
       payload: stored,
     });
-    if (stored.kind !== 'excerpt') await this.notifyGroup(userId, kind, stored.title);
     if (actorRoles && isVerifierRole(actorRoles)) {
       await this.approve(id);
+    }
+    if (stored.kind !== 'excerpt') {
+      await this.notifyGroup(userId, kind, stored.title);
     }
     return (await this.repo.findContribution(id))!;
   }

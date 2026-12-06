@@ -100,12 +100,13 @@ export class EventContributionUseCases {
       );
     }
     const created = await this.contrib.create({ userId, payload: normalized });
-    await this.notifyGroup(userId, normalized.name);
     if (actorRoles && isVerifierRole(actorRoles)) {
       await this.approve(created.id, userId);
       const approved = await this.contrib.findById(created.id);
+      await this.notifyGroup(userId, normalized.name);
       if (approved) return approved;
     }
+    await this.notifyGroup(userId, normalized.name);
     return created;
   }
 
