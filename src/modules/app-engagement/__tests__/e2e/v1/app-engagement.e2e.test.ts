@@ -145,6 +145,39 @@ describe.skipIf(!hasTestDb)('App Engagement E2E', () => {
       headers: { authorization: `Bearer ${contributorToken}` },
     });
     expect(res.status).toBe(403);
-    expect((await res.json()).error_code).toBe('FORBIDDEN');
+    const body = (await res.json()) as { error_code: string };
+    expect(body.error_code).toBe('FORBIDDEN');
+  });
+
+  it('GET admin/top-users → 200 + users sorted', async () => {
+    const post = await request('/api/v1/app-engagement/sessions', {
+      method: 'POST',
+      headers: {
+        'X-Device-Id': DEVICE,
+        authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({
+        started_at: new Date(Date.now() - 2 * 60_000).toISOString(),
+        ended_at: new Date().toISOString(),
+        duration_sec: 120,
+        platform: 'android',
+        app_version: '1.0.0',
+        app_flavor: 'staging',
+      }),
+    });
+    expect(post.status).toBe(200);
+
+    const res = await request(
+      '/api/v1/admin/app-engagement/top-users?days=28&sort=sessions&limit=10',
+      { headers: { authorization: `Bearer ${adminToken}` } },
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      success: boolean;
+      data: { users: Array<{ user_id: string; session_count: number }> };
+    };
+    expect(body.success).toBe(true);
+    expect(body.data.users.length).toBeGreaterThanOrEqual(1);
+    expect(body.data.users[0].session_count).toBeGreaterThanOrEqual(1);
   });
 });

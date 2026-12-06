@@ -1,0 +1,74 @@
+{
+  "__tests__/e2e/v1/app-engagement.e2e.test.ts": {
+    "mtime": 1796560234.5412574,
+    "seen": 1796560251.7451909,
+    "ast_hash": "2f2bc20cf63ce2ef9938ca30829ca44a",
+    "semantic_hash": ""
+  },
+  "__tests__/unit/record-app-session.use-case.test.ts": {
+    "mtime": 1796099713.997247,
+    "seen": 1796560251.745192,
+    "ast_hash": "8eb295441e07c3239e6e709b8454a8b5",
+    "semantic_hash": ""
+  },
+  "application/use-cases/get-app-engagement-stats.use-case.ts": {
+    "mtime": 1796099686.1908817,
+    "seen": 1796560251.745193,
+    "ast_hash": "7fcb5a4a654b197341c70926a81ab08b",
+    "semantic_hash": ""
+  },
+  "application/use-cases/get-app-engagement-top-users.use-case.ts": {
+    "mtime": 1796099699.2752197,
+    "seen": 1796560251.745194,
+    "ast_hash": "5e2e7caa2c29180c25610c2e635c5eaf",
+    "semantic_hash": ""
+  },
+  "application/use-cases/record-app-session.use-case.ts": {
+    "mtime": 1796099684.9216707,
+    "seen": 1796560251.745195,
+    "ast_hash": "f56fb0cc9a9c1a01cf1cc60097aca41c",
+    "semantic_hash": ""
+  },
+  "domain/entities/app-engagement.entity.ts": {
+    "mtime": 1796099533.5906847,
+    "seen": 1796560251.745196,
+    "ast_hash": "01d2d1e7acda81d237c30852bbe3540d",
+    "semantic_hash": ""
+  },
+  "domain/repositories/app-engagement.repository.ts": {
+    "mtime": 1796099541.267528,
+    "seen": 1796560251.745197,
+    "ast_hash": "239ac9eb25e008c798cd7c3dbbf69d10",
+    "semantic_hash": ""
+  },
+  "domain/wib.ts": {
+    "mtime": 1796099771.833411,
+    "seen": 1796560251.745204,
+    "ast_hash": "1c72d26a1e3897bb42556d09a80ad1b1",
+    "semantic_hash": ""
+  },
+  "infrastructure/app-engagement.repository.impl.ts": {
+    "mtime": 1796560241.7758906,
+    "seen": 1796560251.745206,
+    "ast_hash": "06da503340631a8f3d6c20d17da5624d",
+    "semantic_hash": ""
+  },
+  "presentation/v1/app-engagement.controller.ts": {
+    "mtime": 1796099689.8034961,
+    "seen": 1796560251.745206,
+    "ast_hash": "a3c4f201d671d6e6c6c6c9eb01226b16",
+    "semantic_hash": ""
+  },
+  "presentation/v1/app-engagement.routes.ts": {
+    "mtime": 1796099693.0160968,
+    "seen": 1796560251.745207,
+    "ast_hash": "ac577f670c0aacf0c5b63c067a9753fd",
+    "semantic_hash": ""
+  },
+  "presentation/v1/validators/app-engagement.validator.ts": {
+    "mtime": 1796099688.6501572,
+    "seen": 1796560251.745208,
+    "ast_hash": "7427fde3db4fcf1befe7257367434284",
+    "semantic_hash": ""
+  }
+}
