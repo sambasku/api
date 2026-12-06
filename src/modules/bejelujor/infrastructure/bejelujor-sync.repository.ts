@@ -20,6 +20,7 @@ import {
   bjTreeMembers,
   bjTrees,
 } from '@/shared/database/drizzle/schema/bejelujor.schema';
+import { users } from '@/shared/database/drizzle/schema/users.schema';
 import { generateId } from '@/shared/utils/ulid';
 import type {
   AppellationRow,
@@ -109,6 +110,7 @@ function personFromDb(r: typeof bjPersons.$inferSelect): PersonRow {
     sex: r.sex,
     is_living: r.isLiving as 0 | 1 | null,
     notes: r.notes,
+    linked_user_id: r.linkedUserId ?? null,
     updated_at: r.updatedAt,
     rev: r.rev,
     updated_by: r.updatedBy,
@@ -232,6 +234,7 @@ function personToDb(treeId: string, p: PersonRow): typeof bjPersons.$inferInsert
     sex: p.sex,
     isLiving: p.is_living,
     notes: p.notes,
+    linkedUserId: p.linked_user_id,
     updatedAt: p.updated_at,
     rev: p.rev,
     updatedBy: p.updated_by,
@@ -782,7 +785,7 @@ export class BejelujorSyncRepository {
     await this.db.batch(statements as unknown as [Statement, ...Statement[]]);
   }
 
-  /** Anggota aktif (tanpa yang di-revoke). */
+  /** Anggota aktif (tanpa yang di-revoke) + profil publik + person ter-link. */
   async listMembers(treeId: string) {
     return this.db
       .select({
@@ -790,9 +793,137 @@ export class BejelujorSyncRepository {
         role: bjTreeMembers.role,
         joinedAt: bjTreeMembers.joinedAt,
         invitedBy: bjTreeMembers.invitedBy,
+        username: users.username,
+        displayName: users.displayName,
+        avatarUrl: users.avatarUrl,
+        linkedPersonId: bjPersons.id,
       })
       .from(bjTreeMembers)
+      .leftJoin(users, eq(users.id, bjTreeMembers.userId))
+      .leftJoin(
+        bjPersons,
+        and(
+          eq(bjPersons.treeId, bjTreeMembers.treeId),
+          eq(bjPersons.linkedUserId, bjTreeMembers.userId),
+          isNull(bjPersons.deletedAt),
+        ),
+      )
       .where(and(eq(bjTreeMembers.treeId, treeId), isNull(bjTreeMembers.revokedAt)));
+  }
+
+  async findPerson(treeId: string, personId: string) {
+    const [row] = await this.db
+      .select({
+        id: bjPersons.id,
+        linkedUserId: bjPersons.linkedUserId,
+        deletedAt: bjPersons.deletedAt,
+        rev: bjPersons.rev,
+      })
+      .from(bjPersons)
+      .where(and(eq(bjPersons.treeId, treeId), eq(bjPersons.id, personId)))
+      .limit(1);
+    return row ?? null;
+  }
+
+  async findPersonLinkedToUser(treeId: string, userId: string) {
+    const [row] = await this.db
+      .select({ id: bjPersons.id })
+      .from(bjPersons)
+      .where(
+        and(
+          eq(bjPersons.treeId, treeId),
+          eq(bjPersons.linkedUserId, userId),
+          isNull(bjPersons.deletedAt),
+        ),
+      )
+      .limit(1);
+    return row ?? null;
+  }
+
+  /**
+   * Set/clear link profil pada person + bump rev pohon supaya pull melihat perubahan.
+   * `linkedUserId = null` = unlink.
+   */
+  async setPersonLinkedUser(input: {
+    treeId: string;
+    personId: string;
+    linkedUserId: string | null;
+    actorUserId: string;
+    at: string;
+  }): Promise<{ rev: number }> {
+    const tree = await this.findTree(input.treeId);
+    if (!tree || tree.deletedAt) {
+      throw new Error('TREE_NOT_FOUND');
+    }
+    const nextRev = tree.rev + 1;
+    await this.db.batch([
+      this.db
+        .update(bjPersons)
+        .set({
+          linkedUserId: input.linkedUserId,
+          updatedAt: input.at,
+          updatedBy: input.actorUserId,
+          rev: nextRev,
+        })
+        .where(
+          and(
+            eq(bjPersons.treeId, input.treeId),
+            eq(bjPersons.id, input.personId),
+            isNull(bjPersons.deletedAt),
+          ),
+        ),
+      this.db
+        .update(bjTrees)
+        .set({ rev: nextRev, updatedAt: input.at })
+        .where(eq(bjTrees.id, input.treeId)),
+    ]);
+    return { rev: nextRev };
+  }
+
+  /** Lepas semua link person ke user ini (saat revoke anggota). */
+  async clearPersonLinksForUser(
+    treeId: string,
+    userId: string,
+    actorUserId: string,
+    at: string,
+  ): Promise<void> {
+    const linked = await this.db
+      .select({ id: bjPersons.id })
+      .from(bjPersons)
+      .where(
+        and(
+          eq(bjPersons.treeId, treeId),
+          eq(bjPersons.linkedUserId, userId),
+          isNull(bjPersons.deletedAt),
+        ),
+      );
+    if (linked.length === 0) return;
+    const tree = await this.findTree(treeId);
+    if (!tree || tree.deletedAt) return;
+    let nextRev = tree.rev;
+    const statements = [];
+    for (const row of linked) {
+      nextRev += 1;
+      statements.push(
+        this.db
+          .update(bjPersons)
+          .set({
+            linkedUserId: null,
+            updatedAt: at,
+            updatedBy: actorUserId,
+            rev: nextRev,
+          })
+          .where(and(eq(bjPersons.treeId, treeId), eq(bjPersons.id, row.id))),
+      );
+    }
+    statements.push(
+      this.db
+        .update(bjTrees)
+        .set({ rev: nextRev, updatedAt: at })
+        .where(eq(bjTrees.id, treeId)),
+    );
+    type Statement = (typeof statements)[number];
+    await this.db.batch(statements as unknown as [Statement, ...Statement[]]);
   }
 
   async insertInvite(row: typeof bjTreeInvites.$inferInsert): Promise<void> {
@@ -817,9 +948,69 @@ export class BejelujorSyncRepository {
         createdAt: bjTreeInvites.createdAt,
         expiresAt: bjTreeInvites.expiresAt,
         revokedAt: bjTreeInvites.revokedAt,
+        inviteeUserId: bjTreeInvites.inviteeUserId,
       })
       .from(bjTreeInvites)
       .where(and(eq(bjTreeInvites.treeId, treeId), isNull(bjTreeInvites.revokedAt)));
+  }
+
+  /** Undangan terarah aktif untuk user (belum expired/revoked). Satu query. */
+  async listPendingInvitesForUser(userId: string, nowIso: string) {
+    return this.db
+      .select({
+        token: bjTreeInvites.token,
+        role: bjTreeInvites.role,
+        treeId: bjTreeInvites.treeId,
+        treeTitle: bjTrees.title,
+        createdBy: bjTreeInvites.createdBy,
+        createdAt: bjTreeInvites.createdAt,
+        expiresAt: bjTreeInvites.expiresAt,
+        inviterUsername: users.username,
+        inviterDisplayName: users.displayName,
+        inviterAvatarUrl: users.avatarUrl,
+      })
+      .from(bjTreeInvites)
+      .innerJoin(bjTrees, eq(bjTrees.id, bjTreeInvites.treeId))
+      .leftJoin(users, eq(users.id, bjTreeInvites.createdBy))
+      .where(
+        and(
+          eq(bjTreeInvites.inviteeUserId, userId),
+          isNull(bjTreeInvites.revokedAt),
+          isNull(bjTrees.deletedAt),
+          gte(bjTreeInvites.expiresAt, nowIso),
+        ),
+      );
+  }
+
+  async findPublicUserByUsername(username: string) {
+    const handle = username.trim().toLowerCase();
+    if (!handle) return null;
+    const [row] = await this.db
+      .select({
+        id: users.id,
+        username: users.username,
+        displayName: users.displayName,
+      })
+      .from(users)
+      .where(and(eq(users.username, handle), isNull(users.deletedAt)))
+      .limit(1);
+    if (!row?.username || row.username === 'anonim') return null;
+    return row;
+  }
+
+  async findActiveDirectedInvite(treeId: string, inviteeUserId: string) {
+    const [row] = await this.db
+      .select({ token: bjTreeInvites.token })
+      .from(bjTreeInvites)
+      .where(
+        and(
+          eq(bjTreeInvites.treeId, treeId),
+          eq(bjTreeInvites.inviteeUserId, inviteeUserId),
+          isNull(bjTreeInvites.revokedAt),
+        ),
+      )
+      .limit(1);
+    return row ?? null;
   }
 
   async revokeInvite(token: string, at: string): Promise<boolean> {

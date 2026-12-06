@@ -1758,6 +1758,20 @@
       "when": 1801714000000,
       "tag": "0250_tutur_adat_category_syair",
       "breakpoints": true
+    },
+    {
+      "idx": 251,
+      "version": "6",
+      "when": 1801715000000,
+      "tag": "0251_bejelujor_person_linked_user",
+      "breakpoints": true
+    },
+    {
+      "idx": 252,
+      "version": "6",
+      "when": 1801716000000,
+      "tag": "0252_bejelujor_invite_invitee",
+      "breakpoints": true
     }
   ]
 }

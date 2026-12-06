@@ -128,10 +128,10 @@ export class LayananUseCases {
       layananId: kind === 'edit' ? layananId! : null,
       payload: normalized,
     });
-    await this.notifyGroup(userId, kind, normalized.name);
     if (actorRoles && isVerifierRole(actorRoles)) {
       await this.approve(id);
     }
+    await this.notifyGroup(userId, kind, normalized.name);
     return (await this.repo.findContribution(id))!;
   }
 

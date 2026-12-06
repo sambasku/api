@@ -215,16 +215,15 @@ export class CulinaryContributionUseCases {
       lockedFields: '',
       payload: this.withDefaultLicense(input.payload),
     });
-    await this.notifyGroup(
-      userId,
-      culinaryJenis(input.kind),
-      (input.payload as { name?: string }).name,
-    );
+    const jenis = culinaryJenis(input.kind);
+    const notifyName = (input.payload as { name?: string }).name;
     if (actorRoles && isVerifierRole(actorRoles)) {
       await this.approve(created.id, userId);
       const approved = await this.contrib.findById(created.id);
+      await this.notifyGroup(userId, jenis, notifyName);
       if (approved) return approved;
     }
+    await this.notifyGroup(userId, jenis, notifyName);
     return created;
   }
 
@@ -309,7 +308,13 @@ export class CulinaryContributionUseCases {
         cuisineId: cuisine.id,
         updatedAt: cuisine.updatedAt,
       });
-      return this.maybeAutoApprove(created, userId, actorRoles);
+      return this.maybeAutoApproveThenNotify(
+        created,
+        userId,
+        actorRoles,
+        culinaryJenis(input.kind),
+        (input.payload as { name?: string }).name,
+      );
     }
 
     if (input.kind === 'usaha_edit') {
@@ -328,7 +333,13 @@ export class CulinaryContributionUseCases {
         usahaId: usaha.id,
         updatedAt: usaha.updatedAt,
       });
-      return this.maybeAutoApprove(created, userId, actorRoles);
+      return this.maybeAutoApproveThenNotify(
+        created,
+        userId,
+        actorRoles,
+        culinaryJenis(input.kind),
+        (input.payload as { name?: string }).name,
+      );
     }
 
     if (input.kind === 'link') {
@@ -755,11 +766,6 @@ export class CulinaryContributionUseCases {
       payload: this.withDefaultLicense(input.payload),
       baseUpdatedAt: target.updatedAt ?? _createdAt,
     });
-    await this.notifyGroup(
-      userId,
-      culinaryJenis(input.kind),
-      (input.payload as { name?: string }).name,
-    );
     return created;
   }
 
@@ -772,6 +778,18 @@ export class CulinaryContributionUseCases {
     await this.approve(row.id, actorId);
     const approved = await this.contrib.findById(row.id);
     return approved ?? row;
+  }
+
+  private async maybeAutoApproveThenNotify(
+    row: CulinaryContribution,
+    userId: string,
+    actorRoles: string[] | undefined,
+    jenis: string,
+    name?: string,
+  ): Promise<CulinaryContribution> {
+    const result = await this.maybeAutoApprove(row, userId, actorRoles);
+    await this.notifyGroup(userId, jenis, name);
+    return result;
   }
 
   private lockedFieldsFor(input: SubmitCulinaryChangeInput): string {

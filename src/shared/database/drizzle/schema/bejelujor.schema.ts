@@ -55,8 +55,16 @@ export const bjTreeInvites = sqliteTable(
     createdAt: text('created_at').notNull(),
     expiresAt: text('expires_at').notNull(),
     revokedAt: text('revoked_at'),
+    /**
+     * Null = undangan link terbuka. Terisi = undangan terarah (hanya user ini
+     * yang boleh accept). Migrasi 0252.
+     */
+    inviteeUserId: text('invitee_user_id'),
   },
-  (t) => [index('idx_bj_tree_invites_tree').on(t.treeId)],
+  (t) => [
+    index('idx_bj_tree_invites_tree').on(t.treeId),
+    index('idx_bj_tree_invites_invitee').on(t.inviteeUserId),
+  ],
 );
 
 export const bjPersons = sqliteTable(
@@ -73,6 +81,11 @@ export const bjPersons = sqliteTable(
     sex: text('sex', { enum: BJ_PERSON_SEX }).notNull().default('U'),
     isLiving: integer('is_living'),
     notes: text('notes'),
+    /**
+     * Profil SambasKu yang dikaitkan ke node ini (anggota aktif pohon).
+     * Hanya diisi lewat REST link/unlink (bukan sync op klien).
+     */
+    linkedUserId: text('linked_user_id'),
     updatedAt: text('updated_at').notNull(),
     rev: integer('rev').notNull(),
     updatedBy: text('updated_by'),

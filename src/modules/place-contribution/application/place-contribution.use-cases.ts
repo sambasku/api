@@ -107,16 +107,14 @@ export class PlaceContributionUseCases {
       baseUpdatedAt: base,
       payload: normalized,
     });
-    await this.notifyGroup(
-      userId,
-      place ? 'Wisata (perbaikan)' : 'Wisata',
-      normalized.name,
-    );
+    const jenis = place ? 'Wisata (perbaikan)' : 'Wisata';
     if (actorRoles && isVerifierRole(actorRoles)) {
       await this.approve(created.id, userId);
       const approved = await this.contrib.findById(created.id);
+      await this.notifyGroup(userId, jenis, normalized.name);
       if (approved) return approved;
     }
+    await this.notifyGroup(userId, jenis, normalized.name);
     return created;
   }
 

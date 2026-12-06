@@ -148,6 +148,31 @@ describe("UsahaContributionUseCases - usulan baru", () => {
     });
   });
 
+  it("#444: auto-approve gagal → tidak kabari grup WA", async () => {
+    const contrib = makeContrib();
+    const notify = vi.fn().mockResolvedValue(undefined);
+    const usaha = makeUsaha();
+    const uc = new UsahaContributionUseCases(
+      contrib as never,
+      usaha as never,
+      regions as never,
+      { execute: vi.fn() } as never,
+      new UniqueUsahaSlugUseCase(usaha as never),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { notify },
+    );
+    vi.spyOn(uc, "approve").mockRejectedValue(
+      new ConflictError("STALE_DATA", "Data usaha sudah berubah"),
+    );
+    await expect(
+      uc.submit("USER1", { payload: newPayload, wantsClaim: false }, ["reviewer"]),
+    ).rejects.toBeInstanceOf(ConflictError);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
   it("tolak nama < 3 karakter", async () => {
     const uc = build(makeContrib(), makeUsaha());
     await expect(
@@ -312,6 +337,31 @@ describe("UsahaContributionUseCases - pengajuan pengelola", () => {
     expect(contrib.create).toHaveBeenCalledWith(
       expect.objectContaining({ lockedFields: "phone" }),
     );
+  });
+
+  it("usulan perbaikan sukses → kabari grup WA", async () => {
+    const contrib = makeContrib();
+    const notify = vi.fn().mockResolvedValue(undefined);
+    const usaha = makeUsaha();
+    const uc = new UsahaContributionUseCases(
+      contrib as never,
+      usaha as never,
+      regions as never,
+      { execute: vi.fn() } as never,
+      new UniqueUsahaSlugUseCase(usaha as never),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { notify },
+    );
+    await uc.submitManagerChange("USER1", base);
+    expect(notify).toHaveBeenCalledWith({
+      jenis: "Usaha (perbaikan)",
+      name: "Warung Kopi",
+      userId: "USER1",
+      resubmit: false,
+    });
   });
 
   it("field tak dikenal ditolak", async () => {

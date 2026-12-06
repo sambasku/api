@@ -4,7 +4,7 @@ import { drizzle } from 'drizzle-orm/libsql';
 import { migrate } from 'drizzle-orm/libsql/migrator';
 import { eq } from 'drizzle-orm';
 import * as schema from '@/shared/database/drizzle/schema';
-import { ForbiddenError, NotFoundError } from '@/shared/errors/app-error';
+import { ForbiddenError, NotFoundError, ValidationError } from '@/shared/errors/app-error';
 import { generateId } from '@/shared/utils/ulid';
 import { BejelujorMembersService } from '../../application/bejelujor-members.service';
 import { BejelujorSyncRepository } from '../../infrastructure/bejelujor-sync.repository';
@@ -135,5 +135,173 @@ describe('BejelujorMembersService', () => {
     await expect(members.acceptInvite('user-late', invite.token)).rejects.toMatchObject({
       errorCode: 'INVITE_EXPIRED',
     });
+  });
+
+  it('owner/editor link person ke anggota; 1:1; pull bawa linked_user_id; revoke lepas link', async () => {
+    const { sync, members, repo, db } = await setup();
+    const personId = generateId();
+    const otherId = generateId();
+    const body = snapshotSchema.parse({
+      tree: { id: generateId(), title: 'Keluarga Link' },
+      persons: [
+        {
+          id: personId,
+          name: 'A',
+          sex: 'M',
+          is_living: null,
+          notes: null,
+          updated_at: NOW,
+        },
+        {
+          id: otherId,
+          name: 'B',
+          sex: 'F',
+          is_living: null,
+          notes: null,
+          updated_at: NOW,
+        },
+      ],
+      families: [],
+      family_children: [],
+      events: [],
+    });
+    await sync.createFromSnapshot('user-owner', body);
+    const invite = await members.createInvite('user-owner', body.tree.id, 'editor');
+    await members.acceptInvite('user-editor', invite.token);
+
+    const linked = await members.linkPerson('user-editor', body.tree.id, personId, 'user-editor');
+    expect(linked).toMatchObject({ person_id: personId, user_id: 'user-editor' });
+    expect(linked.rev).toBeGreaterThan(1);
+
+    const pulled = await sync.pull('user-owner', body.tree.id, 0);
+    expect(pulled.persons).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: personId, linked_user_id: 'user-editor' }),
+      ]),
+    );
+
+    const listed = await members.listMembers('user-owner', body.tree.id);
+    const editorRow = listed.members.find((m) => m.user_id === 'user-editor');
+    expect(editorRow?.linked_person_id).toBe(personId);
+
+    await expect(
+      members.linkPerson('user-owner', body.tree.id, personId, 'user-owner'),
+    ).rejects.toBeInstanceOf(ValidationError);
+
+    await expect(
+      members.linkPerson('user-owner', body.tree.id, otherId, 'user-editor'),
+    ).rejects.toBeInstanceOf(ValidationError);
+
+    await members.unlinkPerson('user-owner', body.tree.id, personId);
+    const afterUnlink = await repo.findPerson(body.tree.id, personId);
+    expect(afterUnlink?.linkedUserId).toBeNull();
+
+    await members.linkPerson('user-owner', body.tree.id, personId, 'user-editor');
+    await members.revokeMember('user-owner', body.tree.id, 'user-editor');
+    const afterRevoke = await repo.findPerson(body.tree.id, personId);
+    expect(afterRevoke?.linkedUserId).toBeNull();
+
+    // Push nama tidak menimpa link yang sudah di-set ulang.
+    await members.acceptInvite(
+      'user-editor',
+      (await members.createInvite('user-owner', body.tree.id, 'editor')).token,
+    );
+    const relink = await members.linkPerson('user-owner', body.tree.id, personId, 'user-editor');
+    await sync.push('user-owner', body.tree.id, {
+      ops: [
+        {
+          op_id: generateId(),
+          entity: 'person',
+          action: 'upsert',
+          id: personId,
+          base_rev: relink.rev,
+          fields: { name: 'A diedit' },
+        },
+      ],
+    });
+    const [row] = await db
+      .select()
+      .from(schema.bjPersons)
+      .where(eq(schema.bjPersons.id, personId));
+    expect(row).toMatchObject({ name: 'A diedit', linkedUserId: 'user-editor' });
+  });
+
+  it('viewer tidak bisa link person', async () => {
+    const { sync, members } = await setup();
+    const body = miniTree();
+    await sync.createFromSnapshot('user-owner', body);
+    const invite = await members.createInvite('user-owner', body.tree.id, 'viewer');
+    await members.acceptInvite('user-viewer', invite.token);
+    await expect(
+      members.linkPerson('user-viewer', body.tree.id, body.persons[0]!.id, 'user-viewer'),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it('undangan by username: pending, accept match, decline, mismatch ditolak', async () => {
+    const { db, sync, members } = await setup();
+    const ownerId = generateId();
+    const inviteeId = generateId();
+    const strangerId = generateId();
+    await db.insert(schema.users).values([
+      {
+        id: ownerId,
+        email: 'owner-invite@test.com',
+        username: 'owner.invite',
+        displayName: 'Owner',
+      },
+      {
+        id: inviteeId,
+        email: 'invitee@test.com',
+        username: 'warga.undang',
+        displayName: 'Warga Undang',
+      },
+      {
+        id: strangerId,
+        email: 'stranger@test.com',
+        username: 'orang.lain',
+        displayName: 'Orang Lain',
+      },
+    ]);
+    const body = miniTree();
+    await sync.createFromSnapshot(ownerId, body);
+
+    const directed = await members.createInvite(
+      ownerId,
+      body.tree.id,
+      'editor',
+      'warga.undang',
+    );
+    expect(directed.invitee_user_id).toBe(inviteeId);
+    expect(directed.url).toContain('/bejelujur/invite/');
+
+    const pending = await members.listPendingInvites(inviteeId);
+    expect(pending.invites).toHaveLength(1);
+    expect(pending.invites[0]).toMatchObject({
+      token: directed.token,
+      tree_id: body.tree.id,
+      role: 'editor',
+    });
+    expect(await members.listPendingInvites(strangerId)).toEqual({ invites: [] });
+
+    await expect(
+      members.acceptInvite(strangerId, directed.token),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+
+    const accepted = await members.acceptInvite(inviteeId, directed.token);
+    expect(accepted).toMatchObject({ tree_id: body.tree.id, role: 'editor' });
+    expect(await members.listPendingInvites(inviteeId)).toEqual({ invites: [] });
+
+    const body2 = miniTree();
+    await sync.createFromSnapshot(ownerId, body2);
+    const again = await members.createInvite(ownerId, body2.tree.id, 'viewer', '@warga.undang');
+    await members.declineInvite(inviteeId, again.token);
+    await expect(members.acceptInvite(inviteeId, again.token)).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+
+    // Link terbuka tetap bisa diterima siapa pun.
+    const open = await members.createInvite(ownerId, body2.tree.id, 'viewer');
+    expect(open.invitee_user_id).toBeNull();
+    await members.acceptInvite(strangerId, open.token);
   });
 });

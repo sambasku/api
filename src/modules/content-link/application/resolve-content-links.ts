@@ -17,6 +17,10 @@ import type {
   ContentLinkRef,
   ResolvedContentLink,
 } from '../domain/content-link';
+import {
+  wordHasVerifiedMeaningSql,
+  wordReferenceEligibleSql,
+} from '../domain/word-reference-eligible';
 
 type Card = {
   id: string;
@@ -80,6 +84,86 @@ export class ResolveContentLinks {
     return this.resolve(endpoints.map((e) => ({ kind: e.kind, id: e.id })));
   }
 
+  /**
+   * Pesan error saat resolve gagal: bedakan kosakata ada tapi belum layak
+   * referensi vs benar-benar tidak ditemukan / belum tayang.
+   */
+  async describeUnresolved(
+    refs: ContentLinkRef[],
+    resolved: ResolvedContentLink[],
+  ): Promise<{ errorCode: string; message: string }> {
+    const resolvedKeys = new Set(resolved.map((r) => `${r.kind}:${r.id}`));
+    const missing = refs.filter((ref) => {
+      const key = ref.id ? `${ref.kind}:${ref.id}` : '';
+      return key && !resolvedKeys.has(key);
+    });
+    if (missing.length === 0) {
+      return {
+        errorCode: 'RELATED_NOT_FOUND',
+        message: 'Satu atau lebih tautan tidak ditemukan atau belum tayang',
+      };
+    }
+
+    const wordRefs = missing.filter((r) => r.kind === 'word' && r.id);
+    if (wordRefs.length === missing.length) {
+      const ids = [...new Set(wordRefs.map((r) => r.id!))];
+      const rows = await this.db
+        .select({
+          id: words.id,
+          lemma: words.lemma,
+          status: words.status,
+          isVerified: words.isVerified,
+          deletedAt: words.deletedAt,
+          hasVerifiedMeaning: wordHasVerifiedMeaningSql,
+        })
+        .from(words)
+        .where(inArray(words.id, ids));
+      const byId = new Map(rows.map((r) => [r.id, r]));
+
+      const ineligible: string[] = [];
+      const notFound: string[] = [];
+      for (const ref of wordRefs) {
+        const row = byId.get(ref.id!);
+        const published =
+          row &&
+          row.deletedAt == null &&
+          row.status === 'published';
+        const linkable =
+          published &&
+          (row!.isVerified === true || Boolean(row!.hasVerifiedMeaning));
+        if (linkable) {
+          notFound.push(ref.id!);
+          continue;
+        }
+        if (row && published) {
+          ineligible.push(row.lemma);
+        } else {
+          notFound.push(ref.id!);
+        }
+      }
+
+      if (ineligible.length === 1 && notFound.length === 0) {
+        const lemma = ineligible[0]!;
+        return {
+          errorCode: 'RELATED_WORD_NOT_ELIGIBLE',
+          message: `Kosakata "${lemma}" belum bisa dipakai sebagai referensi. Pilih kata yang sudah diverifikasi atau punya setidaknya satu makna yang sudah diverifikasi.`,
+        };
+      }
+      if (ineligible.length > 0) {
+        return {
+          errorCode: 'RELATED_WORD_NOT_ELIGIBLE',
+          message:
+            'Beberapa kosakata referensi belum layak dipakai. Hanya kata yang sudah diverifikasi atau punya makna terverifikasi yang bisa ditautkan.',
+        };
+      }
+    }
+
+    return {
+      errorCode: 'RELATED_NOT_FOUND',
+      message: 'Satu atau lebih tautan tidak ditemukan atau belum tayang',
+    };
+  }
+
   private async loadAll(
     refs: ContentLinkRef[],
   ): Promise<Map<ContentLinkKind, Map<string, Card>>> {
@@ -126,14 +210,7 @@ export class ResolveContentLinks {
     const rows = await this.db
       .select({ id: words.id, lemma: words.lemma })
       .from(words)
-      .where(
-        and(
-          eq(words.status, 'published'),
-          eq(words.isVerified, true),
-          isNull(words.deletedAt),
-          inArray(words.id, allIds),
-        ),
-      );
+      .where(and(inArray(words.id, allIds), wordReferenceEligibleSql()));
     const map = new Map<string, Card>();
     for (const row of rows) {
       putCard(map, {

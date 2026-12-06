@@ -42,6 +42,7 @@ export const inboxNotificationTypeSchema = z.enum([
   'baleho_placement_ending_soon',
   'bejelujor_access_revoked',
   'bejelujor_tree_deleted',
+  'bejelujor_invite_received',
 ]);
 
 export const notificationTargetKindSchema = z.enum([

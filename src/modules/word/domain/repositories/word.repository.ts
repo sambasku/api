@@ -251,6 +251,11 @@ export interface ListAtoZParams {
   statuses?: WordStatus[];
   /** Filter kategori (api#50): id ULID atau nama case-insensitive. */
   category?: string;
+  /**
+   * Referensi ensiklopedia / content_links: published + kata verif
+   * atau punya makna verif (ensiklopedia #440).
+   */
+  referenceEligible?: boolean;
   cursor?: { lemma: string; id: string };
 }
 

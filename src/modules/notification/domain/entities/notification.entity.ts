@@ -66,7 +66,8 @@ export type InboxNotificationType =
   | 'streak_reminder'
   | 'level_up'
   | 'bejelujor_access_revoked'
-  | 'bejelujor_tree_deleted';
+  | 'bejelujor_tree_deleted'
+  | 'bejelujor_invite_received';
 
 export type NotificationTargetKind =
   | 'article'
@@ -484,6 +485,12 @@ bodyType: 'plain',
     return {
       title: 'Silsilah bersama dihapus',
       body: 'Pemilik menghapus silsilah cloud. Sync ke akun ini sudah tidak tersedia.',
+      bodyType: 'plain',
+    };
+  case 'bejelujor_invite_received':
+    return {
+      title: 'Undangan silsilah',
+      body: 'Kamu diundang bergabung ke silsilah keluarga. Buka untuk terima atau tolak.',
       bodyType: 'plain',
     };
 }
