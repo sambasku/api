@@ -1,14 +1,19 @@
 import { z } from 'zod';
 import { opaqueId } from '@/shared/validation/id';
-import { SPONSORSHIP_TIERS } from '@/shared/database/drizzle/schema/sponsorships.schema';
+import {
+  SPONSORSHIP_KINDS,
+  SPONSORSHIP_TIERS,
+} from '@/shared/database/drizzle/schema/sponsorships.schema';
 
 const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const sponsorshipTierSchema = z.enum(SPONSORSHIP_TIERS);
+export const sponsorshipKindSchema = z.enum(SPONSORSHIP_KINDS);
 
 const sponsorshipItemSchema = z.object({
   id: z.string(),
   user_id: z.string().nullable(),
   usaha_id: z.string().nullable(),
+  kind: sponsorshipKindSchema,
   name: z.string(),
   description: z.string().nullable(),
   logo_url: z.string().nullable(),
@@ -54,6 +59,7 @@ export const createSponsorshipBodySchema = z.object({
   logo_url: z.string().url().nullable().optional(),
   url: z.string().url().nullable().optional(),
   username: z.string().trim().min(1).max(64).nullable().optional(),
+  kind: sponsorshipKindSchema.optional(),
   tier: sponsorshipTierSchema.optional(),
   since: isoDateSchema,
   ends_on: isoDateSchema.nullable().optional(),
@@ -68,6 +74,7 @@ export const updateSponsorshipBodySchema = z.object({
   logo_url: z.string().url().nullable().optional(),
   url: z.string().url().nullable().optional(),
   username: z.string().trim().min(1).max(64).nullable().optional(),
+  kind: sponsorshipKindSchema.optional(),
   tier: sponsorshipTierSchema.optional(),
   since: isoDateSchema.optional(),
   ends_on: isoDateSchema.nullable().optional(),

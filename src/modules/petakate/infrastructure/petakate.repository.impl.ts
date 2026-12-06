@@ -1,10 +1,15 @@
-import { and, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, notExists, notInArray, or, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
+import { applyBlocklistFilter } from '@/modules/comment-blocklist/application/utils/apply-blocklist-filter';
+import type { CommentBlocklistRepository } from '@/modules/comment-blocklist/domain/repositories/comment-blocklist.repository';
+import { FEED_EXCLUDED_USAGE_LABELS } from '@/shared/constants/usage-labels';
 import {
+  commentBlocklistWords,
   contributions,
   languages,
   meanings,
   meaningTranslations,
+  petakateDailyAssignments,
   petakateDictMisses,
   petakateGuesses,
   petakateHistory,
@@ -15,7 +20,7 @@ import {
 import type { PetakateGuessRow, PetakatePlayStatus } from '@/shared/database/drizzle/schema/petakate.schema';
 import { feedSafeUsageLabelsSql } from '@/shared/database/drizzle/usage-label-filters';
 import { generateId } from '@/shared/utils/ulid';
-import { pickSanitizedClue } from '../domain/clue';
+import { clueGrams, pickSanitizedClue } from '../domain/clue';
 import type { PetakatePuzzleSnapshot } from '../domain/petakate-puzzle';
 import { PETAKATE_HISTORY_ROUND_KEY } from '../domain/petakate-puzzle';
 import type {
@@ -31,6 +36,12 @@ import {
 import type { AppSettingsRepository } from '@/modules/legal/domain/repositories/app-settings.repository';
 
 const LETTER_COUNT_SQL = sql<number>`length(replace(replace(replace(${words.lemma}, ' ', ''), ',', ''), '-', ''))`;
+const CLUE_LOOKUP_CHUNK = 200;
+
+function clueHitsBanned(text: string, banned: readonly string[]): boolean {
+  if (banned.length === 0) return false;
+  return applyBlocklistFilter(text, [...banned]) !== text;
+}
 
 function parseSnapshot(raw: string | null): PetakatePuzzleSnapshot | null {
   if (!raw) return null;
@@ -61,6 +72,7 @@ export class PetakateRepositoryImpl implements PetakateRepository {
   constructor(
     private readonly db: AppDatabase,
     private readonly settings: AppSettingsRepository,
+    private readonly blocklist: Pick<CommentBlocklistRepository, 'listAllActiveWords'>,
   ) {}
 
   async getDailySnapshot(date: string): Promise<PetakatePuzzleSnapshot | null> {
@@ -131,44 +143,181 @@ export class PetakateRepositoryImpl implements PetakateRepository {
       .onConflictDoNothing();
   }
 
-  async listPoolCandidates(
-    excludeWordIds: readonly string[],
-    round: number,
-  ): Promise<PetakatePoolCandidate[]> {
-    const usedRows = await this.db
-      .select({ wordId: petakateHistory.wordId })
-      .from(petakateHistory)
-      .where(eq(petakateHistory.round, round));
-    const used = new Set(usedRows.map((r) => r.wordId));
-    for (const id of excludeWordIds) used.add(id);
+  async getDailyAssignment(
+    viewerKey: string,
+    date: string,
+  ): Promise<PetakatePuzzleSnapshot | null> {
+    const [row] = await this.db
+      .select({ snapshotJson: petakateDailyAssignments.snapshotJson })
+      .from(petakateDailyAssignments)
+      .where(
+        and(
+          eq(petakateDailyAssignments.viewerKey, viewerKey),
+          eq(petakateDailyAssignments.dailyDate, date),
+        ),
+      )
+      .limit(1);
+    return parseSnapshot(row?.snapshotJson ?? null);
+  }
 
-    const conditions = [
+  async findViewerDailyPlay(
+    viewerKey: string,
+    date: string,
+  ): Promise<PetakatePuzzleSnapshot | null> {
+    const [play] = await this.db
+      .select({ puzzleId: petakatePlays.puzzleId })
+      .from(petakatePlays)
+      .where(
+        and(
+          eq(petakatePlays.viewerKey, viewerKey),
+          eq(petakatePlays.mode, 'daily'),
+          eq(petakatePlays.dailyDate, date),
+        ),
+      )
+      .limit(1);
+    if (!play) return null;
+    return this.getPuzzleSnapshot(play.puzzleId);
+  }
+
+  async backfillDailyAssignment(input: {
+    viewerKey: string;
+    date: string;
+    round: number;
+    snapshot: PetakatePuzzleSnapshot;
+  }): Promise<void> {
+    await this.db
+      .insert(petakateDailyAssignments)
+      .values({
+        viewerKey: input.viewerKey,
+        dailyDate: input.date,
+        puzzleId: input.snapshot.puzzle_id,
+        wordId: input.snapshot.word_id,
+        round: input.round,
+        snapshotJson: JSON.stringify(input.snapshot),
+      })
+      .onConflictDoNothing();
+    await this.recordHistoryWord(input.snapshot.word_id, input.date, input.round);
+  }
+
+  async claimDailyAssignment(input: {
+    viewerKey: string;
+    date: string;
+    round: number;
+    snapshot: PetakatePuzzleSnapshot;
+  }): Promise<'ok' | 'viewer_taken' | 'word_taken'> {
+    const wordId = input.snapshot.word_id;
+    return this.db.transaction(async (tx) => {
+      const historyRows = await tx
+        .insert(petakateHistory)
+        .values({ wordId, usedOn: input.date, round: input.round })
+        .onConflictDoNothing()
+        .returning({ wordId: petakateHistory.wordId });
+      if (historyRows.length === 0) return 'word_taken';
+
+      const assignRows = await tx
+        .insert(petakateDailyAssignments)
+        .values({
+          viewerKey: input.viewerKey,
+          dailyDate: input.date,
+          puzzleId: input.snapshot.puzzle_id,
+          wordId,
+          round: input.round,
+          snapshotJson: JSON.stringify(input.snapshot),
+        })
+        .onConflictDoNothing()
+        .returning({ viewerKey: petakateDailyAssignments.viewerKey });
+      if (assignRows.length === 0) {
+        await tx.delete(petakateHistory).where(eq(petakateHistory.wordId, wordId));
+        return 'viewer_taken';
+      }
+      return 'ok';
+    });
+  }
+
+  async pickDailyCandidate(
+    round: number,
+    date: string,
+  ): Promise<PetakatePoolCandidate | null> {
+    const skipped = new Set<string>();
+    for (let batch = 0; batch < 4; batch++) {
+      const conditions = this.eligibleWordConditions();
+      conditions.push(
+        notExists(
+          this.db
+            .select({ wordId: petakateHistory.wordId })
+            .from(petakateHistory)
+            .where(
+              and(
+                eq(petakateHistory.wordId, words.id),
+                eq(petakateHistory.round, round),
+              ),
+            ),
+        ),
+        notExists(
+          this.db
+            .select({ wordId: petakateDailyAssignments.wordId })
+            .from(petakateDailyAssignments)
+            .where(
+              and(
+                eq(petakateDailyAssignments.wordId, words.id),
+                eq(petakateDailyAssignments.dailyDate, date),
+              ),
+            ),
+        ),
+      );
+      if (skipped.size > 0) {
+        conditions.push(notInArray(words.id, [...skipped]));
+      }
+
+      const rows = await this.db
+        .select({
+          id: words.id,
+          lemma: words.lemma,
+          letterCount: LETTER_COUNT_SQL,
+        })
+        .from(words)
+        .where(and(...conditions))
+        .orderBy(sql`RANDOM()`)
+        .limit(24);
+      if (rows.length === 0) return null;
+      for (const row of rows) skipped.add(row.id);
+      const ready = await this.attachClues(rows);
+      if (ready.length > 0) return ready[0] ?? null;
+      if (rows.length < 24) return null;
+    }
+    return null;
+  }
+
+  private eligibleWordConditions() {
+    return [
       eq(words.status, 'published'),
       eq(words.isVerified, true),
       eq(words.wordType, 'word'),
       eq(words.lemmaAllowsComma, false),
       isNull(words.deletedAt),
       feedSafeUsageLabelsSql(),
+      notExists(
+        this.db
+          .select({ word: commentBlocklistWords.word })
+          .from(commentBlocklistWords)
+          .where(
+            and(
+              isNull(commentBlocklistWords.deletedAt),
+              sql`${commentBlocklistWords.word} = lower(${words.lemma})`,
+            ),
+          ),
+      ),
       sql`${LETTER_COUNT_SQL} between 4 and 8`,
       sql`instr(${words.lemma}, ' ') = 0`,
       sql`instr(${words.lemma}, ',') = 0`,
       sql`instr(${words.lemma}, '-') = 0`,
     ];
-    if (used.size > 0) {
-      conditions.push(notInArray(words.id, [...used]));
-    }
+  }
 
-    const rows = await this.db
-      .select({
-        id: words.id,
-        lemma: words.lemma,
-        letterCount: LETTER_COUNT_SQL,
-      })
-      .from(words)
-      .where(and(...conditions));
-
+  private async attachClues(
+    rows: { id: string; lemma: string; letterCount: number }[],
+  ): Promise<PetakatePoolCandidate[]> {
     if (rows.length === 0) return [];
-
     const wordIds = rows.map((r) => r.id);
     const clueRows = await this.db
       .select({
@@ -218,11 +367,22 @@ export class PetakateRepositoryImpl implements PetakateRepository {
       }
     }
 
+    const banned = await this.bannedClueTerms(
+      [...clueByWord.values()].flatMap((entry) =>
+        [entry.translation, entry.definition].filter((text): text is string => !!text),
+      ),
+    );
+
     const out: PetakatePoolCandidate[] = [];
     for (const row of rows) {
       const clues = clueByWord.get(row.id);
       if (!clues) continue;
-      const picked = pickSanitizedClue(row.lemma, clues.translation, clues.definition);
+      const picked = pickSanitizedClue(
+        row.lemma,
+        clues.translation,
+        clues.definition,
+        (sanitized) => !clueHitsBanned(sanitized, banned),
+      );
       if (!picked) continue;
       out.push({
         wordId: row.id,
@@ -233,6 +393,74 @@ export class PetakateRepositoryImpl implements PetakateRepository {
       });
     }
     return out;
+  }
+
+  private async bannedClueTerms(texts: string[]): Promise<string[]> {
+    if (texts.length === 0) return [];
+    const blocklist = await this.blocklist.listAllActiveWords();
+    const grams = new Set<string>();
+    for (const text of texts) {
+      for (const gram of clueGrams(text)) grams.add(gram);
+    }
+    const labeled = await this.labeledLemmasIn(grams);
+    return [...blocklist, ...labeled];
+  }
+
+  private async labeledLemmasIn(grams: Set<string>): Promise<string[]> {
+    if (grams.size === 0) return [];
+    const labelHit = or(
+      ...FEED_EXCLUDED_USAGE_LABELS.map(
+        (label) => sql`${words.usageLabels} LIKE ${`%"${label}"%`}`,
+      ),
+    );
+    const list = [...grams];
+    const found: string[] = [];
+    for (let i = 0; i < list.length; i += CLUE_LOOKUP_CHUNK) {
+      const chunk = list.slice(i, i + CLUE_LOOKUP_CHUNK);
+      const rows = await this.db
+        .select({ lemma: words.lemma })
+        .from(words)
+        .where(
+          and(
+            isNull(words.deletedAt),
+            labelHit,
+            sql`lower(${words.lemma}) in (${sql.join(
+              chunk.map((gram) => sql`${gram}`),
+              sql`, `,
+            )})`,
+          ),
+        );
+      for (const row of rows) found.push(row.lemma);
+    }
+    return found;
+  }
+
+  async listPoolCandidates(
+    excludeWordIds: readonly string[],
+    round: number,
+  ): Promise<PetakatePoolCandidate[]> {
+    const usedRows = await this.db
+      .select({ wordId: petakateHistory.wordId })
+      .from(petakateHistory)
+      .where(eq(petakateHistory.round, round));
+    const used = new Set(usedRows.map((r) => r.wordId));
+    for (const id of excludeWordIds) used.add(id);
+
+    const conditions = this.eligibleWordConditions();
+    if (used.size > 0) {
+      conditions.push(notInArray(words.id, [...used]));
+    }
+
+    const rows = await this.db
+      .select({
+        id: words.id,
+        lemma: words.lemma,
+        letterCount: LETTER_COUNT_SQL,
+      })
+      .from(words)
+      .where(and(...conditions));
+
+    return this.attachClues(rows);
   }
 
   async findPlay(puzzleId: string, viewerKey: string): Promise<PetakatePlayRecord | null> {

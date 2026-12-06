@@ -74,7 +74,7 @@ export interface Cuisine {
   category: CulinaryCategoryRef | null;
   originRegion: string | null;
   images: CuisineImage[];
-  ingredients: string[];
+  ingredients: string | null;
   servingSuggestion: string | null;
   tags: string[];
   sources: CuisineSource[];

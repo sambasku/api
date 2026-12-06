@@ -28,10 +28,12 @@ export type ActivityKind =
 | 'culinary'
 | 'pantun'
 | 'article'
+| 'tutur_adat'
 | 'jinye'
   | 'chat'
   | 'leaderboard_rank'
-  | 'avatar_update';
+  | 'avatar_update'
+  | 'bejelujor';
 
 export interface ActivityActor {
   username: string | null;

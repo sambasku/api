@@ -24,12 +24,15 @@ export class ListWordCommentsUseCase {
     private readonly voteRepo: VoteRepository,
   ) {}
 
-  async execute(wordId: string, params: { limit: number; cursor?: string }): Promise<ListWordCommentsResult> {
+  async execute(
+    wordId: string,
+    params: { limit: number; cursor?: string; viewerId?: string | null },
+  ): Promise<ListWordCommentsResult> {
     const page = await this.commentRepo.listByWord(wordId, params);
     const topIds = page.items.map((c) => c.id);
     const rawReplies =
       topIds.length > 0 && typeof this.commentRepo.listRepliesByParentIds === 'function'
-        ? await this.commentRepo.listRepliesByParentIds(topIds)
+        ? await this.commentRepo.listRepliesByParentIds(topIds, params.viewerId)
         : [];
 
     const allIds = [...topIds, ...rawReplies.map((r) => r.id)];

@@ -60,7 +60,7 @@ export class GetDiscussionDetailUseCase {
       input.asAdmin ||
       (isOwner &&
         (help.status === 'pending_review' || help.status === 'deleted_by_author'))
-        ? await this.repo.listReplies(help.id)
+        ? await this.repo.listReplies(help.id, input.asAdmin ? null : input.viewerUserId)
         : [];
 
     const voteTargets = [

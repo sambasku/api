@@ -346,7 +346,7 @@ export class CulinaryController {
           }
         : {}),
       ...(body.ingredients !== undefined
-        ? { ingredientsJson: JSON.stringify(body.ingredients) }
+        ? { ingredientsMd: body.ingredients }
         : {}),
       ...(body.serving_suggestion !== undefined
         ? { servingSuggestion: body.serving_suggestion }
@@ -444,7 +444,12 @@ export class CulinaryController {
   async listCuisineComments(c: Context<{ Variables: AppVariables }>) {
     const { id } = c.req.valid('param' as never) as { id: string };
     const q = c.req.valid('query' as never) as { cursor?: string; limit: number };
-    const page = await this.cuisineComments.listComments.execute(id, q.cursor, q.limit);
+    const page = await this.cuisineComments.listComments.execute(
+      id,
+      q.cursor,
+      q.limit,
+      c.get('user')?.user_id ?? null,
+    );
     return c.json({
       success: true as const,
       data: {

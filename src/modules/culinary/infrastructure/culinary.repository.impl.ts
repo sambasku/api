@@ -1,6 +1,7 @@
 import { attachCommentRepliesTwoLevel } from '@/shared/comment/comment-threading';
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
+import { authorNotBlockedByViewer } from '@/shared/database/drizzle/user-block-filter';
 import { cuisines } from '@/shared/database/drizzle/schema/cuisines.schema';
 import {
   cuisineComments,
@@ -15,6 +16,7 @@ import { cuisineUsahas } from '@/shared/database/drizzle/schema/cuisine-usahas.s
 import { ilikeCompat } from '@/shared/database/drizzle/ilike-compat';
 import { generateId } from '@/shared/utils/ulid';
 import { ConflictError } from '@/shared/errors/app-error';
+import { normalizeIngredientsToMarkdown } from '@/shared/markdown/markdown.utils';
 import { resolvePublicAuthor } from '@/shared/utils/resolve-public-author';
 import {
   mapImages,
@@ -102,7 +104,9 @@ function mapCuisine(row: CuisineRow & { categoryName: string | null }): Cuisine 
         : null,
     originRegion: row.originRegion ?? null,
     images: mapImages(row.imagesJson),
-    ingredients: parseJsonArray<string>(row.ingredientsJson),
+    ingredients:
+      row.ingredientsMd ??
+      normalizeIngredientsToMarkdown(parseJsonArray<string>(row.ingredientsJson)),
     servingSuggestion: row.servingSuggestion ?? null,
     tags: parseJsonArray<string>(row.tagsJson),
     sources: mapSources(row.sourcesJson),
@@ -161,7 +165,7 @@ export class CulinaryRepositoryImpl implements CulinaryRepository {
         categoryId: input.categoryId ?? null,
         originRegion: input.originRegion ?? null,
         imagesJson: input.imagesJson ?? null,
-        ingredientsJson: input.ingredientsJson ?? null,
+        ingredientsMd: input.ingredientsMd ?? null,
         servingSuggestion: input.servingSuggestion ?? null,
         tagsJson: input.tagsJson ?? null,
         sourcesJson: input.sourcesJson ?? null,
@@ -194,8 +198,8 @@ export class CulinaryRepositoryImpl implements CulinaryRepository {
     if (input.categoryId !== undefined) values.categoryId = input.categoryId;
     if (input.originRegion !== undefined) values.originRegion = input.originRegion;
     if (input.imagesJson !== undefined) values.imagesJson = input.imagesJson;
-    if (input.ingredientsJson !== undefined)
-      values.ingredientsJson = input.ingredientsJson;
+    if (input.ingredientsMd !== undefined)
+      values.ingredientsMd = input.ingredientsMd;
     if (input.servingSuggestion !== undefined)
       values.servingSuggestion = input.servingSuggestion;
     if (input.tagsJson !== undefined) values.tagsJson = input.tagsJson;
@@ -571,7 +575,10 @@ export class CulinaryRepositoryImpl implements CulinaryRepository {
     const conditions = [eq(cuisineComments.cuisineId, cuisineId), isNull(cuisineComments.parentId)];
     if (filter.status) conditions.push(eq(cuisineComments.status, filter.status));
     if (filter.cursor) conditions.push(lt(cuisineComments.id, filter.cursor));
-    const rows = await this.db
+        const blockFilter = authorNotBlockedByViewer(filter.viewerId, cuisineComments.userId);
+    if (blockFilter) conditions.push(blockFilter);
+
+const rows = await this.db
       .select({
         c: cuisineComments,
         username: users.username,
@@ -610,6 +617,8 @@ export class CulinaryRepositoryImpl implements CulinaryRepository {
     if (topIds.length > 0) {
       const replyConds = [inArray(cuisineComments.parentId, topIds)];
       if (filter.status) replyConds.push(eq(cuisineComments.status, filter.status));
+      const replyBlock = authorNotBlockedByViewer(filter.viewerId, cuisineComments.userId);
+      if (replyBlock) replyConds.push(replyBlock);
       const replyRows = await this.db
         .select({
           c: cuisineComments,

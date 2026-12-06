@@ -55,11 +55,13 @@ export class ListPhotoCommentsUseCase {
     ref: string,
     cursor: string | undefined,
     limit: number,
+    viewerId?: string | null,
   ): Promise<CursorPage<PhotoComment>> {
     return this.repo.listComments(kind, ref, {
       status: 'published',
       cursor,
       limit,
+      viewerId,
     });
   }
 

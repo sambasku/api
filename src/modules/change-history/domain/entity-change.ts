@@ -137,6 +137,7 @@ export const ENTITY_FIELDS: Record<ExploreEntityType, Record<string, FieldSpec>>
     coordinates: { label: 'Koordinat', kind: 'text' },
     area: { label: 'Wilayah', kind: 'area' },
     note: { label: 'Catatan', kind: 'text' },
+    description: { label: 'Deskripsi', kind: 'text' },
     status: { label: 'Status', kind: 'status' },
   },
   community: {
@@ -228,18 +229,24 @@ export function cuisineSnapshot(c: {
   description: string | null;
   category: { name: string } | null;
   originRegion: string | null;
-  ingredients: ReadonlyArray<string>;
+  ingredients: string | ReadonlyArray<string> | null;
   servingSuggestion: string | null;
   tags: ReadonlyArray<string>;
   publishStatus: string;
   images: ReadonlyArray<unknown>;
 }): Snapshot {
+  const ingredientsSnap =
+    typeof c.ingredients === 'string'
+      ? norm(c.ingredients)
+      : Array.isArray(c.ingredients) && c.ingredients.length
+        ? c.ingredients.join(', ')
+        : null;
   return {
     name: norm(c.name),
     description: norm(c.description),
     category: norm(c.category?.name),
     origin_region: norm(c.originRegion),
-    ingredients: c.ingredients.length ? c.ingredients.join(', ') : null,
+    ingredients: ingredientsSnap,
     serving_suggestion: norm(c.servingSuggestion),
     tags: c.tags.length ? c.tags.join(', ') : null,
     status: norm(c.publishStatus),
@@ -365,6 +372,7 @@ export function layananSnapshot(l: {
   regionId: string | null;
   villageId: string | null;
   note: string | null;
+  description?: string | null;
   publishStatus: string;
 }): Snapshot {
   return {
@@ -378,6 +386,7 @@ export function layananSnapshot(l: {
     coordinates: coords(l.lat, l.lng),
     area: areaOf(l.regionId, l.villageId),
     note: norm(l.note),
+    description: norm(l.description),
     status: norm(l.publishStatus),
   };
 }

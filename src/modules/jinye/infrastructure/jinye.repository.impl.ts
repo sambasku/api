@@ -18,6 +18,7 @@ import {
   words,
 } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
+import { authorNotBlockedByViewer } from '@/shared/database/drizzle/user-block-filter';
 import type { CursorPage } from '@/modules/word/domain/repositories/word.repository';
 import type {
   JinyeCommentStatus,
@@ -260,6 +261,8 @@ export class JinyeRepositoryImpl implements JinyeRepository {
     if (filter.excludeId) {
       conds.push(sql`${jinye.id} <> ${filter.excludeId}`);
     }
+    const blockFilter = authorNotBlockedByViewer(filter.viewerId, jinye.userId);
+    if (blockFilter) conds.push(blockFilter);
     if (filter.wordId) {
       // Satu subquery: distinct via IN, tanpa JOIN (hindari duplikat multi-span).
       conds.push(
@@ -614,7 +617,17 @@ export class JinyeRepositoryImpl implements JinyeRepository {
     return row ? mapCommentJoined(row) : null;
   }
 
-  async listCommentsByJinyeId(jinyeId: string): Promise<JinyeComment[]> {
+  async listCommentsByJinyeId(
+    jinyeId: string,
+    viewerId?: string | null,
+  ): Promise<JinyeComment[]> {
+    const conditions = [
+      eq(jinyeComments.jinyeId, jinyeId),
+      eq(jinyeComments.status, 'published'),
+    ];
+    const blockFilter = authorNotBlockedByViewer(viewerId, jinyeComments.userId);
+    if (blockFilter) conditions.push(blockFilter);
+
     const rows = await this.db
       .select({
         comment: jinyeComments,
@@ -629,12 +642,7 @@ export class JinyeRepositoryImpl implements JinyeRepository {
       })
       .from(jinyeComments)
       .leftJoin(users, eq(users.id, jinyeComments.userId))
-      .where(
-        and(
-          eq(jinyeComments.jinyeId, jinyeId),
-          eq(jinyeComments.status, 'published'),
-        ),
-      )
+      .where(and(...conditions))
       .orderBy(desc(jinyeComments.createdAt), desc(jinyeComments.id));
 
     return rows.map(mapCommentJoined);

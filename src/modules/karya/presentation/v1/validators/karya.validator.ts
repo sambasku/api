@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EXPLORE_MARKDOWN_MAX } from '@/shared/markdown/markdown.utils';
 import {
   KARYA_FILM_CREDIT_ROLES,
   KARYA_FILM_TYPES,
@@ -243,7 +244,7 @@ const karyaPayloadShared = {
     .optional()
     .default([]),
   language: z.string().trim().min(2).max(16).optional().nullable(),
-  description: z.string().trim().max(5000).optional().nullable(),
+  description: z.string().trim().max(EXPLORE_MARKDOWN_MAX).optional().nullable(),
   cover_url: z.string().url().max(2000).optional().nullable(),
   access_links: z.array(accessLinkSchema).max(20).optional().default([]),
   credits: z.array(karyaCreditInputSchema).min(1).max(50),

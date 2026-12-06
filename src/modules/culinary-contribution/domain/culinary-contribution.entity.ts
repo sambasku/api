@@ -26,7 +26,7 @@ export interface NewCuisinePayload {
   categoryId?: string | null;
   originRegion?: string | null;
   images?: ContributionImage[];
-  ingredients?: string[];
+  ingredients?: string | string[] | null;
   servingSuggestion?: string | null;
   tags?: string[];
   sources?: Array<{
@@ -67,7 +67,7 @@ export interface CuisineEditPayload {
   categoryId?: string | null;
   originRegion?: string | null;
   images?: ContributionImage[];
-  ingredients?: string[];
+  ingredients?: string | string[] | null;
   servingSuggestion?: string | null;
   tags?: string[];
   sources?: NewCuisinePayload['sources'];

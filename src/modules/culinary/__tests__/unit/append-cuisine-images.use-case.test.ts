@@ -21,7 +21,7 @@ function cuisine(over: Partial<CuisineDetail> = {}): CuisineDetail {
     category: null,
     originRegion: null,
     images: [],
-    ingredients: [],
+    ingredients: null,
     servingSuggestion: null,
     tags: [],
     sources: [],

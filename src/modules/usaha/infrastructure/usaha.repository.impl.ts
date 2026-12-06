@@ -17,6 +17,7 @@ import {
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
+import { authorNotBlockedByViewer } from '@/shared/database/drizzle/user-block-filter';
 import {
   usahas,
   usahaItems,
@@ -808,7 +809,10 @@ export class UsahaRepositoryImpl implements UsahaRepository {
     if (filter.status) conditions.push(eq(usahaComments.status, filter.status));
     if (filter.cursor) conditions.push(lt(usahaComments.id, filter.cursor));
 
-    const rows = await this.db
+        const blockFilter = authorNotBlockedByViewer(filter.viewerId, usahaComments.userId);
+    if (blockFilter) conditions.push(blockFilter);
+
+const rows = await this.db
       .select({
         c: usahaComments,
         username: users.username,
@@ -848,6 +852,8 @@ export class UsahaRepositoryImpl implements UsahaRepository {
     if (topIds.length > 0) {
       const replyConds = [inArray(usahaComments.parentId, topIds)];
       if (filter.status) replyConds.push(eq(usahaComments.status, filter.status));
+      const replyBlock = authorNotBlockedByViewer(filter.viewerId, usahaComments.userId);
+      if (replyBlock) replyConds.push(replyBlock);
       const replyRows = await this.db
         .select({
           c: usahaComments,

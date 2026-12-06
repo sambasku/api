@@ -39,7 +39,8 @@ export interface DiscussionRepository {
 
   createReply(input: NewDiscussionReply): Promise<DiscussionReply>;
   findReplyById(id: string): Promise<DiscussionReply | null>;
-  listReplies(discussionId: string): Promise<DiscussionReply[]>;
+  /** [viewerId] terisi = sembunyikan balasan dari user yang diblokir viewer. */
+  listReplies(discussionId: string, viewerId?: string | null): Promise<DiscussionReply[]>;
   /** Batch COUNT reply status=published per diskusi (satu query, bukan N+1). */
   countPublishedRepliesByDiscussionIds(
     discussionIds: string[],

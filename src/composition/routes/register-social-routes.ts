@@ -74,9 +74,12 @@ import { createChatAdminRoutes } from "@/modules/chat/presentation/v1/chat-admin
 import { ListChatModerationSnapshotsUseCase } from "@/modules/chat/application/use-cases/list-chat-moderation-snapshots.use-case";
 import { MintVoiceTokenUseCase } from "@/modules/voice/application/mint-voice-token.use-case";
 import { MintTurnCredentialsUseCase } from "@/modules/voice/application/mint-turn-credentials.use-case";
+import { ModerateVoiceUseCase } from "@/modules/voice/application/moderate-voice.use-case";
 import { RecordVoiceRoomEventUseCase } from "@/modules/voice/application/record-voice-room-event.use-case";
 import { VoiceRoomEventsRepository } from "@/modules/voice/infrastructure/voice-room-events.repository";
+import { VoiceKickDenialRepository } from "@/modules/voice/infrastructure/voice-kick-denial.repository";
 import { GetVoiceRoomSummaryUseCase } from "@/modules/voice/application/get-voice-room-summary.use-case";
+import { assertVoiceRoomJoinAllowed } from "@/modules/voice/infrastructure/livekit-room-service";
 import { VoiceController } from "@/modules/voice/presentation/v1/voice.controller";
 import { createVoiceRoutes } from "@/modules/voice/presentation/v1/voice.routes";
 import { PantunRepositoryImpl } from "@/modules/pantun/infrastructure/pantun.repository.impl";
@@ -160,6 +163,15 @@ import {
   createAdminJinyeReportRoutes,
   createJinyeReportRoutes,
 } from "@/modules/jinye-report/presentation/v1/jinye-report.routes";
+import { ContentReportRepositoryImpl } from "@/modules/content-report/infrastructure/content-report.repository.impl";
+import { SubmitContentReportUseCase } from "@/modules/content-report/application/use-cases/submit-content-report.use-case";
+import { ListContentReportsUseCase } from "@/modules/content-report/application/use-cases/list-content-reports.use-case";
+import { ResolveContentReportUseCase } from "@/modules/content-report/application/use-cases/resolve-content-report.use-case";
+import { ContentReportController } from "@/modules/content-report/presentation/v1/content-report.controller";
+import {
+  createAdminContentReportRoutes,
+  createContentReportRoutes,
+} from "@/modules/content-report/presentation/v1/content-report.routes";
 
 export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables }>): void {
   // Audit log - hanya admin & root (Section 21)
@@ -434,8 +446,14 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
 
   // Voice room LiveKit (experimental): mint JWT pendek untuk mobile.
   const voiceRoomEventsRepo = new VoiceRoomEventsRepository(db);
+  const voiceKickDenialRepo = new VoiceKickDenialRepository(db);
   const voiceController = new VoiceController(
-    new MintVoiceTokenUseCase(di.appSettingsRepo, di.userRepo),
+    new MintVoiceTokenUseCase(
+      di.appSettingsRepo,
+      di.userRepo,
+      assertVoiceRoomJoinAllowed,
+      voiceKickDenialRepo,
+    ),
     new RecordVoiceRoomEventUseCase(
       voiceRoomEventsRepo,
       chatRepo,
@@ -444,6 +462,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     ),
     new MintTurnCredentialsUseCase(),
     new GetVoiceRoomSummaryUseCase(di.appSettingsRepo),
+    new ModerateVoiceUseCase(di.userRepo, voiceKickDenialRepo),
   );
   app.route(
     "/api/v1/voice",
@@ -522,7 +541,13 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
   });
   const pantunReportRepo = new PantunReportRepositoryImpl(db);
   const pantunReportController = new PantunReportController({
-    submit: new SubmitPantunReportUseCase(pantunReportRepo, pantunRepo, di.auditRepo),
+    submit: new SubmitPantunReportUseCase(
+      pantunReportRepo,
+      pantunRepo,
+      di.auditRepo,
+      di.explorationGroupNotifier,
+      di.reportGroupCooldown,
+    ),
     list: new ListPantunReportsUseCase(pantunReportRepo),
     resolve: new ResolvePantunReportUseCase(
       pantunReportRepo,
@@ -549,6 +574,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     createPantunRoutes({
       controller: pantunController,
       authenticate: di.authenticate,
+      optionalAuthenticate: di.optionalAuthenticate,
       requireApprovedClient: di.requirePantunWriteClient,
       requireLegalConsent: di.requireLegalConsent,
       onUgcRateLimited: di.onUgcRateLimited,
@@ -602,7 +628,13 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
   );
   const jinyeReportRepo = new JinyeReportRepositoryImpl(db);
   const jinyeReportController = new JinyeReportController({
-    submit: new SubmitJinyeReportUseCase(jinyeReportRepo, jinyeRepo, di.auditRepo),
+    submit: new SubmitJinyeReportUseCase(
+      jinyeReportRepo,
+      jinyeRepo,
+      di.auditRepo,
+      di.explorationGroupNotifier,
+      di.reportGroupCooldown,
+    ),
     list: new ListJinyeReportsUseCase(jinyeReportRepo),
     resolve: new ResolveJinyeReportUseCase(
       jinyeReportRepo,
@@ -760,6 +792,33 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     "/api/v1/admin/jinye-reports",
     createAdminJinyeReportRoutes({
       controller: jinyeReportController,
+      authenticate: di.authenticate,
+    }),
+  );
+
+  const contentReportRepo = new ContentReportRepositoryImpl(db);
+  const contentReportController = new ContentReportController({
+    submit: new SubmitContentReportUseCase(
+      contentReportRepo,
+      di.auditRepo,
+      di.explorationGroupNotifier,
+      di.reportGroupCooldown,
+    ),
+    list: new ListContentReportsUseCase(contentReportRepo),
+    resolve: new ResolveContentReportUseCase(contentReportRepo, di.auditRepo),
+  });
+  app.route(
+    "/api/v1/content-reports",
+    createContentReportRoutes({
+      controller: contentReportController,
+      authenticate: di.authenticate,
+      requireLegalConsent: di.requireLegalConsent,
+    }),
+  );
+  app.route(
+    "/api/v1/admin/content-reports",
+    createAdminContentReportRoutes({
+      controller: contentReportController,
       authenticate: di.authenticate,
     }),
   );

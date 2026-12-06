@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { SPONSORSHIP_TIERS } from '@/shared/database/drizzle/schema/sponsorships.schema';
 import { entityCommentWireSchema } from '@/shared/comment/entity-comment-response.schema';
+import { EXPLORE_MARKDOWN_MAX } from '@/shared/markdown/markdown.utils';
 import { opaqueId } from '@/shared/validation/id';
 
 export const usahaCategorySchema = z
@@ -56,7 +57,7 @@ const usahaBodyFields = {
     .max(120)
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug hanya huruf kecil, angka, hyphen'),
   name: z.string().trim().min(1).max(200),
-  description: z.string().max(8000).nullable().optional(),
+  description: z.string().max(EXPLORE_MARKDOWN_MAX).nullable().optional(),
   category_id: usahaCategorySchema.nullable().optional(),
   kind: usahaKindSchema.optional(),
   region_id: z.string().max(64).nullable().optional(),

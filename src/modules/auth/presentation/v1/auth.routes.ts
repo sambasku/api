@@ -520,7 +520,12 @@ content: json(errorResponseSchema),
     if (!user) throw new UnauthorizedError('UNAUTHORIZED', 'Token tidak disertakan');
     const body = c.req.valid('json');
     await deps.accountDeletion.deleteOwn(
-      { userId: user.user_id, password: body.password, confirmation: body.confirmation },
+      {
+        userId: user.user_id,
+        password: body.password,
+        confirmation: body.confirmation,
+        appleAuthorizationCode: body.apple_authorization_code,
+      },
       typed.get('requestId'),
     );
     return c.json({

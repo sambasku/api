@@ -64,7 +64,9 @@ export type InboxNotificationType =
   | 'pantun_reply'
   | 'pantun_mention'
   | 'streak_reminder'
-  | 'level_up';
+  | 'level_up'
+  | 'bejelujor_access_revoked'
+  | 'bejelujor_tree_deleted';
 
 export type NotificationTargetKind =
   | 'article'
@@ -87,7 +89,8 @@ export type NotificationTargetKind =
   | 'jinye'
   | 'chat'
   | 'photo'
-  | 'day';
+  | 'day'
+  | 'bejelujor_tree';
 
 /** CTA tap (#19). Null = fallback ke target_kind/target_id. */
 export type NotificationActionKind =
@@ -107,7 +110,8 @@ export type NotificationActionKind =
 | 'pantun'
 | 'jinye'
 | 'chat'
-| 'photo';
+| 'photo'
+| 'bejelujor_tree';
 
 export interface InboxNotification {
   id: string;
@@ -468,6 +472,18 @@ bodyType: 'plain',
     return {
       title: 'Level kamu naik',
       body: 'Karya yang disetujui mengantar kamu ke level baru. Buka profil untuk lihat progressnya.',
+      bodyType: 'plain',
+    };
+  case 'bejelujor_access_revoked':
+    return {
+      title: 'Akses silsilah dicabut',
+      body: 'Pemilik mencabut aksesmu ke silsilah bersama. Salinan lokal di HP tidak ikut dihapus otomatis.',
+      bodyType: 'plain',
+    };
+  case 'bejelujor_tree_deleted':
+    return {
+      title: 'Silsilah bersama dihapus',
+      body: 'Pemilik menghapus silsilah cloud. Sync ke akun ini sudah tidak tersedia.',
       bodyType: 'plain',
     };
 }

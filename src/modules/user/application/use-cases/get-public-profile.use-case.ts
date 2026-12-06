@@ -26,6 +26,7 @@ export class GetPublicProfileUseCase {
       : null;
 
     return {
+      userId: user.id,
       username: user.username,
       displayName: user.displayName,
       bio: user.bio,

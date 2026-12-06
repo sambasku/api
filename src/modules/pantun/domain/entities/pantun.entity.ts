@@ -89,4 +89,6 @@ export interface PantunListFilter {
   categoryId?: string;
   /** Admin list: semua status. */
   status?: PantunStatus | 'all';
+  /** Terisi = sembunyikan pantun dari user yang diblokir viewer. */
+  viewerId?: string | null;
 }

@@ -145,10 +145,10 @@ describe('CreateBugReportUseCase', () => {
       platform: 'android',
     });
     expect(groupNotifier.notify).toHaveBeenCalledWith({
-      heading: 'Laporan masalah baru.',
-      jenis: 'Laporan masalah (android, 0.1.0, 1 gambar)',
-      name: `Tombol upvote tidak merespons di halaman detail\n${image.url}`,
+      jenis: 'Masalah',
+      name: '-',
       userId: USER,
+      text: 'Ada laporan baru.\nMasalah',
       eventKey: 'bug_report_submitted',
     });
   });
@@ -167,7 +167,8 @@ describe('CreateBugReportUseCase', () => {
     expect(groupNotifier.notify).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: ANONIM_USER_ID,
-        jenis: 'Laporan masalah',
+        jenis: 'Masalah',
+        text: 'Ada laporan baru.\nMasalah',
         eventKey: 'bug_report_submitted',
       }),
     );

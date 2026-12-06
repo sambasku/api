@@ -8,6 +8,7 @@ import {
 } from '@/modules/change-history/application/record-entity-change';
 import { layananSnapshot } from '@/modules/change-history/domain/entity-change';
 import { ConflictError, NotFoundError, ValidationError } from '@/shared/errors/app-error';
+import { assertAllowedMarkdownImages } from '@/shared/markdown/markdown.utils';
 import { isVerifierRole } from '@/modules/word/application/utils/resolve-publication';
 import type { Layanan, LayananFields, LayananPhone } from '../domain/layanan';
 import { LAYANAN_PHONES_MAX, LAYANAN_PHONES_MIN, slugifyLayanan } from '../domain/layanan';
@@ -270,6 +271,8 @@ export class LayananUseCases {
       }
       villageId = village.id;
     }
+    const description = fields.description?.trim() || null;
+    assertAllowedMarkdownImages(description, 'description');
     return {
       category: fields.category,
       name: fields.name.trim(),
@@ -282,6 +285,7 @@ export class LayananUseCases {
       regionId: region.id,
       villageId,
       note: fields.note?.trim() || null,
+      description,
     };
   }
 

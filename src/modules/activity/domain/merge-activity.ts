@@ -80,6 +80,7 @@ explore: [
 'pantun_created',
 'pantun_reply_created',
 'article_published',
+'tutur_adat_published',
 'community_published',
 'community_proposal_created',
 'place_photo_added',

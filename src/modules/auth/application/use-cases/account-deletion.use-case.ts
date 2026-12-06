@@ -1,18 +1,27 @@
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
 import type { ImageStoragePort } from '@/modules/image/application/ports/image-storage.port';
 import type { PublicImageStoragePort } from '@/modules/public-image/application/ports/public-image-storage.port';
+import type { PronunciationStoragePort } from '@/modules/word/application/ports/pronunciation-storage.port';
 import { ANONIM_USER_ID } from '@/shared/constants/anonim';
-import { ForbiddenError, UnauthorizedError, ValidationError } from '@/shared/errors/app-error';
+import {
+  BadRequestError,
+  ForbiddenError,
+  UnauthorizedError,
+  ValidationError,
+} from '@/shared/errors/app-error';
 import { Email } from '../../domain/value-objects/email.vo';
 import type { AccountDeletionTokenRepository } from '../../domain/repositories/account-deletion-token.repository';
 import type { AccountErasureRepository } from '../../domain/repositories/account-erasure.repository';
+import type { AuthIdentityRepository } from '../../domain/repositories/auth-identity.repository';
 import type { UserRepository } from '../../domain/repositories/user.repository';
+import type { AppleTokenClientPort } from '../ports/apple-token-client.port';
 import type { MailerPort } from '../ports/mailer.port';
 import type { PasswordHasherPort } from '../ports/password-hasher.port';
 import { formatOtpDisplay, generateOtpCode, hashOtp, normalizeOtpCode, OTP_TTL_MS } from '../utils/otp';
 
 const CONFIRMATION = 'HAPUS';
 const INVALID_CODE = 'Kode tidak valid atau sudah kedaluwarsa';
+const APPLE_PROVIDER = 'apple';
 
 export class AccountDeletionUseCase {
   constructor(
@@ -25,11 +34,19 @@ export class AccountDeletionUseCase {
     private readonly privateImages: ImageStoragePort,
     private readonly auditRepo: AuditLogRepository,
     private readonly deletionPageUrl: string,
+    private readonly pronunciationStorage?: PronunciationStoragePort,
+    private readonly identityRepo?: AuthIdentityRepository,
+    private readonly appleTokenClient?: AppleTokenClientPort,
   ) {}
 
   /** Akun yang sedang masuk. Kata sandi wajib jika akun punya password. */
   async deleteOwn(
-    input: { userId: string; password?: string | null; confirmation: string },
+    input: {
+      userId: string;
+      password?: string | null;
+      confirmation: string;
+      appleAuthorizationCode?: string | null;
+    },
     requestId?: string | null,
   ): Promise<void> {
     this.assertConfirmation(input.confirmation);
@@ -53,6 +70,7 @@ export class AccountDeletionUseCase {
       }
     }
 
+    await this.revokeAppleIfNeeded(user.id, input.appleAuthorizationCode);
     await this.erase(user.id, 'in_app', requestId);
   }
 
@@ -118,6 +136,30 @@ export class AccountDeletionUseCase {
     }
   }
 
+  /**
+   * Guideline 5.1.1(v): cabut token Apple sebelum hapus data lokal.
+   * Hanya bila SIWA revoke dikonfigurasi + akun tertaut Apple.
+   */
+  private async revokeAppleIfNeeded(
+    userId: string,
+    appleAuthorizationCode?: string | null,
+  ): Promise<void> {
+    if (!this.identityRepo || !this.appleTokenClient?.isConfigured()) return;
+
+    const apple = await this.identityRepo.findActiveByUserAndProvider(userId, APPLE_PROVIDER);
+    if (!apple) return;
+
+    const code = appleAuthorizationCode?.trim() ?? '';
+    if (!code) {
+      throw new BadRequestError(
+        'APPLE_REAUTH_REQUIRED',
+        'Konfirmasi Sign in with Apple dulu sebelum menghapus akun.',
+      );
+    }
+
+    await this.appleTokenClient.revokeWithAuthorizationCode(code);
+  }
+
   private async erase(userId: string, via: 'in_app' | 'email', requestId?: string | null): Promise<void> {
     const artifacts = await this.erasure.erase(userId);
     if (artifacts.avatar) {
@@ -125,6 +167,13 @@ export class AccountDeletionUseCase {
     }
     for (const fileId of artifacts.privateFileIds) {
       await this.privateImages.deleteFile(fileId);
+    }
+    const audioStorage = this.pronunciationStorage;
+    if (audioStorage) {
+      for (const audio of artifacts.audioFiles) {
+        if (audio.provider !== audioStorage.providerName || !audio.sha) continue;
+        await audioStorage.delete(audio.path, audio.sha);
+      }
     }
     await this.auditRepo.record({
       userId,

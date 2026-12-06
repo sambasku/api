@@ -28,13 +28,13 @@ export class GetPantunDetailUseCase {
     private readonly voteRepo: VoteRepository,
   ) {}
 
-  async execute(id: string): Promise<GetPantunDetailResult> {
+  async execute(id: string, viewerId?: string | null): Promise<GetPantunDetailResult> {
     const pantun = await this.repo.findById(id);
     if (!pantun) {
       throw new NotFoundError('PANTUN_NOT_FOUND', 'Pantun tidak ditemukan');
     }
 
-    const replies = await this.repo.listReplies(id);
+    const replies = await this.repo.listReplies(id, viewerId);
 
     const counts = await this.voteRepo.countMany([
       { entityType: 'pantun', entityId: pantun.id },

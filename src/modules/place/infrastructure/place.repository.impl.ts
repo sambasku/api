@@ -13,6 +13,7 @@ import {
   sql,
 } from "drizzle-orm";
 import type { AppDatabase } from "@/shared/database/drizzle/client";
+import { authorNotBlockedByViewer } from "@/shared/database/drizzle/user-block-filter";
 import {
   placeImages,
   places,
@@ -861,6 +862,8 @@ export class PlaceRepositoryImpl implements PlaceRepository {
     const conditions = [eq(placeComments.placeId, placeId), isNull(placeComments.parentId)];
     if (filter.status) conditions.push(eq(placeComments.status, filter.status));
     if (filter.cursor) conditions.push(lt(placeComments.id, filter.cursor));
+    const blockFilter = authorNotBlockedByViewer(filter.viewerId, placeComments.userId);
+    if (blockFilter) conditions.push(blockFilter);
 
     const rows = await this.db
       .select({
@@ -902,6 +905,8 @@ export class PlaceRepositoryImpl implements PlaceRepository {
     if (topIds.length > 0) {
       const replyConds = [inArray(placeComments.parentId, topIds)];
       if (filter.status) replyConds.push(eq(placeComments.status, filter.status));
+      const replyBlock = authorNotBlockedByViewer(filter.viewerId, placeComments.userId);
+      if (replyBlock) replyConds.push(replyBlock);
       const replyRows = await this.db
         .select({
           c: placeComments,

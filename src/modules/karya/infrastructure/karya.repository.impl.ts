@@ -2,6 +2,7 @@ import { attachCommentRepliesTwoLevel } from '@/shared/comment/comment-threading
 import { and, asc, desc, eq, inArray, isNull, like, lt, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
+import { authorNotBlockedByViewer } from '@/shared/database/drizzle/user-block-filter';
 import {
   karyaContributions,
   karyaCredits,
@@ -806,7 +807,10 @@ export class KaryaRepositoryImpl implements KaryaCommentRepository {
     // Komentar id = ULID monoton -> lt(id, cursor) aman sebagai keyset.
     if (filter.cursor) conditions.push(lt(karyaComments.id, filter.cursor));
 
-    const rows = await this.db
+        const blockFilter = authorNotBlockedByViewer(filter.viewerId, karyaComments.userId);
+    if (blockFilter) conditions.push(blockFilter);
+
+const rows = await this.db
       .select({
         c: karyaComments,
         username: users.username,
@@ -846,6 +850,8 @@ export class KaryaRepositoryImpl implements KaryaCommentRepository {
     if (topIds.length > 0) {
       const replyConds = [inArray(karyaComments.parentId, topIds)];
       if (filter.status) replyConds.push(eq(karyaComments.status, filter.status));
+      const replyBlock = authorNotBlockedByViewer(filter.viewerId, karyaComments.userId);
+      if (replyBlock) replyConds.push(replyBlock);
       const replyRows = await this.db
         .select({
           c: karyaComments,

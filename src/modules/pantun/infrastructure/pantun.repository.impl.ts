@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { highestUserRoleSql } from '@/shared/database/highest-user-role-sql';
+import { authorNotBlockedByViewer } from '@/shared/database/drizzle/user-block-filter';
 import {
   publicAccountDisplayName,
   publicAccountName,
@@ -302,6 +303,7 @@ export class PantunRepositoryImpl implements PantunRepository {
           status ? eq(pantuns.status, status) : eq(pantuns.status, 'published'),
           filter.categoryId ? eq(pantuns.categoryId, filter.categoryId) : undefined,
           filter.cursor ? lt(pantuns.id, filter.cursor) : undefined,
+          authorNotBlockedByViewer(filter.viewerId, pantuns.userId),
         ),
       )
       .orderBy(desc(pantuns.id))
@@ -369,7 +371,7 @@ export class PantunRepositoryImpl implements PantunRepository {
     );
   }
 
-  async listReplies(parentId: string): Promise<PantunReply[]> {
+  async listReplies(parentId: string, viewerId?: string | null): Promise<PantunReply[]> {
     const rows = await this.db
       .select({
         reply: pantunReplies,
@@ -382,7 +384,12 @@ export class PantunRepositoryImpl implements PantunRepository {
       })
       .from(pantunReplies)
       .leftJoin(users, eq(users.id, pantunReplies.userId))
-      .where(eq(pantunReplies.parentId, parentId))
+      .where(
+        and(
+          eq(pantunReplies.parentId, parentId),
+          authorNotBlockedByViewer(viewerId, pantunReplies.userId),
+        ),
+      )
       .orderBy(asc(pantunReplies.createdAt), asc(pantunReplies.id));
     return rows.map((r) =>
       toReply(
@@ -553,7 +560,11 @@ export class PantunRepositoryImpl implements PantunRepository {
    * gabungan dua tabel; satu query UNION ALL (bukan dua round-trip).
    * Term < 3 karakter (di luar jangkauan trigram) jatuh ke LIKE.
    */
-  async searchPublished(q: string, limit: number): Promise<PantunSearchHit[]> {
+  async searchPublished(
+    q: string,
+    limit: number,
+    viewerId?: string | null,
+  ): Promise<PantunSearchHit[]> {
     const terms = [...new Set(q.trim().toLowerCase().split(/\s+/).filter(Boolean))].slice(0, 5);
     if (terms.length === 0) return [];
     const match = ftsMatch(terms);
@@ -617,11 +628,15 @@ export class PantunRepositoryImpl implements PantunRepository {
           LIMIT ${limit}
         )`;
 
+    // ponytail: hit dari user yang diblokir dibuang setelah LIMIT di CTE, jadi
+    // halaman bisa kurang dari limit. Pindah filter ke CTE bila jadi masalah.
+    const blockFilter = authorNotBlockedByViewer(viewerId, sql`COALESCE(p.user_id, r.user_id)`);
     const rows = await this.db.all<PantunSearchRow>(sql`
       ${hitsCte}
       SELECT ${selectColumns}
       ${fromJoins}
-      WHERE p.id IS NOT NULL OR r.id IS NOT NULL
+      WHERE (p.id IS NOT NULL OR r.id IS NOT NULL)
+      ${blockFilter ? sql`AND ${blockFilter}` : sql``}
       ORDER BY h.rank
     `);
     return rows.map(toSearchHit);

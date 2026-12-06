@@ -1590,6 +1590,174 @@
       "when": 1801690000000,
       "tag": "0226_karya_access_clicks",
       "breakpoints": true
+    },
+    {
+      "idx": 227,
+      "version": "6",
+      "when": 1801691000000,
+      "tag": "0227_bejelujor_online",
+      "breakpoints": true
+    },
+    {
+      "idx": 228,
+      "version": "6",
+      "when": 1801692000000,
+      "tag": "0228_petakate_daily_assignments",
+      "breakpoints": true
+    },
+    {
+      "idx": 229,
+      "version": "6",
+      "when": 1801693000000,
+      "tag": "0229_explore_markdown",
+      "breakpoints": true
+    },
+    {
+      "idx": 230,
+      "version": "6",
+      "when": 1801694000000,
+      "tag": "0230_sponsorships_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 231,
+      "version": "6",
+      "when": 1801695000000,
+      "tag": "0231_content_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 232,
+      "version": "6",
+      "when": 1801696000000,
+      "tag": "0232_user_blocks",
+      "breakpoints": true
+    },
+    {
+      "idx": 233,
+      "version": "6",
+      "when": 1801697000000,
+      "tag": "0233_voice_kick_denials",
+      "breakpoints": true
+    },
+    {
+      "idx": 234,
+      "version": "6",
+      "when": 1801698000000,
+      "tag": "0234_wa_group_notify_cooldowns",
+      "breakpoints": true
+    },
+    {
+      "idx": 235,
+      "version": "6",
+      "when": 1801699000000,
+      "tag": "0235_legal-ugc-2026-12-03",
+      "breakpoints": true
+    },
+    {
+      "idx": 236,
+      "version": "6",
+      "when": 1801700000000,
+      "tag": "0236_legal-baleho-ads-2026-12-04",
+      "breakpoints": true
+    },
+    {
+      "idx": 237,
+      "version": "6",
+      "when": 1801701000000,
+      "tag": "0237_bejelujor_appellations",
+      "breakpoints": true
+    },
+    {
+      "idx": 238,
+      "version": "6",
+      "when": 1801702000000,
+      "tag": "0238_bejelujor_name_date",
+      "breakpoints": true
+    },
+    {
+      "idx": 239,
+      "version": "6",
+      "when": 1801703000000,
+      "tag": "0239_bejelujor_places",
+      "breakpoints": true
+    },
+    {
+      "idx": 240,
+      "version": "6",
+      "when": 1801704000000,
+      "tag": "0240_bejelujor_members_invites",
+      "breakpoints": true
+    },
+    {
+      "idx": 241,
+      "version": "6",
+      "when": 1801705000000,
+      "tag": "0241_bejelujor_asset_purge_queue",
+      "breakpoints": true
+    },
+    {
+      "idx": 242,
+      "version": "6",
+      "when": 1801706000000,
+      "tag": "0242_bejelujor_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 243,
+      "version": "6",
+      "when": 1801707000000,
+      "tag": "0243_bejelujor_public_shares",
+      "breakpoints": true
+    },
+    {
+      "idx": 244,
+      "version": "6",
+      "when": 1801708000000,
+      "tag": "0244_bejelujor_event_title",
+      "breakpoints": true
+    },
+    {
+      "idx": 245,
+      "version": "6",
+      "when": 1801709000000,
+      "tag": "0245_bejelujor_marriage_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 246,
+      "version": "6",
+      "when": 1801710000000,
+      "tag": "0246_bejelujor_person_titles",
+      "breakpoints": true
+    },
+    {
+      "idx": 247,
+      "version": "6",
+      "when": 1801711000000,
+      "tag": "0247_bejelujor_clans",
+      "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "6",
+      "when": 1801712000000,
+      "tag": "0248_tutur_adat",
+      "breakpoints": true
+    },
+    {
+      "idx": 249,
+      "version": "6",
+      "when": 1801713000000,
+      "tag": "0249_tutur_adat_clap_revisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 250,
+      "version": "6",
+      "when": 1801714000000,
+      "tag": "0250_tutur_adat_category_syair",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,7 @@ import type {
 } from '../../domain/entities/notification.entity';
 import { inboxCopyFor } from '../../domain/entities/notification.entity';
 import type { NotificationRepository } from '../../domain/repositories/notification.repository';
+import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
 
 export interface RecordInboxNotificationCommand {
   userId: string;
@@ -37,7 +38,10 @@ function logError(obj: Record<string, unknown>, msg: string) {
 // tidak menggagalkan approve/reject (preseden NotifyUserUseCase / FCM).
 // Anonim dan pengimpor CSV tidak punya inbox (user sistem).
 export class RecordInboxNotificationUseCase {
-  constructor(private readonly notificationRepo: NotificationRepository) {}
+  constructor(
+    private readonly notificationRepo: NotificationRepository,
+    private readonly userBlocks?: Pick<UserBlockRepository, 'isBlocked'>,
+  ) {}
 
   async execute(cmd: RecordInboxNotificationCommand): Promise<void> {
     if (
@@ -49,6 +53,14 @@ export class RecordInboxNotificationUseCase {
     }
     // Aksi sendiri → tidak perlu notifikasi (mis. verifikator menyetujui kontribusi sendiri)
     if (cmd.actorId && cmd.actorId === cmd.userId) return;
+    // Penerima memblokir actor → diam (satu arah)
+    if (
+      cmd.actorId &&
+      this.userBlocks &&
+      (await this.userBlocks.isBlocked(cmd.userId, cmd.actorId))
+    ) {
+      return;
+    }
 
     const copy = inboxCopyFor(cmd.type);
     const input = {
@@ -97,6 +109,13 @@ export class RecordInboxNotificationUseCase {
       return false;
     }
     if (cmd.actorId && cmd.actorId === cmd.userId) return false;
+    if (
+      cmd.actorId &&
+      this.userBlocks &&
+      (await this.userBlocks.isBlocked(cmd.userId, cmd.actorId))
+    ) {
+      return false;
+    }
 
     const copy = inboxCopyFor(cmd.type);
     try {

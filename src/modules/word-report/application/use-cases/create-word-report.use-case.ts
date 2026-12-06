@@ -1,5 +1,11 @@
 import { ConflictError, NotFoundError, ValidationError } from '@/shared/errors/app-error';
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
+import {
+  notifyReportToGroup,
+  reportGroupDedupeKey,
+  type ReportGroupCooldown,
+} from '@/modules/wa/application/notify-report-to-group';
+import type { ExplorationGroupNotifier } from '@/modules/wa/application/ports/exploration-group-notifier.port';
 import type { WordReportReasonCode } from '@/modules/word/domain/entities/word.entity';
 import { normalizeTakedownNote } from '@/modules/word/domain/takedown-reason';
 import type { WordRepository } from '@/modules/word/domain/repositories/word.repository';
@@ -22,6 +28,8 @@ export class CreateWordReportUseCase {
     private readonly reports: WordReportRepository,
     private readonly words: WordRepository,
     private readonly auditRepo: AuditLogRepository,
+    private readonly groupNotifier?: ExplorationGroupNotifier,
+    private readonly reportCooldown?: ReportGroupCooldown,
   ) {}
 
   async execute(cmd: CreateWordReportCommand): Promise<WordReport> {
@@ -138,6 +146,22 @@ export class CreateWordReportUseCase {
         requestId: cmd.requestId ?? null,
       });
     }
+
+    const wordScope = meaningId
+      ? 'word:meaning'
+      : imageId
+        ? 'word:image'
+        : 'word';
+    const wordTarget = meaningId ?? imageId ?? cmd.wordId;
+    await notifyReportToGroup(
+      this.groupNotifier,
+      {
+        subtitle: 'Kata',
+        userId: cmd.userId,
+        dedupeKey: reportGroupDedupeKey(wordScope, wordTarget),
+      },
+      this.reportCooldown,
+    );
 
     return row;
   }

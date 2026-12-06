@@ -26,11 +26,13 @@ export class ListEventCommentsUseCase {
     eventId: string,
     cursor: string | undefined,
     limit: number,
+    viewerId?: string | null,
   ): Promise<CursorPage<EventComment>> {
     return this.repo.listComments(eventId, {
       status: 'published',
       cursor,
       limit,
+      viewerId,
     });
   }
 

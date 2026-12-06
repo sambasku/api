@@ -12,6 +12,7 @@ import {
   assertVoiceRoomJoinAllowed,
   VOICE_ROOM_MAX_PARTICIPANTS,
 } from '../infrastructure/livekit-room-service';
+import type { VoiceKickDenialRepository } from '../infrastructure/voice-kick-denial.repository';
 
 export interface MintVoiceTokenResult {
   token: string;
@@ -28,6 +29,7 @@ export class MintVoiceTokenUseCase {
     private readonly userRepo: UserRepository,
     /** Injectable untuk unit test. */
     private readonly roomGate: VoiceRoomGate = assertVoiceRoomJoinAllowed,
+    private readonly kickDenials?: Pick<VoiceKickDenialRepository, 'isDenied'>,
   ) {}
 
   async execute(
@@ -47,6 +49,13 @@ export class MintVoiceTokenUseCase {
       throw new ForbiddenError(
         'VOICE_ROOM_DISABLED',
         'Voice room sedang dimatikan.',
+      );
+    }
+
+    if (this.kickDenials && (await this.kickDenials.isDenied(userId))) {
+      throw new ForbiddenError(
+        'VOICE_KICKED',
+        'Kamu baru saja dikeluarkan dari voice. Coba lagi nanti ya.',
       );
     }
 

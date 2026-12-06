@@ -27,6 +27,12 @@ import {
   ConflictError,
   NotFoundError,
 } from '@/shared/errors/app-error';
+import {
+  CUISINE_INGREDIENTS_MD_MAX,
+  EXPLORE_MARKDOWN_MAX,
+  assertAllowedMarkdownImages,
+  normalizeIngredientsToMarkdown,
+} from '@/shared/markdown/markdown.utils';
 import { composeCulinaryRejectDisplay } from '../domain/culinary-contribution.entity';
 import type {
   ContributionImage,
@@ -485,9 +491,7 @@ export class CulinaryContributionUseCases {
         categoryId: p.categoryId ?? null,
         originRegion: p.originRegion ?? null,
         imagesJson: imagesToJson(p.images),
-        ingredientsJson: p.ingredients?.length
-          ? JSON.stringify(p.ingredients)
-          : null,
+        ingredientsMd: normalizeIngredientsToMarkdown(p.ingredients),
         servingSuggestion: p.servingSuggestion ?? null,
         tagsJson: p.tags?.length ? JSON.stringify(p.tags) : null,
         sourcesJson: p.sources?.length ? JSON.stringify(p.sources) : null,
@@ -552,7 +556,7 @@ export class CulinaryContributionUseCases {
           if (f === 'images' && p.images !== undefined) {
             patch.imagesJson = imagesToJson(p.images);
           } else if (f === 'ingredients' && p.ingredients !== undefined) {
-            patch.ingredientsJson = JSON.stringify(p.ingredients);
+            patch.ingredientsMd = normalizeIngredientsToMarkdown(p.ingredients);
           } else if (f === 'tags' && p.tags !== undefined) {
             patch.tagsJson = JSON.stringify(p.tags);
           } else if (f === 'sources' && p.sources !== undefined) {
@@ -829,6 +833,21 @@ export class CulinaryContributionUseCases {
       );
     }
     this.assertImageAttribution(p.images);
+    if (p.description && p.description.length > EXPLORE_MARKDOWN_MAX) {
+      throw new BadRequestError(
+        'DESCRIPTION_TOO_LONG',
+        `Deskripsi maksimal ${EXPLORE_MARKDOWN_MAX} karakter`,
+      );
+    }
+    assertAllowedMarkdownImages(p.description, 'description');
+    const ingredientsMd = normalizeIngredientsToMarkdown(p.ingredients);
+    if (ingredientsMd && ingredientsMd.length > CUISINE_INGREDIENTS_MD_MAX) {
+      throw new BadRequestError(
+        'INGREDIENTS_TOO_LONG',
+        `Bahan maksimal ${CUISINE_INGREDIENTS_MD_MAX} karakter`,
+      );
+    }
+    assertAllowedMarkdownImages(ingredientsMd, 'ingredients');
     if (p.categoryId) {
       const category = await this.culinary.categoryRef(p.categoryId);
       if (!category) {
@@ -865,6 +884,13 @@ export class CulinaryContributionUseCases {
         'Latitude dan longitude harus diisi berpasangan',
       );
     }
+    if (p.description && p.description.length > EXPLORE_MARKDOWN_MAX) {
+      throw new BadRequestError(
+        'DESCRIPTION_TOO_LONG',
+        `Deskripsi maksimal ${EXPLORE_MARKDOWN_MAX} karakter`,
+      );
+    }
+    assertAllowedMarkdownImages(p.description, 'description');
   }
 
   /**
@@ -927,6 +953,28 @@ export class CulinaryContributionUseCases {
         'Nama kuliner minimal 2 karakter',
       );
     }
+    if (p.description !== undefined && p.description !== null) {
+      if (typeof p.description !== 'string') {
+        throw new BadRequestError('INVALID_DESCRIPTION', 'Deskripsi harus berupa teks');
+      }
+      if (p.description.length > EXPLORE_MARKDOWN_MAX) {
+        throw new BadRequestError(
+          'DESCRIPTION_TOO_LONG',
+          `Deskripsi maksimal ${EXPLORE_MARKDOWN_MAX} karakter`,
+        );
+      }
+      assertAllowedMarkdownImages(p.description, 'description');
+    }
+    if (p.ingredients !== undefined && p.ingredients !== null) {
+      const normalized = normalizeIngredientsToMarkdown(p.ingredients);
+      if (normalized && normalized.length > CUISINE_INGREDIENTS_MD_MAX) {
+        throw new BadRequestError(
+          'INGREDIENTS_TOO_LONG',
+          `Bahan maksimal ${CUISINE_INGREDIENTS_MD_MAX} karakter`,
+        );
+      }
+      assertAllowedMarkdownImages(normalized, 'ingredients');
+    }
     this.assertImageAttribution(p.images);
   }
 
@@ -942,6 +990,18 @@ export class CulinaryContributionUseCases {
         'NAME_TOO_SHORT',
         'Nama usaha minimal 2 karakter',
       );
+    }
+    if (p.description !== undefined && p.description !== null) {
+      if (typeof p.description !== 'string') {
+        throw new BadRequestError('INVALID_DESCRIPTION', 'Deskripsi harus berupa teks');
+      }
+      if (p.description.length > EXPLORE_MARKDOWN_MAX) {
+        throw new BadRequestError(
+          'DESCRIPTION_TOO_LONG',
+          `Deskripsi maksimal ${EXPLORE_MARKDOWN_MAX} karakter`,
+        );
+      }
+      assertAllowedMarkdownImages(p.description, 'description');
     }
     if ((p.lat != null) !== (p.lng != null)) {
       throw new BadRequestError(

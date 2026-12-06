@@ -1,5 +1,11 @@
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
 import type { UsahaRepository } from '@/modules/usaha/domain/repositories/usaha.repository';
+import {
+  notifyReportToGroup,
+  reportGroupDedupeKey,
+  type ReportGroupCooldown,
+} from '@/modules/wa/application/notify-report-to-group';
+import type { ExplorationGroupNotifier } from '@/modules/wa/application/ports/exploration-group-notifier.port';
 import { ANONIM_USER_ID } from '@/shared/constants/anonim';
 import {
   BadRequestError,
@@ -24,6 +30,8 @@ export class UsahaReportUseCases {
     private readonly reports: UsahaReportRepository,
     private readonly usahas: UsahaRepository,
     private readonly audit?: AuditLogRepository,
+    private readonly groupNotifier?: ExplorationGroupNotifier,
+    private readonly reportCooldown?: ReportGroupCooldown,
   ) {}
 
   /** Lapor info usaha. Wajib login; satu laporan open per usaha per user. */
@@ -55,12 +63,22 @@ export class UsahaReportUseCases {
         'Laporan kamu untuk usaha ini masih menunggu tindak lanjut',
       );
     }
-    return this.reports.create({
+    const row = await this.reports.create({
       usahaId: usaha.id,
       userId,
       reasonCode: input.reasonCode,
       note: input.note ?? null,
     });
+    await notifyReportToGroup(
+      this.groupNotifier,
+      {
+        subtitle: 'Usaha',
+        userId,
+        dedupeKey: reportGroupDedupeKey('usaha', usaha.id),
+      },
+      this.reportCooldown,
+    );
+    return row;
   }
 
   list(status?: string) {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { entityCommentWireSchema } from '@/shared/comment/entity-comment-response.schema';
+import { EXPLORE_MARKDOWN_MAX } from "@/shared/markdown/markdown.utils";
 import { opaqueId } from "@/shared/validation/id";
 
 export const eventCategorySchema = z
@@ -47,8 +48,8 @@ const eventBodyFields = {
       "Slug hanya huruf kecil, angka, hyphen",
     ),
   name: z.string().min(1).max(200),
-  /** Boleh kosong (barebone). */
-  description: z.string().max(8000).default(""),
+  /** Boleh kosong (barebone). Format Markdown. */
+  description: z.string().max(EXPLORE_MARKDOWN_MAX).default(""),
   category_id: eventCategorySchema,
   /** Tanggal wajib di usulan; admin draft boleh null. */
   starts_at: z.coerce.date().nullable().optional(),

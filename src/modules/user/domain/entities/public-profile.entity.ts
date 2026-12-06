@@ -21,6 +21,8 @@ export interface PublicProfileLeveling {
 }
 
 export interface PublicProfile {
+  /** ID publik - dipakai laporan/blokir dari klien. */
+  userId: string;
   username: string;
   displayName: string;
   bio: string | null;

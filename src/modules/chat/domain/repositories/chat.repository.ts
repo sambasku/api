@@ -34,6 +34,8 @@ export interface ListChatMessagesFilter {
   beforeId?: string;
   afterCreatedAt?: Date;
   afterId?: string;
+  /** Viewer login: sembunyikan pesan author yang diblokir. */
+  viewerId?: string | null;
 }
 
 export interface ListChatMessagesResult {

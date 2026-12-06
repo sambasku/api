@@ -20,6 +20,10 @@ import {
   ForbiddenError,
   NotFoundError,
 } from '@/shared/errors/app-error';
+import {
+  EXPLORE_MARKDOWN_MAX,
+  assertAllowedMarkdownImages,
+} from '@/shared/markdown/markdown.utils';
 import { composeUsahaRejectDisplay } from '../domain/usaha-contribution.entity';
 import type {
   NewUsahaPayload,
@@ -687,6 +691,13 @@ export class UsahaContributionUseCases {
   private async assertNewPayload(
     payload: NewUsahaPayload,
   ): Promise<NewUsahaPayload> {
+    if (payload.description && payload.description.length > EXPLORE_MARKDOWN_MAX) {
+      throw new BadRequestError(
+        'DESCRIPTION_TOO_LONG',
+        `Deskripsi maksimal ${EXPLORE_MARKDOWN_MAX} karakter`,
+      );
+    }
+    assertAllowedMarkdownImages(payload.description, 'description');
     if (!payload.name?.trim() || payload.name.trim().length < 3) {
       throw new BadRequestError(
         'NAME_TOO_SHORT',
@@ -768,6 +779,18 @@ export class UsahaContributionUseCases {
         'EMPTY_CHANGE',
         'Tidak ada perubahan yang diajukan',
       );
+    }
+    if (payload.description !== undefined && payload.description !== null) {
+      if (typeof payload.description !== 'string') {
+        throw new BadRequestError('INVALID_DESCRIPTION', 'Deskripsi harus berupa teks');
+      }
+      if (payload.description.length > EXPLORE_MARKDOWN_MAX) {
+        throw new BadRequestError(
+          'DESCRIPTION_TOO_LONG',
+          `Deskripsi maksimal ${EXPLORE_MARKDOWN_MAX} karakter`,
+        );
+      }
+      assertAllowedMarkdownImages(payload.description, 'description');
     }
     if ((payload.lat != null) !== (payload.lng != null)) {
       throw new BadRequestError(

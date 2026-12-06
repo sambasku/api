@@ -74,6 +74,7 @@ export class ActivityController {
       excludeUserId,
       // #193: filter kategori chips feed (default 'all' = tanpa filter).
       category: query.category,
+      viewerId: viewerId ?? null,
     });
 
     // Response berbeda per identitas (Bearer sah = exclude self), jadi cache

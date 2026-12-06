@@ -6,6 +6,7 @@ import {
   UnauthorizedError,
 } from "@/shared/errors/app-error";
 import { ANONIM_USER_ID } from "@/shared/constants/anonim";
+import { assertAllowedMarkdownImages } from "@/shared/markdown/markdown.utils";
 import type { RecordActivityEventUseCase } from "@/modules/activity/application/use-cases/record-activity-event.use-case";
 import {
   EXPLORE_PHOTO_GROUP_EVENT_KEY,
@@ -57,6 +58,7 @@ export class CreatePlaceUseCase {
     input: CreatePlaceInput,
     ctx?: Partial<EntityChangeContext>,
   ): Promise<Place> {
+    assertAllowedMarkdownImages(input.shortDescription, "short_description");
     await assertCategory(this.categories, input.category);
     const existing = await this.repo.findBySlugAny(input.slug);
     if (existing) {
@@ -110,6 +112,9 @@ export class UpdatePlaceUseCase {
     input: UpdatePlaceInput,
     ctx?: Partial<EntityChangeContext>,
   ): Promise<Place> {
+    if (input.shortDescription !== undefined) {
+      assertAllowedMarkdownImages(input.shortDescription, "short_description");
+    }
     if (input.category) {
       await assertCategory(this.categories, input.category);
     }

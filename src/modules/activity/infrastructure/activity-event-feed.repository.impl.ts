@@ -1,7 +1,8 @@
 import { and, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
-import { activityEvents, articleComments, comments, articles, contributions, cuisineComments, cuisines, discussions, eventComments, events, jinye, jinyeComments, karyaComments, karyas, kreators, layanans, pantunReplies, pantuns, photoComments, placeComments, places, searchMisses, sponsorships, usahaComments, users, usahas, votes, wordAudios, wordImages, words } from '@/shared/database/drizzle/schema';
+import { activityEvents, articleComments, comments, articles, contributions, cuisineComments, cuisines, discussions, eventComments, events, jinye, jinyeComments, karyaComments, karyas, kreators, layanans, pantunReplies, pantuns, photoComments, placeComments, places, searchMisses, sponsorships, tuturAdatComments, tuturAdatEntries, usahaComments, users, usahas, votes, wordAudios, wordImages, words } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
+import { authorNotBlockedByViewer } from '@/shared/database/drizzle/user-block-filter';
 import type { PublicActivityItem } from '@/modules/user/domain/entities/public-profile.entity';
 import { feedExcludedUsageLabelClauses } from '@/shared/database/drizzle/usage-label-filters';
 import {
@@ -91,6 +92,8 @@ vote_meaning: 'vote',
   pantun_reply_created: 'pantun',
   article_published: 'article',
   article_comment_created: 'article',
+  tutur_adat_published: 'tutur_adat',
+  tutur_adat_comment_created: 'tutur_adat',
 announcement: 'announcement',
   jinye_created: 'jinye',
   jinye_comment_created: 'jinye',
@@ -100,6 +103,8 @@ announcement: 'announcement',
   community_published: 'community',
   leaderboard_rank_shared: 'leaderboard_rank',
   user_avatar_updated: 'avatar_update',
+  bejelujor_member_invited: 'bejelujor',
+  bejelujor_tree_shared: 'bejelujor',
 };
 
 /** Label aksi per kind (badan feed; lemma diresolve terpisah). */
@@ -150,6 +155,8 @@ pantun_created: 'Menulis pantun',
 pantun_reply_created: 'Membalas pantun',
 article_published: 'Menulis artikel',
 article_comment_created: 'Mengomentari artikel',
+tutur_adat_published: 'Menulis Tutur Adat',
+tutur_adat_comment_created: 'Mengomentari Tutur Adat',
 announcement: 'Pengumuman',
   jinye_created: 'Jinye',
   jinye_comment_created: 'Membalas Jinye',
@@ -159,6 +166,8 @@ announcement: 'Pengumuman',
   community_published: 'Menambahkan komunitas',
   leaderboard_rank_shared: 'Membagikan posisi papan peringkat',
   user_avatar_updated: 'Mengubah foto profil',
+  bejelujor_member_invited: 'Mengundang anggota silsilah',
+  bejelujor_tree_shared: 'Membagikan silsilah publik',
 };
 
 /** Entity type votes untuk kind event vote (legacy hydration #94). */
@@ -218,6 +227,7 @@ const PROFILE_KIND_SETS: Record<ProfileCategory, ActivityEventKind[]> = {
     'place_published',
     'event_published',
     'article_published',
+    'tutur_adat_published',
     'community_published',
     'community_proposal_created',
     'leaderboard_rank_shared',
@@ -226,6 +236,7 @@ const PROFILE_KIND_SETS: Record<ProfileCategory, ActivityEventKind[]> = {
   comment: [
     'comment_created',
     'article_comment_created',
+    'tutur_adat_comment_created',
     'event_comment_created',
     'karya_comment_created',
     'place_comment_created',
@@ -312,6 +323,7 @@ const COMMENT_FEED_BODY_KINDS = new Set<ActivityEventKind>([
   'event_comment_created',
   'karya_comment_created',
   'article_comment_created',
+  'tutur_adat_comment_created',
   'jinye_comment_created',
 ]);
 
@@ -331,9 +343,11 @@ function liveCommentBodyFromRow(kind: ActivityEventKind, row: FeedRow): string |
                 ? row.karyaCommentBody
                 : kind === 'article_comment_created'
                   ? row.articleCommentBody
-                  : kind === 'jinye_comment_created'
-                    ? row.jinyeCommentBody
-                    : null;
+                  : kind === 'tutur_adat_comment_created'
+                    ? row.tuturAdatCommentBody
+                    : kind === 'jinye_comment_created'
+                      ? row.jinyeCommentBody
+                      : null;
   const t = raw?.trim();
   return t ? snippetActivityBody(t, 120) : null;
 }
@@ -428,6 +442,10 @@ cuisineName: string | null;
 /** Artikel untuk article_published / article_comment_created (published saja). */
 articleSlug: string | null;
 articleTitle: string | null;
+/** Tutur Adat untuk tutur_adat_published / tutur_adat_comment_created. */
+tuturAdatSlug: string | null;
+tuturAdatTitle: string | null;
+tuturAdatCommentBody: string | null;
 }
 
 export class ActivityEventFeedRepositoryImpl {
@@ -446,6 +464,7 @@ export class ActivityEventFeedRepositoryImpl {
     before?: ActivityCursor,
     excludeUserId?: string,
     kinds?: ActivityEventKind[] | null,
+    viewerId?: string | null,
   ): Promise<ActivityItem[]> {
     // #56: event superseded (usulan yang ceritanya sudah jadi verifikasi)
     // tidak tayang di feed home - profil (listByActor) tetap memuatnya.
@@ -458,6 +477,9 @@ export class ActivityEventFeedRepositoryImpl {
       kinds,
       true,
       true,
+      undefined,
+      false,
+      viewerId,
     );
     return this.buildItems(rows);
   }
@@ -703,9 +725,15 @@ export class ActivityEventFeedRepositoryImpl {
     excludePublicHiddenKinds?: boolean,
     hiddenKinds?: readonly ActivityEventKind[],
     includeOwnerOnly = false,
+    viewerId?: string | null,
   ) {
     const occurredAt = activityEvents.occurredAt;
     const conds = this.baseConditions(excludeUserId, actorId);
+    const blockFilter = authorNotBlockedByViewer(
+      viewerId,
+      activityEvents.actorId,
+    );
+    if (blockFilter) conds.push(blockFilter);
     if (!includeOwnerOnly) {
       conds.push(sql`${activityEvents.visibility} = 'public'`);
     }
@@ -822,6 +850,9 @@ wordCommentBody: comments.body,
       jinyeCommentBody: jinyeComments.body,
 articleSlug: articles.slug,
 articleTitle: articles.title,
+tuturAdatSlug: tuturAdatEntries.slug,
+tuturAdatTitle: tuturAdatEntries.title,
+tuturAdatCommentBody: tuturAdatComments.body,
 })
     .from(activityEvents)
       .leftJoin(
@@ -1135,6 +1166,32 @@ articleTitle: articles.title,
         sql`${articles.deletedAt} is null`,
       ),
     )
+    .leftJoin(
+      tuturAdatComments,
+      and(
+        eq(activityEvents.kind, 'tutur_adat_comment_created'),
+        eq(tuturAdatComments.id, activityEvents.targetId),
+        eq(tuturAdatComments.status, 'published'),
+      ),
+    )
+    .leftJoin(
+      tuturAdatEntries,
+      and(
+        sql`${activityEvents.kind} in ('tutur_adat_published', 'tutur_adat_comment_created')`,
+        or(
+          and(
+            eq(activityEvents.kind, 'tutur_adat_published'),
+            eq(tuturAdatEntries.id, activityEvents.targetId),
+          ),
+          and(
+            eq(activityEvents.kind, 'tutur_adat_comment_created'),
+            eq(tuturAdatEntries.id, tuturAdatComments.entryId),
+          ),
+        ),
+        eq(tuturAdatEntries.status, 'published'),
+        sql`${tuturAdatEntries.deletedAt} is null`,
+      ),
+    )
       .where(
         and(
           ...conds,
@@ -1184,6 +1241,9 @@ sql`(${activityEvents.kind} <> 'article_published' or ${articles.id} is not null
 // Komentar artikel: komentar & artikelnya harus published.
 sql`(${activityEvents.kind} <> 'article_comment_created' or ${articleComments.id} is not null)`,
 sql`(${activityEvents.kind} <> 'article_comment_created' or ${articles.id} is not null)`,
+sql`(${activityEvents.kind} <> 'tutur_adat_published' or ${tuturAdatEntries.id} is not null)`,
+sql`(${activityEvents.kind} <> 'tutur_adat_comment_created' or ${tuturAdatComments.id} is not null)`,
+sql`(${activityEvents.kind} <> 'tutur_adat_comment_created' or ${tuturAdatEntries.id} is not null)`,
         sql`(${activityEvents.kind} <> 'comment_created' or ${comments.id} is not null)`,
 // #262: pencarian warga closed saat ada usulan pending bertaut miss
 // (sama aturan GET /search-misses publik; derived, bukan flip hidden_at).
@@ -1257,7 +1317,19 @@ sql`(${activityEvents.kind} <> 'search_miss' or not exists (
    * body (mis. migrasi data). Satu query batch per tabel komentar.
    */
   private async hydrateCommentBodies(rows: FeedRow[]): Promise<void> {
-    type Patch = { ids: string[]; table: 'word' | 'place' | 'usaha' | 'cuisine' | 'event' | 'karya' | 'article' | 'jinye' };
+    type Patch = {
+      ids: string[];
+      table:
+        | 'word'
+        | 'place'
+        | 'usaha'
+        | 'cuisine'
+        | 'event'
+        | 'karya'
+        | 'article'
+        | 'tutur_adat'
+        | 'jinye';
+    };
     const buckets: Record<Patch['table'], string[]> = {
       word: [],
       place: [],
@@ -1266,6 +1338,7 @@ sql`(${activityEvents.kind} <> 'search_miss' or not exists (
       event: [],
       karya: [],
       article: [],
+      tutur_adat: [],
       jinye: [],
     };
     for (const r of rows) {
@@ -1280,6 +1353,7 @@ sql`(${activityEvents.kind} <> 'search_miss' or not exists (
       else if (kind === 'event_comment_created') buckets.event.push(r.targetId);
       else if (kind === 'karya_comment_created') buckets.karya.push(r.targetId);
       else if (kind === 'article_comment_created') buckets.article.push(r.targetId);
+      else if (kind === 'tutur_adat_comment_created') buckets.tutur_adat.push(r.targetId);
       else if (kind === 'jinye_comment_created') buckets.jinye.push(r.targetId);
     }
     const maps = new Map<string, string>();
@@ -1293,6 +1367,7 @@ sql`(${activityEvents.kind} <> 'search_miss' or not exists (
         | typeof eventComments
         | typeof karyaComments
         | typeof articleComments
+        | typeof tuturAdatComments
         | typeof jinyeComments,
       prefix: string,
     ) => {
@@ -1312,6 +1387,7 @@ sql`(${activityEvents.kind} <> 'search_miss' or not exists (
     await load(buckets.event, eventComments, 'event');
     await load(buckets.karya, karyaComments, 'karya');
     await load(buckets.article, articleComments, 'article');
+    await load(buckets.tutur_adat, tuturAdatComments, 'tutur_adat');
     await load(buckets.jinye, jinyeComments, 'jinye');
     for (const r of rows) {
       if (r.payload?.trim() || !r.targetId) continue;
@@ -1331,9 +1407,11 @@ sql`(${activityEvents.kind} <> 'search_miss' or not exists (
                     ? 'karya'
                     : kind === 'article_comment_created'
                       ? 'article'
-                      : kind === 'jinye_comment_created'
-                        ? 'jinye'
-                        : null;
+                      : kind === 'tutur_adat_comment_created'
+                        ? 'tutur_adat'
+                        : kind === 'jinye_comment_created'
+                          ? 'jinye'
+                          : null;
       if (!prefix) continue;
       const body = maps.get(`${prefix}:${r.targetId}`);
       if (!body) continue;
@@ -1344,6 +1422,7 @@ sql`(${activityEvents.kind} <> 'search_miss' or not exists (
       else if (kind === 'event_comment_created') r.eventCommentBody = body;
       else if (kind === 'karya_comment_created') r.karyaCommentBody = body;
       else if (kind === 'article_comment_created') r.articleCommentBody = body;
+      else if (kind === 'tutur_adat_comment_created') r.tuturAdatCommentBody = body;
       else if (kind === 'jinye_comment_created') r.jinyeCommentBody = body;
     }
   }
@@ -1418,6 +1497,8 @@ kind === 'place_photo_added' || kind === 'place_published' || kind === 'place_vi
 ? row.eventName
 : kind === 'article_published' || kind === 'article_comment_created'
 ? row.articleTitle
+: kind === 'tutur_adat_published' || kind === 'tutur_adat_comment_created'
+? row.tuturAdatTitle
 : this.subtitleFor(kind, lemma);
     // #99: arah vote dari copy beku (#94) - event kind DB tetap vote_word/
     // vote_comment, split cuma di wire supaya feed home variatif tanpa
@@ -1593,6 +1674,8 @@ case 'event_comment_created':
 case 'pantun_created':
 case 'pantun_reply_created':
 case 'article_published':
+case 'tutur_adat_published':
+case 'tutur_adat_comment_created':
 case 'jinye_created':
 case 'jinye_comment_created':
 case 'jinye_reposted':
@@ -1656,6 +1739,7 @@ cuisineSlug?: string | null;
 replyParentId?: string | null;
 jinyeCommentParentId?: string | null;
 articleSlug?: string | null;
+tuturAdatSlug?: string | null;
 },
     word: { id: string; lemma: string } | null,
   ): ActivityItem['target'] {
@@ -1758,6 +1842,11 @@ return row.articleSlug ? { type: 'article', id: row.articleSlug! } : null;
 case 'article_comment_created':
 // Link ke artikel yang dikomentari (bukan id komentar).
 return row.articleSlug ? { type: 'article', id: row.articleSlug! } : null;
+case 'tutur_adat_published':
+case 'tutur_adat_comment_created':
+return row.tuturAdatSlug
+  ? { type: 'tutur_adat', id: row.tuturAdatSlug }
+  : null;
 default:
 return null;
     }

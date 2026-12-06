@@ -26,6 +26,7 @@ export const mentionSuggestResponseSchema = z.object({
 export const publicProfileResponseSchema = z.object({
   success: z.literal(true),
   data: z.object({
+    user_id: opaqueId,
     username: z.string(),
     display_name: z.string(),
     bio: z.string().nullable(),

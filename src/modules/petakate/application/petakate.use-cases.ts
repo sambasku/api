@@ -16,7 +16,10 @@ import {
 import type { PetakatePuzzleSnapshot } from '../domain/petakate-puzzle';
 import type { PetakatePlayRecord, PetakateRepository } from '../domain/repositories/petakate.repository';
 import { pickPoolCandidate } from './pick-pool-candidate';
-import { resolveDailyPetakatePuzzle } from './resolve-daily-puzzle';
+import {
+  petakateViewerCanHoldDaily,
+  resolveDailyPetakatePuzzle,
+} from './resolve-daily-puzzle';
 
 export type PetakatePlayWire = {
   status: 'in_progress' | 'won' | 'lost';
@@ -98,7 +101,7 @@ export class PetakateUseCases {
     viewerKey: string,
     now: Date = new Date(),
   ): Promise<PetakateTodayWire> {
-    const snapshot = await resolveDailyPetakatePuzzle(this.repo, now);
+    const snapshot = await resolveDailyPetakatePuzzle(this.repo, viewerKey, now);
     if (!snapshot) return null;
     const date = wibDateString(now);
     const play = await this.repo.findPlay(snapshot.puzzle_id, viewerKey);
@@ -118,8 +121,11 @@ export class PetakateUseCases {
     viewerKey: string,
     now: Date = new Date(),
   ): Promise<PetakatePracticeWire> {
-    const daily = await resolveDailyPetakatePuzzle(this.repo, now);
-    const exclude = daily ? [daily.word_id] : [];
+    const date = wibDateString(now);
+    const assignment = petakateViewerCanHoldDaily(viewerKey)
+      ? await this.repo.getDailyAssignment(viewerKey, date)
+      : null;
+    const exclude = assignment ? [assignment.word_id] : [];
     let round = await this.repo.getHistoryRound();
     let candidates = await this.repo.listPoolCandidates(exclude, round);
     if (candidates.length === 0 && exclude.length > 0) {

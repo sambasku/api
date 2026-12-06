@@ -26,6 +26,8 @@ export const STREAK_ACTIVITY_KINDS = [
   'discussion_created',
   'article_published',
   'article_comment_created',
+  'tutur_adat_published',
+  'tutur_adat_comment_created',
   'jinye_created',
   'jinye_comment_created',
   'jinye_reposted',

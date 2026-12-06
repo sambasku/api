@@ -250,7 +250,13 @@ export function registerCommunityRoutes(app: OpenAPIHono<{ Variables: AppVariabl
       di.activityEvents,
       di.replaceContentLinks,
     ),
-    reports: new ArticleReportUseCases(db, encyclopediaRepo, di.auditRepo),
+    reports: new ArticleReportUseCases(
+      db,
+      encyclopediaRepo,
+      di.auditRepo,
+      di.explorationGroupNotifier,
+      di.reportGroupCooldown,
+    ),
     listRelated: di.listRelatedContent,
     replaceRelated: di.replaceContentLinks,
   });

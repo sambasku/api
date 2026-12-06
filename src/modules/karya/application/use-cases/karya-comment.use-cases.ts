@@ -28,11 +28,13 @@ export class ListKaryaCommentsUseCase {
     karyaId: string,
     cursor: string | undefined,
     limit: number,
+    viewerId?: string | null,
   ): Promise<CursorPage<KaryaComment>> {
     return this.repo.listComments(karyaId, {
       status: 'published',
       cursor,
       limit,
+      viewerId,
     });
   }
 
