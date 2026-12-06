@@ -118,9 +118,11 @@ export class AppEngagementRepositoryImpl implements AppEngagementRepository {
         user_id: appSessions.userId,
         username: users.username,
         display_name: users.displayName,
-        session_count: sql<number>`count(*)`,
-        active_days: sql<number>`count(distinct ${appSessions.dateWib})`,
-        total_duration_sec: sql<number>`coalesce(sum(${appSessions.durationSec}), 0)`,
+        session_count: sql<number>`count(*)`.as('session_count'),
+        active_days: sql<number>`count(distinct ${appSessions.dateWib})`.as('active_days'),
+        total_duration_sec: sql<number>`coalesce(sum(${appSessions.durationSec}), 0)`.as(
+          'total_duration_sec',
+        ),
       })
       .from(appSessions)
       .innerJoin(users, eq(appSessions.userId, users.id))
