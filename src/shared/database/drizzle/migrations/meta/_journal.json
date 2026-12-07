@@ -1772,6 +1772,13 @@
       "when": 1801716000000,
       "tag": "0252_bejelujor_invite_invitee",
       "breakpoints": true
+    },
+    {
+      "idx": 253,
+      "version": "6",
+      "when": 1801717000000,
+      "tag": "0253_legal-documents-timestamp-seconds",
+      "breakpoints": true
     }
   ]
 }
