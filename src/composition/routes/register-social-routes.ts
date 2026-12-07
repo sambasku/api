@@ -111,6 +111,13 @@ import { PantunController } from "@/modules/pantun/presentation/v1/pantun.contro
 import { createPantunRoutes } from "@/modules/pantun/presentation/v1/pantun.routes";
 import { createAdminPantunRoutes } from "@/modules/pantun/presentation/v1/admin-pantun.routes";
 import { JinyeRepositoryImpl } from "@/modules/jinye/infrastructure/jinye.repository.impl";
+import { JinyeReactionRepositoryImpl } from "@/modules/jinye/infrastructure/jinye-reaction.repository.impl";
+import {
+  DeleteJinyeReactionUseCase,
+  GetJinyeReactionSummaryUseCase,
+  ListJinyeReactorsUseCase,
+  PutJinyeReactionUseCase,
+} from "@/modules/jinye/application/use-cases/jinye-reaction.use-cases";
 import { CreateJinyeUseCase } from "@/modules/jinye/application/use-cases/create-jinye.use-case";
 import { ListPublishedJinyeUseCase } from "@/modules/jinye/application/use-cases/list-published-jinye.use-case";
 import { ListJinyeCirclesUseCase } from "@/modules/jinye/application/use-cases/list-jinye-circles.use-case";
@@ -461,7 +468,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.userRepo,
     ),
     new MintTurnCredentialsUseCase(),
-    new GetVoiceRoomSummaryUseCase(di.appSettingsRepo),
+    new GetVoiceRoomSummaryUseCase(di.appSettingsRepo, di.userRepo),
     new ModerateVoiceUseCase(di.userRepo, voiceKickDenialRepo),
   );
   app.route(
@@ -598,6 +605,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
   // ------------------------------------------------------------------
   // Jinye: status singkat (teks / foto / voice). Post-moderation.
   const jinyeRepo = new JinyeRepositoryImpl(db);
+  const jinyeReactionRepo = new JinyeReactionRepositoryImpl(db);
   const translationController = new TranslationController({
     create: new CreateTranslationUseCase(
       di.translationRepo,
@@ -769,6 +777,21 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     takedown: takedownJinye,
     takedownComment: takedownJinyeComment,
     imageController,
+    getReactionSummary: new GetJinyeReactionSummaryUseCase(
+      jinyeRepo,
+      jinyeReactionRepo,
+    ),
+    putReaction: new PutJinyeReactionUseCase(
+      jinyeRepo,
+      jinyeReactionRepo,
+      di.activityEvents,
+    ),
+    deleteReaction: new DeleteJinyeReactionUseCase(
+      jinyeRepo,
+      jinyeReactionRepo,
+      di.activityEvents,
+    ),
+    listReactors: new ListJinyeReactorsUseCase(jinyeRepo, jinyeReactionRepo),
   });
   app.route(
     "/api/v1/jinye",

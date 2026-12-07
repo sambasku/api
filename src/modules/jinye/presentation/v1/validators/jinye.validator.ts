@@ -2,6 +2,7 @@ import { z } from '@hono/zod-openapi';
 import { opaqueId } from '@/shared/validation/id';
 import { uploadCredentialsResponseSchema } from '@/modules/image/presentation/v1/validators/image.validator';
 import { JINYE_STATUSES } from '@/shared/database/drizzle/schema/jinye.schema';
+import { JINYE_REACTION_KINDS } from '@/shared/database/drizzle/schema/jinye-reactions.schema';
 
 const imageInputSchema = z.object({
   url: z
@@ -76,6 +77,49 @@ export const listJinyeViewersQuerySchema = z.object({
   cursor: z.string().trim().min(1).max(512).optional(),
 });
 export type ListJinyeViewersQuery = z.infer<typeof listJinyeViewersQuerySchema>;
+
+export const jinyeReactionKindSchema = z.enum(JINYE_REACTION_KINDS);
+export type JinyeReactionKindBody = z.infer<typeof jinyeReactionKindSchema>;
+
+export const jinyeReactionSummaryWireSchema = z.object({
+  counts_by_kind: z.record(z.string(), z.number().int()),
+  total: z.number().int(),
+  my_kind: jinyeReactionKindSchema.nullable(),
+});
+
+export const putJinyeReactionBodySchema = z.object({
+  kind: jinyeReactionKindSchema,
+});
+export type PutJinyeReactionBody = z.infer<typeof putJinyeReactionBodySchema>;
+
+export const listJinyeReactorsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  cursor: z.string().trim().min(1).max(512).optional(),
+  kind: jinyeReactionKindSchema.optional(),
+});
+export type ListJinyeReactorsQuery = z.infer<typeof listJinyeReactorsQuerySchema>;
+
+export const jinyeReactionSummaryResponseSchema = z.object({
+  success: z.literal(true),
+  data: jinyeReactionSummaryWireSchema,
+});
+
+export const jinyeReactorListResponseSchema = z.object({
+  data: z.array(
+    z.object({
+      user_id: z.string(),
+      username: z.string().nullable(),
+      display_name: z.string().nullable(),
+      avatar_url: z.string().nullable(),
+      kind: jinyeReactionKindSchema,
+      reacted_at: z.string(),
+    }),
+  ),
+  meta: z.object({
+    next_cursor: z.string().nullable(),
+    has_more: z.boolean(),
+  }),
+});
 
 export const listAdminJinyeQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
@@ -166,6 +210,7 @@ export const listJinyeResponseSchema = z.object({
 export const jinyeDetailResponseSchema = z.object({
   data: jinyeItemSchema.extend({
     lemma_links: z.array(z.any()).optional(),
+    reaction_summary: jinyeReactionSummaryWireSchema.optional(),
   }),
 });
 

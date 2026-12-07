@@ -125,6 +125,41 @@ export class UserRepositoryImpl implements UserRepository {
     }));
   }
 
+  async findVoiceRoomCardsByIds(
+    ids: string[],
+  ): Promise<
+    Array<{
+      id: string;
+      username: string;
+      displayName: string;
+      avatarUrl: string | null;
+    }>
+  > {
+    const unique = [...new Set(ids.map((id) => id.trim()).filter(Boolean))];
+    if (unique.length === 0) return [];
+    const rows = await this.db
+      .select({
+        id: users.id,
+        username: users.username,
+        displayName: users.displayName,
+        avatarUrl: users.avatarUrl,
+      })
+      .from(users)
+      .where(
+        and(
+          inArray(users.id, unique),
+          eq(users.isActive, true),
+          isNull(users.deletedAt),
+        ),
+      );
+    return rows.map((r) => ({
+      id: r.id,
+      username: r.username,
+      displayName: r.displayName?.trim() || r.username,
+      avatarUrl: r.avatarUrl ?? null,
+    }));
+  }
+
   async findByPhone(phone: string): Promise<User | null> {
     const [row] = await this.db.select().from(users).where(eq(users.phone, phone)).limit(1);
     if (!row) return null;

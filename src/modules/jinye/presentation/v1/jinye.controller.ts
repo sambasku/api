@@ -43,6 +43,13 @@ import type { RepostJinyeUseCase } from '../../application/use-cases/repost-jiny
 import type { UnrepostJinyeUseCase } from '../../application/use-cases/unrepost-jinye.use-case';
 import type { QuoteJinyeUseCase } from '../../application/use-cases/quote-jinye.use-case';
 import type { GetJinyeCreateQuotaUseCase } from '../../application/use-cases/get-jinye-create-quota.use-case';
+import type {
+  DeleteJinyeReactionUseCase,
+  GetJinyeReactionSummaryUseCase,
+  ListJinyeReactorsUseCase,
+  PutJinyeReactionUseCase,
+} from '../../application/use-cases/jinye-reaction.use-cases';
+import type { JinyeReactionSummary } from '../../domain/repositories/jinye-reaction.repository';
 import type { ListAdminJinyeUseCase } from '../../application/use-cases/list-admin-jinye.use-case';
 import type { TakedownJinyeUseCase } from '../../application/use-cases/takedown-jinye.use-case';
 import type { TakedownJinyeCommentUseCase } from '../../application/use-cases/takedown-jinye-comment.use-case';
@@ -54,7 +61,9 @@ import type {
   ListAdminJinyeQuery,
   ListJinyeCirclesQuery,
   ListJinyeViewersQuery,
+  ListJinyeReactorsQuery,
   ListJinyeQuery,
+  PutJinyeReactionBody,
   PromoteJinyeExampleBody,
   PromoteJinyeImageBody,
   ProposeJinyeLemmaCorrectionBody,
@@ -210,6 +219,14 @@ function toCommentWire(
   return wire;
 }
 
+function toReactionSummaryWire(summary: JinyeReactionSummary) {
+  return {
+    counts_by_kind: summary.countsByKind,
+    total: summary.total,
+    my_kind: summary.myKind,
+  };
+}
+
 export class JinyeController {
   constructor(
     private readonly deps: {
@@ -250,6 +267,10 @@ export class JinyeController {
       takedown: TakedownJinyeUseCase;
       takedownComment: TakedownJinyeCommentUseCase;
       imageController: ImageController;
+      getReactionSummary: GetJinyeReactionSummaryUseCase;
+      putReaction: PutJinyeReactionUseCase;
+      deleteReaction: DeleteJinyeReactionUseCase;
+      listReactors: ListJinyeReactorsUseCase;
     },
   ) {}
 
@@ -491,6 +512,11 @@ export class JinyeController {
     const exposeStaging =
       !!user && (user.user_id === row.userId || viewerIsAdmin);
     const links = await this.deps.listLemmaLinks.execute(row.id);
+    const reactionSummary = await this.deps.getReactionSummary.execute({
+      jinyeId: row.id,
+      viewerUserId: user?.user_id ?? null,
+      viewerIsAdmin,
+    });
     return c.json({
       data: {
         ...toWire(row, {
@@ -498,6 +524,87 @@ export class JinyeController {
           isPinned: row.isPinned,
         }),
         lemma_links: links.map(toLemmaLinkWire),
+        reaction_summary: toReactionSummaryWire(reactionSummary),
+      },
+    });
+  }
+
+  async getReactions(c: Context<{ Variables: AppVariables }>, id: string) {
+    const user = c.get('user');
+    const roles = user?.roles ?? [];
+    const viewerIsAdmin = roles.some((r) =>
+      ['admin', 'root', 'reviewer', 'editor'].includes(r),
+    );
+    const summary = await this.deps.getReactionSummary.execute({
+      jinyeId: id,
+      viewerUserId: user?.user_id ?? null,
+      viewerIsAdmin,
+    });
+    return c.json({
+      success: true as const,
+      data: toReactionSummaryWire(summary),
+    });
+  }
+
+  async putReaction(
+    c: Context<{ Variables: AppVariables }>,
+    id: string,
+    body: PutJinyeReactionBody,
+  ) {
+    const user = requireUser(c);
+    const summary = await this.deps.putReaction.execute({
+      jinyeId: id,
+      userId: user.user_id,
+      kind: body.kind,
+    });
+    return c.json({
+      success: true as const,
+      data: toReactionSummaryWire(summary),
+    });
+  }
+
+  async deleteReaction(c: Context<{ Variables: AppVariables }>, id: string) {
+    const user = requireUser(c);
+    const summary = await this.deps.deleteReaction.execute({
+      jinyeId: id,
+      userId: user.user_id,
+    });
+    return c.json({
+      success: true as const,
+      data: toReactionSummaryWire(summary),
+    });
+  }
+
+  async listReactors(
+    c: Context<{ Variables: AppVariables }>,
+    id: string,
+    q: ListJinyeReactorsQuery,
+  ) {
+    const user = requireUser(c);
+    const roles = user.roles ?? [];
+    const viewerIsAdmin = roles.some((r) =>
+      ['admin', 'root', 'reviewer', 'editor'].includes(r),
+    );
+    const page = await this.deps.listReactors.execute({
+      jinyeId: id,
+      viewerUserId: user.user_id,
+      kind: q.kind,
+      limit: q.limit,
+      cursor: q.cursor,
+      viewerIsAdmin,
+    });
+    return c.json({
+      data: page.items.map((item) => ({
+        user_id: item.userId,
+        username: item.username,
+        display_name: item.displayName,
+        avatar_url: item.avatarUrl,
+        kind: item.kind,
+        reacted_at: item.reactedAt.toISOString(),
+      })),
+      meta: {
+        next_cursor: page.nextCursor,
+        has_more: page.hasMore,
       },
     });
   }

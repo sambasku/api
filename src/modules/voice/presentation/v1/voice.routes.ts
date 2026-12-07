@@ -46,12 +46,20 @@ const voiceEventResponseSchema = z.object({
   }),
 });
 
+const voiceRoomSummaryParticipantSchema = z.object({
+  user_id: z.string(),
+  username: z.string().nullable(),
+  display_name: z.string(),
+  avatar_url: z.union([z.string().url(), z.null()]),
+});
+
 const voiceRoomSummaryResponseSchema = z.object({
   success: z.literal(true),
   data: z.object({
     room: z.string(),
     participant_count: z.number().int().min(0),
     voice_room_enabled: z.boolean(),
+    participants: z.array(voiceRoomSummaryParticipantSchema),
   }),
 });
 

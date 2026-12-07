@@ -29,6 +29,12 @@ export class VoiceController {
             room: data.room,
             participant_count: data.participantCount,
             voice_room_enabled: data.voiceRoomEnabled,
+            participants: data.participants.map((p) => ({
+              user_id: p.userId,
+              username: p.username,
+              display_name: p.displayName,
+              avatar_url: p.avatarUrl,
+            })),
           },
         },
         200,
