@@ -16,6 +16,7 @@ const actor = (
   wordId: 'w1',
   lemma: 'makatn',
   summary,
+  targetType: 'word',
 });
 
 /** Mock event feed repo: halaman per kategori (merge = 1 key 'merged'). */

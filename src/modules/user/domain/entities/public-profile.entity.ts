@@ -96,6 +96,8 @@ export interface PublicActivityItem {
   wordId: string | null;
   lemma: string | null;
   summary: string;
+  /** Navigasi mobile: selaras target.type feed beranda (mis. jinye saat kind=comment). */
+  targetType: string | null;
   /** mobile#402: visibilitas per-item ('public' | 'owner_only'). */
   visibility?: 'public' | 'owner_only';
 }

@@ -14,6 +14,7 @@ describe('buildFcmMessagePayload', () => {
     );
 
     expect(payload.message.apns.payload.aps.badge).toBe(3);
+    expect(payload.message.data?.unread_count).toBe('3');
   });
 
   it('omits aps.badge when message.badge is undefined', () => {
@@ -26,6 +27,7 @@ describe('buildFcmMessagePayload', () => {
     );
 
     expect(payload.message.apns.payload.aps).not.toHaveProperty('badge');
+    expect(payload.message.data?.unread_count).toBeUndefined();
   });
 
   it('badge sync: data-only dengan aps.badge background', () => {

@@ -541,26 +541,37 @@ export class ActivityEventFeedRepositoryImpl {
       const voteValue = row.voteValue;
       const profileKind =
         category === 'merged' ? profileCategoryOf(kind) : category;
-      // kind=jinye: word_id di wire = id Jinye (navigasi detail). Komen
-      // Jinye mengarah ke induk (sama target feed beranda).
-      const jinyeTargetId =
-        kind === 'jinye_comment_created'
-          ? row.jinyeCommentParentId
-          : kind.startsWith('jinye_')
-            ? row.targetId
-            : null;
       const jinyeCopy = jinyeCopyFromRow(kind, row);
       const frozen = row.payload?.trim() || null;
       const goingBody =
         kind === 'event_going'
           ? eventGoingActivityBody(row.eventName, row.eventStartsAt)
           : null;
+      const wordForTarget =
+        row.targetWordId && row.lemma !== null
+          ? { id: row.targetWordId, lemma: row.lemma }
+          : null;
+      const needsReviewWire =
+        kind === 'contribution_submitted' &&
+        !!wordForTarget &&
+        (row.wordStatus === 'pending_review' ||
+          (row.wordStatus === 'published' && row.wordIsVerified === false));
+      let navTarget: ActivityItem['target'];
+      if (needsReviewWire) {
+        navTarget = { type: 'word', id: wordForTarget.id, status: 'pending_review' };
+      } else if (row.wordStatus && row.wordStatus !== 'published') {
+        navTarget = null;
+      } else {
+        navTarget = this.targetFor(kind, row, wordForTarget);
+      }
       items.push({
         id: row.id,
         kind: profileKind,
         occurredAt: row.occurredAt,
-        wordId: jinyeTargetId ?? row.targetWordId,
+        // id navigasi (kata, slug wisata, id Jinye, …) selaras target feed beranda.
+        wordId: navTarget?.id ?? null,
         lemma,
+        targetType: navTarget?.type ?? null,
         visibility: row.visibility === 'owner_only' ? 'owner_only' : 'public',
         summary: goingBody
           ? goingBody

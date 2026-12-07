@@ -263,6 +263,7 @@ describe.skipIf(!hasTestDb)('Public profile E2E v1 - GET /users/:username (19 do
       summary: expect.any(String),
     });
     expect(item).toHaveProperty('word_id');
+    expect(item).toHaveProperty('target_type');
     expect(item).toHaveProperty('lemma');
     expect(item).not.toHaveProperty('user_id');
     expect(item).not.toHaveProperty('email');
