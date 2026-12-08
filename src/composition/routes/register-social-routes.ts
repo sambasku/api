@@ -73,7 +73,6 @@ import { createChatRoutes } from "@/modules/chat/presentation/v1/chat.routes";
 import { createChatAdminRoutes } from "@/modules/chat/presentation/v1/chat-admin.routes";
 import { ListChatModerationSnapshotsUseCase } from "@/modules/chat/application/use-cases/list-chat-moderation-snapshots.use-case";
 import { MintVoiceTokenUseCase } from "@/modules/voice/application/mint-voice-token.use-case";
-import { MintTurnCredentialsUseCase } from "@/modules/voice/application/mint-turn-credentials.use-case";
 import { ModerateVoiceUseCase } from "@/modules/voice/application/moderate-voice.use-case";
 import { RecordVoiceRoomEventUseCase } from "@/modules/voice/application/record-voice-room-event.use-case";
 import { VoiceRoomEventsRepository } from "@/modules/voice/infrastructure/voice-room-events.repository";
@@ -476,7 +475,6 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       chatMirror,
       di.userRepo,
     ),
-    new MintTurnCredentialsUseCase(),
     new GetVoiceRoomSummaryUseCase(di.appSettingsRepo, di.userRepo),
     new ModerateVoiceUseCase(di.userRepo, voiceKickDenialRepo),
   );
