@@ -3,7 +3,6 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
-  ValidationError,
 } from '@/shared/errors/app-error';
 import { CreateDiscussionReplyUseCase } from '../../application/use-cases/create-discussion-reply.use-case';
 import type { DiscussionRepository } from '../../domain/repositories/discussion.repository';
