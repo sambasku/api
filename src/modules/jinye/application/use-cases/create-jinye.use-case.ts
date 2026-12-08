@@ -14,6 +14,7 @@ import {
   isJinyeCreateQuotaEnforced,
   jinyeCreateQuotaLimited,
 } from '../utils/jinye-quota';
+import { normalizeJinyeHexColor } from '../../domain/jinye-hex-color';
 
 const MAX_BODY = 500;
 const MAX_IMAGES = 4;
@@ -24,6 +25,8 @@ export interface CreateJinyeCommand {
   images?: JinyeImage[];
   /** Voice-only: create dulu, client segera POST /:id/audio. */
   hasPendingAudio?: boolean;
+  canvasColor?: string | null;
+  textColor?: string | null;
   requestId?: string | null;
 }
 
@@ -68,6 +71,28 @@ export class CreateJinyeUseCase {
       throw new ValidationError([
         { field: 'body', message: `Teks maksimal ${MAX_BODY} karakter` },
       ]);
+    }
+
+    let canvasColor: string | null = null;
+    if (cmd.canvasColor != null && cmd.canvasColor !== '') {
+      const normalized = normalizeJinyeHexColor(cmd.canvasColor);
+      if (!normalized) {
+        throw new ValidationError([
+          { field: 'canvas_color', message: 'Warna latar tidak valid' },
+        ]);
+      }
+      canvasColor = normalized;
+    }
+
+    let textColor: string | null = null;
+    if (cmd.textColor != null && cmd.textColor !== '') {
+      const normalized = normalizeJinyeHexColor(cmd.textColor);
+      if (!normalized) {
+        throw new ValidationError([
+          { field: 'text_color', message: 'Warna teks tidak valid' },
+        ]);
+      }
+      textColor = normalized;
     }
 
     const images = (cmd.images ?? []).slice(0, MAX_IMAGES);
@@ -118,6 +143,8 @@ export class CreateJinyeUseCase {
       userId: cmd.userId,
       body,
       bodyOriginal,
+      canvasColor,
+      textColor,
       images: images.map((i) => ({
         url: i.url.trim(),
         providerFileId: i.providerFileId.trim(),

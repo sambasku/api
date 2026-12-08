@@ -1786,6 +1786,27 @@
       "when": 1801718000000,
       "tag": "0254_jinye_reactions",
       "breakpoints": true
+    },
+    {
+      "idx": 255,
+      "version": "6",
+      "when": 1801719000000,
+      "tag": "0255_jinye_canvas_color",
+      "breakpoints": true
+    },
+    {
+      "idx": 256,
+      "version": "6",
+      "when": 1801805400000,
+      "tag": "0256_jinye_text_color",
+      "breakpoints": true
+    },
+    {
+      "idx": 257,
+      "version": "6",
+      "when": 1801805500000,
+      "tag": "0257_jinye_author_mutes",
+      "breakpoints": true
     }
   ]
 }

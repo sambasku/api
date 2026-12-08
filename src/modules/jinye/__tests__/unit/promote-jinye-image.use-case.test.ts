@@ -55,6 +55,9 @@ function makeJinye(over: Partial<Jinye> = {}): Jinye {
     repostCount: 0,
     createdAt: new Date(),
     updatedAt: null,
+    isEdited: false,
+    canvasColor: null,
+    textColor: null,
     ...over,
   };
 }

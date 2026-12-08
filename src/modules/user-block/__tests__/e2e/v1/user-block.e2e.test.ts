@@ -193,4 +193,72 @@ describe.skipIf(!hasTestDb)('User block e2e', () => {
     );
     expect(res.status).toBe(400);
   });
+
+  it('write-gate + soft-404 diskusi setelah block', async () => {
+    const { discussions, users } = await import(
+      '@/shared/database/drizzle/schema'
+    );
+    const { eq } = await import('drizzle-orm');
+    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
+    const db = getTestDb();
+
+    await post(
+      '/api/v1/users/me/blocks',
+      { user_id: targetId },
+      blockerToken,
+    );
+
+    const discussionId = ulid26(`01UBDSC${Date.now().toString(36)}`);
+    await db.insert(discussions).values({
+      id: discussionId,
+      userId: blockerId,
+      body: 'diskusi milik blocker untuk uji write-gate',
+      images: [],
+      status: 'published',
+    });
+
+    const [targetUser] = await db
+      .select({ email: users.email })
+      .from(users)
+      .where(eq(users.id, targetId))
+      .limit(1);
+    const loginRes = await post('/api/v1/auth/login', {
+      email: targetUser!.email,
+      password: 'Password123',
+    });
+    const loginBody = (await loginRes.json()) as {
+      data: { access_token: string };
+    };
+    const targetToken = loginBody.data.access_token;
+
+    const replyRes = await post(
+      `/api/v1/discussions/${discussionId}/replies`,
+      { body: 'balasan dari yang diblokir' },
+      targetToken,
+    );
+    expect(replyRes.status).toBe(403);
+    const replyBody = (await replyRes.json()) as {
+      error_code?: string;
+      error?: { code?: string; error_code?: string };
+    };
+    const code =
+      replyBody.error_code ??
+      replyBody.error?.error_code ??
+      replyBody.error?.code;
+    expect(code).toBe('BLOCKED_INTERACTION');
+
+    const targetDiscussionId = ulid26(`01UBDST${Date.now().toString(36)}`);
+    await db.insert(discussions).values({
+      id: targetDiscussionId,
+      userId: targetId,
+      body: 'diskusi milik target yang diblokir viewer',
+      images: [],
+      status: 'published',
+    });
+    const detailRes = await get(
+      `/api/v1/discussions/${targetDiscussionId}`,
+      blockerToken,
+    );
+    expect(detailRes.status).toBe(404);
+  });
 });

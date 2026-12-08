@@ -15,6 +15,8 @@ import {
 } from '../../application/utils/prepare-pantun-lines';
 import type { Pantun, PantunAudio, PantunReply } from '../../domain/entities/pantun.entity';
 import type { PantunRepository } from '../../domain/repositories/pantun.repository';
+import { assertNotBlockedInteraction } from '@/modules/user-block/application/assert-not-blocked-interaction';
+import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
 
 export interface CreatePantunReplyCommand {
   parentId: string;
@@ -53,6 +55,7 @@ export class CreatePantunReplyUseCase {
     private readonly inbox?: RecordInboxNotificationUseCase,
     private readonly notifyUser?: NotifyUserUseCase,
     private readonly pushCooldown?: ReplyPushCooldownGate,
+    private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
   ) {}
 
   async execute(cmd: CreatePantunReplyCommand): Promise<PantunReply> {
@@ -99,6 +102,13 @@ export class CreatePantunReplyUseCase {
       throw new NotFoundError(
         'PANTUN_NOT_FOUND',
         'Pantun yang mau dibalas tidak ditemukan',
+      );
+    }
+    if (this.userBlocks) {
+      await assertNotBlockedInteraction(
+        this.userBlocks,
+        cmd.userId,
+        parent.userId,
       );
     }
 

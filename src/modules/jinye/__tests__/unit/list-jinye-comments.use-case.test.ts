@@ -27,6 +27,9 @@ function makeJinye(): Jinye {
     repostCount: 0,
     createdAt: new Date('2026-01-01T10:00:00Z'),
     updatedAt: null,
+    isEdited: false,
+    canvasColor: null,
+    textColor: null,
   };
 }
 

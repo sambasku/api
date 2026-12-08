@@ -1,0 +1,1 @@
+ALTER TABLE `jinye` ADD `canvas_color` text;

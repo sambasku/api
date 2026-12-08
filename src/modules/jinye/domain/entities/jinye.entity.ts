@@ -39,6 +39,8 @@ export interface Jinye {
   displayedRoleBadge: string | null;
   body: string;
   bodyOriginal: string | null;
+  canvasColor: string | null;
+  textColor: string | null;
   images: JinyeImage[];
   audio: JinyeAudio | null;
   repostOfId: string | null;
@@ -55,6 +57,8 @@ export interface NewJinye {
   userId: string;
   body: string;
   bodyOriginal?: string | null;
+  canvasColor?: string | null;
+  textColor?: string | null;
   images: JinyeImage[];
   audio?: JinyeAudio | null;
   id?: string;

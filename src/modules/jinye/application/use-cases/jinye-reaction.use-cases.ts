@@ -1,4 +1,6 @@
 import type { RecordActivityEventUseCase } from '@/modules/activity/application/use-cases/record-activity-event.use-case';
+import { assertNotBlockedInteraction } from '@/modules/user-block/application/assert-not-blocked-interaction';
+import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
 import { assertCanContribute } from '@/modules/word/application/utils/assert-can-contribute';
 import { NotFoundError } from '@/shared/errors/app-error';
 import type { JinyeReactionKind } from '@/shared/database/drizzle/schema/jinye-reactions.schema';
@@ -33,7 +35,7 @@ async function requirePublishedJinye(
   jinyeId: string,
   viewerId?: string | null,
   viewerIsAdmin?: boolean,
-): Promise<void> {
+): Promise<{ userId: string }> {
   const row = await repo.findById(jinyeId);
   if (!row) {
     throw new NotFoundError('JINYE_NOT_FOUND', 'Jinye tidak ditemukan');
@@ -44,6 +46,7 @@ async function requirePublishedJinye(
       throw new NotFoundError('JINYE_NOT_FOUND', 'Jinye tidak ditemukan');
     }
   }
+  return { userId: row.userId };
 }
 
 export class GetJinyeReactionSummaryUseCase {
@@ -75,6 +78,7 @@ export class PutJinyeReactionUseCase {
     private readonly jinyeRepo: JinyeLookup,
     private readonly reactions: JinyeReactionRepository,
     private readonly activityEvents?: RecordActivityEventUseCase,
+    private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
   ) {}
 
   async execute(input: {
@@ -83,7 +87,14 @@ export class PutJinyeReactionUseCase {
     kind: JinyeReactionKind;
   }): Promise<JinyeReactionSummary> {
     await assertCanContribute(input.userId);
-    await requirePublishedJinye(this.jinyeRepo, input.jinyeId);
+    const jinye = await requirePublishedJinye(this.jinyeRepo, input.jinyeId);
+    if (this.userBlocks) {
+      await assertNotBlockedInteraction(
+        this.userBlocks,
+        input.userId,
+        jinye.userId,
+      );
+    }
     const { inserted, previousKind } = await this.reactions.upsert({
       jinyeId: input.jinyeId,
       userId: input.userId,

@@ -1,3 +1,4 @@
+import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
 import type { VoteRepository } from '@/modules/vote/domain/repositories/vote.repository';
 import { NotFoundError } from '@/shared/errors/app-error';
 import type { Pantun, PantunReply } from '../../domain/entities/pantun.entity';
@@ -26,11 +27,20 @@ export class GetPantunDetailUseCase {
   constructor(
     private readonly repo: PantunRepository,
     private readonly voteRepo: VoteRepository,
+    private readonly userBlocks?: Pick<UserBlockRepository, 'isBlocked'>,
   ) {}
 
   async execute(id: string, viewerId?: string | null): Promise<GetPantunDetailResult> {
     const pantun = await this.repo.findById(id);
     if (!pantun) {
+      throw new NotFoundError('PANTUN_NOT_FOUND', 'Pantun tidak ditemukan');
+    }
+
+    if (
+      viewerId &&
+      this.userBlocks &&
+      (await this.userBlocks.isBlocked(viewerId, pantun.userId))
+    ) {
       throw new NotFoundError('PANTUN_NOT_FOUND', 'Pantun tidak ditemukan');
     }
 

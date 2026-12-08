@@ -31,6 +31,11 @@ export const jinyeUploadTokenQuerySchema = z.object({
     .refine((v) => v === '/jinye', { error: 'Folder upload tidak valid' }),
 });
 
+const jinyeHexColorSchema = z
+  .string({ error: 'Warna tidak valid' })
+  .trim()
+  .regex(/^#[0-9A-Fa-f]{6}$/, 'Warna tidak valid');
+
 export const createJinyeBodySchema = z.object({
   body: z
     .string({ error: 'Teks tidak valid' })
@@ -40,6 +45,8 @@ export const createJinyeBodySchema = z.object({
   images: z.array(imageInputSchema).max(4, 'Lampiran tidak boleh lebih dari 4 foto').optional(),
   /** Create voice-only: body/images boleh kosong; wajib segera POST /:id/audio. */
   has_pending_audio: z.boolean().optional(),
+  canvas_color: jinyeHexColorSchema.optional().nullable(),
+  text_color: jinyeHexColorSchema.optional().nullable(),
 });
 
 export type CreateJinyeBody = z.infer<typeof createJinyeBodySchema>;
@@ -181,6 +188,8 @@ export const jinyeItemSchema = z.object({
   sponsor_tier: z.enum(['perak', 'emas', 'intan', 'mustika']).nullable(),
   displayed_role_badge: z.enum(['sponsor', 'verifier', 'mitra']).nullable(),
   body: z.string().nullable(),
+  canvas_color: z.string().nullable().optional(),
+  text_color: z.string().nullable().optional(),
   images: z.array(jinyeImageWireSchema),
   audio: jinyeAudioWireSchema.nullable(),
   repost_of_id: z.string().nullable(),
@@ -211,6 +220,7 @@ export const jinyeDetailResponseSchema = z.object({
   data: jinyeItemSchema.extend({
     lemma_links: z.array(z.any()).optional(),
     reaction_summary: jinyeReactionSummaryWireSchema.optional(),
+    viewer_count: z.number().int().nonnegative().optional(),
   }),
 });
 

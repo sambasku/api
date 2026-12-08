@@ -1,9 +1,15 @@
+import type { JinyeAuthorMuteRepository } from '@/modules/jinye-author-mute/domain/repositories/jinye-author-mute.repository';
+import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
 import { NotFoundError } from '@/shared/errors/app-error';
 import type { Jinye } from '../../domain/entities/jinye.entity';
 import type { JinyeRepository } from '../../domain/repositories/jinye.repository';
 
 export class GetJinyeDetailUseCase {
-  constructor(private readonly repo: JinyeRepository) {}
+  constructor(
+    private readonly repo: JinyeRepository,
+    private readonly userBlocks?: Pick<UserBlockRepository, 'isBlocked'>,
+    private readonly jinyeMutes?: Pick<JinyeAuthorMuteRepository, 'isMuted'>,
+  ) {}
 
   async execute(input: {
     id: string;
@@ -16,6 +22,21 @@ export class GetJinyeDetailUseCase {
     if (row.status !== 'published') {
       const isOwner = input.viewerId != null && input.viewerId === row.userId;
       if (!isOwner && !input.viewerIsAdmin) {
+        throw new NotFoundError('JINYE_NOT_FOUND', 'Jinye tidak ditemukan');
+      }
+    }
+
+    if (input.viewerId && !input.viewerIsAdmin) {
+      if (
+        this.userBlocks &&
+        (await this.userBlocks.isBlocked(input.viewerId, row.userId))
+      ) {
+        throw new NotFoundError('JINYE_NOT_FOUND', 'Jinye tidak ditemukan');
+      }
+      if (
+        this.jinyeMutes &&
+        (await this.jinyeMutes.isMuted(input.viewerId, row.userId))
+      ) {
         throw new NotFoundError('JINYE_NOT_FOUND', 'Jinye tidak ditemukan');
       }
     }

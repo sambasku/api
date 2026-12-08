@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ForbiddenError, NotFoundError } from '@/shared/errors/app-error';
+import { ForbiddenError } from '@/shared/errors/app-error';
 import { ListJinyeViewersUseCase } from '../../application/use-cases/list-jinye-viewers.use-case';
 
 describe('ListJinyeViewersUseCase', () => {
@@ -22,7 +22,12 @@ describe('ListJinyeViewersUseCase', () => {
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
-  it('404 jika jinye di luar window', async () => {
+  it('pemilik bisa list penonton walau jinye sudah lewat window circle', async () => {
+    const listViewers = vi.fn(async () => ({
+      items: [],
+      nextCursor: null,
+      hasMore: false,
+    }));
     const repo = {
       findById: vi.fn(async () => ({
         id: 'j1',
@@ -30,14 +35,14 @@ describe('ListJinyeViewersUseCase', () => {
         status: 'published',
         createdAt: new Date(Date.now() - 26 * 60 * 60 * 1000),
       })),
-      listViewers: vi.fn(),
+      listViewers,
     } as never;
 
-    await expect(
-      new ListJinyeViewersUseCase(repo).execute({
-        jinyeId: 'j1',
-        actorId: 'owner',
-      }),
-    ).rejects.toBeInstanceOf(NotFoundError);
+    await new ListJinyeViewersUseCase(repo).execute({
+      jinyeId: 'j1',
+      actorId: 'owner',
+    });
+
+    expect(listViewers).toHaveBeenCalled();
   });
 });

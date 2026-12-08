@@ -33,6 +33,10 @@ export const jinye = sqliteTable(
     userId: text('user_id')
       .notNull()
       .references(() => users.id),
+    /** Latar story (#RRGGBB); null = hitam di klien. */
+    canvasColor: text('canvas_color'),
+    /** Warna teks caption (#RRGGBB); null = putih di klien. */
+    textColor: text('text_color'),
     /** Caption / teks; boleh string kosong jika media-only. */
     body: text('body').notNull().default(''),
     bodyOriginal: text('body_original'),

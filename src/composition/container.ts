@@ -607,6 +607,11 @@ import { BlockUserUseCase } from "@/modules/user-block/application/use-cases/blo
 import { UnblockUserUseCase } from "@/modules/user-block/application/use-cases/unblock-user.use-case";
 import { ListMyBlocksUseCase } from "@/modules/user-block/application/use-cases/list-my-blocks.use-case";
 import { UserBlockController } from "@/modules/user-block/presentation/v1/user-block.controller";
+import { JinyeAuthorMuteRepositoryImpl } from "@/modules/jinye-author-mute/infrastructure/jinye-author-mute.repository.impl";
+import { MuteJinyeAuthorUseCase } from "@/modules/jinye-author-mute/application/use-cases/mute-jinye-author.use-case";
+import { UnmuteJinyeAuthorUseCase } from "@/modules/jinye-author-mute/application/use-cases/unmute-jinye-author.use-case";
+import { ListMyJinyeMutesUseCase } from "@/modules/jinye-author-mute/application/use-cases/list-my-jinye-mutes.use-case";
+import { JinyeAuthorMuteController } from "@/modules/jinye-author-mute/presentation/v1/jinye-author-mute.controller";
 import { ReviewPushCooldownGate } from "@/modules/notification/application/use-cases/review-push-cooldown-gate";
 import { WordCommentPushCooldownGate } from "@/modules/notification/application/use-cases/word-comment-push-cooldown-gate";
 import { PhotoCommentRepositoryImpl } from "@/modules/photo-comment/infrastructure/photo-comment.repository.impl";
@@ -674,6 +679,12 @@ export const userBlockController = new UserBlockController({
   block: new BlockUserUseCase(userBlockRepo, userRepo),
   unblock: new UnblockUserUseCase(userBlockRepo),
   list: new ListMyBlocksUseCase(userBlockRepo),
+});
+export const jinyeAuthorMuteRepo = new JinyeAuthorMuteRepositoryImpl(db);
+export const jinyeAuthorMuteController = new JinyeAuthorMuteController({
+  mute: new MuteJinyeAuthorUseCase(jinyeAuthorMuteRepo, userRepo),
+  unmute: new UnmuteJinyeAuthorUseCase(jinyeAuthorMuteRepo),
+  list: new ListMyJinyeMutesUseCase(jinyeAuthorMuteRepo),
 });
 export const notifyUser = new NotifyUserUseCase(
   deviceTokenRepo,

@@ -123,6 +123,7 @@ import { ListPublishedJinyeUseCase } from "@/modules/jinye/application/use-cases
 import { ListJinyeCirclesUseCase } from "@/modules/jinye/application/use-cases/list-jinye-circles.use-case";
 import { RecordJinyeViewUseCase } from "@/modules/jinye/application/use-cases/record-jinye-view.use-case";
 import { ListJinyeViewersUseCase } from "@/modules/jinye/application/use-cases/list-jinye-viewers.use-case";
+import { CountJinyeViewersUseCase } from "@/modules/jinye/application/use-cases/count-jinye-viewers.use-case";
 import { GetJinyeDetailUseCase } from "@/modules/jinye/application/use-cases/get-jinye-detail.use-case";
 import { DeleteJinyeUseCase } from "@/modules/jinye/application/use-cases/delete-jinye.use-case";
 import { UploadPublicImageUseCase } from "@/modules/public-image/application/use-cases/upload-public-image.use-case";
@@ -263,7 +264,11 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     ),
     listPublished: new ListPublishedDiscussionsUseCase(discussionRepo, di.voteRepo),
     listMine: new ListMyDiscussionsUseCase(discussionRepo),
-    getDetail: new GetDiscussionDetailUseCase(discussionRepo, di.voteRepo),
+    getDetail: new GetDiscussionDetailUseCase(
+      discussionRepo,
+      di.voteRepo,
+      di.userBlockRepo,
+    ),
     listAdmin: new ListAdminDiscussionsUseCase(discussionRepo),
     approve: new ApproveDiscussionUseCase(
       discussionRepo,
@@ -296,6 +301,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.discussionReplyPushCooldown,
       di.recordAbuseSignal,
       di.stickerRepo,
+      di.userBlockRepo,
     ),
     createReplyAudio: new CreateDiscussionReplyAudioUseCase(
       discussionRepo,
@@ -307,6 +313,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.notifyUser,
       di.discussionReplyPushCooldown,
       di.recordAbuseSignal,
+      di.userBlockRepo,
     ),
     attachAudio: new AttachDiscussionAudioUseCase(
       discussionRepo,
@@ -401,12 +408,14 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.stickerRepo,
       di.recordAbuseSignal,
       chatMentions,
+      di.userBlockRepo,
     ),
     new CreateChatVoiceNoteUseCase(
       chatRepo,
       di.userRepo,
       di.pronunciationStorage,
       chatMirror,
+      di.userBlockRepo,
     ),
     new EditChatMessageUseCase(
       chatRepo,
@@ -492,6 +501,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     di.recordInbox,
     di.notifyUser,
     di.pantunReplyPushCooldown,
+    di.userBlockRepo,
   );
   const pantunController = new PantunController({
     create: new CreatePantunUseCase(
@@ -515,7 +525,11 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.pronunciationStorage,
     ),
     listPublished: new ListPublishedPantunsUseCase(pantunRepo, di.voteRepo),
-    getDetail: new GetPantunDetailUseCase(pantunRepo, di.voteRepo),
+    getDetail: new GetPantunDetailUseCase(
+      pantunRepo,
+      di.voteRepo,
+      di.userBlockRepo,
+    ),
     takedown: new TakedownPantunUseCase(
       pantunRepo,
       di.auditRepo,
@@ -674,7 +688,12 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     listCircles: new ListJinyeCirclesUseCase(jinyeRepo),
     recordView: new RecordJinyeViewUseCase(jinyeRepo),
     listViewers: new ListJinyeViewersUseCase(jinyeRepo),
-    getDetail: new GetJinyeDetailUseCase(jinyeRepo),
+    countViewers: new CountJinyeViewersUseCase(jinyeRepo),
+    getDetail: new GetJinyeDetailUseCase(
+      jinyeRepo,
+      di.userBlockRepo,
+      di.jinyeAuthorMuteRepo,
+    ),
     deleteJinye: new DeleteJinyeUseCase(
       jinyeRepo,
       di.auditRepo,
@@ -699,6 +718,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.notifyUser,
       di.stickerRepo,
       env.IMAGEKIT_URL_ENDPOINT,
+      di.userBlockRepo,
     ),
     createCommentAudio: new CreateJinyeCommentAudioUseCase(
       jinyeRepo,
@@ -707,6 +727,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
       di.activityEvents,
+      di.userBlockRepo,
     ),
     listComments: new ListJinyeCommentsUseCase(jinyeRepo),
     deleteComment: new DeleteJinyeCommentUseCase(jinyeRepo, di.auditRepo),
@@ -764,7 +785,12 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.activityEvents,
     ),
     editHistory: new GetJinyeEditHistoryUseCase(jinyeRepo),
-    repost: new RepostJinyeUseCase(jinyeRepo, di.auditRepo, di.activityEvents),
+    repost: new RepostJinyeUseCase(
+      jinyeRepo,
+      di.auditRepo,
+      di.activityEvents,
+      di.userBlockRepo,
+    ),
     unrepost: new UnrepostJinyeUseCase(jinyeRepo, di.auditRepo, di.activityEvents),
     quote: new QuoteJinyeUseCase(
       jinyeRepo,
@@ -772,6 +798,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
       di.activityEvents,
+      di.userBlockRepo,
     ),
     listAdmin: new ListAdminJinyeUseCase(jinyeRepo, di.userRepo),
     takedown: takedownJinye,
@@ -785,6 +812,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       jinyeRepo,
       jinyeReactionRepo,
       di.activityEvents,
+      di.userBlockRepo,
     ),
     deleteReaction: new DeleteJinyeReactionUseCase(
       jinyeRepo,

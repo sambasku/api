@@ -10,7 +10,7 @@ import {
   publicAccountDisplayName,
   publicAccountName,
 } from '@/shared/constants/deleted-account';
-import { authorNotBlockedByViewer } from '@/shared/database/drizzle/user-block-filter';
+import { authorHiddenOnJinye } from '@/shared/database/drizzle/user-block-filter';
 import type { CursorPage } from '@/modules/word/domain/repositories/word.repository';
 import type {
   JinyeReactionRepository,
@@ -167,11 +167,11 @@ export class JinyeReactionRepositoryImpl implements JinyeReactionRepository {
         sql`(${jinyeReactions.updatedAt} is not null and ${jinyeReactions.updatedAt} < ${cur.at}) or (${jinyeReactions.updatedAt} is null and ${jinyeReactions.createdAt} < ${cur.at}) or (coalesce(${jinyeReactions.updatedAt}, ${jinyeReactions.createdAt}) = ${cur.at} and ${jinyeReactions.id} < ${cur.id})`,
       );
     }
-    const blockFilter = authorNotBlockedByViewer(
+    const hideFilter = authorHiddenOnJinye(
       input.viewerUserId,
       jinyeReactions.userId,
     );
-    if (blockFilter) conds.push(blockFilter);
+    if (hideFilter) conds.push(hideFilter);
 
     const rows = await this.db
       .select({

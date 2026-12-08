@@ -15,6 +15,8 @@ import { isTrustedJinyeImage } from '../utils/jinye-image-trust';
 import type { RecordActivityEventUseCase } from '@/modules/activity/application/use-cases/record-activity-event.use-case';
 import { commentFeedPayload } from '@/modules/activity/application/utils/activity-body-snippet';
 import { resolveDiscussionNotifyRecipients } from '@/modules/comment/application/utils/resolve-discussion-notify-recipients';
+import { assertNotBlockedInteraction } from '@/modules/user-block/application/assert-not-blocked-interaction';
+import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
 
 const MAX_BODY = 500;
 const MAX_IMAGES = 4;
@@ -54,6 +56,7 @@ export class CreateJinyeCommentUseCase {
     private readonly stickerRepo?: StickerRepository,
     /** IMAGEKIT_URL_ENDPOINT: host ImageKit lama yang masih diterima. */
     private readonly imageKitEndpoint?: string,
+    private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
   ) {}
 
   async execute(cmd: CreateJinyeCommentCommand): Promise<JinyeComment> {
@@ -62,6 +65,13 @@ export class CreateJinyeCommentUseCase {
     const jinye = await this.repo.findById(cmd.jinyeId);
     if (!jinye || jinye.status !== 'published') {
       throw new NotFoundError('JINYE_NOT_FOUND', 'Jinye tidak ditemukan');
+    }
+    if (this.userBlocks) {
+      await assertNotBlockedInteraction(
+        this.userBlocks,
+        cmd.userId,
+        jinye.userId,
+      );
     }
 
     let parentId: string | null = cmd.parentId?.trim() || null;

@@ -15,6 +15,8 @@ import { resolveCommentParentId } from '@/shared/comment/comment-threading';
 import { prepareEntityCommentAudioCaption } from '@/shared/comment/prepare-entity-comment-create';
 import type { JinyeComment } from '../../domain/entities/jinye.entity';
 import type { JinyeRepository } from '../../domain/repositories/jinye.repository';
+import { assertNotBlockedInteraction } from '@/modules/user-block/application/assert-not-blocked-interaction';
+import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
 
 export interface CreateJinyeCommentAudioCommand {
   jinyeId: string;
@@ -36,6 +38,7 @@ export class CreateJinyeCommentAudioUseCase {
     private readonly blocklistRepo: CommentBlocklistRepository,
     private readonly abuse?: RecordAbuseSignalUseCase,
     private readonly activityEvents?: RecordActivityEventUseCase,
+    private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
   ) {}
 
   async execute(cmd: CreateJinyeCommentAudioCommand): Promise<JinyeComment> {
@@ -44,6 +47,13 @@ export class CreateJinyeCommentAudioUseCase {
     const post = await this.repo.findById(cmd.jinyeId);
     if (!post || post.status !== 'published') {
       throw new NotFoundError('JINYE_NOT_FOUND', 'Jinye tidak ditemukan');
+    }
+    if (this.userBlocks) {
+      await assertNotBlockedInteraction(
+        this.userBlocks,
+        cmd.userId,
+        post.userId,
+      );
     }
 
     const parentId = await resolveCommentParentId({

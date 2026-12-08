@@ -17,6 +17,7 @@ import type { ListPublishedJinyeUseCase } from '../../application/use-cases/list
 import type { ListJinyeCirclesUseCase } from '../../application/use-cases/list-jinye-circles.use-case';
 import type { RecordJinyeViewUseCase } from '../../application/use-cases/record-jinye-view.use-case';
 import type { ListJinyeViewersUseCase } from '../../application/use-cases/list-jinye-viewers.use-case';
+import type { CountJinyeViewersUseCase } from '../../application/use-cases/count-jinye-viewers.use-case';
 import type { GetJinyeDetailUseCase } from '../../application/use-cases/get-jinye-detail.use-case';
 import type { DeleteJinyeUseCase } from '../../application/use-cases/delete-jinye.use-case';
 import type { AttachJinyeAudioUseCase } from '../../application/use-cases/attach-jinye-audio.use-case';
@@ -119,6 +120,8 @@ function toWire(
     sponsor_tier: j.sponsorTier ?? null,
     displayed_role_badge: j.displayedRoleBadge ?? null,
     body: visible ? j.body : null,
+    canvas_color: visible ? j.canvasColor : null,
+    text_color: visible ? j.textColor : null,
     images,
     audio,
     repost_of_id: j.repostOfId,
@@ -236,6 +239,7 @@ export class JinyeController {
       listCircles: ListJinyeCirclesUseCase;
       recordView: RecordJinyeViewUseCase;
       listViewers: ListJinyeViewersUseCase;
+      countViewers: CountJinyeViewersUseCase;
       getDetail: GetJinyeDetailUseCase;
       deleteJinye: DeleteJinyeUseCase;
       attachAudio: AttachJinyeAudioUseCase;
@@ -350,6 +354,8 @@ export class JinyeController {
         contentWarnings: [],
       })),
       hasPendingAudio: body.has_pending_audio === true,
+      canvasColor: body.canvas_color ?? null,
+      textColor: body.text_color ?? null,
       requestId: c.get('requestId') ?? null,
     });
     return c.json({ data: toWire(row, { exposeStaging: true }) }, 201);
@@ -517,6 +523,11 @@ export class JinyeController {
       viewerUserId: user?.user_id ?? null,
       viewerIsAdmin,
     });
+    const canSeeViewerCount =
+      !!user && (user.user_id === row.userId || viewerIsAdmin);
+    const viewerCount = canSeeViewerCount
+      ? await this.deps.countViewers.execute(row.id)
+      : undefined;
     return c.json({
       data: {
         ...toWire(row, {
@@ -525,6 +536,7 @@ export class JinyeController {
         }),
         lemma_links: links.map(toLemmaLinkWire),
         reaction_summary: toReactionSummaryWire(reactionSummary),
+        ...(viewerCount !== undefined ? { viewer_count: viewerCount } : {}),
       },
     });
   }

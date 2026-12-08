@@ -18,7 +18,7 @@ import {
   words,
 } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
-import { authorNotBlockedByViewer } from '@/shared/database/drizzle/user-block-filter';
+import { authorHiddenOnJinye } from '@/shared/database/drizzle/user-block-filter';
 import type { CursorPage } from '@/modules/word/domain/repositories/word.repository';
 import type {
   JinyeCommentStatus,
@@ -144,6 +144,8 @@ function mapJoined(row: {
     displayedRoleBadge: deleted ? null : (row.displayedRoleBadge ?? null),
     body: row.jinye.body ?? '',
     bodyOriginal: row.jinye.bodyOriginal ?? null,
+    canvasColor: row.jinye.canvasColor ?? null,
+    textColor: row.jinye.textColor ?? null,
     images: toJinyeImages(row.jinye.images),
     audio: toAudio(row.jinye),
     repostOfId: row.jinye.repostOfId ?? null,
@@ -214,6 +216,8 @@ export class JinyeRepositoryImpl implements JinyeRepository {
         userId: input.userId,
         body: input.body,
         bodyOriginal: input.bodyOriginal ?? null,
+        canvasColor: input.canvasColor ?? null,
+        textColor: input.textColor ?? null,
         images: toImageRows(input.images),
         ...audioInsertValues(input.audio),
         repostOfId: input.repostOfId ?? null,
@@ -261,8 +265,8 @@ export class JinyeRepositoryImpl implements JinyeRepository {
     if (filter.excludeId) {
       conds.push(sql`${jinye.id} <> ${filter.excludeId}`);
     }
-    const blockFilter = authorNotBlockedByViewer(filter.viewerId, jinye.userId);
-    if (blockFilter) conds.push(blockFilter);
+    const hideFilter = authorHiddenOnJinye(filter.viewerId, jinye.userId);
+    if (hideFilter) conds.push(hideFilter);
     if (filter.wordId) {
       // Satu subquery: distinct via IN, tanpa JOIN (hindari duplikat multi-span).
       conds.push(
@@ -625,8 +629,8 @@ export class JinyeRepositoryImpl implements JinyeRepository {
       eq(jinyeComments.jinyeId, jinyeId),
       eq(jinyeComments.status, 'published'),
     ];
-    const blockFilter = authorNotBlockedByViewer(viewerId, jinyeComments.userId);
-    if (blockFilter) conditions.push(blockFilter);
+    const hideFilter = authorHiddenOnJinye(viewerId, jinyeComments.userId);
+    if (hideFilter) conditions.push(hideFilter);
 
     const rows = await this.db
       .select({
@@ -1023,6 +1027,8 @@ export class JinyeRepositoryImpl implements JinyeRepository {
 
     const othersConds = [...baseConds];
     if (viewerId) othersConds.push(sql`${jinye.userId} <> ${viewerId}`);
+    const circleHideFilter = authorHiddenOnJinye(viewerId, jinye.userId);
+    if (circleHideFilter) othersConds.push(circleHideFilter);
 
     const others = await this.db
       .select({
@@ -1084,10 +1090,8 @@ export class JinyeRepositoryImpl implements JinyeRepository {
   }): Promise<'recorded' | 'noop'> {
     const row = await this.findById(input.jinyeId);
     if (!row || row.userId === input.viewerId) return 'noop';
+    if (row.status !== 'published') return 'noop';
     const now = input.now ?? new Date();
-    const ttlHours = input.ttlHours ?? 24;
-    const cutoff = new Date(now.getTime() - ttlHours * 60 * 60 * 1000);
-    if (row.status !== 'published' || row.createdAt < cutoff) return 'noop';
 
     await this.db
       .insert(jinyeViews)
@@ -1154,6 +1158,14 @@ export class JinyeRepositoryImpl implements JinyeRepository {
       nextCursor: hasMore && last ? encodeSeenCursor(last.seenAt, last.id) : null,
       hasMore,
     };
+  }
+
+  async countViewers(jinyeId: string): Promise<number> {
+    const rows = await this.db
+      .select({ count: sql<number>`count(*)` })
+      .from(jinyeViews)
+      .where(eq(jinyeViews.jinyeId, jinyeId));
+    return Number(rows[0]?.count ?? 0);
   }
 
   /**

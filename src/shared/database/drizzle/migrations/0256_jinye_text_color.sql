@@ -1,0 +1,1 @@
+ALTER TABLE `jinye` ADD `text_color` text;
