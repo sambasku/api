@@ -146,6 +146,7 @@ function toKaryaBase(row: KaryaRow, credits: KaryaCredit[], excerpts?: KaryaExce
     musicIsCover: row.musicIsCover,
     filmType: row.filmType,
     filmRuntimeMin: row.filmRuntimeMin,
+    bookType: row.bookType,
     related: parseRelatedJson(row.relatedJson),
     publishStatus: row.publishStatus,
     authorId: row.authorId,
@@ -171,6 +172,7 @@ function serializeFields(fields: KaryaFields) {
     musicIsCover: fields.musicIsCover,
     filmType: fields.filmType,
     filmRuntimeMin: fields.filmRuntimeMin,
+    bookType: fields.bookType,
     relatedJson: serializeRelatedJson(fields.related ?? []),
   };
 }

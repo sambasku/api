@@ -8,7 +8,7 @@ import {
 import { generateId } from '@/shared/utils/ulid';
 import { kreators } from './kreators.schema';
 
-export const KARYA_KINDS = ['music', 'film'] as const;
+export const KARYA_KINDS = ['music', 'film', 'book'] as const;
 export type KaryaKind = (typeof KARYA_KINDS)[number];
 
 export const KARYA_PUBLISH_STATUSES = [
@@ -34,6 +34,15 @@ export const KARYA_FILM_TYPES = [
 ] as const;
 export type KaryaFilmType = (typeof KARYA_FILM_TYPES)[number];
 
+export const KARYA_BOOK_TYPES = [
+  'novel',
+  'poetry',
+  'short_story',
+  'nonfiction',
+  'other',
+] as const;
+export type KaryaBookType = (typeof KARYA_BOOK_TYPES)[number];
+
 export const KARYA_MUSIC_CREDIT_ROLES = [
   'vocal',
   'feat',
@@ -57,14 +66,28 @@ export const KARYA_FILM_CREDIT_ROLES = [
 ] as const;
 export type KaryaFilmCreditRole = (typeof KARYA_FILM_CREDIT_ROLES)[number];
 
-/** Role disimpan teks; validasi per `kind` di validator (musik vs film). */
-export type KaryaCreditRole =
-  | KaryaMusicCreditRole
-  | KaryaFilmCreditRole;
+export const KARYA_BOOK_CREDIT_ROLES = [
+  'author',
+  'translator',
+  'editor',
+  'illustrator',
+  'publisher',
+  'other',
+] as const;
+export type KaryaBookCreditRole = (typeof KARYA_BOOK_CREDIT_ROLES)[number];
 
 /**
- * Katalog Karya (PRD docs/backlogs/KARYA.md) - fase 1 Musik + Film.
- * Field spesifik musik/film nullable di baris yang sama (hindari JOIN
+ * Role disimpan teks; validasi per `kind` di validator
+ * (musik vs film vs buku - refine di G2).
+ */
+export type KaryaCreditRole =
+  | KaryaMusicCreditRole
+  | KaryaFilmCreditRole
+  | KaryaBookCreditRole;
+
+/**
+ * Katalog Karya (PRD docs/backlogs/KARYA.md) - Musik + Film + Buku.
+ * Field spesifik per kind nullable di baris yang sama (hindari JOIN
  * ekstra di read-path Worker).
  */
 export const karyas = sqliteTable(
@@ -115,6 +138,8 @@ export const karyas = sqliteTable(
     /** Film: feature | short | documentary | other. */
     filmType: text('film_type', { enum: KARYA_FILM_TYPES }),
     filmRuntimeMin: integer('film_runtime_min'),
+    /** Buku: novel | poetry | short_story | nonfiction | other. */
+    bookType: text('book_type', { enum: KARYA_BOOK_TYPES }),
     publishStatus: text('publish_status', { enum: KARYA_PUBLISH_STATUSES })
       .notNull()
       .default('draft'),

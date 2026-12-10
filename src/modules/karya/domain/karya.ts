@@ -1,4 +1,5 @@
 import type {
+  KaryaBookType,
   KaryaFilmType,
   KaryaKind,
   KaryaMusicReleaseType,
@@ -135,6 +136,7 @@ export interface KaryaFields {
   musicIsCover: boolean;
   filmType: KaryaFilmType | null;
   filmRuntimeMin: number | null;
+  bookType: KaryaBookType | null;
   related: KaryaRelatedRef[];
 }
 

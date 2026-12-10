@@ -1807,6 +1807,13 @@
       "when": 1801805500000,
       "tag": "0257_jinye_author_mutes",
       "breakpoints": true
+    },
+    {
+      "idx": 258,
+      "version": "6",
+      "when": 1801805600000,
+      "tag": "0258_karya_book",
+      "breakpoints": true
     }
   ]
 }
