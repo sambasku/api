@@ -100,6 +100,44 @@ describe('newKaryaPayloadSchema', () => {
     });
     expect(parsed.success).toBe(false);
   });
+
+  it('menerima buku dengan author + book_type', () => {
+    const parsed = newKaryaPayloadSchema.safeParse({
+      title: 'Cerita Kampung',
+      year: 2024,
+      kind: 'book',
+      book_type: 'novel',
+      credits: [{ role: 'author', name_text: 'Siti' }],
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it('menerima buku usulan cepat tanpa year', () => {
+    const parsed = newKaryaPayloadSchema.safeParse({
+      title: 'Puisi Sambas',
+      kind: 'book',
+      credits: [{ role: 'author', name_text: 'Ahmad' }],
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it('menolak role musik pada kind book', () => {
+    const parsed = newKaryaPayloadSchema.safeParse({
+      title: 'Cerita Kampung',
+      kind: 'book',
+      credits: [{ role: 'vocal', name_text: 'Salah' }],
+    });
+    expect(parsed.success).toBe(false);
+  });
+
+  it('menolak buku tanpa kredit', () => {
+    const parsed = newKaryaPayloadSchema.safeParse({
+      title: 'Cerita Kampung',
+      kind: 'book',
+      credits: [],
+    });
+    expect(parsed.success).toBe(false);
+  });
 });
 
 describe('assertExcerptRights / fair quote', () => {

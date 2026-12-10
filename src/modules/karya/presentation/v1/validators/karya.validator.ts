@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { EXPLORE_MARKDOWN_MAX } from '@/shared/markdown/markdown.utils';
 import {
+  KARYA_BOOK_CREDIT_ROLES,
+  KARYA_BOOK_TYPES,
   KARYA_FILM_CREDIT_ROLES,
   KARYA_FILM_TYPES,
   KARYA_KINDS,
@@ -161,7 +163,7 @@ function creditsHaveRequiredRole(
   if (kind === 'music') {
     return credits.some((c) => c.role === 'vocal');
   }
-  // Film: cukup ≥1 kredit (channel, rumah produksi, sutradara, dll.).
+  // Film / buku: cukup ≥1 kredit (default buku: author).
   return credits.length > 0;
 }
 
@@ -172,6 +174,9 @@ function creditRoleAllowed(
   if (kind === 'music') {
     return (KARYA_MUSIC_CREDIT_ROLES as readonly string[]).includes(role);
   }
+  if (kind === 'book') {
+    return (KARYA_BOOK_CREDIT_ROLES as readonly string[]).includes(role);
+  }
   return (KARYA_FILM_CREDIT_ROLES as readonly string[]).includes(role);
 }
 
@@ -180,13 +185,16 @@ function refineKaryaCredits(
   ctx: z.RefinementCtx,
 ): void {
   if (!creditsHaveRequiredRole(data.kind, data.credits)) {
+    const message =
+      data.kind === 'music'
+        ? 'Musik wajib punya minimal satu credit role vocal'
+        : data.kind === 'book'
+          ? 'Buku wajib punya minimal satu kredit'
+          : 'Film wajib punya minimal satu kredit';
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ['credits'],
-      message:
-        data.kind === 'music'
-          ? 'Musik wajib punya minimal satu credit role vocal'
-          : 'Film wajib punya minimal satu kredit',
+      message,
     });
   }
   for (let i = 0; i < data.credits.length; i++) {
@@ -253,6 +261,7 @@ const karyaPayloadShared = {
   music_is_cover: z.boolean().optional(),
   film_type: z.enum(KARYA_FILM_TYPES).optional().nullable(),
   film_runtime_min: z.number().int().min(1).max(1000).optional().nullable(),
+  book_type: z.enum(KARYA_BOOK_TYPES).optional().nullable(),
   related: z.array(karyaRelatedRefSchema).max(20).optional().default([]),
 };
 
