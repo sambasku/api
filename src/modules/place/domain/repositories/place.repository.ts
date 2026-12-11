@@ -59,6 +59,8 @@ export interface CreatePlaceInput {
   authorId?: string | null;
   sources?: PlaceSource[];
   related?: PlaceRelation[];
+  /** Nama alternatif search (#451). Max 10 setelah normalisasi. */
+  alternativeNames?: string[];
   images?: PlaceImageInput[];
   status?: PlaceStatus;
 }
@@ -80,6 +82,8 @@ export interface UpdatePlaceInput {
   authorId?: string | null;
   sources?: PlaceSource[];
   related?: PlaceRelation[];
+  /** Undefined = jangan ubah; [] = hapus semua alias. */
+  alternativeNames?: string[];
   images?: PlaceImageInput[];
   status?: PlaceStatus;
 }

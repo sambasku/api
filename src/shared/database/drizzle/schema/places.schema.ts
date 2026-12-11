@@ -65,3 +65,31 @@ export const placeImages = sqliteTable(
   },
   (t) => [index('place_images_place_id_idx').on(t.placeId)],
 );
+
+/**
+ * Nama alternatif / sehari-hari untuk search (#451).
+ * Match list lewat `name_normalized` (exact atau prefix) supaya index terpakai.
+ */
+export const placeAliases = sqliteTable(
+  'place_aliases',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => generateId()),
+    placeId: text('place_id')
+      .notNull()
+      .references(() => places.id),
+    /** Bentuk tampil/input (sebagaimana admin ketik). */
+    name: text('name').notNull(),
+    /** trim + lower + collapse whitespace - kunci search & dedupe. */
+    nameNormalized: text('name_normalized').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex('place_aliases_place_norm_uidx').on(t.placeId, t.nameNormalized),
+    index('place_aliases_name_normalized_idx').on(t.nameNormalized),
+    index('place_aliases_place_id_idx').on(t.placeId),
+  ],
+);

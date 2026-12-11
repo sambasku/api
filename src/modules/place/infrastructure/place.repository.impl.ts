@@ -15,6 +15,7 @@ import {
 import type { AppDatabase } from "@/shared/database/drizzle/client";
 import { authorNotBlockedByViewer } from "@/shared/database/drizzle/user-block-filter";
 import {
+  placeAliases,
   placeImages,
   places,
 } from "@/shared/database/drizzle/schema/places.schema";
@@ -169,7 +170,42 @@ function mapImage(row: ImageRow): PlaceImage {
   };
 }
 
-function mapPlace(row: PlaceRow, images: PlaceImage[]): Place {
+const MAX_PLACE_ALIASES = 10;
+const MAX_PLACE_ALIAS_LEN = 80;
+
+/** trim + lower + collapse whitespace - kunci search & dedupe (#451). */
+export function normalizePlaceAliasKey(raw: string): string {
+  return raw.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/**
+ * Normalisasi daftar alias tulis: buang kosong, potong panjang, dedupe by key.
+ * `name` simpan bentuk tampil (whitespace collapsed, case tetap).
+ */
+export function normalizePlaceAliases(
+  input: string[] | undefined,
+): Array<{ name: string; nameNormalized: string }> {
+  if (!input || input.length === 0) return [];
+  const seen = new Set<string>();
+  const out: Array<{ name: string; nameNormalized: string }> = [];
+  for (const raw of input) {
+    if (typeof raw !== "string") continue;
+    const name = raw.trim().replace(/\s+/g, " ");
+    if (!name || name.length > MAX_PLACE_ALIAS_LEN) continue;
+    const nameNormalized = name.toLowerCase();
+    if (seen.has(nameNormalized)) continue;
+    seen.add(nameNormalized);
+    out.push({ name, nameNormalized });
+    if (out.length >= MAX_PLACE_ALIASES) break;
+  }
+  return out;
+}
+
+function mapPlace(
+  row: PlaceRow,
+  images: PlaceImage[],
+  alternativeNames: string[] = [],
+): Place {
   return {
     id: row.id,
     slug: row.slug,
@@ -188,11 +224,58 @@ function mapPlace(row: PlaceRow, images: PlaceImage[]): Place {
     author: null,
     sources: parseSources(row.sourcesJson),
     related: parseRelated(row.relatedJson),
+    alternativeNames,
     images,
     status: row.status,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt ?? null,
   };
+}
+
+async function loadAliasesForPlaces(
+  db: AppDatabase,
+  placeIds: string[],
+): Promise<Map<string, string[]>> {
+  const map = new Map<string, string[]>();
+  if (placeIds.length === 0) return map;
+  const rows = await db
+    .select({
+      placeId: placeAliases.placeId,
+      name: placeAliases.name,
+    })
+    .from(placeAliases)
+    .where(inArray(placeAliases.placeId, placeIds))
+    .orderBy(placeAliases.name);
+  for (const row of rows) {
+    const list = map.get(row.placeId) ?? [];
+    list.push(row.name);
+    map.set(row.placeId, list);
+  }
+  return map;
+}
+
+/** Tx create/update atau AppDatabase - cukup delete + insert. */
+type PlaceAliasWriter = {
+  delete: AppDatabase['delete'];
+  insert: AppDatabase['insert'];
+};
+
+async function replaceAliases(
+  tx: PlaceAliasWriter,
+  placeId: string,
+  names: string[] | undefined,
+): Promise<void> {
+  const aliases = normalizePlaceAliases(names);
+  await tx.delete(placeAliases).where(eq(placeAliases.placeId, placeId));
+  if (aliases.length === 0) return;
+  await tx.insert(placeAliases).values(
+    aliases.map((a) => ({
+      id: generateId(),
+      placeId,
+      name: a.name,
+      nameNormalized: a.nameNormalized,
+    })),
+  );
 }
 
 function normalizeImages(images: PlaceImageInput[]): PlaceImageInput[] {
@@ -315,6 +398,7 @@ export class PlaceRepositoryImpl implements PlaceRepository {
             })),
           );
         }
+        await replaceAliases(tx, id, input.alternativeNames);
       });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -378,6 +462,9 @@ export class PlaceRepositoryImpl implements PlaceRepository {
             );
           }
         }
+        if (input.alternativeNames !== undefined) {
+          await replaceAliases(tx, input.id, input.alternativeNames);
+        }
       });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -406,7 +493,12 @@ export class PlaceRepositoryImpl implements PlaceRepository {
       .limit(1);
     if (!row) return null;
     const imgs = await loadImagesForPlaces(this.db, [row.id]);
-    return mapPlace(row, imgs.get(row.id) ?? []);
+    const aliases = await loadAliasesForPlaces(this.db, [row.id]);
+    return mapPlace(
+      row,
+      imgs.get(row.id) ?? [],
+      aliases.get(row.id) ?? [],
+    );
   }
 
   async findBySlug(
@@ -422,7 +514,12 @@ export class PlaceRepositoryImpl implements PlaceRepository {
       .limit(1);
     if (!row) return null;
     const imgs = await loadImagesForPlaces(this.db, [row.id]);
-    const place = mapPlace(row, imgs.get(row.id) ?? []);
+    const aliases = await loadAliasesForPlaces(this.db, [row.id]);
+    const place = mapPlace(
+      row,
+      imgs.get(row.id) ?? [],
+      aliases.get(row.id) ?? [],
+    );
     place.author = await resolvePublicAuthor(this.db, place.authorId);
     return place;
   }
@@ -450,8 +547,26 @@ export class PlaceRepositoryImpl implements PlaceRepository {
     if (input.villageUnset) conds.push(isNull(places.villageId));
     else if (input.villageId) conds.push(eq(places.villageId, input.villageId));
     if (input.q?.trim()) {
-      const q = `%${input.q.trim()}%`;
-      conds.push(or(ilikeCompat(places.name, q), ilikeCompat(places.slug, q))!);
+      const rawQ = input.q.trim();
+      const q = `%${rawQ}%`;
+      const aliasKey = normalizePlaceAliasKey(rawQ);
+      const aliasPrefix = `${aliasKey}%`;
+      // Alias: exact / prefix on name_normalized (index-friendly).
+      // Nama resmi tetap substring LIKE seperti sebelumnya.
+      conds.push(
+        or(
+          ilikeCompat(places.name, q),
+          ilikeCompat(places.slug, q),
+          sql`exists (
+            select 1 from place_aliases pa
+            where pa.place_id = ${places.id}
+              and (
+                pa.name_normalized = ${aliasKey}
+                or pa.name_normalized like ${aliasPrefix}
+              )
+          )`,
+        )!,
+      );
     }
     // Keyset harus cocok dengan ORDER BY (created_at, id) DESC. Filter
     // `id < before` saja salah saat created_at dan ULID id tidak sejajar
@@ -483,12 +598,16 @@ export class PlaceRepositoryImpl implements PlaceRepository {
 
     const hasMore = rows.length > input.limit;
     const page = hasMore ? rows.slice(0, input.limit) : rows;
+    const pageIds = page.map((r) => r.id);
     const imgs = await loadImagesForPlaces(
       this.db,
-      page.map((r) => r.id),
+      pageIds,
       input.publicOnly === true,
     );
-    const items = page.map((r) => mapPlace(r, imgs.get(r.id) ?? []));
+    const aliases = await loadAliasesForPlaces(this.db, pageIds);
+    const items = page.map((r) =>
+      mapPlace(r, imgs.get(r.id) ?? [], aliases.get(r.id) ?? []),
+    );
     return {
       items,
       nextCursor: hasMore ? items[items.length - 1].id : null,

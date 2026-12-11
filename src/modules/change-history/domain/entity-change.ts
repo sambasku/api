@@ -207,6 +207,7 @@ export function placeSnapshot(p: {
   villageId: string | null;
   status: string;
   images: ReadonlyArray<unknown>;
+  alternativeNames?: ReadonlyArray<string>;
 }): Snapshot {
   return {
     name: norm(p.name),
@@ -220,6 +221,10 @@ export function placeSnapshot(p: {
     area: p.regionId || p.villageId ? `${p.regionId ?? ''}|${p.villageId ?? ''}` : null,
     status: norm(p.status),
     photo_count: p.images.length,
+    alternative_names:
+      p.alternativeNames && p.alternativeNames.length > 0
+        ? p.alternativeNames.join(', ')
+        : null,
   };
 }
 

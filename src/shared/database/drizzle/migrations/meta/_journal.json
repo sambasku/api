@@ -1814,6 +1814,13 @@
       "when": 1801805600000,
       "tag": "0258_karya_book",
       "breakpoints": true
+    },
+    {
+      "idx": 259,
+      "version": "6",
+      "when": 1801805700000,
+      "tag": "0259_place_aliases",
+      "breakpoints": true
     }
   ]
 }
