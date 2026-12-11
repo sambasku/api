@@ -56,7 +56,7 @@ export class CreateVerifierApplicationUseCase {
       throw new ConflictError('PHONE_ALREADY_EXISTS', 'Nomor HP sudah terdaftar');
     }
 
-    await assertEnoughContributions(this.appRepo, this.userRepo, cmd.userId);
+    await assertEnoughContributions(this.appRepo, cmd.userId);
 
     const created = await this.appRepo.createWithPhone({
       userId: cmd.userId,
