@@ -22,6 +22,8 @@ import {
 import type { DiscussionReply } from '../../domain/entities/discussion.entity';
 import type { DiscussionRepository } from '../../domain/repositories/discussion.repository';
 import { buildDiscussionReplyAudioPath } from '../utils/discussion-reply-audio-path';
+import { assertNotBlockedInteraction } from '@/modules/user-block/application/assert-not-blocked-interaction';
+import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
 
 export interface CreateDiscussionReplyAudioCommand {
   discussionId: string;
@@ -63,6 +65,7 @@ export class CreateDiscussionReplyAudioUseCase {
     private readonly notifyUser?: NotifyUserUseCase,
     private readonly pushCooldown?: DiscussionReplyPushCooldownGate,
     private readonly abuse?: RecordAbuseSignalUseCase,
+    private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
   ) {}
 
   async execute(cmd: CreateDiscussionReplyAudioCommand): Promise<DiscussionReply> {
@@ -93,6 +96,13 @@ export class CreateDiscussionReplyAudioUseCase {
       throw new ConflictError(
         'DISCUSSION_NOT_PUBLISHED',
         'Balasan hanya bisa ditambahkan pada diskusi yang sudah tayang',
+      );
+    }
+    if (this.userBlocks) {
+      await assertNotBlockedInteraction(
+        this.userBlocks,
+        cmd.userId,
+        discussion.userId,
       );
     }
 

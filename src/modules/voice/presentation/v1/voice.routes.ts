@@ -21,16 +21,6 @@ const voiceTokenResponseSchema = z.object({
   }),
 });
 
-const turnCredsResponseSchema = z.object({
-  success: z.literal(true),
-  data: z.object({
-    urls: z.array(z.string()).min(1),
-    username: z.string(),
-    credential: z.string(),
-    ttl: z.number().int().positive(),
-  }),
-});
-
 const voiceEventBodySchema = z.object({
   kind: z.enum(['joined', 'left', 'disconnect', 'join_failed']),
   room: z.string().max(80).optional(),
@@ -46,12 +36,20 @@ const voiceEventResponseSchema = z.object({
   }),
 });
 
+const voiceRoomSummaryParticipantSchema = z.object({
+  user_id: z.string(),
+  username: z.string().nullable(),
+  display_name: z.string(),
+  avatar_url: z.union([z.string().url(), z.null()]),
+});
+
 const voiceRoomSummaryResponseSchema = z.object({
   success: z.literal(true),
   data: z.object({
     room: z.string(),
     participant_count: z.number().int().min(0),
     voice_room_enabled: z.boolean(),
+    participants: z.array(voiceRoomSummaryParticipantSchema),
   }),
 });
 
@@ -134,27 +132,6 @@ export function createVoiceRoutes(deps: VoiceRoutesDeps) {
       },
       503: {
         description: 'LiveKit belum dikonfigurasi / homelab tidak terjangkau',
-        content: json(errorResponseSchema),
-      },
-    },
-  });
-
-  const turnCredsRoute = createRoute({
-    method: 'get',
-    path: '/turn-creds',
-    tags: ['Voice'],
-    summary: 'Mint kredensial coturn time-limited untuk ICE relay',
-    responses: {
-      200: {
-        description: 'urls + username + credential + ttl',
-        content: json(turnCredsResponseSchema),
-      },
-      401: {
-        description: 'Token tidak ada/invalid',
-        content: json(errorResponseSchema),
-      },
-      503: {
-        description: 'TURN_SECRET belum dikonfigurasi',
         content: json(errorResponseSchema),
       },
     },
@@ -256,7 +233,6 @@ export function createVoiceRoutes(deps: VoiceRoutesDeps) {
   });
 
   routes.openapi(tokenRoute, (c) => deps.controller.mint(c) as never);
-  routes.openapi(turnCredsRoute, (c) => deps.controller.turnCreds(c) as never);
   routes.openapi(eventRoute, (c) => deps.controller.event(c) as never);
   routes.openapi(kickRoute, (c) => deps.controller.moderate(c, 'kick') as never);
   routes.openapi(muteRoute, (c) => deps.controller.moderate(c, 'mute') as never);

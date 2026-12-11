@@ -45,5 +45,6 @@ export interface VerifierApplicationRepository {
     index: number,
     screenshot: SocialScreenshot,
   ): Promise<VerifierApplication>;
-  countApprovedContributions(userId: string): Promise<number>;
+  /** Semua kontribusi user yang pernah dikirim (pending/approved/rejected/corrected), bukan soft-delete. */
+  countSubmittedContributions(userId: string): Promise<number>;
 }

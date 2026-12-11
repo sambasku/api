@@ -177,6 +177,7 @@ function serialize(
           }
         : null,
     })),
+    alternative_names: p.alternativeNames ?? [],
     status: p.status,
     visit_count: extra?.visitCount ?? 0,
     viewer_visited: extra?.viewerVisited ?? false,
@@ -411,6 +412,7 @@ export class PlaceController {
       authorId: body.author_id ?? null,
       sources: mapSources(body.sources),
       related: body.related,
+      alternativeNames: body.alternative_names,
       images: mapImages(body.images),
       status: body.status,
     }, {
@@ -452,6 +454,7 @@ export class PlaceController {
       authorId: body.author_id,
       sources: mapSources(body.sources),
       related: body.related,
+      alternativeNames: body.alternative_names,
       images: mapImages(body.images),
       status: body.status,
     }, {

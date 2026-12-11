@@ -16,8 +16,7 @@ export class RecordJinyeViewUseCase {
 
   async execute(input: { jinyeId: string; viewerId: string }): Promise<void> {
     const row = await this.repo.findById(input.jinyeId);
-    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    if (!row || row.status !== 'published' || row.createdAt < cutoff) {
+    if (!row || row.status !== 'published') {
       throw new NotFoundError('JINYE_NOT_FOUND', 'Jinye tidak ditemukan');
     }
     await this.repo.markViewed({

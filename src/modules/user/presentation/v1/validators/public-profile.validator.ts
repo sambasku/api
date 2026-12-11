@@ -89,8 +89,9 @@ export const publicActivityResponseSchema = z.object({
           'avatar_update',
         ]),
         occurred_at: z.string(),
-        // kind=jinye: id Jinye (navigasi detail). Lainnya: id kata bila ada.
+        // Id navigasi tap (id kata, id Jinye, slug entitas, …); null = tanpa link.
         word_id: z.string().nullable(),
+        target_type: z.string().nullable(),
         lemma: z.string().nullable(),
         summary: z.string(),
         visibility: z.enum(['public', 'owner_only']).optional(),

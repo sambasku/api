@@ -29,6 +29,7 @@ export const PUBLIC_FEED_HIDDEN_EVENT_KINDS = [
   'vote_comment',
   'vote_meaning',
   'photo_loved',
+  'jinye_reacted',
   'search_miss',
   'word_verified',
   'suggestion_selfapply',
@@ -44,6 +45,7 @@ export const PUBLIC_PROFILE_HIDDEN_EVENT_KINDS = [
   'vote_comment',
   'vote_meaning',
   'photo_loved',
+  'jinye_reacted',
   'search_miss',
   'suggestion_applied',
 ] as const satisfies readonly ActivityEventKind[];

@@ -1,5 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
-import { ConflictError, NotFoundError } from '@/shared/errors/app-error';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from '@/shared/errors/app-error';
 import { CreateDiscussionReplyUseCase } from '../../application/use-cases/create-discussion-reply.use-case';
 import type { DiscussionRepository } from '../../domain/repositories/discussion.repository';
 import type { Discussion, DiscussionReply } from '../../domain/entities/discussion.entity';
@@ -324,5 +328,30 @@ describe('CreateDiscussionReplyUseCase', () => {
     expect(repo.createReply).toHaveBeenCalledWith(
       expect.objectContaining({ body: '', stickerId: 'cheer' }),
     );
+  });
+
+  it('either-way block → BLOCKED_INTERACTION', async () => {
+    const repo = makeRepo({
+      findById: vi.fn().mockResolvedValue(makeDiscussion()),
+      createReply: vi.fn(),
+    });
+    const blocks = { isBlockedEitherWay: vi.fn().mockResolvedValue(true) };
+    const uc = new CreateDiscussionReplyUseCase(
+      repo,
+      { record: vi.fn() } as unknown as AuditLogRepository,
+      { listAllActiveWords: vi.fn().mockResolvedValue([]) } as unknown as CommentBlocklistRepository,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      blocks,
+    );
+    await expect(
+      uc.execute({ discussionId: DISCUSSION_ID, userId: ACTOR, body: 'halo' }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(blocks.isBlockedEitherWay).toHaveBeenCalledWith(ACTOR, OWNER);
+    expect(repo.createReply).not.toHaveBeenCalled();
   });
 });

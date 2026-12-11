@@ -101,6 +101,11 @@ export const createPlaceBodySchema = z
     author_id: z.string().max(64).nullable().optional(),
     sources: z.array(sourceSchema).max(20).optional(),
     related: z.array(placeRelationSchema).max(20).optional(),
+    /** Nama sehari-hari untuk search (#451). Max 10; tiap max 80 karakter. */
+    alternative_names: z
+      .array(z.string().trim().min(1).max(80))
+      .max(10)
+      .optional(),
     images: z.array(imageSchema).optional(),
     status: placeStatusSchema.optional(),
   })
@@ -188,6 +193,7 @@ export const placeItemResponseSchema = z.object({
     ),
     image_count: z.number(),
     images: z.array(placeImageResponseSchema),
+    alternative_names: z.array(z.string()),
     visit_count: z.number().int().nonnegative(),
     viewer_visited: z.boolean(),
     status: placeStatusSchema,

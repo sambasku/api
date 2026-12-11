@@ -19,6 +19,17 @@ export interface UserRepository {
   findMentionableByUsernames(
     usernames: string[],
   ): Promise<Array<{ id: string; username: string; displayName: string }>>;
+  /** Voice room summary: satu query IN, kolom kartu publik saja. */
+  findVoiceRoomCardsByIds(
+    ids: string[],
+  ): Promise<
+    Array<{
+      id: string;
+      username: string;
+      displayName: string;
+      avatarUrl: string | null;
+    }>
+  >;
   save(user: NewUser): Promise<User>;
   updatePassword(id: string, passwordHash: string): Promise<void>;
   markEmailVerified(id: string): Promise<void>;

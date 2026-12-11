@@ -21,8 +21,7 @@ export class ListJinyeViewersUseCase {
     cursor?: string;
   }): Promise<CursorPage<JinyeViewer>> {
     const jinye = await this.repo.findById(input.jinyeId);
-    const cutoff = new Date(Date.now() - 25 * 60 * 60 * 1000);
-    if (!jinye || jinye.status !== 'published' || jinye.createdAt < cutoff) {
+    if (!jinye || jinye.status !== 'published') {
       throw new NotFoundError('JINYE_NOT_FOUND', 'Jinye tidak ditemukan');
     }
     if (jinye.userId !== input.actorId) {

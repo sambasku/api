@@ -115,9 +115,15 @@ interface LivekitTrackInfo {
 interface ListParticipantsResponse {
   participants?: Array<{
     identity?: string;
+    name?: string;
     metadata?: string;
     tracks?: LivekitTrackInfo[];
   }>;
+}
+
+export interface VoiceRoomLivekitParticipant {
+  identity: string;
+  name: string | null;
 }
 
 export interface LivekitModerateInput {
@@ -171,10 +177,10 @@ export type LivekitRoomReadInput = Pick<
   'wsUrl' | 'apiKey' | 'apiSecret' | 'room'
 >;
 
-/** Hitung peserta di room (read-only, tanpa CreateRoom). */
-export async function listVoiceRoomParticipantCount(
+/** Daftar peserta di room (read-only, tanpa CreateRoom). */
+export async function listVoiceRoomParticipantSnapshots(
   input: LivekitRoomReadInput,
-): Promise<number> {
+): Promise<VoiceRoomLivekitParticipant[]> {
   const base = livekitHttpBase(input.wsUrl);
   if (!base.startsWith('http')) {
     throw new ServiceUnavailableError(
@@ -197,10 +203,22 @@ export async function listVoiceRoomParticipantCount(
       { room: input.room },
       bearer,
     );
-    return listed.participants?.length ?? 0;
+    const seen = new Set<string>();
+    const out: VoiceRoomLivekitParticipant[] = [];
+    for (const p of listed.participants ?? []) {
+      const identity = p.identity?.trim() ?? '';
+      if (!identity || seen.has(identity)) continue;
+      seen.add(identity);
+      const rawName = p.name?.trim() ?? '';
+      out.push({
+        identity,
+        name: rawName.length > 0 ? rawName : null,
+      });
+    }
+    return out;
   } catch (e) {
     if (e instanceof Error && (e as { code?: string }).code === 'ROOM_NOT_FOUND') {
-      return 0;
+      return [];
     }
     if (e instanceof ServiceUnavailableError) throw e;
     throw new ServiceUnavailableError(
@@ -208,6 +226,14 @@ export async function listVoiceRoomParticipantCount(
       'Voice server tidak terjangkau. Coba lagi nanti ya.',
     );
   }
+}
+
+/** Hitung peserta di room (read-only, tanpa CreateRoom). */
+export async function listVoiceRoomParticipantCount(
+  input: LivekitRoomReadInput,
+): Promise<number> {
+  const snapshots = await listVoiceRoomParticipantSnapshots(input);
+  return snapshots.length;
 }
 
 /**

@@ -89,6 +89,7 @@ Dokumen hidup - wajib diupdate tiap ada `errorCode` baru di PR yang sama
 | `VERIFIER_APPLICATION_NOT_REJECTED` | 409 | PATCH me hanya boleh jika status rejected |
 | `SOCIAL_LINK_NOT_FOUND` | 404 | Admin ganti screenshot akun sosial dengan indeks di luar daftar |
 | `ALREADY_VERIFIER` | 403 | POST/PATCH pengajuan oleh user yang role-nya bukan contributor; juga approve jika pemohon sudah bukan contributor |
+| `VERIFIER_SUBMISSIONS_TOO_LOW` | 403 | POST/PATCH pengajuan verifikator saat kontribusi terkirim pemohon di bawah `MIN_VERIFIER_SUBMITTED_CONTRIBUTIONS` (5); status ditolak/disetujui dihitung sama |
 | `APPLICATION_ALREADY_EXISTS` | 409 | POST pengajuan padahal user sudah punya baris verifier_applications |
 | `APPLICATION_ALREADY_REVIEWED` | 409 | Approve/reject pengajuan yang statusnya bukan pending |
 | `CONTRIBUTION_ALREADY_REVIEWED` | 409 | Kontribusi sudah punya keputusan (approve/reject/correct), termasuk dua verifikator yang mengirim bersamaan |

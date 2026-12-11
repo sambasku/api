@@ -117,6 +117,7 @@ export class UserController {
           kind: item.kind,
           occurred_at: item.occurredAt.toISOString(),
           word_id: item.wordId,
+          target_type: item.targetType,
           lemma: item.lemma,
           summary: item.summary,
           visibility: item.visibility ?? 'public',

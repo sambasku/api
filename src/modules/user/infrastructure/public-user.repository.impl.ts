@@ -625,6 +625,7 @@ export class PublicUserRepositoryImpl implements PublicUserRepository {
             id: row.id,
             occurredAt: row.createdAt,
             wordId: parent?.wordId ?? null,
+            targetType: parent?.wordId ? 'word' : null,
             lemma,
             summary: lemma ? `${label}: ${lemma}` : label,
           },
@@ -670,6 +671,7 @@ export class PublicUserRepositoryImpl implements PublicUserRepository {
             id: row.id,
             occurredAt: row.createdAt,
             wordId: row.wordId,
+            targetType: 'word',
             lemma: row.lemma,
             summary: snippet,
           },
@@ -716,6 +718,7 @@ export class PublicUserRepositoryImpl implements PublicUserRepository {
             id: row.id,
             occurredAt: row.createdAt,
             wordId: parent?.wordId ?? null,
+            targetType: parent?.wordId ? 'word' : null,
             lemma,
             summary: lemma
               ? `Memverifikasi ${label}: ${lemma}`
@@ -802,6 +805,7 @@ export class PublicUserRepositoryImpl implements PublicUserRepository {
             id: row.id,
             occurredAt: row.updatedAt ?? row.createdAt,
             wordId: row.wordId,
+            targetType: 'word',
             lemma: row.lemma,
             summary:
               row.value >= 0

@@ -61,6 +61,7 @@ export const ACTIVITY_EVENT_KINDS = [
   'jinye_comment_created',
   'jinye_reposted',
   'jinye_quote_created',
+  'jinye_reacted',
   'community_proposal_created',
   'community_published',
   'leaderboard_rank_shared',
@@ -159,6 +160,7 @@ case 'announcement':
     case 'jinye_comment_created':
     case 'jinye_reposted':
     case 'jinye_quote_created':
+    case 'jinye_reacted':
       return 'jinye';
     case 'community_proposal_created':
     case 'community_published':

@@ -48,6 +48,8 @@ export function buildFcmMessagePayload(target: FcmTarget, message: PushMessage) 
   const data: Record<string, string> = {
     ...(message.data ?? {}),
     ...(message.bodyType ? { body_type: message.bodyType } : {}),
+    // Android background: handler sync icon dari data tanpa buka app.
+    ...(message.badge != null ? { unread_count: String(message.badge) } : {}),
   };
 
   return {

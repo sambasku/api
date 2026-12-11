@@ -94,17 +94,14 @@ describe.skipIf(!hasTestDb)('Verifier application E2E v1 (20 doc)', () => {
       .from(users)
       .where(eq(users.email, contributorEmail))
       .limit(1);
-    await db
-      .update(users)
-      .set({ levelSeen: 4 })
-      .where(eq(users.id, contributor!.id));
     await db.insert(contributions).values(
-      Array.from({ length: 14 }).map(() => ({
+      Array.from({ length: 5 }).map((_, i) => ({
         userId: contributor!.id,
         entityType: 'word',
         entityId: generateId(),
         action: 'create',
-        status: 'approved',
+        // Campur status: syarat = terkirim, bukan harus disetujui.
+        status: i % 2 === 0 ? 'pending' : 'rejected',
       })),
     );
   });

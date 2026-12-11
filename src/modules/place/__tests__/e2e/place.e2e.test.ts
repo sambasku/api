@@ -946,4 +946,75 @@ describe.skipIf(!hasTestDb)("Place E2E - CRUD admin + list publik", () => {
     expect(miss.items).toHaveLength(0);
     expect(miss.next_cursor).toBeNull();
   });
+
+  it("nama alternatif: create/update + list publik q exact/prefix (#451)", async () => {
+    const createRes = await post(
+      "/api/v1/admin/places",
+      {
+        slug: "istana-sambas-alias-e2e",
+        name: "Istana Sambas",
+        category: "wisata",
+        type: "sejarah",
+        short_description: "Uji nama alternatif.",
+        alternative_names: ["Kraton", "keraton", "  Kraton  "],
+        status: "published",
+      },
+      adminToken,
+    );
+    expect(createRes.status).toBe(200);
+    const created = (await createRes.json()) as {
+      data: { id: string; alternative_names: string[] };
+    };
+    expect(created.data.alternative_names).toEqual(["Kraton", "keraton"]);
+
+    const byExact = await get("/api/v1/places?category=wisata&q=kraton");
+    expect(byExact.status).toBe(200);
+    const exactBody = (await byExact.json()) as {
+      data: { items: Array<{ slug: string; name: string }> };
+    };
+    expect(
+      exactBody.data.items.some((p) => p.slug === "istana-sambas-alias-e2e"),
+    ).toBe(true);
+
+    const byPrefix = await get("/api/v1/places?category=wisata&q=Kera");
+    expect(byPrefix.status).toBe(200);
+    const prefixBody = (await byPrefix.json()) as {
+      data: { items: Array<{ slug: string }> };
+    };
+    expect(
+      prefixBody.data.items.some((p) => p.slug === "istana-sambas-alias-e2e"),
+    ).toBe(true);
+
+    const patchRes = await patch(
+      `/api/v1/admin/places/${created.data.id}`,
+      { alternative_names: ["Alwatzikhoebillah"] },
+      adminToken,
+    );
+    expect(patchRes.status).toBe(200);
+    const patched = (await patchRes.json()) as {
+      data: { alternative_names: string[] };
+    };
+    expect(patched.data.alternative_names).toEqual(["Alwatzikhoebillah"]);
+
+    const oldGone = await get("/api/v1/places?category=wisata&q=kraton&limit=50");
+    expect(oldGone.status).toBe(200);
+    const oldBody = (await oldGone.json()) as {
+      data: { items: Array<{ slug: string }> };
+    };
+    expect(
+      oldBody.data.items.some((p) => p.slug === "istana-sambas-alias-e2e"),
+    ).toBe(false);
+
+    const byNew = await get(
+      "/api/v1/places?category=wisata&q=alwatzikhoebillah",
+    );
+    expect(byNew.status).toBe(200);
+    const newBody = (await byNew.json()) as {
+      data: { items: Array<{ slug: string }> };
+    };
+    expect(
+      newBody.data.items.some((p) => p.slug === "istana-sambas-alias-e2e"),
+    ).toBe(true);
+  });
 });
+

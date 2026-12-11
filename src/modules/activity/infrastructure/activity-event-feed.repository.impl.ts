@@ -2,7 +2,10 @@ import { and, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'd
 import { alias } from 'drizzle-orm/sqlite-core';
 import { activityEvents, articleComments, comments, articles, contributions, cuisineComments, cuisines, discussions, eventComments, events, jinye, jinyeComments, karyaComments, karyas, kreators, layanans, pantunReplies, pantuns, photoComments, placeComments, places, searchMisses, sponsorships, tuturAdatComments, tuturAdatEntries, usahaComments, users, usahas, votes, wordAudios, wordImages, words } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
-import { authorNotBlockedByViewer } from '@/shared/database/drizzle/user-block-filter';
+import {
+  actorNotMutedOnJinyeActivity,
+  authorNotBlockedByViewer,
+} from '@/shared/database/drizzle/user-block-filter';
 import type { PublicActivityItem } from '@/modules/user/domain/entities/public-profile.entity';
 import { feedExcludedUsageLabelClauses } from '@/shared/database/drizzle/usage-label-filters';
 import {
@@ -99,6 +102,7 @@ announcement: 'announcement',
   jinye_comment_created: 'jinye',
   jinye_reposted: 'jinye',
   jinye_quote_created: 'jinye',
+  jinye_reacted: 'vote',
   community_proposal_created: 'community',
   community_published: 'community',
   leaderboard_rank_shared: 'leaderboard_rank',
@@ -162,6 +166,7 @@ announcement: 'Pengumuman',
   jinye_comment_created: 'Membalas Jinye',
   jinye_reposted: 'Membagikan ulang Jinye',
   jinye_quote_created: 'Mengutip Jinye',
+  jinye_reacted: 'Bereaksi Jinye',
   community_proposal_created: 'Mengusulkan komunitas',
   community_published: 'Menambahkan komunitas',
   leaderboard_rank_shared: 'Membagikan posisi papan peringkat',
@@ -510,6 +515,7 @@ export class ActivityEventFeedRepositoryImpl {
     limit: number,
     cursor?: string,
     includeOwnerOnly = false,
+    viewerId?: string | null,
   ): Promise<{ items: PublicActivityItem[]; nextCursor: string | null; hasMore: boolean }> {
     // 'merged' = 1 query utk semua kategori (use-case profil dulu memanggil
     // method ini 4x paralel -> 4 subrequest tiap kali; #103).
@@ -527,6 +533,7 @@ export class ActivityEventFeedRepositoryImpl {
       true,
       [...PUBLIC_PROFILE_HIDDEN_EVENT_KINDS],
       includeOwnerOnly,
+      viewerId,
     );
     const hasMore = rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
@@ -541,26 +548,37 @@ export class ActivityEventFeedRepositoryImpl {
       const voteValue = row.voteValue;
       const profileKind =
         category === 'merged' ? profileCategoryOf(kind) : category;
-      // kind=jinye: word_id di wire = id Jinye (navigasi detail). Komen
-      // Jinye mengarah ke induk (sama target feed beranda).
-      const jinyeTargetId =
-        kind === 'jinye_comment_created'
-          ? row.jinyeCommentParentId
-          : kind.startsWith('jinye_')
-            ? row.targetId
-            : null;
       const jinyeCopy = jinyeCopyFromRow(kind, row);
       const frozen = row.payload?.trim() || null;
       const goingBody =
         kind === 'event_going'
           ? eventGoingActivityBody(row.eventName, row.eventStartsAt)
           : null;
+      const wordForTarget =
+        row.targetWordId && row.lemma !== null
+          ? { id: row.targetWordId, lemma: row.lemma }
+          : null;
+      const needsReviewWire =
+        kind === 'contribution_submitted' &&
+        !!wordForTarget &&
+        (row.wordStatus === 'pending_review' ||
+          (row.wordStatus === 'published' && row.wordIsVerified === false));
+      let navTarget: ActivityItem['target'];
+      if (needsReviewWire) {
+        navTarget = { type: 'word', id: wordForTarget.id, status: 'pending_review' };
+      } else if (row.wordStatus && row.wordStatus !== 'published') {
+        navTarget = null;
+      } else {
+        navTarget = this.targetFor(kind, row, wordForTarget);
+      }
       items.push({
         id: row.id,
         kind: profileKind,
         occurredAt: row.occurredAt,
-        wordId: jinyeTargetId ?? row.targetWordId,
+        // id navigasi (kata, slug wisata, id Jinye, …) selaras target feed beranda.
+        wordId: navTarget?.id ?? null,
         lemma,
+        targetType: navTarget?.type ?? null,
         visibility: row.visibility === 'owner_only' ? 'owner_only' : 'public',
         summary: goingBody
           ? goingBody
@@ -734,6 +752,12 @@ export class ActivityEventFeedRepositoryImpl {
       activityEvents.actorId,
     );
     if (blockFilter) conds.push(blockFilter);
+    const muteJinyeFilter = actorNotMutedOnJinyeActivity(
+      viewerId,
+      activityEvents.actorId,
+      activityEvents.kind,
+    );
+    if (muteJinyeFilter) conds.push(muteJinyeFilter);
     if (!includeOwnerOnly) {
       conds.push(sql`${activityEvents.visibility} = 'public'`);
     }

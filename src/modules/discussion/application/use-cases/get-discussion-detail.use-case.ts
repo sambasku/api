@@ -1,3 +1,4 @@
+import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
 import type { VoteRepository } from '@/modules/vote/domain/repositories/vote.repository';
 import { NotFoundError } from '@/shared/errors/app-error';
 import type {
@@ -32,6 +33,7 @@ export class GetDiscussionDetailUseCase {
   constructor(
     private readonly repo: DiscussionRepository,
     private readonly voteRepo: VoteRepository,
+    private readonly userBlocks?: Pick<UserBlockRepository, 'isBlocked'>,
   ) {}
 
   async execute(input: {
@@ -48,6 +50,13 @@ export class GetDiscussionDetailUseCase {
     if (!input.asAdmin) {
       const isOwner = input.viewerUserId != null && help.userId === input.viewerUserId;
       if (help.status !== 'published' && !isOwner) {
+        throw new NotFoundError('DISCUSSION_NOT_FOUND', 'Diskusi tidak ditemukan');
+      }
+      if (
+        input.viewerUserId &&
+        this.userBlocks &&
+        (await this.userBlocks.isBlocked(input.viewerUserId, help.userId))
+      ) {
         throw new NotFoundError('DISCUSSION_NOT_FOUND', 'Diskusi tidak ditemukan');
       }
     }

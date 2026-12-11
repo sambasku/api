@@ -84,6 +84,7 @@ import {
   createPublicUserRoutes,
 } from "@/modules/user/presentation/v1/user.routes";
 import { createUserBlockRoutes } from "@/modules/user-block/presentation/v1/user-block.routes";
+import { createJinyeAuthorMuteRoutes } from "@/modules/jinye-author-mute/presentation/v1/jinye-author-mute.routes";
 import { createPublicImageRoutes } from "@/modules/public-image/presentation/v1/public-image.routes";
 import { createDeviceRoutes } from "@/modules/device/presentation/v1/device.routes";
 import { ListMyNotificationsUseCase } from "@/modules/notification/application/use-cases/list-my-notifications.use-case";
@@ -277,6 +278,14 @@ export function registerDictionaryRoutes(app: OpenAPIHono<{ Variables: AppVariab
     "/api/v1/users/me/blocks",
     createUserBlockRoutes({
       controller: di.userBlockController,
+      authenticate: di.authenticate,
+      requireLegalConsent: di.requireLegalConsent,
+    }),
+  );
+  app.route(
+    "/api/v1/users/me/jinye-mutes",
+    createJinyeAuthorMuteRoutes({
+      controller: di.jinyeAuthorMuteController,
       authenticate: di.authenticate,
       requireLegalConsent: di.requireLegalConsent,
     }),

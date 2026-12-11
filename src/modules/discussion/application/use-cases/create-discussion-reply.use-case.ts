@@ -19,6 +19,8 @@ import {
 import type { StickerRepository } from '@/modules/sticker/domain/repositories/sticker.repository';
 import type { DiscussionReply } from '../../domain/entities/discussion.entity';
 import type { DiscussionRepository } from '../../domain/repositories/discussion.repository';
+import { assertNotBlockedInteraction } from '@/modules/user-block/application/assert-not-blocked-interaction';
+import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
 
 export interface CreateDiscussionReplyCommand {
   discussionId: string;
@@ -60,6 +62,7 @@ export class CreateDiscussionReplyUseCase {
     private readonly pushCooldown?: DiscussionReplyPushCooldownGate,
     private readonly abuse?: RecordAbuseSignalUseCase,
     private readonly stickerRepo?: StickerRepository,
+    private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
   ) {}
 
   async execute(cmd: CreateDiscussionReplyCommand): Promise<DiscussionReply> {
@@ -114,6 +117,13 @@ export class CreateDiscussionReplyUseCase {
       throw new ConflictError(
         'DISCUSSION_NOT_PUBLISHED',
         'Balasan hanya bisa ditambahkan pada diskusi yang sudah tayang',
+      );
+    }
+    if (this.userBlocks) {
+      await assertNotBlockedInteraction(
+        this.userBlocks,
+        cmd.userId,
+        discussion.userId,
       );
     }
 

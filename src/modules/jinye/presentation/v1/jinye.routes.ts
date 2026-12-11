@@ -31,6 +31,10 @@ import {
   listJinyeLemmaLinksResponseSchema,
   listJinyeQuerySchema,
   listJinyeViewersQuerySchema,
+  listJinyeReactorsQuerySchema,
+  jinyeReactionSummaryResponseSchema,
+  jinyeReactorListResponseSchema,
+  putJinyeReactionBodySchema,
   listJinyeResponseSchema,
   promoteJinyeExampleBodySchema,
   promoteJinyeImageBodySchema,
@@ -184,6 +188,63 @@ const listViewersRouteDef = createRoute({
     200: { description: 'OK', content: json(jinyeViewerListResponseSchema) },
     401: { description: 'Unauthorized', content: json(errorResponseSchema) },
     403: { description: 'Forbidden', content: json(errorResponseSchema) },
+    404: { description: 'Tidak ditemukan', content: json(errorResponseSchema) },
+  },
+});
+
+const getReactionsRouteDef = createRoute({
+  method: 'get',
+  path: '/{id}/reactions',
+  tags: ['Jinye'],
+  summary: 'Ringkasan reaksi Jinye OP',
+  request: { params: jinyeIdParamSchema },
+  responses: {
+    200: { description: 'OK', content: json(jinyeReactionSummaryResponseSchema) },
+    404: { description: 'Tidak ditemukan', content: json(errorResponseSchema) },
+  },
+});
+
+const putReactionRouteDef = createRoute({
+  method: 'put',
+  path: '/{id}/reactions',
+  tags: ['Jinye'],
+  summary: 'Set atau ganti reaksi Jinye (login)',
+  request: {
+    params: jinyeIdParamSchema,
+    body: { content: json(putJinyeReactionBodySchema), required: true },
+  },
+  responses: {
+    200: { description: 'OK', content: json(jinyeReactionSummaryResponseSchema) },
+    401: { description: 'Unauthorized', content: json(errorResponseSchema) },
+    404: { description: 'Tidak ditemukan', content: json(errorResponseSchema) },
+  },
+});
+
+const deleteReactionRouteDef = createRoute({
+  method: 'delete',
+  path: '/{id}/reactions',
+  tags: ['Jinye'],
+  summary: 'Hapus reaksi Jinye (login)',
+  request: { params: jinyeIdParamSchema },
+  responses: {
+    200: { description: 'OK', content: json(jinyeReactionSummaryResponseSchema) },
+    401: { description: 'Unauthorized', content: json(errorResponseSchema) },
+    404: { description: 'Tidak ditemukan', content: json(errorResponseSchema) },
+  },
+});
+
+const listReactorsRouteDef = createRoute({
+  method: 'get',
+  path: '/{id}/reactions/reactors',
+  tags: ['Jinye'],
+  summary: 'Daftar pengguna yang bereaksi (login)',
+  request: {
+    params: jinyeIdParamSchema,
+    query: listJinyeReactorsQuerySchema,
+  },
+  responses: {
+    200: { description: 'OK', content: json(jinyeReactorListResponseSchema) },
+    401: { description: 'Unauthorized', content: json(errorResponseSchema) },
     404: { description: 'Tidak ditemukan', content: json(errorResponseSchema) },
   },
 });
@@ -764,6 +825,31 @@ export function createJinyeRoutes(deps: JinyeRoutesDeps) {
     if (c.req.method !== 'GET') return next();
     return deps.authenticate(c, next);
   });
+  routes.use('/:id/reactions/reactors', async (c, next) => {
+    if (c.req.method !== 'GET') return next();
+    return deps.authenticate(c, next);
+  });
+  routes.use('/:id/reactions', async (c, next) => {
+    if (c.req.method === 'GET' && deps.softAuth) {
+      return deps.softAuth(c, next);
+    }
+    if (c.req.method !== 'PUT' && c.req.method !== 'DELETE') return next();
+    return deps.authenticate(c, next);
+  });
+  routes.use('/:id/reactions', async (c, next) => {
+    if (c.req.method !== 'PUT' && c.req.method !== 'DELETE') return next();
+    if (deps.requireApprovedClient) return deps.requireApprovedClient(c, next);
+    return next();
+  });
+  routes.use('/:id/reactions', async (c, next) => {
+    if (c.req.method !== 'PUT' && c.req.method !== 'DELETE') return next();
+    if (deps.requireLegalConsent) return deps.requireLegalConsent(c, next);
+    return next();
+  });
+  routes.use('/:id/reactions', async (c, next) => {
+    if (c.req.method !== 'PUT' && c.req.method !== 'DELETE') return next();
+    return writeLimit(c, next);
+  });
 
   // Nested /:id/comments* - Hono tidak selalu warisi middleware /:id.
   routes.use('/:id/comments', async (c, next) => {
@@ -1114,6 +1200,26 @@ export function createJinyeRoutes(deps: JinyeRoutesDeps) {
   );
   routes.openapi(listViewersRouteDef, (c) =>
     deps.controller.listViewers(
+      c,
+      c.req.valid('param').id,
+      c.req.valid('query'),
+    ) as never,
+  );
+  routes.openapi(getReactionsRouteDef, (c) =>
+    deps.controller.getReactions(c, c.req.valid('param').id) as never,
+  );
+  routes.openapi(putReactionRouteDef, (c) =>
+    deps.controller.putReaction(
+      c,
+      c.req.valid('param').id,
+      c.req.valid('json'),
+    ) as never,
+  );
+  routes.openapi(deleteReactionRouteDef, (c) =>
+    deps.controller.deleteReaction(c, c.req.valid('param').id) as never,
+  );
+  routes.openapi(listReactorsRouteDef, (c) =>
+    deps.controller.listReactors(
       c,
       c.req.valid('param').id,
       c.req.valid('query'),

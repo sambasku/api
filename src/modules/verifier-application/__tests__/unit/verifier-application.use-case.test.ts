@@ -59,17 +59,16 @@ function makeAppRepo(overrides: Partial<VerifierApplicationRepository> = {}) {
     approveAtomically: vi.fn().mockResolvedValue(makeApp({ status: 'approved' })),
     markApproved: vi.fn().mockResolvedValue(makeApp({ status: 'approved' })),
     markRejected: vi.fn().mockResolvedValue(makeApp({ status: 'rejected' })),
-    countApprovedContributions: vi.fn().mockResolvedValue(3),
+    countSubmittedContributions: vi.fn().mockResolvedValue(5),
     ...overrides,
   } as unknown as VerifierApplicationRepository;
 }
 
-function makeUserRepo(levelSeen: number = 4) {
+function makeUserRepo() {
   return {
     findByPhone: vi.fn().mockResolvedValue(null),
     findById: vi.fn().mockResolvedValue({
       id: USER,
-      levelSeen,
     }),
     updatePhone: vi.fn().mockResolvedValue(undefined),
   } as unknown as UserRepository;
@@ -144,11 +143,13 @@ describe('CreateVerifierApplicationUseCase', () => {
     });
   });
 
-  it('level user kurang dari 4 → 403', async () => {
-    const appRepo = makeAppRepo();
-    const useCase = new CreateVerifierApplicationUseCase(appRepo, makeUserRepo(3));
+  it('pengajuan terkirim kurang dari 5 → 403', async () => {
+    const appRepo = makeAppRepo({
+      countSubmittedContributions: vi.fn().mockResolvedValue(4),
+    });
+    const useCase = new CreateVerifierApplicationUseCase(appRepo, makeUserRepo());
     await expect(useCase.execute(submit)).rejects.toMatchObject({
-      errorCode: 'VERIFIER_LEVEL_TOO_LOW',
+      errorCode: 'VERIFIER_SUBMISSIONS_TOO_LOW',
       statusCode: 403,
     });
     expect(appRepo.createWithPhone).not.toHaveBeenCalled();

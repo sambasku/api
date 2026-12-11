@@ -366,6 +366,7 @@ private readonly changes?: RecordEntityChange,
       musicIsCover: body.music_is_cover === true,
       filmType: body.film_type ?? null,
       filmRuntimeMin: body.film_runtime_min ?? null,
+      bookType: body.book_type ?? null,
       related: (body.related ?? []).map((r) => ({
         kind: r.kind,
         slug: r.slug,

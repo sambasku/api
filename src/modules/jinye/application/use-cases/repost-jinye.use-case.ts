@@ -8,6 +8,8 @@ import {
 } from '@/shared/errors/app-error';
 import type { Jinye } from '../../domain/entities/jinye.entity';
 import type { JinyeRepository } from '../../domain/repositories/jinye.repository';
+import { assertNotBlockedInteraction } from '@/modules/user-block/application/assert-not-blocked-interaction';
+import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
 
 /** Repost polos (toggle create). Tidak makan kuota 1/jam. Depth max 1. */
 export class RepostJinyeUseCase {
@@ -22,6 +24,7 @@ export class RepostJinyeUseCase {
         dedupeKey: string;
       }) => Promise<void>;
     },
+    private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
   ) {}
 
   async execute(input: {
@@ -34,6 +37,13 @@ export class RepostJinyeUseCase {
     const original = await this.repo.findById(input.jinyeId);
     if (!original || original.status !== 'published') {
       throw new NotFoundError('JINYE_NOT_FOUND', 'Jinye tidak ditemukan');
+    }
+    if (this.userBlocks) {
+      await assertNotBlockedInteraction(
+        this.userBlocks,
+        input.userId,
+        original.userId,
+      );
     }
     if (original.repostOfId) {
       throw new ValidationError([

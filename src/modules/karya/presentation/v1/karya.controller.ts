@@ -61,6 +61,7 @@ function fieldsFrom(body: z.infer<typeof karyaFieldsSchema>): KaryaFields {
     musicIsCover: body.music_is_cover === true,
     filmType: body.film_type ?? null,
     filmRuntimeMin: body.film_runtime_min ?? null,
+    bookType: body.book_type ?? null,
     related: (body.related ?? []).map((r) => ({
       kind: r.kind,
       slug: r.slug,
@@ -149,6 +150,7 @@ function toKaryaWire(
     music_is_cover: row.musicIsCover,
     film_type: row.filmType,
     film_runtime_min: row.filmRuntimeMin,
+    book_type: row.bookType,
     excerpts: excerptWire(row.excerpts ?? []),
     ...(options?.relatedResolved
       ? { related: relatedResolvedWire(options.relatedResolved) }
@@ -202,6 +204,7 @@ function toContributionWire(row: KaryaContribution) {
       music_is_cover: row.payload.musicIsCover,
       film_type: row.payload.filmType,
       film_runtime_min: row.payload.filmRuntimeMin,
+      book_type: row.payload.bookType,
       related: relatedRefsWire(row.payload.related ?? []),
     };
   }

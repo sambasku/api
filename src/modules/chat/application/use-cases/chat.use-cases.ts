@@ -38,6 +38,8 @@ import type {
 } from '../../domain/repositories/chat.repository';
 import type { StickerRepository } from '@/modules/sticker/domain/repositories/sticker.repository';
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
+import { assertNotBlockedInteraction } from '@/modules/user-block/application/assert-not-blocked-interaction';
+import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
 import type { ChatSupabaseMirror } from '../../infrastructure/chat-supabase-mirror';
 import { buildChatVoiceNotePath } from '../utils/chat-voice-note-path';
 import type { NotifyChatMentionsUseCase } from './notify-chat-mentions.use-case';
@@ -173,6 +175,7 @@ export class CreateChatMessageUseCase {
     private readonly stickerRepo: StickerRepository,
     private readonly abuse?: RecordAbuseSignalUseCase,
     private readonly mentions?: Pick<NotifyChatMentionsUseCase, 'safe'>,
+    private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
   ) {}
 
   async execute(cmd: CreateChatMessageCommand): Promise<ChatMessage> {
@@ -265,6 +268,13 @@ export class CreateChatMessageUseCase {
         throw new NotFoundError(
           'CHAT_REPLY_NOT_FOUND',
           'Pesan yang dibalas tidak ditemukan',
+        );
+      }
+      if (this.userBlocks) {
+        await assertNotBlockedInteraction(
+          this.userBlocks,
+          cmd.userId,
+          parent.userId,
         );
       }
       replyToId = parent.id;
@@ -415,6 +425,7 @@ export class CreateChatVoiceNoteUseCase {
     private readonly userRepo: UserRepository,
     private readonly storage: PronunciationStoragePort,
     private readonly mirror: ChatSupabaseMirror,
+    private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
   ) {}
 
   async execute(cmd: CreateChatVoiceNoteCommand): Promise<ChatMessage> {
@@ -436,6 +447,13 @@ export class CreateChatVoiceNoteUseCase {
         throw new NotFoundError(
           'CHAT_REPLY_NOT_FOUND',
           'Pesan yang dibalas tidak ditemukan',
+        );
+      }
+      if (this.userBlocks) {
+        await assertNotBlockedInteraction(
+          this.userBlocks,
+          cmd.userId,
+          parent.userId,
         );
       }
       replyToId = parent.id;

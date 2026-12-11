@@ -381,17 +381,11 @@ export class VerifierApplicationRepositoryImpl implements VerifierApplicationRep
     });
   }
 
-  async countApprovedContributions(userId: string): Promise<number> {
+  async countSubmittedContributions(userId: string): Promise<number> {
     const [row] = await this.db
       .select({ total: count() })
       .from(contributions)
-      .where(
-        and(
-          eq(contributions.userId, userId),
-          eq(contributions.status, 'approved'),
-          isNull(contributions.deletedAt),
-        ),
-      );
+      .where(and(eq(contributions.userId, userId), isNull(contributions.deletedAt)));
     return Number(row?.total ?? 0);
   }
 }

@@ -43,6 +43,8 @@ function makeJinye(overrides: Partial<Jinye> = {}): Jinye {
     createdAt: new Date(),
     updatedAt: null,
     isEdited: false,
+    canvasColor: null,
+    textColor: null,
     ...overrides,
   };
 }

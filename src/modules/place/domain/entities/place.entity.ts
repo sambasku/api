@@ -83,6 +83,8 @@ export interface Place {
   author: PlaceAuthorRef | null;
   sources: PlaceSource[];
   related: PlaceRelation[];
+  /** Nama sehari-hari untuk search (#451). List/detail tetap pakai `name`. */
+  alternativeNames: string[];
   images: PlaceImage[];
   status: PlaceStatus;
   createdAt: Date;

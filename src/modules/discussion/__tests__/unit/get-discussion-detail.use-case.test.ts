@@ -164,4 +164,16 @@ describe('GetDiscussionDetailUseCase', () => {
       { entityType: 'discussion_reply', entityId: R1 },
     ]);
   });
+
+  it('viewer blocked author → DISCUSSION_NOT_FOUND', async () => {
+    const repo = makeRepo({
+      findById: vi.fn().mockResolvedValue(makeHelp({ userId: USER })),
+    });
+    const blocks = { isBlocked: vi.fn().mockResolvedValue(true) };
+    const uc = new GetDiscussionDetailUseCase(repo, makeVoteRepo(), blocks);
+    await expect(
+      uc.execute({ id: HELP_ID, viewerUserId: 'viewer-1' }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(blocks.isBlocked).toHaveBeenCalledWith('viewer-1', USER);
+  });
 });
