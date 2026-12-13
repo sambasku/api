@@ -10,6 +10,9 @@ export type NotificationPushCooldownChannel =
   | 'photo_love'
   | 'word_vote'
   | 'article_clap'
+  /** Push reaksi OP Jinye (cooldown Skip, menit sama vote). */
+  | 'jinye_react'
+  | 'pantun_react'
   /** #133: notif media anak kata (contoh kalimat / audio pelafalan). */
   | 'word_media'
   | 'discussion_reply'

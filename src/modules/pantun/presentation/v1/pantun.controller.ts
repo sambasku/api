@@ -9,9 +9,16 @@ import type {
   PantunReply,
 } from '../../domain/entities/pantun.entity';
 import type {
-  PantunReplyWithVotes,
-  PantunWithVotes,
+  PantunReplyWithReactions,
+  PantunWithReactions,
 } from '../../application/use-cases/get-pantun-detail.use-case';
+import type {
+  DeletePantunReactionUseCase,
+  GetPantunReactionSummaryUseCase,
+  ListPantunReactorsUseCase,
+  PutPantunReactionUseCase,
+} from '../../application/use-cases/pantun-reaction.use-cases';
+import type { PantunReactionSummary } from '../../domain/repositories/pantun-reaction.repository';
 import type { CreatePantunUseCase } from '../../application/use-cases/create-pantun.use-case';
 import type { CreatePantunWithAudioUseCase } from '../../application/use-cases/create-pantun-with-audio.use-case';
 import type { CreatePantunReplyUseCase } from '../../application/use-cases/create-pantun-reply.use-case';
@@ -34,6 +41,8 @@ import type {
   ListPantunsQuery,
   ListAdminPantunsQuery,
   PantunSearchQuery,
+  PutPantunReactionBody,
+  ListPantunReactorsQuery,
 } from './validators/pantun.validator';
 import { pantunLinesSchema, rhymeSchemeSchema } from './validators/pantun.validator';
 import { opaqueId } from '@/shared/validation/id';
@@ -53,9 +62,25 @@ function audioWire(audio: PantunAudio | null | undefined, expose: boolean) {
   };
 }
 
-function toItem(p: Pantun | PantunWithVotes) {
+function toReactionSummaryWire(summary: PantunReactionSummary) {
+  return {
+    counts_by_kind: summary.countsByKind,
+    total: summary.total,
+    my_kind: summary.myKind,
+  };
+}
+
+function emptyReactionSummary(): PantunReactionSummary {
+  return { countsByKind: {}, total: 0, myKind: null };
+}
+
+function toItem(p: Pantun | PantunWithReactions) {
   const published = p.status === 'published';
   const voiceOnly = p.lines.length === 0;
+  const summary =
+    'reactionSummary' in p && p.reactionSummary
+      ? p.reactionSummary
+      : emptyReactionSummary();
   return {
     id: p.id,
     user_id: p.userId,
@@ -70,18 +95,21 @@ function toItem(p: Pantun | PantunWithVotes) {
     lines: p.lines,
     ...audioWire(p.audio, published),
     status: p.status,
-    upvotes: 'upvotes' in p ? p.upvotes : 0,
-    downvotes: 'downvotes' in p ? p.downvotes : 0,
+    reaction_summary: toReactionSummaryWire(summary),
     created_at: p.createdAt.toISOString(),
     updated_at: p.updatedAt?.toISOString() ?? null,
     is_edited: false,
   };
 }
 
-function toReplyItem(r: PantunReply | PantunReplyWithVotes) {
+function toReplyItem(r: PantunReply | PantunReplyWithReactions) {
   const published = r.status === 'published';
   const lines = published ? r.lines : [];
   const voiceOnly = lines.length === 0;
+  const summary =
+    'reactionSummary' in r && r.reactionSummary
+      ? r.reactionSummary
+      : emptyReactionSummary();
   return {
     id: r.id,
     user_id: r.userId,
@@ -96,8 +124,7 @@ function toReplyItem(r: PantunReply | PantunReplyWithVotes) {
     lines,
     ...audioWire(r.audio, published),
     status: r.status,
-    upvotes: 'upvotes' in r ? r.upvotes : 0,
-    downvotes: 'downvotes' in r ? r.downvotes : 0,
+    reaction_summary: toReactionSummaryWire(summary),
     created_at: r.createdAt.toISOString(),
     updated_at: r.updatedAt?.toISOString() ?? null,
     is_edited: r.isEdited ?? false,
@@ -143,6 +170,10 @@ export class PantunController {
       getReplyEditHistory: GetPantunReplyEditHistoryUseCase;
       listAdmin: ListAdminPantunsUseCase;
       search: SearchPantunsUseCase;
+      getReactionSummary: GetPantunReactionSummaryUseCase;
+      putReaction: PutPantunReactionUseCase;
+      deleteReaction: DeletePantunReactionUseCase;
+      listReactors: ListPantunReactorsUseCase;
     },
   ) {}
 
@@ -378,6 +409,147 @@ export class PantunController {
       requestId: this.requestId(c),
     });
     return c.json({ success: true as const, data: null });
+  }
+
+
+  async getReactionSummary(c: Context, id: string) {
+    const summary = await this.deps.getReactionSummary.execute({
+      target: { targetType: 'pantun', targetId: id },
+      viewerUserId: this.optionalUser(c)?.user_id ?? null,
+    });
+    return c.json({
+      success: true as const,
+      data: toReactionSummaryWire(summary),
+    });
+  }
+
+  async putReaction(c: Context, id: string, body: PutPantunReactionBody) {
+    const user = this.requireUser(c);
+    const summary = await this.deps.putReaction.execute({
+      target: { targetType: 'pantun', targetId: id },
+      userId: user.user_id,
+      kind: body.kind,
+    });
+    return c.json({
+      success: true as const,
+      data: toReactionSummaryWire(summary),
+    });
+  }
+
+  async deleteReaction(c: Context, id: string) {
+    const user = this.requireUser(c);
+    const summary = await this.deps.deleteReaction.execute({
+      target: { targetType: 'pantun', targetId: id },
+      userId: user.user_id,
+    });
+    return c.json({
+      success: true as const,
+      data: toReactionSummaryWire(summary),
+    });
+  }
+
+  async listReactors(c: Context, id: string, q: ListPantunReactorsQuery) {
+    const user = this.requireUser(c);
+    const page = await this.deps.listReactors.execute({
+      target: { targetType: 'pantun', targetId: id },
+      viewerUserId: user.user_id,
+      kind: q.kind,
+      limit: q.limit,
+      cursor: q.cursor,
+    });
+    return c.json({
+      data: page.items.map((item) => ({
+        user_id: item.userId,
+        username: item.username,
+        display_name: item.displayName,
+        avatar_url: item.avatarUrl,
+        kind: item.kind,
+        reacted_at: item.reactedAt.toISOString(),
+      })),
+      meta: {
+        next_cursor: page.nextCursor,
+        has_more: page.hasMore,
+      },
+    });
+  }
+
+  async getReplyReactionSummary(
+    c: Context,
+    _pantunId: string,
+    replyId: string,
+  ) {
+    const summary = await this.deps.getReactionSummary.execute({
+      target: { targetType: 'pantun_reply', targetId: replyId },
+      viewerUserId: this.optionalUser(c)?.user_id ?? null,
+    });
+    return c.json({
+      success: true as const,
+      data: toReactionSummaryWire(summary),
+    });
+  }
+
+  async putReplyReaction(
+    c: Context,
+    _pantunId: string,
+    replyId: string,
+    body: PutPantunReactionBody,
+  ) {
+    const user = this.requireUser(c);
+    const summary = await this.deps.putReaction.execute({
+      target: { targetType: 'pantun_reply', targetId: replyId },
+      userId: user.user_id,
+      kind: body.kind,
+    });
+    return c.json({
+      success: true as const,
+      data: toReactionSummaryWire(summary),
+    });
+  }
+
+  async deleteReplyReaction(
+    c: Context,
+    _pantunId: string,
+    replyId: string,
+  ) {
+    const user = this.requireUser(c);
+    const summary = await this.deps.deleteReaction.execute({
+      target: { targetType: 'pantun_reply', targetId: replyId },
+      userId: user.user_id,
+    });
+    return c.json({
+      success: true as const,
+      data: toReactionSummaryWire(summary),
+    });
+  }
+
+  async listReplyReactors(
+    c: Context,
+    _pantunId: string,
+    replyId: string,
+    q: ListPantunReactorsQuery,
+  ) {
+    const user = this.requireUser(c);
+    const page = await this.deps.listReactors.execute({
+      target: { targetType: 'pantun_reply', targetId: replyId },
+      viewerUserId: user.user_id,
+      kind: q.kind,
+      limit: q.limit,
+      cursor: q.cursor,
+    });
+    return c.json({
+      data: page.items.map((item) => ({
+        user_id: item.userId,
+        username: item.username,
+        display_name: item.displayName,
+        avatar_url: item.avatarUrl,
+        kind: item.kind,
+        reacted_at: item.reactedAt.toISOString(),
+      })),
+      meta: {
+        next_cursor: page.nextCursor,
+        has_more: page.hasMore,
+      },
+    });
   }
 
   async listAdmin(c: Context, query: ListAdminPantunsQuery) {

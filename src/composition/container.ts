@@ -635,6 +635,8 @@ import { PhotoCommentController } from "@/modules/photo-comment/presentation/v1/
 import { DiscussionReplyPushCooldownGate, ReplyPushCooldownGate } from "@/modules/notification/application/use-cases/discussion-reply-push-cooldown-gate";
 import { WordVotePushCooldownGate } from "@/modules/notification/application/use-cases/word-vote-push-cooldown-gate";
 import { ArticleClapPushCooldownGate } from "@/modules/notification/application/use-cases/article-clap-push-cooldown-gate";
+import { JinyeReactPushCooldownGate } from "@/modules/notification/application/use-cases/jinye-react-push-cooldown-gate";
+import { PantunReactPushCooldownGate } from "@/modules/notification/application/use-cases/pantun-react-push-cooldown-gate";
 import { WordMediaPushCooldownGate } from "@/modules/notification/application/use-cases/word-media-push-cooldown-gate";
 import { NotifyWordOwnerMediaUseCase } from "@/modules/notification/application/use-cases/notify-word-owner-media.use-case";
 import { ActivityEventRepositoryImpl } from "@/modules/activity/infrastructure/activity-event.repository.impl";
@@ -1796,6 +1798,15 @@ export const wordVotePushCooldown = new WordVotePushCooldownGate(
   notificationPushCooldownRepo,
 );
 export const articleClapPushCooldown = new ArticleClapPushCooldownGate(
+  appSettingsRepo,
+  notificationPushCooldownRepo,
+);
+export const jinyeReactPushCooldown = new JinyeReactPushCooldownGate(
+  appSettingsRepo,
+  notificationPushCooldownRepo,
+);
+
+export const pantunReactPushCooldown = new PantunReactPushCooldownGate(
   appSettingsRepo,
   notificationPushCooldownRepo,
 );

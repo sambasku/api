@@ -17,6 +17,9 @@ export type InboxNotificationType =
   | 'pantun_reply'
   | 'pantun_mention'
   | 'jinye_comment'
+  /** Reaksi (love/haha/…) pada OP Jinye. */
+  | 'jinye_react'
+  | 'pantun_react'
   | 'word_comment'
   | 'word_comment_mention'
   /** #387: foto yang diunggah user dikomentari / komentar foto dibalas. */
@@ -238,6 +241,18 @@ export function inboxCopyFor(type: InboxNotificationType): { title: string; body
       return {
         title: 'Balasan Jinye baru',
         body: 'Ada balasan baru di Jinye kamu.',
+        bodyType: 'plain',
+      };
+    case 'jinye_react':
+      return {
+        title: 'Reaksi baru di Jinye',
+        body: 'Seseorang bereaksi pada Jinye kamu.',
+        bodyType: 'plain',
+      };
+    case 'pantun_react':
+      return {
+        title: 'Reaksi baru di pantun',
+        body: 'Seseorang bereaksi pada pantun kamu.',
         bodyType: 'plain',
       };
     case 'word_comment':

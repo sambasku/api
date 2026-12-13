@@ -12,8 +12,6 @@ export type VoteTargetType =
   | 'comment'
   | 'discussion_reply'
   | 'discussion'
-| 'pantun'
-| 'pantun_reply'
 | 'article'
 | 'article_comment'
 | 'jinye'

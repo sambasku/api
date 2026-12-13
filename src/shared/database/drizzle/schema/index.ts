@@ -100,6 +100,7 @@ export * from "./culinary-contributions.schema";
 export * from "./mobile-releases.schema";
 export * from "./pantun.schema";
 export * from "./pantun-reports.schema";
+export * from "./pantun-reactions.schema";
 export * from "./encyclopedia.schema";
 export * from "./tutur-adat.schema";
 export * from "./article-views.schema";

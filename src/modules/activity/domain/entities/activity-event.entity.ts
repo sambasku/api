@@ -45,6 +45,7 @@ export const ACTIVITY_EVENT_KINDS = [
   'usaha_visited',
   'pantun_created',
   'pantun_reply_created',
+  'pantun_reacted',
   'article_published',
   'article_comment_created',
   'tutur_adat_published',
@@ -147,6 +148,7 @@ case 'event_photo_added':
 return 'event';
   case 'pantun_created':
   case 'pantun_reply_created':
+  case 'pantun_reacted':
     return 'pantun';
 case 'article_published':
 case 'article_comment_created':

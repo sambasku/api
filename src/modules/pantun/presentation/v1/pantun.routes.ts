@@ -21,6 +21,11 @@ import {
   pantunSearchQuerySchema,
   searchPantunsResponseSchema,
   deletePantunResponseSchema,
+  putPantunReactionBodySchema,
+  listPantunReactorsQuerySchema,
+  pantunReactionSummaryResponseSchema,
+  pantunReactorListResponseSchema,
+  pantunReplyReactionParamSchema,
 } from './validators/pantun.validator';
 
 const json = <T extends z.ZodType>(schema: T) => ({
@@ -307,6 +312,121 @@ const deletePantunRoute = createRoute({
   },
 });
 
+
+const getReactionsRouteDef = createRoute({
+  method: 'get',
+  path: '/{id}/reactions',
+  tags: ['Pantun'],
+  summary: 'Ringkasan reaksi pantun pembuka',
+  request: { params: pantunIdParamSchema },
+  responses: {
+    200: { description: 'OK', content: json(pantunReactionSummaryResponseSchema) },
+    404: { description: 'Tidak ditemukan', content: json(errorResponseSchema) },
+  },
+});
+
+const putReactionRouteDef = createRoute({
+  method: 'put',
+  path: '/{id}/reactions',
+  tags: ['Pantun'],
+  summary: 'Set atau ganti reaksi pantun (login)',
+  request: {
+    params: pantunIdParamSchema,
+    body: { content: json(putPantunReactionBodySchema), required: true },
+  },
+  responses: {
+    200: { description: 'OK', content: json(pantunReactionSummaryResponseSchema) },
+    401: { description: 'Unauthorized', content: json(errorResponseSchema) },
+    404: { description: 'Tidak ditemukan', content: json(errorResponseSchema) },
+  },
+});
+
+const deleteReactionRouteDef = createRoute({
+  method: 'delete',
+  path: '/{id}/reactions',
+  tags: ['Pantun'],
+  summary: 'Hapus reaksi pantun (login)',
+  request: { params: pantunIdParamSchema },
+  responses: {
+    200: { description: 'OK', content: json(pantunReactionSummaryResponseSchema) },
+    401: { description: 'Unauthorized', content: json(errorResponseSchema) },
+    404: { description: 'Tidak ditemukan', content: json(errorResponseSchema) },
+  },
+});
+
+const listReactorsRouteDef = createRoute({
+  method: 'get',
+  path: '/{id}/reactions/reactors',
+  tags: ['Pantun'],
+  summary: 'Daftar pengguna yang bereaksi (login)',
+  request: {
+    params: pantunIdParamSchema,
+    query: listPantunReactorsQuerySchema,
+  },
+  responses: {
+    200: { description: 'OK', content: json(pantunReactorListResponseSchema) },
+    401: { description: 'Unauthorized', content: json(errorResponseSchema) },
+    404: { description: 'Tidak ditemukan', content: json(errorResponseSchema) },
+  },
+});
+
+const getReplyReactionsRouteDef = createRoute({
+  method: 'get',
+  path: '/{id}/replies/{replyId}/reactions',
+  tags: ['Pantun'],
+  summary: 'Ringkasan reaksi balasan pantun',
+  request: { params: pantunReplyReactionParamSchema },
+  responses: {
+    200: { description: 'OK', content: json(pantunReactionSummaryResponseSchema) },
+    404: { description: 'Tidak ditemukan', content: json(errorResponseSchema) },
+  },
+});
+
+const putReplyReactionRouteDef = createRoute({
+  method: 'put',
+  path: '/{id}/replies/{replyId}/reactions',
+  tags: ['Pantun'],
+  summary: 'Set atau ganti reaksi balasan (login)',
+  request: {
+    params: pantunReplyReactionParamSchema,
+    body: { content: json(putPantunReactionBodySchema), required: true },
+  },
+  responses: {
+    200: { description: 'OK', content: json(pantunReactionSummaryResponseSchema) },
+    401: { description: 'Unauthorized', content: json(errorResponseSchema) },
+    404: { description: 'Tidak ditemukan', content: json(errorResponseSchema) },
+  },
+});
+
+const deleteReplyReactionRouteDef = createRoute({
+  method: 'delete',
+  path: '/{id}/replies/{replyId}/reactions',
+  tags: ['Pantun'],
+  summary: 'Hapus reaksi balasan (login)',
+  request: { params: pantunReplyReactionParamSchema },
+  responses: {
+    200: { description: 'OK', content: json(pantunReactionSummaryResponseSchema) },
+    401: { description: 'Unauthorized', content: json(errorResponseSchema) },
+    404: { description: 'Tidak ditemukan', content: json(errorResponseSchema) },
+  },
+});
+
+const listReplyReactorsRouteDef = createRoute({
+  method: 'get',
+  path: '/{id}/replies/{replyId}/reactions/reactors',
+  tags: ['Pantun'],
+  summary: 'Daftar reactor balasan (login)',
+  request: {
+    params: pantunReplyReactionParamSchema,
+    query: listPantunReactorsQuerySchema,
+  },
+  responses: {
+    200: { description: 'OK', content: json(pantunReactorListResponseSchema) },
+    401: { description: 'Unauthorized', content: json(errorResponseSchema) },
+    404: { description: 'Tidak ditemukan', content: json(errorResponseSchema) },
+  },
+});
+
 export function createPantunRoutes(deps: PantunRoutesDeps) {
   const routes = createOpenApiApp();
   const writeClient = deps.requireApprovedClient
@@ -380,6 +500,58 @@ export function createPantunRoutes(deps: PantunRoutesDeps) {
     return next();
   });
 
+
+  routes.use('/:id/reactions/reactors', async (c, next) => {
+    if (c.req.method !== 'GET') return next();
+    return deps.authenticate(c, next);
+  });
+  routes.use('/:id/reactions', async (c, next) => {
+    if (c.req.method === 'GET' && deps.optionalAuthenticate) {
+      return deps.optionalAuthenticate(c, next);
+    }
+    if (c.req.method !== 'PUT' && c.req.method !== 'DELETE') return next();
+    return deps.authenticate(c, next);
+  });
+  routes.use('/:id/reactions', async (c, next) => {
+    if (c.req.method !== 'PUT' && c.req.method !== 'DELETE') return next();
+    if (deps.requireApprovedClient) return deps.requireApprovedClient(c, next);
+    return next();
+  });
+  routes.use('/:id/reactions', async (c, next) => {
+    if (c.req.method !== 'PUT' && c.req.method !== 'DELETE') return next();
+    if (deps.requireLegalConsent) return deps.requireLegalConsent(c, next);
+    return next();
+  });
+  routes.use('/:id/reactions', async (c, next) => {
+    if (c.req.method !== 'PUT' && c.req.method !== 'DELETE') return next();
+    return writeLimit(c, next);
+  });
+  routes.use('/:id/replies/:replyId/reactions/reactors', async (c, next) => {
+    if (c.req.method !== 'GET') return next();
+    return deps.authenticate(c, next);
+  });
+  routes.use('/:id/replies/:replyId/reactions', async (c, next) => {
+    if (c.req.method === 'GET' && deps.optionalAuthenticate) {
+      return deps.optionalAuthenticate(c, next);
+    }
+    if (c.req.method !== 'PUT' && c.req.method !== 'DELETE') return next();
+    return deps.authenticate(c, next);
+  });
+  routes.use('/:id/replies/:replyId/reactions', async (c, next) => {
+    if (c.req.method !== 'PUT' && c.req.method !== 'DELETE') return next();
+    if (deps.requireApprovedClient) return deps.requireApprovedClient(c, next);
+    return next();
+  });
+  routes.use('/:id/replies/:replyId/reactions', async (c, next) => {
+    if (c.req.method !== 'PUT' && c.req.method !== 'DELETE') return next();
+    if (deps.requireLegalConsent) return deps.requireLegalConsent(c, next);
+    return next();
+  });
+  routes.use('/:id/replies/:replyId/reactions', async (c, next) => {
+    if (c.req.method !== 'PUT' && c.req.method !== 'DELETE') return next();
+    return writeLimit(c, next);
+  });
+
   // DELETE /:id (hapus pantun sendiri). Hanya DELETE yang digerbangi:
   // GET /search dan GET /:id tetap publik.
   routes.use('/:id', async (c, next) => {
@@ -441,6 +613,53 @@ export function createPantunRoutes(deps: PantunRoutesDeps) {
   routes.openapi(deleteReplyRoute, (c) =>
     deps.controller.deleteReply(c, c.req.valid('param').id) as never,
   );
+
+  routes.openapi(getReactionsRouteDef, (c) =>
+    deps.controller.getReactionSummary(c, c.req.valid('param').id) as never,
+  );
+  routes.openapi(putReactionRouteDef, (c) =>
+    deps.controller.putReaction(
+      c,
+      c.req.valid('param').id,
+      c.req.valid('json'),
+    ) as never,
+  );
+  routes.openapi(deleteReactionRouteDef, (c) =>
+    deps.controller.deleteReaction(c, c.req.valid('param').id) as never,
+  );
+  routes.openapi(listReactorsRouteDef, (c) =>
+    deps.controller.listReactors(
+      c,
+      c.req.valid('param').id,
+      c.req.valid('query'),
+    ) as never,
+  );
+  routes.openapi(getReplyReactionsRouteDef, (c) => {
+    const p = c.req.valid('param');
+    return deps.controller.getReplyReactionSummary(c, p.id, p.replyId) as never;
+  });
+  routes.openapi(putReplyReactionRouteDef, (c) => {
+    const p = c.req.valid('param');
+    return deps.controller.putReplyReaction(
+      c,
+      p.id,
+      p.replyId,
+      c.req.valid('json'),
+    ) as never;
+  });
+  routes.openapi(deleteReplyReactionRouteDef, (c) => {
+    const p = c.req.valid('param');
+    return deps.controller.deleteReplyReaction(c, p.id, p.replyId) as never;
+  });
+  routes.openapi(listReplyReactorsRouteDef, (c) => {
+    const p = c.req.valid('param');
+    return deps.controller.listReplyReactors(
+      c,
+      p.id,
+      p.replyId,
+      c.req.valid('query'),
+    ) as never;
+  });
   routes.openapi(deletePantunRoute, (c) =>
     deps.controller.deletePantun(c, c.req.valid('param').id) as never,
   );

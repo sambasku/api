@@ -1,36 +1,46 @@
 import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
-import type { VoteRepository } from '@/modules/vote/domain/repositories/vote.repository';
 import { NotFoundError } from '@/shared/errors/app-error';
 import type { Pantun, PantunReply } from '../../domain/entities/pantun.entity';
 import type { PantunRepository } from '../../domain/repositories/pantun.repository';
+import type {
+  PantunReactionRepository,
+  PantunReactionSummary,
+} from '../../domain/repositories/pantun-reaction.repository';
+import { pantunReactionTargetKey } from '../../domain/repositories/pantun-reaction.repository';
 
-export interface PantunReplyWithVotes extends PantunReply {
-  upvotes: number;
-  downvotes: number;
+export interface PantunReplyWithReactions extends PantunReply {
+  reactionSummary: PantunReactionSummary;
 }
 
-export interface PantunWithVotes extends Pantun {
-  upvotes: number;
-  downvotes: number;
+export interface PantunWithReactions extends Pantun {
+  reactionSummary: PantunReactionSummary;
 }
+
+/** @deprecated Alias selama transisi wire - prefer PantunWithReactions. */
+export type PantunWithVotes = PantunWithReactions;
+/** @deprecated Alias selama transisi wire - prefer PantunReplyWithReactions. */
+export type PantunReplyWithVotes = PantunReplyWithReactions;
 
 export interface GetPantunDetailResult {
-  pantun: PantunWithVotes;
-  replies: PantunReplyWithVotes[];
+  pantun: PantunWithReactions;
+  replies: PantunReplyWithReactions[];
 }
 
 /**
- * Detail publik: pembuka + balasan. Vote counts ditempel via countMany
- * batch (1 query tambahan, bukan N+1 per balasan).
+ * Detail publik: pembuka + balasan. Reaction summary ditempel via
+ * getSummariesMany batch (bukan N+1 per balasan).
  */
 export class GetPantunDetailUseCase {
   constructor(
     private readonly repo: PantunRepository,
-    private readonly voteRepo: VoteRepository,
+    private readonly reactionRepo: PantunReactionRepository,
     private readonly userBlocks?: Pick<UserBlockRepository, 'isBlocked'>,
   ) {}
 
-  async execute(id: string, viewerId?: string | null): Promise<GetPantunDetailResult> {
+  async execute(
+    id: string,
+    viewerId?: string | null,
+  ): Promise<GetPantunDetailResult> {
     const pantun = await this.repo.findById(id);
     if (!pantun) {
       throw new NotFoundError('PANTUN_NOT_FOUND', 'Pantun tidak ditemukan');
@@ -46,19 +56,44 @@ export class GetPantunDetailUseCase {
 
     const replies = await this.repo.listReplies(id, viewerId);
 
-    const counts = await this.voteRepo.countMany([
-      { entityType: 'pantun', entityId: pantun.id },
-      ...replies.map((r) => ({ entityType: 'pantun_reply' as const, entityId: r.id })),
-    ]);
+    const summaries = await this.reactionRepo.getSummariesMany({
+      targets: [
+        { targetType: 'pantun', targetId: pantun.id },
+        ...replies.map((r) => ({
+          targetType: 'pantun_reply' as const,
+          targetId: r.id,
+        })),
+      ],
+      viewerUserId: viewerId,
+    });
 
-    const pantunVotes = counts.get(`pantun:${pantun.id}`) ?? { upvotes: 0, downvotes: 0 };
+    const empty = {
+      countsByKind: {},
+      total: 0,
+      myKind: null,
+    } satisfies PantunReactionSummary;
 
     return {
-      pantun: { ...pantun, upvotes: pantunVotes.upvotes, downvotes: pantunVotes.downvotes },
-      replies: replies.map((r) => {
-        const v = counts.get(`pantun_reply:${r.id}`) ?? { upvotes: 0, downvotes: 0 };
-        return { ...r, upvotes: v.upvotes, downvotes: v.downvotes };
-      }),
+      pantun: {
+        ...pantun,
+        reactionSummary:
+          summaries.get(
+            pantunReactionTargetKey({
+              targetType: 'pantun',
+              targetId: pantun.id,
+            }),
+          ) ?? empty,
+      },
+      replies: replies.map((r) => ({
+        ...r,
+        reactionSummary:
+          summaries.get(
+            pantunReactionTargetKey({
+              targetType: 'pantun_reply',
+              targetId: r.id,
+            }),
+          ) ?? empty,
+      })),
     };
   }
 }
