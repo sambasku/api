@@ -21,6 +21,8 @@ export type InboxNotificationType =
   | 'jinye_react'
   | 'pantun_react'
   | 'comment_react'
+  /** Reaksi emoji pada pesan chat publik (#456). */
+  | 'chat_react'
   | 'word_comment'
   | 'word_comment_mention'
   /** #387: foto yang diunggah user dikomentari / komentar foto dibalas. */
@@ -274,6 +276,12 @@ export function inboxCopyFor(type: InboxNotificationType): { title: string; body
       return {
         title: 'Reaksi baru di komentar',
         body: 'Seseorang bereaksi pada komentar kamu.',
+        bodyType: 'plain',
+      };
+    case 'chat_react':
+      return {
+        title: 'Reaksi baru di chat',
+        body: 'Seseorang bereaksi pada pesan chat kamu.',
         bodyType: 'plain',
       };
     case 'word_comment':

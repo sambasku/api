@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import { BadRequestError } from '@/shared/errors/app-error';
 import type { AppVariables } from '@/shared/types';
 import { MAX_AUDIO_BYTES } from '@/modules/word/application/utils/validate-audio-file';
+import type { ChatReactionKind } from '@/shared/database/drizzle/schema/chat-reactions.schema';
 import type {
   ChatMessage,
   ChatMessageRevision,
@@ -16,11 +17,24 @@ import type {
   ListChatRevisionsUseCase,
 } from '../../application/use-cases/chat.use-cases';
 import type {
+  DeleteChatReactionUseCase,
+  ListChatReactorsUseCase,
+  PutChatReactionUseCase,
+} from '../../application/use-cases/chat-reaction.use-cases';
+import type {
   GetChatPingStatusUseCase,
   SendChatPingUseCase,
 } from '../../application/use-cases/send-chat-ping.use-case';
+import type {
+  ChatReactionRepository,
+  ChatReactionSummary,
+} from '../../domain/repositories/chat-reaction.repository';
+import { serializeChatReactionSummary } from '../../domain/repositories/chat-reaction.repository';
 
-function serializeMessage(m: ChatMessage) {
+function serializeMessage(
+  m: ChatMessage,
+  summary?: ChatReactionSummary | null,
+) {
   return {
     id: m.id,
     channel: m.channel,
@@ -43,6 +57,9 @@ function serializeMessage(m: ChatMessage) {
     edited_at: m.editedAt?.toISOString() ?? null,
     deleted_at: m.deletedAt?.toISOString() ?? null,
     created_at: m.createdAt.toISOString(),
+    reaction_summary: summary
+      ? serializeChatReactionSummary(summary)
+      : null,
   };
 }
 
@@ -67,6 +84,10 @@ export class ChatController {
     private readonly listRevisions: ListChatRevisionsUseCase,
     private readonly getPingStatus: GetChatPingStatusUseCase,
     private readonly sendPing: SendChatPingUseCase,
+    private readonly chatReactions: ChatReactionRepository,
+    private readonly putReactionUc: PutChatReactionUseCase,
+    private readonly deleteReactionUc: DeleteChatReactionUseCase,
+    private readonly listReactorsUc: ListChatReactorsUseCase,
   ) {}
 
   getCapabilities(c: Context<{ Variables: AppVariables }>) {
@@ -85,6 +106,7 @@ export class ChatController {
       after_id?: string;
     },
   ) {
+    const viewerId = c.get('user')?.user_id ?? null;
     return this.listMessages
       .execute({
         limit: query.limit,
@@ -96,20 +118,26 @@ export class ChatController {
           ? new Date(query.after_created_at)
           : undefined,
         afterId: query.after_id,
-        viewerId: c.get('user')?.user_id ?? null,
+        viewerId,
       })
-      .then((r) =>
-        c.json(
+      .then(async (r) => {
+        const summaries = await this.chatReactions.getSummariesMany({
+          messageIds: r.items.map((m) => m.id),
+          viewerUserId: viewerId,
+        });
+        return c.json(
           {
             success: true as const,
             data: {
-              items: r.items.map(serializeMessage),
+              items: r.items.map((m) =>
+                serializeMessage(m, summaries.get(m.id) ?? null),
+              ),
               has_more: r.hasMore,
             },
           },
           200,
-        ),
-      );
+        );
+      });
   }
 
   create(
@@ -132,7 +160,17 @@ export class ChatController {
         requestId: c.get('requestId'),
       })
       .then((m) =>
-        c.json({ success: true as const, data: serializeMessage(m) }, 201),
+        c.json(
+          {
+            success: true as const,
+            data: serializeMessage(m, {
+              countsByKind: {},
+              total: 0,
+              myKind: null,
+            }),
+          },
+          201,
+        ),
       );
   }
 
@@ -179,7 +217,17 @@ export class ChatController {
       replyToId,
       requestId: c.get('requestId'),
     });
-    return c.json({ success: true as const, data: serializeMessage(m) }, 201);
+    return c.json(
+      {
+        success: true as const,
+        data: serializeMessage(m, {
+          countsByKind: {},
+          total: 0,
+          myKind: null,
+        }),
+      },
+      201,
+    );
   }
 
   edit(
@@ -195,18 +243,32 @@ export class ChatController {
         body: body.body,
         requestId: c.get('requestId'),
       })
-      .then((m) =>
-        c.json({ success: true as const, data: serializeMessage(m) }, 200),
-      );
+      .then(async (m) => {
+        const summary = await this.chatReactions.getSummary({
+          messageId: m.id,
+          viewerUserId: user.user_id,
+        });
+        return c.json(
+          { success: true as const, data: serializeMessage(m, summary) },
+          200,
+        );
+      });
   }
 
   remove(c: Context<{ Variables: AppVariables }>, id: string) {
     const user = c.get('user')!;
     return this.deleteMessage
       .execute({ messageId: id, actorId: user.user_id })
-      .then((m) =>
-        c.json({ success: true as const, data: serializeMessage(m) }, 200),
-      );
+      .then(async (m) => {
+        const summary = await this.chatReactions.getSummary({
+          messageId: m.id,
+          viewerUserId: user.user_id,
+        });
+        return c.json(
+          { success: true as const, data: serializeMessage(m, summary) },
+          200,
+        );
+      });
   }
 
   revisions(c: Context<{ Variables: AppVariables }>, id: string) {
@@ -219,6 +281,80 @@ export class ChatController {
         200,
       ),
     );
+  }
+
+  putReaction(
+    c: Context<{ Variables: AppVariables }>,
+    id: string,
+    body: { kind: ChatReactionKind },
+  ) {
+    const user = c.get('user')!;
+    return this.putReactionUc
+      .execute({
+        messageId: id,
+        userId: user.user_id,
+        kind: body.kind,
+      })
+      .then((summary) =>
+        c.json(
+          {
+            success: true as const,
+            data: serializeChatReactionSummary(summary),
+          },
+          200,
+        ),
+      );
+  }
+
+  clearReaction(c: Context<{ Variables: AppVariables }>, id: string) {
+    const user = c.get('user')!;
+    return this.deleteReactionUc
+      .execute({ messageId: id, userId: user.user_id })
+      .then((summary) =>
+        c.json(
+          {
+            success: true as const,
+            data: serializeChatReactionSummary(summary),
+          },
+          200,
+        ),
+      );
+  }
+
+  reactors(
+    c: Context<{ Variables: AppVariables }>,
+    id: string,
+    query: { kind?: ChatReactionKind; limit: number; cursor?: string },
+  ) {
+    const user = c.get('user')!;
+    return this.listReactorsUc
+      .execute({
+        messageId: id,
+        viewerUserId: user.user_id,
+        kind: query.kind,
+        limit: query.limit,
+        cursor: query.cursor,
+      })
+      .then((page) =>
+        c.json(
+          {
+            success: true as const,
+            data: {
+              items: page.items.map((r) => ({
+                user_id: r.userId,
+                username: r.username,
+                display_name: r.displayName,
+                avatar_url: r.avatarUrl,
+                kind: r.kind,
+                reacted_at: r.reactedAt.toISOString(),
+              })),
+              next_cursor: page.nextCursor,
+              has_more: page.hasMore,
+            },
+          },
+          200,
+        ),
+      );
   }
 
   pingStatus(c: Context<{ Variables: AppVariables }>) {
@@ -243,7 +379,11 @@ export class ChatController {
         {
           success: true as const,
           data: {
-            message: serializeMessage(r.message),
+            message: serializeMessage(r.message, {
+              countsByKind: {},
+              total: 0,
+              myKind: null,
+            }),
             status: {
               available_at: r.status.availableAt,
               cooldown_seconds: r.status.cooldownSeconds,
@@ -255,4 +395,5 @@ export class ChatController {
       ),
     );
   }
+
 }

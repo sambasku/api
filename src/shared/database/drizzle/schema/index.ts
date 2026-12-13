@@ -137,6 +137,7 @@ export * from "./karya-contributions.schema";
 export * from "./baleho.schema";
 export * from "./leaderboard.schema";
 export * from "./chat.schema";
+export * from "./chat-reactions.schema";
 export * from "./profile-covers.schema";
 export * from "./stickers.schema";
 export * from "./voice-room-events.schema";

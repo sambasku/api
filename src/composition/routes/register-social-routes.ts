@@ -53,6 +53,7 @@ import { DiscussionController } from "@/modules/discussion/presentation/v1/discu
 import { createDiscussionRoutes } from "@/modules/discussion/presentation/v1/discussion.routes";
 import { createAdminDiscussionRoutes } from "@/modules/discussion/presentation/v1/admin-discussion.routes";
 import { ChatRepositoryImpl } from "@/modules/chat/infrastructure/chat.repository.impl";
+import { ChatReactionRepositoryImpl } from "@/modules/chat/infrastructure/chat-reaction.repository.impl";
 import { ChatSupabaseMirrorService } from "@/modules/chat/infrastructure/chat-supabase-mirror";
 import {
   CreateChatMessageUseCase,
@@ -64,6 +65,11 @@ import {
   ListChatRevisionsUseCase,
   GetChatModerationSnapshotUseCase,
 } from "@/modules/chat/application/use-cases/chat.use-cases";
+import {
+  DeleteChatReactionUseCase,
+  ListChatReactorsUseCase,
+  PutChatReactionUseCase,
+} from "@/modules/chat/application/use-cases/chat-reaction.use-cases";
 import {
   GetChatPingStatusUseCase,
   SendChatPingUseCase,
@@ -406,6 +412,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
   // Chat publik F1a + F1b voice note (teks/stiker/VN/reply/edit/tombstone).
   const chatRepo = new ChatRepositoryImpl(db);
   const chatMirror = new ChatSupabaseMirrorService();
+  const chatReactionRepo = new ChatReactionRepositoryImpl(db);
   const chatMentions = new NotifyChatMentionsUseCase(
     di.userRepo,
     di.recordInbox,
@@ -455,6 +462,26 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.activityEvents,
       di.explorationGroupNotifier,
     ),
+    chatReactionRepo,
+    new PutChatReactionUseCase(
+      chatRepo,
+      chatReactionRepo,
+      chatMirror,
+      di.activityEvents,
+      di.userBlockRepo,
+      {
+        inbox: di.recordInbox,
+        notifyUser: di.notifyUser,
+        userRepo: di.userRepo,
+      },
+    ),
+    new DeleteChatReactionUseCase(
+      chatRepo,
+      chatReactionRepo,
+      chatMirror,
+      di.activityEvents,
+    ),
+    new ListChatReactorsUseCase(chatRepo, chatReactionRepo),
   );
   app.route(
     "/api/v1/admin/chat",

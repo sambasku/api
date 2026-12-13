@@ -1842,6 +1842,13 @@
       "when": 1801806000000,
       "tag": "0262_drop_comment_votes",
       "breakpoints": true
+    },
+    {
+      "idx": 263,
+      "version": "6",
+      "when": 1801806100000,
+      "tag": "0263_chat_reactions",
+      "breakpoints": true
     }
   ]
 }

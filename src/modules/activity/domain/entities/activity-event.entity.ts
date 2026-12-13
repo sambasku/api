@@ -24,6 +24,7 @@ export const ACTIVITY_EVENT_KINDS = [
   'vote_meaning',
   'discussion_created',
   'chat_ping',
+  'chat_reacted',
   'suggestion_applied',
   'suggestion_selfapply',
   'suggestion_created',
@@ -171,6 +172,7 @@ case 'announcement':
     case 'community_published':
       return 'community';
     case 'chat_ping':
+    case 'chat_reacted':
       return 'chat';
     case 'leaderboard_rank_shared':
       return 'leaderboard_rank';

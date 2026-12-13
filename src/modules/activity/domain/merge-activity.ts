@@ -32,6 +32,7 @@ export const PUBLIC_FEED_HIDDEN_EVENT_KINDS = [
   'jinye_reacted',
   'pantun_reacted',
   'comment_reacted',
+  'chat_reacted',
   'search_miss',
   'word_verified',
   'suggestion_selfapply',
@@ -50,6 +51,7 @@ export const PUBLIC_PROFILE_HIDDEN_EVENT_KINDS = [
   'jinye_reacted',
   'pantun_reacted',
   'comment_reacted',
+  'chat_reacted',
   'search_miss',
   'suggestion_applied',
 ] as const satisfies readonly ActivityEventKind[];

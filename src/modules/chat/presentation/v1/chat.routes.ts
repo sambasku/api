@@ -13,10 +13,14 @@ import {
   chatMessageResponseSchema,
   chatPingResponseSchema,
   chatPingStatusResponseSchema,
+  chatReactionSummaryResponseSchema,
+  chatReactorsResponseSchema,
   chatRevisionsResponseSchema,
   createChatMessageBodySchema,
   editChatMessageBodySchema,
   listChatMessagesQuerySchema,
+  listChatReactorsQuerySchema,
+  putChatReactionBodySchema,
 } from './validators/chat.validator';
 
 const json = <T extends z.ZodType>(schema: T) => ({
@@ -287,6 +291,81 @@ export function createChatRoutes(deps: ChatRoutesDeps) {
     },
   });
 
+  const putReactionRoute = createRoute({
+    method: 'put',
+    path: '/messages/{id}/reactions',
+    tags: ['Chat'],
+    summary: 'Set / ganti reaksi emoji pada pesan (#456)',
+    request: {
+      params: chatMessageIdParamSchema,
+      body: { content: json(putChatReactionBodySchema), required: true },
+    },
+    responses: {
+      200: {
+        description: 'Ringkasan reaksi',
+        content: json(chatReactionSummaryResponseSchema),
+      },
+      400: {
+        description: 'Kind / pesan sistem',
+        content: json(errorResponseSchema),
+      },
+      401: {
+        description: 'Token tidak ada/invalid',
+        content: json(errorResponseSchema),
+      },
+      404: {
+        description: 'Pesan tidak ditemukan / dihapus',
+        content: json(errorResponseSchema),
+      },
+    },
+  });
+
+  const deleteReactionRoute = createRoute({
+    method: 'delete',
+    path: '/messages/{id}/reactions',
+    tags: ['Chat'],
+    summary: 'Hapus reaksi sendiri pada pesan (#456)',
+    request: { params: chatMessageIdParamSchema },
+    responses: {
+      200: {
+        description: 'Ringkasan reaksi',
+        content: json(chatReactionSummaryResponseSchema),
+      },
+      401: {
+        description: 'Token tidak ada/invalid',
+        content: json(errorResponseSchema),
+      },
+      404: {
+        description: 'Pesan tidak ditemukan / dihapus',
+        content: json(errorResponseSchema),
+      },
+    },
+  });
+
+  const reactorsRoute = createRoute({
+    method: 'get',
+    path: '/messages/{id}/reactions/reactors',
+    tags: ['Chat'],
+    summary: 'Daftar user yang bereaksi pada pesan (#456)',
+    request: {
+      params: chatMessageIdParamSchema,
+      query: listChatReactorsQuerySchema,
+    },
+    responses: {
+      200: {
+        description: 'Halaman reactors',
+        content: json(chatReactorsResponseSchema),
+      },
+      401: {
+        description: 'Token tidak ada/invalid',
+        content: json(errorResponseSchema),
+      },
+      404: {
+        description: 'Pesan tidak ditemukan / dihapus',
+        content: json(errorResponseSchema),
+      },
+    },
+  });
 
   const pingStatusRoute = createRoute({
     method: 'get',
@@ -400,6 +479,27 @@ export function createChatRoutes(deps: ChatRoutesDeps) {
 
   routes.use('/messages/:id/revisions', deps.authenticate);
 
+  // Reaksi: auth + write gates (PUT/DELETE); list reactors auth saja.
+  routes.use('/messages/:id/reactions', async (c, next) => {
+    if (c.req.method !== 'PUT' && c.req.method !== 'DELETE') return next();
+    return deps.authenticate(c, next);
+  });
+  routes.use('/messages/:id/reactions', async (c, next) => {
+    if (c.req.method !== 'PUT' && c.req.method !== 'DELETE') return next();
+    if (deps.requireApprovedClient) return deps.requireApprovedClient(c, next);
+    return next();
+  });
+  routes.use('/messages/:id/reactions', async (c, next) => {
+    if (c.req.method !== 'PUT' && c.req.method !== 'DELETE') return next();
+    if (deps.requireLegalConsent) return deps.requireLegalConsent(c, next);
+    return next();
+  });
+  routes.use('/messages/:id/reactions', async (c, next) => {
+    if (c.req.method !== 'PUT' && c.req.method !== 'DELETE') return next();
+    return writeUserLimit(c, next);
+  });
+  routes.use('/messages/:id/reactions/reactors', deps.authenticate);
+
   routes.use('/ping', async (c, next) => {
     if (c.req.method !== 'POST') return next();
     return deps.authenticate(c, next);
@@ -443,6 +543,23 @@ export function createChatRoutes(deps: ChatRoutesDeps) {
   );
   routes.openapi(revisionsRoute, (c) =>
     deps.controller.revisions(c, c.req.valid('param').id) as never,
+  );
+  routes.openapi(putReactionRoute, (c) =>
+    deps.controller.putReaction(
+      c,
+      c.req.valid('param').id,
+      c.req.valid('json'),
+    ) as never,
+  );
+  routes.openapi(deleteReactionRoute, (c) =>
+    deps.controller.clearReaction(c, c.req.valid('param').id) as never,
+  );
+  routes.openapi(reactorsRoute, (c) =>
+    deps.controller.reactors(
+      c,
+      c.req.valid('param').id,
+      c.req.valid('query'),
+    ) as never,
   );
   routes.openapi(pingStatusRoute, (c) =>
     deps.controller.pingStatus(c) as never,

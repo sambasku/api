@@ -130,6 +130,7 @@ function emptyMirror(
     upsert: vi.fn(async () => undefined),
     patch: vi.fn(async () => undefined),
     patchReplySnippets: vi.fn(async () => undefined),
+    patchReactionSummary: vi.fn(async () => undefined),
     ...overrides,
   };
 }

@@ -11,6 +11,14 @@ export interface ChatSupabaseMirror {
   patch(message: ChatMessage): Promise<void>;
   /** Setelah tombstone: kutipan balasan yang memuat teks asli ikut ditutup. */
   patchReplySnippets(messageId: string, snippet: string): Promise<void>;
+  /** Denorm ringkasan reaksi untuk Realtime (#456). */
+  patchReactionSummary(
+    messageId: string,
+    summary: {
+      counts_by_kind: Partial<Record<string, number>>;
+      total: number;
+    },
+  ): Promise<void>;
 }
 
 let skipLogged = false;
@@ -91,6 +99,21 @@ export class ChatSupabaseMirrorService implements ChatSupabaseMirror {
       'PATCH',
       `chat_messages?reply_to_id=eq.${encodeURIComponent(messageId)}`,
       { reply_snippet: snippet },
+      'return=minimal',
+    );
+  }
+
+  async patchReactionSummary(
+    messageId: string,
+    summary: {
+      counts_by_kind: Partial<Record<string, number>>;
+      total: number;
+    },
+  ): Promise<void> {
+    await postgrest(
+      'PATCH',
+      `chat_messages?id=eq.${encodeURIComponent(messageId)}`,
+      { reaction_summary: summary },
       'return=minimal',
     );
   }
