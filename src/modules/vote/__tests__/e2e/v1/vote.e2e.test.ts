@@ -276,37 +276,19 @@ describe.skipIf(!hasTestDb)('Vote E2E v1 - toggle + counts + my (08 doc)', () =>
     expect(adminBody.data).toEqual([expect.objectContaining({ value: 1, target_type: 'meaning' })]);
   });
 
-  it('history: cursor has_more; word null setelah kata di-soft-delete', async () => {
-    const created = await post(
-      `/api/v1/words/${wordId}/comments`,
-      { body: 'komentar untuk vote history' },
+  it('history: word null setelah kata di-soft-delete', async () => {
+    // #457: vote comment dihapus - soft-delete path lewat vote makna.
+    await post(
+      '/api/v1/votes',
+      { target_type: 'meaning', target_id: meaningId, value: 1 },
       contributorToken,
     );
-    const commentId = ((await created.json()) as { data: { id: string } }).data.id;
-    await post('/api/v1/votes', { target_type: 'comment', target_id: commentId, value: 1 }, contributorToken);
-
-    const page1 = await get('/api/v1/votes/history?limit=1', contributorToken);
-    const b1 = (await page1.json()) as {
-      data: { id: string; target_type: string }[];
-      meta: { next_cursor: string | null; has_more: boolean; limit: number };
-    };
-    expect(b1.meta).toMatchObject({ limit: 1, has_more: true });
-    expect(b1.data[0].target_type).toBe('comment');
-
-    const page2 = await get(
-      `/api/v1/votes/history?limit=1&cursor=${b1.meta.next_cursor}`,
-      contributorToken,
-    );
-    const b2 = (await page2.json()) as { data: { id: string }[] };
-    expect(b2.data[0].id).not.toBe(b1.data[0].id);
 
     const { getTestDb } = await import('@/shared/database/drizzle/test-client');
     const { words } = await import('@/shared/database/drizzle/schema');
     const db = getTestDb();
     await db.update(words).set({ deletedAt: new Date() }).where(eq(words.id, wordId));
 
-    // 0101: vote word pensiun - jalur "word null setelah soft-delete" kini
-    // lewat vote makna (kata induk hilang => word null).
     const after = await get('/api/v1/votes/history?target_type=meaning', contributorToken);
     const afterBody = (await after.json()) as { data: { word: null }[] };
     expect(afterBody.data.length).toBeGreaterThan(0);

@@ -17,6 +17,12 @@ export type InboxNotificationType =
   | 'pantun_reply'
   | 'pantun_mention'
   | 'jinye_comment'
+  /** Reaksi (love/haha/…) pada OP Jinye. */
+  | 'jinye_react'
+  | 'pantun_react'
+  | 'comment_react'
+  /** Reaksi emoji pada pesan chat publik (#456). */
+  | 'chat_react'
   | 'word_comment'
   | 'word_comment_mention'
   /** #387: foto yang diunggah user dikomentari / komentar foto dibalas. */
@@ -91,7 +97,14 @@ export type NotificationTargetKind =
   | 'chat'
   | 'photo'
   | 'day'
-  | 'bejelujor_tree';
+  | 'bejelujor_tree'
+  | 'place'
+  | 'usaha'
+  | 'cuisine'
+  | 'event'
+  | 'karya'
+  | 'tutur_adat'
+  | 'comment';
 
 /** CTA tap (#19). Null = fallback ke target_kind/target_id. */
 export type NotificationActionKind =
@@ -112,7 +125,14 @@ export type NotificationActionKind =
 | 'jinye'
 | 'chat'
 | 'photo'
-| 'bejelujor_tree';
+| 'bejelujor_tree'
+| 'place'
+| 'usaha'
+| 'cuisine'
+| 'event'
+| 'karya'
+| 'tutur_adat'
+| 'comment';
 
 export interface InboxNotification {
   id: string;
@@ -238,6 +258,30 @@ export function inboxCopyFor(type: InboxNotificationType): { title: string; body
       return {
         title: 'Balasan Jinye baru',
         body: 'Ada balasan baru di Jinye kamu.',
+        bodyType: 'plain',
+      };
+    case 'jinye_react':
+      return {
+        title: 'Reaksi baru di Jinye',
+        body: 'Seseorang bereaksi pada Jinye kamu.',
+        bodyType: 'plain',
+      };
+    case 'pantun_react':
+      return {
+        title: 'Reaksi baru di pantun',
+        body: 'Seseorang bereaksi pada pantun kamu.',
+        bodyType: 'plain',
+      };
+    case 'comment_react':
+      return {
+        title: 'Reaksi baru di komentar',
+        body: 'Seseorang bereaksi pada komentar kamu.',
+        bodyType: 'plain',
+      };
+    case 'chat_react':
+      return {
+        title: 'Reaksi baru di chat',
+        body: 'Seseorang bereaksi pada pesan chat kamu.',
         bodyType: 'plain',
       };
     case 'word_comment':

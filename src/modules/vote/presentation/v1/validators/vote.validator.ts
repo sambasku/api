@@ -5,25 +5,15 @@ import { opaqueId } from '@/shared/validation/id';
 const ulid = opaqueId;
 
 export const voteTargetTypeEnum = z.enum([
-'word',
-'meaning',
-'example',
-'pronunciation',
-'word_image',
-'comment',
-'discussion_reply',
-'discussion',
-'pantun',
-'pantun_reply',
-'article',
-'article_comment',
-'jinye',
-'jinye_comment',
-'place_comment',
-'usaha_comment',
-'cuisine_comment',
-'event_comment',
-'karya_comment',
+  'word',
+  'meaning',
+  'example',
+  'pronunciation',
+  'word_image',
+  'discussion_reply',
+  'discussion',
+  'article',
+  'jinye',
 ]);
 
 export const toggleVoteSchema = z.object({

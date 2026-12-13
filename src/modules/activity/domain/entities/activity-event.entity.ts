@@ -24,6 +24,7 @@ export const ACTIVITY_EVENT_KINDS = [
   'vote_meaning',
   'discussion_created',
   'chat_ping',
+  'chat_reacted',
   'suggestion_applied',
   'suggestion_selfapply',
   'suggestion_created',
@@ -45,6 +46,8 @@ export const ACTIVITY_EVENT_KINDS = [
   'usaha_visited',
   'pantun_created',
   'pantun_reply_created',
+  'pantun_reacted',
+  'comment_reacted',
   'article_published',
   'article_comment_created',
   'tutur_adat_published',
@@ -147,7 +150,10 @@ case 'event_photo_added':
 return 'event';
   case 'pantun_created':
   case 'pantun_reply_created':
+  case 'pantun_reacted':
     return 'pantun';
+  case 'comment_reacted':
+    return 'vote';
 case 'article_published':
 case 'article_comment_created':
       return 'article';
@@ -166,6 +172,7 @@ case 'announcement':
     case 'community_published':
       return 'community';
     case 'chat_ping':
+    case 'chat_reacted':
       return 'chat';
     case 'leaderboard_rank_shared':
       return 'leaderboard_rank';

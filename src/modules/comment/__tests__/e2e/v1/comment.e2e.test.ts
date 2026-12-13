@@ -34,6 +34,13 @@ describe.skipIf(!hasTestDb)('Comment E2E v1 - post-moderation (09 doc)', () => {
       headers: token ? { authorization: `Bearer ${token}` } : {},
     });
 
+  const put = (path: string, body: unknown, token?: string) =>
+    request(path, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+    });
+
   const get = (path: string, token?: string) =>
     request(path, { headers: token ? { authorization: `Bearer ${token}` } : {} });
 
@@ -134,7 +141,7 @@ describe.skipIf(!hasTestDb)('Comment E2E v1 - post-moderation (09 doc)', () => {
     expect(row?.is_verifier).toBe(true);
   });
 
-  it('ALUR: POST → published langsung + vote; takedown → body null di publik', async () => {
+  it('ALUR: POST → published langsung + react; takedown → body null di publik', async () => {
     const created = await post(
       `/api/v1/words/${wordId}/comments`,
       { body: 'Kata ini sering saya dengar' },
@@ -159,15 +166,26 @@ describe.skipIf(!hasTestDb)('Comment E2E v1 - post-moderation (09 doc)', () => {
       id: commentId,
       status: 'published',
       body: 'Kata ini sering saya dengar',
+      // Legacy wire (#457): vote komentar diganti react; upvotes selalu 0
       upvotes: 0,
     });
 
-    await post('/api/v1/votes', { target_type: 'comment', target_id: commentId, value: 1 }, otherToken);
-    const afterVote = await get(`/api/v1/words/${wordId}/comments`);
-    const voted = (
-      (await afterVote.json()) as { data: { id: string; upvotes: number }[] }
+    const rReact = await put(
+      `/api/v1/comment-reactions/comment/${commentId}`,
+      { kind: 'love' },
+      otherToken,
+    );
+    expect(rReact.status).toBe(200);
+    const reactBody = await rReact.json();
+    expect(reactBody.data.counts_by_kind.love).toBe(1);
+    expect(reactBody.data.my_kind).toBe('love');
+
+    // List tetap tidak meng-embed count react; upvotes legacy tetap 0
+    const afterReact = await get(`/api/v1/words/${wordId}/comments`);
+    const reacted = (
+      (await afterReact.json()) as { data: { id: string; upvotes: number }[] }
     ).data.find((c) => c.id === commentId);
-    expect(voted?.upvotes).toBe(1);
+    expect(reacted?.upvotes).toBe(0);
 
     const td = await post(`/api/v1/admin/comments/${commentId}/takedown`, {}, adminToken);
     expect(td.status).toBe(200);

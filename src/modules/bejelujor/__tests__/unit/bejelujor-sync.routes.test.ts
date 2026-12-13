@@ -77,6 +77,20 @@ describe('route sync bejelujor', () => {
     expect(json.data.persons).toHaveLength(1);
   });
 
+  it('rev: 200 dengan angka rev untuk anggota', async () => {
+    const res = await send('GET', `/api/v1/bejelujor/trees/${treeId}/rev`, 'user-owner');
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { success: boolean; data: { rev: number } };
+    expect(json.success).toBe(true);
+    expect(json.data.rev).toBeGreaterThanOrEqual(1);
+  });
+
+  it('rev: bukan anggota 404 TREE_NOT_FOUND', async () => {
+    const res = await send('GET', `/api/v1/bejelujor/trees/${treeId}/rev`, 'user-orang-lain');
+    expect(res.status).toBe(404);
+    expect((await res.json()) as { error_code: string }).toMatchObject({ error_code: 'TREE_NOT_FOUND' });
+  });
+
   it('pull: bukan anggota 404 TREE_NOT_FOUND', async () => {
     const res = await send('GET', `/api/v1/bejelujor/trees/${treeId}/changes?since=0`, 'user-orang-lain');
     expect(res.status).toBe(404);

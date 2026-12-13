@@ -103,6 +103,9 @@ announcement: 'announcement',
   jinye_reposted: 'jinye',
   jinye_quote_created: 'jinye',
   jinye_reacted: 'vote',
+  pantun_reacted: 'vote',
+  comment_reacted: 'vote',
+  chat_reacted: 'chat',
   community_proposal_created: 'community',
   community_published: 'community',
   leaderboard_rank_shared: 'leaderboard_rank',
@@ -167,6 +170,9 @@ announcement: 'Pengumuman',
   jinye_reposted: 'Membagikan ulang Jinye',
   jinye_quote_created: 'Mengutip Jinye',
   jinye_reacted: 'Bereaksi Jinye',
+  pantun_reacted: 'Bereaksi pantun',
+  comment_reacted: 'Bereaksi komentar',
+  chat_reacted: 'Bereaksi di chat',
   community_proposal_created: 'Mengusulkan komunitas',
   community_published: 'Menambahkan komunitas',
   leaderboard_rank_shared: 'Membagikan posisi papan peringkat',
@@ -1793,6 +1799,7 @@ tuturAdatSlug?: string | null;
       case 'discussion_created':
         return row.targetId ? { type: 'discussion', id: row.targetId! } : null;
       case 'chat_ping':
+      case 'chat_reacted':
         return { type: 'chat', id: 'public' };
       case 'leaderboard_rank_shared':
         return row.targetId ? { type: 'leaderboard', id: row.targetId! } : null;

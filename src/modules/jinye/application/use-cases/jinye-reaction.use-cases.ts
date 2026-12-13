@@ -1,7 +1,13 @@
 import type { RecordActivityEventUseCase } from '@/modules/activity/application/use-cases/record-activity-event.use-case';
+import type { UserRepository } from '@/modules/auth/domain/repositories/user.repository';
+import type { NotifyUserUseCase } from '@/modules/device/application/use-cases/notify-user.use-case';
+import type { RecordInboxNotificationUseCase } from '@/modules/notification/application/use-cases/record-inbox-notification.use-case';
+import type { JinyeReactPushCooldownGate } from '@/modules/notification/application/use-cases/jinye-react-push-cooldown-gate';
 import { assertNotBlockedInteraction } from '@/modules/user-block/application/assert-not-blocked-interaction';
 import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
 import { assertCanContribute } from '@/modules/word/application/utils/assert-can-contribute';
+import { ANONIM_USER_ID } from '@/shared/constants/anonim';
+import { CSV_IMPORTER_USER_ID } from '@/shared/constants/csv-importer';
 import { NotFoundError } from '@/shared/errors/app-error';
 import type { JinyeReactionKind } from '@/shared/database/drizzle/schema/jinye-reactions.schema';
 import type { JinyeRepository } from '../../domain/repositories/jinye.repository';
@@ -19,6 +25,15 @@ const KIND_LABEL: Record<JinyeReactionKind, string> = {
   sad: 'sedih',
   support: 'dukung',
 };
+
+const REACT_TITLE = 'Reaksi baru di Jinye';
+
+export interface JinyeReactNotifyDeps {
+  inbox?: RecordInboxNotificationUseCase;
+  notifyUser?: NotifyUserUseCase;
+  userRepo?: Pick<UserRepository, 'findById'>;
+  pushCooldown?: Pick<JinyeReactPushCooldownGate, 'maySend' | 'touchAfterSend'>;
+}
 
 function reactionDedupeKey(userId: string, jinyeId: string): string {
   return `jinye_react:${userId}:${jinyeId}`;
@@ -79,6 +94,7 @@ export class PutJinyeReactionUseCase {
     private readonly reactions: JinyeReactionRepository,
     private readonly activityEvents?: RecordActivityEventUseCase,
     private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
+    private readonly notify: JinyeReactNotifyDeps = {},
   ) {}
 
   async execute(input: {
@@ -111,11 +127,90 @@ export class PutJinyeReactionUseCase {
         payload: reactionPayload(input.kind),
         hidden: false,
       });
+      await this.notifyOwner({
+        jinyeId: input.jinyeId,
+        ownerId: jinye.userId,
+        actorId: input.userId,
+        kind: input.kind,
+      });
     }
     return this.reactions.getSummary({
       jinyeId: input.jinyeId,
       viewerUserId: input.userId,
     });
+  }
+
+  /** Best-effort: inbox selalu; push di-throttle per owner (channel jinye_react). */
+  private async notifyOwner(input: {
+    jinyeId: string;
+    ownerId: string;
+    actorId: string;
+    kind: JinyeReactionKind;
+  }): Promise<void> {
+    const { inbox, notifyUser, userRepo, pushCooldown } = this.notify;
+    if (!inbox && !notifyUser) return;
+    if (input.ownerId === input.actorId) return;
+    if (
+      input.ownerId === ANONIM_USER_ID ||
+      input.ownerId === CSV_IMPORTER_USER_ID
+    ) {
+      return;
+    }
+
+    try {
+      let actorName = 'Seseorang';
+      if (userRepo) {
+        const actor = await userRepo.findById(input.actorId);
+        if (actor) actorName = actor.displayName?.trim() || actor.username;
+      }
+      const title = REACT_TITLE;
+      const body = `${actorName} bereaksi ${KIND_LABEL[input.kind]} pada Jinye kamu`;
+      if (inbox) {
+        await inbox.execute({
+          userId: input.ownerId,
+          type: 'jinye_react',
+          targetKind: 'jinye',
+          targetId: input.jinyeId,
+          actorId: input.actorId,
+          title,
+          body,
+          refreshOnConflict: true,
+          actionKind: 'jinye',
+          actionValue: input.jinyeId,
+        });
+      }
+      if (notifyUser) {
+        const maySend =
+          !pushCooldown || (await pushCooldown.maySend(input.ownerId));
+        if (maySend) {
+          await notifyUser.execute({
+            userId: input.ownerId,
+            title,
+            body,
+            actorId: input.actorId,
+            data: {
+              type: 'jinye_react',
+              target_kind: 'jinye',
+              target_id: input.jinyeId,
+              action_kind: 'jinye',
+              action_value: input.jinyeId,
+            },
+          });
+          await pushCooldown?.touchAfterSend(input.ownerId);
+        }
+      }
+    } catch (err) {
+      console.error(
+        JSON.stringify({
+          level: 'error',
+          time: new Date().toISOString(),
+          msg: 'jinye react notify failed',
+          jinye_id: input.jinyeId,
+          actor_id: input.actorId,
+          error: err instanceof Error ? err.message : String(err),
+        }),
+      );
+    }
   }
 }
 

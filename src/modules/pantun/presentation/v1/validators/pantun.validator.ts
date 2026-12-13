@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PANTUN_REACTION_KINDS } from '@/shared/database/drizzle/schema/pantun-reactions.schema';
 import { opaqueId } from '@/shared/validation/id';
 
 const lineSchema = z
@@ -85,6 +86,56 @@ export const listAdminPantunsQuerySchema = z.object({
 
 export type ListAdminPantunsQuery = z.infer<typeof listAdminPantunsQuerySchema>;
 
+export const pantunReactionKindSchema = z.enum(PANTUN_REACTION_KINDS);
+export type PantunReactionKindBody = z.infer<typeof pantunReactionKindSchema>;
+
+export const pantunReactionSummaryWireSchema = z.object({
+  counts_by_kind: z.record(z.string(), z.number().int()),
+  total: z.number().int(),
+  my_kind: pantunReactionKindSchema.nullable(),
+});
+
+export const putPantunReactionBodySchema = z.object({
+  kind: pantunReactionKindSchema,
+});
+export type PutPantunReactionBody = z.infer<typeof putPantunReactionBodySchema>;
+
+export const listPantunReactorsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  cursor: z.string().trim().min(1).max(512).optional(),
+  kind: pantunReactionKindSchema.optional(),
+});
+export type ListPantunReactorsQuery = z.infer<
+  typeof listPantunReactorsQuerySchema
+>;
+
+export const pantunReactionSummaryResponseSchema = z.object({
+  success: z.literal(true),
+  data: pantunReactionSummaryWireSchema,
+});
+
+export const pantunReactorListResponseSchema = z.object({
+  data: z.array(
+    z.object({
+      user_id: z.string(),
+      username: z.string().nullable(),
+      display_name: z.string().nullable(),
+      avatar_url: z.string().nullable(),
+      kind: pantunReactionKindSchema,
+      reacted_at: z.string(),
+    }),
+  ),
+  meta: z.object({
+    next_cursor: z.string().nullable(),
+    has_more: z.boolean(),
+  }),
+});
+
+export const pantunReplyReactionParamSchema = z.object({
+  id: opaqueId,
+  replyId: opaqueId,
+});
+
 const pantunLineItemSchema = z.object({
   id: z.string(),
   user_id: z.string(),
@@ -107,8 +158,7 @@ const pantunLineItemSchema = z.object({
   audio_mime_type: z.string().nullable(),
   audio_duration_ms: z.number().nullable(),
   status: z.enum(['published', 'taken_down', 'deleted_by_author']),
-  upvotes: z.number(),
-  downvotes: z.number(),
+  reaction_summary: pantunReactionSummaryWireSchema.optional(),
   created_at: z.string(),
   updated_at: z.string().nullable(),
   is_edited: z.boolean(),

@@ -53,6 +53,7 @@ import { DiscussionController } from "@/modules/discussion/presentation/v1/discu
 import { createDiscussionRoutes } from "@/modules/discussion/presentation/v1/discussion.routes";
 import { createAdminDiscussionRoutes } from "@/modules/discussion/presentation/v1/admin-discussion.routes";
 import { ChatRepositoryImpl } from "@/modules/chat/infrastructure/chat.repository.impl";
+import { ChatReactionRepositoryImpl } from "@/modules/chat/infrastructure/chat-reaction.repository.impl";
 import { ChatSupabaseMirrorService } from "@/modules/chat/infrastructure/chat-supabase-mirror";
 import {
   CreateChatMessageUseCase,
@@ -64,6 +65,11 @@ import {
   ListChatRevisionsUseCase,
   GetChatModerationSnapshotUseCase,
 } from "@/modules/chat/application/use-cases/chat.use-cases";
+import {
+  DeleteChatReactionUseCase,
+  ListChatReactorsUseCase,
+  PutChatReactionUseCase,
+} from "@/modules/chat/application/use-cases/chat-reaction.use-cases";
 import {
   GetChatPingStatusUseCase,
   SendChatPingUseCase,
@@ -82,6 +88,17 @@ import { assertVoiceRoomJoinAllowed } from "@/modules/voice/infrastructure/livek
 import { VoiceController } from "@/modules/voice/presentation/v1/voice.controller";
 import { createVoiceRoutes } from "@/modules/voice/presentation/v1/voice.routes";
 import { PantunRepositoryImpl } from "@/modules/pantun/infrastructure/pantun.repository.impl";
+import { PantunReactionRepositoryImpl } from "@/modules/pantun/infrastructure/pantun-reaction.repository.impl";
+import { CommentReactionRepositoryImpl } from "@/modules/comment-reaction/infrastructure/comment-reaction.repository.impl";
+import { CommentReactionTargetResolver } from "@/modules/comment-reaction/application/resolve-comment-reaction-target";
+import {
+  DeleteCommentReactionUseCase,
+  GetCommentReactionSummaryUseCase,
+  ListCommentReactorsUseCase,
+  PutCommentReactionUseCase,
+} from "@/modules/comment-reaction/application/use-cases/comment-reaction.use-cases";
+import { CommentReactionController } from "@/modules/comment-reaction/presentation/v1/comment-reaction.controller";
+import { createCommentReactionRoutes } from "@/modules/comment-reaction/presentation/v1/comment-reaction.routes";
 import { PantunReportRepositoryImpl } from "@/modules/pantun-report/infrastructure/pantun-report.repository.impl";
 import { SubmitPantunReportUseCase } from "@/modules/pantun-report/application/use-cases/submit-pantun-report.use-case";
 import { ListPantunReportsUseCase } from "@/modules/pantun-report/application/use-cases/list-pantun-reports.use-case";
@@ -106,6 +123,12 @@ import { GetPantunReplyEditHistoryUseCase } from "@/modules/pantun/application/u
 import { DeletePantunUseCase } from "@/modules/pantun/application/use-cases/delete-pantun.use-case";
 import { ListAdminPantunsUseCase } from "@/modules/pantun/application/use-cases/list-admin-pantuns.use-case";
 import { SearchPantunsUseCase } from "@/modules/pantun/application/use-cases/search-pantuns.use-case";
+import {
+  DeletePantunReactionUseCase,
+  GetPantunReactionSummaryUseCase,
+  ListPantunReactorsUseCase,
+  PutPantunReactionUseCase,
+} from "@/modules/pantun/application/use-cases/pantun-reaction.use-cases";
 import { PantunController } from "@/modules/pantun/presentation/v1/pantun.controller";
 import { createPantunRoutes } from "@/modules/pantun/presentation/v1/pantun.routes";
 import { createAdminPantunRoutes } from "@/modules/pantun/presentation/v1/admin-pantun.routes";
@@ -389,6 +412,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
   // Chat publik F1a + F1b voice note (teks/stiker/VN/reply/edit/tombstone).
   const chatRepo = new ChatRepositoryImpl(db);
   const chatMirror = new ChatSupabaseMirrorService();
+  const chatReactionRepo = new ChatReactionRepositoryImpl(db);
   const chatMentions = new NotifyChatMentionsUseCase(
     di.userRepo,
     di.recordInbox,
@@ -438,6 +462,26 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.activityEvents,
       di.explorationGroupNotifier,
     ),
+    chatReactionRepo,
+    new PutChatReactionUseCase(
+      chatRepo,
+      chatReactionRepo,
+      chatMirror,
+      di.activityEvents,
+      di.userBlockRepo,
+      {
+        inbox: di.recordInbox,
+        notifyUser: di.notifyUser,
+        userRepo: di.userRepo,
+      },
+    ),
+    new DeleteChatReactionUseCase(
+      chatRepo,
+      chatReactionRepo,
+      chatMirror,
+      di.activityEvents,
+    ),
+    new ListChatReactorsUseCase(chatRepo, chatReactionRepo),
   );
   app.route(
     "/api/v1/admin/chat",
@@ -489,6 +533,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
   );
 
   const pantunRepo = new PantunRepositoryImpl(db);
+  const pantunReactionRepo = new PantunReactionRepositoryImpl(db);
   const createPantunReply = new CreatePantunReplyUseCase(
     pantunRepo,
     di.auditRepo,
@@ -522,12 +567,37 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       createPantunReply,
       di.pronunciationStorage,
     ),
-    listPublished: new ListPublishedPantunsUseCase(pantunRepo, di.voteRepo),
+    listPublished: new ListPublishedPantunsUseCase(
+      pantunRepo,
+      pantunReactionRepo,
+    ),
     getDetail: new GetPantunDetailUseCase(
       pantunRepo,
-      di.voteRepo,
+      pantunReactionRepo,
       di.userBlockRepo,
     ),
+    getReactionSummary: new GetPantunReactionSummaryUseCase(
+      pantunRepo,
+      pantunReactionRepo,
+    ),
+    putReaction: new PutPantunReactionUseCase(
+      pantunRepo,
+      pantunReactionRepo,
+      di.activityEvents,
+      di.userBlockRepo,
+      {
+        inbox: di.recordInbox,
+        notifyUser: di.notifyUser,
+        userRepo: di.userRepo,
+        pushCooldown: di.pantunReactPushCooldown,
+      },
+    ),
+    deleteReaction: new DeletePantunReactionUseCase(
+      pantunRepo,
+      pantunReactionRepo,
+      di.activityEvents,
+    ),
+    listReactors: new ListPantunReactorsUseCase(pantunRepo, pantunReactionRepo),
     takedown: new TakedownPantunUseCase(
       pantunRepo,
       di.auditRepo,
@@ -611,6 +681,45 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     createAdminPantunReportRoutes({
       controller: pantunReportController,
       authenticate: di.authenticate,
+    }),
+  );
+
+  const commentReactionRepo = new CommentReactionRepositoryImpl(db);
+  const commentReactionResolver = new CommentReactionTargetResolver(db);
+  const commentReactionController = new CommentReactionController({
+    getSummary: new GetCommentReactionSummaryUseCase(
+      commentReactionResolver,
+      commentReactionRepo,
+    ),
+    putReaction: new PutCommentReactionUseCase(
+      commentReactionResolver,
+      commentReactionRepo,
+      di.activityEvents,
+      di.userBlockRepo,
+      {
+        inbox: di.recordInbox,
+        notifyUser: di.notifyUser,
+        userRepo: di.userRepo,
+      },
+    ),
+    deleteReaction: new DeleteCommentReactionUseCase(
+      commentReactionResolver,
+      commentReactionRepo,
+      di.activityEvents,
+    ),
+    listReactors: new ListCommentReactorsUseCase(
+      commentReactionResolver,
+      commentReactionRepo,
+    ),
+    reactions: commentReactionRepo,
+  });
+  app.route(
+    "/api/v1/comment-reactions",
+    createCommentReactionRoutes({
+      controller: commentReactionController,
+      authenticate: di.authenticate,
+      optionalAuthenticate: di.optionalAuthenticate,
+      requireLegalConsent: di.requireLegalConsent,
     }),
   );
 
@@ -811,6 +920,12 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       jinyeReactionRepo,
       di.activityEvents,
       di.userBlockRepo,
+      {
+        userRepo: di.userRepo,
+        inbox: di.recordInbox,
+        notifyUser: di.notifyUser,
+        pushCooldown: di.jinyeReactPushCooldown,
+      },
     ),
     deleteReaction: new DeleteJinyeReactionUseCase(
       jinyeRepo,

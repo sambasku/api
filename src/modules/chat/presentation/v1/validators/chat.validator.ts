@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CHAT_REACTION_KINDS } from '@/shared/database/drizzle/schema/chat-reactions.schema';
 import { opaqueId } from '@/shared/validation/id';
 
 export const chatMessageIdParamSchema = z.object({
@@ -103,6 +104,52 @@ export const chatMessageWireSchema = z.object({
   edited_at: isoOrNull,
   deleted_at: isoOrNull,
   created_at: z.string().datetime({ offset: true }),
+  reaction_summary: z
+    .object({
+      counts_by_kind: z.record(z.string(), z.number().int()),
+      total: z.number().int(),
+      my_kind: z.enum(CHAT_REACTION_KINDS).nullable(),
+    })
+    .nullable(),
+});
+
+export const chatReactionKindSchema = z.enum(CHAT_REACTION_KINDS);
+
+export const putChatReactionBodySchema = z.object({
+  kind: chatReactionKindSchema,
+});
+
+export const chatReactionSummaryResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({
+    counts_by_kind: z.record(z.string(), z.number().int()),
+    total: z.number().int(),
+    my_kind: z.enum(CHAT_REACTION_KINDS).nullable(),
+  }),
+});
+
+export const listChatReactorsQuerySchema = z.object({
+  kind: chatReactionKindSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  cursor: z.string().optional(),
+});
+
+export const chatReactorsResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({
+    items: z.array(
+      z.object({
+        user_id: z.string(),
+        username: z.string().nullable(),
+        display_name: z.string().nullable(),
+        avatar_url: z.string().nullable(),
+        kind: z.enum(CHAT_REACTION_KINDS),
+        reacted_at: z.string().datetime({ offset: true }),
+      }),
+    ),
+    next_cursor: z.string().nullable(),
+    has_more: z.boolean(),
+  }),
 });
 
 export const chatMessageResponseSchema = z.object({

@@ -3,6 +3,7 @@ import type { PeriksaKataStats } from '../entities/periksa-kata-stats.entity';
 // Target vote yang dikenal (08-api-upvote-downvote.md): entitas kamus +
 // children-nya + komentar (09-api-comment.md) + balasan ruang diskusi
 // (32-api-discussions.md) + pantun & balasannya (50-api-pantun.md).
+/** Termasuk target komentar lama untuk baca histori; toggle publik menolak lewat zod (#457). */
 export type VoteTargetType =
   | 'word'
   | 'meaning'
@@ -12,17 +13,15 @@ export type VoteTargetType =
   | 'comment'
   | 'discussion_reply'
   | 'discussion'
-| 'pantun'
-| 'pantun_reply'
-| 'article'
-| 'article_comment'
-| 'jinye'
-| 'jinye_comment'
-| 'place_comment'
-| 'usaha_comment'
-| 'cuisine_comment'
-| 'event_comment'
-| 'karya_comment';
+  | 'article'
+  | 'article_comment'
+  | 'jinye'
+  | 'jinye_comment'
+  | 'place_comment'
+  | 'usaha_comment'
+  | 'cuisine_comment'
+  | 'event_comment'
+  | 'karya_comment';
 
 export interface VoteTarget {
   entityType: VoteTargetType;
