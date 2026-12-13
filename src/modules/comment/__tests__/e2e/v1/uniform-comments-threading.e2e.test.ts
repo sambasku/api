@@ -41,6 +41,13 @@ describe.skipIf(!hasTestDb)('Uniform 2-level comments E2E (#375)', () => {
       headers: token ? { authorization: `Bearer ${token}` } : {},
     });
 
+  const put = (path: string, body: unknown, token?: string) =>
+    request(path, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+    });
+
   const get = (path: string, token?: string) =>
     request(path, { headers: token ? { authorization: `Bearer ${token}` } : {} });
 
@@ -160,7 +167,7 @@ describe.skipIf(!hasTestDb)('Uniform 2-level comments E2E (#375)', () => {
     expect(listBody.data[0].replies[0].parent_id).toBe(rootId);
   });
 
-  it('place comments: 2-level nesting + edit history + polymorphic place_comment vote', async () => {
+  it('place comments: 2-level nesting + edit history + place_comment react', async () => {
     const rRoot = await post(`/api/v1/places/${PLACE_ID}/comments`, { body: 'Tempat bagus!' }, userToken);
     expect(rRoot.status).toBe(201);
     const rootId = (await rRoot.json()).data.id as string;
@@ -185,13 +192,16 @@ describe.skipIf(!hasTestDb)('Uniform 2-level comments E2E (#375)', () => {
     expect(histBody.data.revisions).toHaveLength(1);
     expect(histBody.data.revisions[0].body).toBe('Tempat bagus!');
 
-    // Polymorphic vote on place_comment
-    const rVote = await post(
-      '/api/v1/votes',
-      { target_type: 'place_comment', target_id: rootId, value: 1 },
+    // Polymorphic react on place_comment (#457)
+    const rReact = await put(
+      `/api/v1/comment-reactions/place_comment/${rootId}`,
+      { kind: 'love' },
       adminToken,
     );
-    expect(rVote.status).toBe(200);
+    expect(rReact.status).toBe(200);
+    const reactBody = await rReact.json();
+    expect(reactBody.data.counts_by_kind.love).toBe(1);
+    expect(reactBody.data.my_kind).toBe('love');
 
     // List returns 1 root + 1 reply
     const rList = await get(`/api/v1/places/${PLACE_ID}/comments`);

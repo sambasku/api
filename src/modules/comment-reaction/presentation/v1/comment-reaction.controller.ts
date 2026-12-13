@@ -1,4 +1,6 @@
 import type { Context } from 'hono';
+import { UnauthorizedError } from '@/shared/errors/app-error';
+import type { AppVariables } from '@/shared/types';
 import type {
   DeleteCommentReactionUseCase,
   GetCommentReactionSummaryUseCase,
@@ -14,6 +16,8 @@ import type {
   ListCommentReactorsQuery,
   PutCommentReactionBody,
 } from './validators/comment-reaction.validator';
+
+type Ctx = Context<{ Variables: AppVariables }>;
 
 function toReactionSummaryWire(summary: CommentReactionSummary) {
   return {
@@ -34,13 +38,13 @@ export class CommentReactionController {
     },
   ) {}
 
-  private viewerId(c: Context): string | null {
-    return (c.get('userId') as string | undefined) ?? null;
+  private viewerId(c: Ctx): string | null {
+    return c.get('user')?.user_id ?? null;
   }
 
-  private requireUserId(c: Context): string {
-    const id = c.get('userId') as string | undefined;
-    if (!id) throw new Error('UNAUTHORIZED');
+  private requireUserId(c: Ctx): string {
+    const id = c.get('user')?.user_id;
+    if (!id) throw new UnauthorizedError();
     return id;
   }
 
@@ -48,7 +52,7 @@ export class CommentReactionController {
     return { targetType: params.targetType, targetId: params.id };
   }
 
-  async getSummary(c: Context, params: CommentReactionParams) {
+  async getSummary(c: Ctx, params: CommentReactionParams) {
     const summary = await this.deps.getSummary.execute({
       target: this.targetOf(params),
       viewerUserId: this.viewerId(c),
@@ -56,7 +60,7 @@ export class CommentReactionController {
     return c.json({ success: true as const, data: toReactionSummaryWire(summary) });
   }
 
-  async batchSummaries(c: Context, query: BatchCommentReactionQuery) {
+  async batchSummaries(c: Ctx, query: BatchCommentReactionQuery) {
     const map = await this.deps.reactions.getSummariesMany({
       targets: query.targets,
       viewerUserId: this.viewerId(c),
@@ -75,7 +79,7 @@ export class CommentReactionController {
   }
 
   async putReaction(
-    c: Context,
+    c: Ctx,
     params: CommentReactionParams,
     body: PutCommentReactionBody,
   ) {
@@ -87,7 +91,7 @@ export class CommentReactionController {
     return c.json({ success: true as const, data: toReactionSummaryWire(summary) });
   }
 
-  async deleteReaction(c: Context, params: CommentReactionParams) {
+  async deleteReaction(c: Ctx, params: CommentReactionParams) {
     const summary = await this.deps.deleteReaction.execute({
       target: this.targetOf(params),
       userId: this.requireUserId(c),
@@ -96,7 +100,7 @@ export class CommentReactionController {
   }
 
   async listReactors(
-    c: Context,
+    c: Ctx,
     params: CommentReactionParams,
     query: ListCommentReactorsQuery,
   ) {
