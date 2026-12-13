@@ -1828,6 +1828,20 @@
       "when": 1801805800000,
       "tag": "0260_pantun_reactions",
       "breakpoints": true
+    },
+    {
+      "idx": 261,
+      "version": "6",
+      "when": 1801805900000,
+      "tag": "0261_comment_reactions",
+      "breakpoints": true
+    },
+    {
+      "idx": 262,
+      "version": "6",
+      "when": 1801806000000,
+      "tag": "0262_drop_comment_votes",
+      "breakpoints": true
     }
   ]
 }

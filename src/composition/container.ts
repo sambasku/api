@@ -2079,7 +2079,7 @@ export const commentController = new CommentController({
     recordInbox,
     recordAbuseSignal,
   ),
-  listByWord: new ListWordCommentsUseCase(commentRepo, voteRepo),
+  listByWord: new ListWordCommentsUseCase(commentRepo),
   delete: new DeleteCommentUseCase(commentRepo, auditRepo),
   update: new UpdateCommentUseCase(
     commentRepo,

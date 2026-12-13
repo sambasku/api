@@ -12,15 +12,23 @@ describe('targetsQuerySchema', () => {
     ).toThrow();
   });
 
-  it('tetap menerima tipe lama (word, meaning, comment)', () => {
+  it('tetap menerima tipe lama (word, meaning, jinye)', () => {
     const parsed = targetsQuerySchema.parse({
-      targets: `word:${id('01W')},meaning:${id('01M')},comment:${id('01C')}`,
+      targets: `word:${id('01W')},meaning:${id('01M')},jinye:${id('01J')}`,
     });
     expect(parsed.targets.map((t) => t.entityType)).toEqual([
       'word',
       'meaning',
-      'comment',
+      'jinye',
     ]);
+  });
+
+  it('menolak target komentar (diganti comment react #457)', () => {
+    expect(() =>
+      targetsQuerySchema.parse({
+        targets: `comment:${id('01C')},article_comment:${id('01A')}`,
+      }),
+    ).toThrow();
   });
 
   it('menolak tipe yang tidak ada di enum', () => {

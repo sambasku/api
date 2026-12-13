@@ -492,6 +492,18 @@ export class BejelujorSyncService {
   }
 
   /**
+   * Rev tree saja (1 query keanggotaan). Untuk indikator "ada perubahan"
+   * tanpa unduh baris. Non-anggota / tree hilang = 404.
+   */
+  async getRev(userId: string, treeId: string): Promise<{ rev: number }> {
+    const membership = await this.repo.findMembership(treeId, userId);
+    if (!membership) {
+      throw new NotFoundError('TREE_NOT_FOUND', 'Silsilah tidak ditemukan.');
+    }
+    return { rev: membership.rev };
+  }
+
+  /**
    * Baris dengan rev > since (termasuk tombstone). Non-anggota dan tree yang
    * dihapus sama-sama 404 supaya keberadaan silsilah tidak bocor.
    */

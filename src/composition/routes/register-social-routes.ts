@@ -83,6 +83,16 @@ import { VoiceController } from "@/modules/voice/presentation/v1/voice.controlle
 import { createVoiceRoutes } from "@/modules/voice/presentation/v1/voice.routes";
 import { PantunRepositoryImpl } from "@/modules/pantun/infrastructure/pantun.repository.impl";
 import { PantunReactionRepositoryImpl } from "@/modules/pantun/infrastructure/pantun-reaction.repository.impl";
+import { CommentReactionRepositoryImpl } from "@/modules/comment-reaction/infrastructure/comment-reaction.repository.impl";
+import { CommentReactionTargetResolver } from "@/modules/comment-reaction/application/resolve-comment-reaction-target";
+import {
+  DeleteCommentReactionUseCase,
+  GetCommentReactionSummaryUseCase,
+  ListCommentReactorsUseCase,
+  PutCommentReactionUseCase,
+} from "@/modules/comment-reaction/application/use-cases/comment-reaction.use-cases";
+import { CommentReactionController } from "@/modules/comment-reaction/presentation/v1/comment-reaction.controller";
+import { createCommentReactionRoutes } from "@/modules/comment-reaction/presentation/v1/comment-reaction.routes";
 import { PantunReportRepositoryImpl } from "@/modules/pantun-report/infrastructure/pantun-report.repository.impl";
 import { SubmitPantunReportUseCase } from "@/modules/pantun-report/application/use-cases/submit-pantun-report.use-case";
 import { ListPantunReportsUseCase } from "@/modules/pantun-report/application/use-cases/list-pantun-reports.use-case";
@@ -644,6 +654,45 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     createAdminPantunReportRoutes({
       controller: pantunReportController,
       authenticate: di.authenticate,
+    }),
+  );
+
+  const commentReactionRepo = new CommentReactionRepositoryImpl(db);
+  const commentReactionResolver = new CommentReactionTargetResolver(db);
+  const commentReactionController = new CommentReactionController({
+    getSummary: new GetCommentReactionSummaryUseCase(
+      commentReactionResolver,
+      commentReactionRepo,
+    ),
+    putReaction: new PutCommentReactionUseCase(
+      commentReactionResolver,
+      commentReactionRepo,
+      di.activityEvents,
+      di.userBlockRepo,
+      {
+        inbox: di.recordInbox,
+        notifyUser: di.notifyUser,
+        userRepo: di.userRepo,
+      },
+    ),
+    deleteReaction: new DeleteCommentReactionUseCase(
+      commentReactionResolver,
+      commentReactionRepo,
+      di.activityEvents,
+    ),
+    listReactors: new ListCommentReactorsUseCase(
+      commentReactionResolver,
+      commentReactionRepo,
+    ),
+    reactions: commentReactionRepo,
+  });
+  app.route(
+    "/api/v1/comment-reactions",
+    createCommentReactionRoutes({
+      controller: commentReactionController,
+      authenticate: di.authenticate,
+      optionalAuthenticate: di.optionalAuthenticate,
+      requireLegalConsent: di.requireLegalConsent,
     }),
   );
 

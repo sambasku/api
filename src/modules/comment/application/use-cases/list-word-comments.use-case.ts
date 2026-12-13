@@ -1,9 +1,9 @@
-import type { VoteRepository } from '@/modules/vote/domain/repositories/vote.repository';
 import { attachCommentRepliesTwoLevel } from '@/shared/comment/comment-threading';
 import type { Comment } from '../../domain/entities/comment.entity';
 import type { CommentRepository } from '../../domain/repositories/comment.repository';
 
 export interface CommentWithVotes extends Comment {
+  /** Legacy wire fields - selalu 0 setelah #457 (vote komentar diganti react). */
   upvotes: number;
   downvotes: number;
   replies?: CommentWithVotes[];
@@ -17,12 +17,9 @@ export interface ListWordCommentsResult {
 
 // List komentar PUBLISHED pada sebuah kata (09-api-comment.md) - publik,
 // terbaru dulu untuk top-level, balasan 1 level kronologis naik.
-// Batch replies + batch vote counts (tanpa N+1).
+// Batch replies (tanpa N+1). Vote counts dihentikan (#457 comment react).
 export class ListWordCommentsUseCase {
-  constructor(
-    private readonly commentRepo: CommentRepository,
-    private readonly voteRepo: VoteRepository,
-  ) {}
+  constructor(private readonly commentRepo: CommentRepository) {}
 
   async execute(
     wordId: string,
@@ -35,18 +32,11 @@ export class ListWordCommentsUseCase {
         ? await this.commentRepo.listRepliesByParentIds(topIds, params.viewerId)
         : [];
 
-    const allIds = [...topIds, ...rawReplies.map((r) => r.id)];
-    const counts =
-      allIds.length > 0
-        ? await this.voteRepo.countMany(
-            allIds.map((id) => ({ entityType: 'comment' as const, entityId: id })),
-          )
-        : new Map<string, { upvotes: number; downvotes: number }>();
-
-    const withVotes = (c: Comment): CommentWithVotes => {
-      const v = counts.get(`comment:${c.id}`) ?? { upvotes: 0, downvotes: 0 };
-      return { ...c, upvotes: v.upvotes, downvotes: v.downvotes };
-    };
+    const withVotes = (c: Comment): CommentWithVotes => ({
+      ...c,
+      upvotes: 0,
+      downvotes: 0,
+    });
 
     const nested = attachCommentRepliesTwoLevel(
       page.items.map(withVotes),

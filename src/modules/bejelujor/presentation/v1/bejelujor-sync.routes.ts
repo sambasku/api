@@ -78,6 +78,12 @@ export function createBejelujorSyncRoutes(deps: BejelujorSyncRoutesDeps) {
     return c.json({ success: true as const, data });
   });
 
+  /** Rev ringan untuk poll indikator remote changes (bukan unduh baris). */
+  routes.get('/trees/:id/rev', auth, perUser(120), async (c) => {
+    const data = await deps.service.getRev(userIdOf(c), treeIdOf(c));
+    return c.json({ success: true as const, data });
+  });
+
   routes.post('/trees/:id/ops', auth, perUser(120), async (c) => {
     const treeId = treeIdOf(c);
     const body = await bodyOr400(c, opsBodySchema);

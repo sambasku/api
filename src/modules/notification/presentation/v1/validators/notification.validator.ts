@@ -22,6 +22,7 @@ export const inboxNotificationTypeSchema = z.enum([
   'jinye_comment',
   'jinye_react',
   'pantun_react',
+  'comment_react',
   'chat_mention',
   'word_comment',
   'photo_comment',
