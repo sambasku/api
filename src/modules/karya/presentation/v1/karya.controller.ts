@@ -62,11 +62,8 @@ function fieldsFrom(body: z.infer<typeof karyaFieldsSchema>): KaryaFields {
     filmType: body.film_type ?? null,
     filmRuntimeMin: body.film_runtime_min ?? null,
     bookType: body.book_type ?? null,
-    related: (body.related ?? []).map((r) => ({
-      kind: r.kind,
-      slug: r.slug,
-      id: r.id,
-    })),
+    // related_json legacy tidak diisi lagi - SoT = content_links (#468).
+    related: [],
   };
 }
 
@@ -131,7 +128,10 @@ function relatedResolvedWire(rows: ResolvedKaryaRelatedWire[]) {
 function toKaryaWire(
   row: Karya & { authorName?: string | null },
   admin: boolean,
-  options?: { relatedResolved?: ResolvedKaryaRelatedWire[] },
+  options?: {
+    relatedResolved?: ResolvedKaryaRelatedWire[];
+    relatedRefs?: KaryaRelatedRef[];
+  },
 ) {
   return {
     id: row.id,
@@ -155,7 +155,13 @@ function toKaryaWire(
     ...(options?.relatedResolved
       ? { related: relatedResolvedWire(options.relatedResolved) }
       : {}),
-    ...(admin ? { related_refs: relatedRefsWire(row.related) } : {}),
+    ...(admin
+      ? {
+          related_refs: relatedRefsWire(
+            options?.relatedRefs ?? row.related,
+          ),
+        }
+      : {}),
     updated_at: (row.updatedAt ?? row.createdAt).toISOString(),
     author: row.author
       ? {
@@ -267,16 +273,13 @@ export class KaryaController {
     const fromLinks = this.listRelated
       ? await this.listRelated.execute('karya', row.id)
       : [];
-    const related =
-      fromLinks.length > 0
-        ? fromLinks.map((r) => ({
-            kind: r.kind as ResolvedKaryaRelatedWire['kind'],
-            slug: r.slug,
-            id: r.id,
-            title: r.title,
-            href_kind: r.kind as ResolvedKaryaRelatedWire['kind'],
-          }))
-        : await this.uc.resolveRelatedForKarya(row);
+    const related = fromLinks.map((r) => ({
+      kind: r.kind as ResolvedKaryaRelatedWire['kind'],
+      slug: r.slug,
+      id: r.id,
+      title: r.title,
+      href_kind: r.kind as ResolvedKaryaRelatedWire['kind'],
+    }));
     return c.json({
       success: true as const,
       data: toKaryaWire(row, false, { relatedResolved: related }),
@@ -285,10 +288,32 @@ export class KaryaController {
 
   async adminList(c: Context) {
     const items = await this.uc.listManage();
+    const relatedById = new Map<string, KaryaRelatedRef[]>();
+    if (this.listRelated) {
+      await Promise.all(
+        items.map(async (row) => {
+          relatedById.set(row.id, await this.relatedRefsFor(row.id));
+        }),
+      );
+    }
     return c.json({
       success: true as const,
-      data: { items: items.map((row) => toKaryaWire(row, true)) },
+      data: {
+        items: items.map((row) =>
+          toKaryaWire(row, true, { relatedRefs: relatedById.get(row.id) }),
+        ),
+      },
     });
+  }
+
+  private async relatedRefsFor(id: string): Promise<KaryaRelatedRef[]> {
+    if (!this.listRelated) return [];
+    const rows = await this.listRelated.execute('karya', id);
+    return rows.map((r) => ({
+      kind: r.kind as KaryaRelatedRef['kind'],
+      slug: r.slug ?? undefined,
+      id: r.id,
+    }));
   }
 
   async adminCreate(c: Context, body: z.infer<typeof karyaFieldsSchema>) {
@@ -301,7 +326,15 @@ export class KaryaController {
         createdBy: userId,
       });
     }
-    return c.json({ success: true as const, data: toKaryaWire(row, true) }, 201);
+    return c.json(
+      {
+        success: true as const,
+        data: toKaryaWire(row, true, {
+          relatedRefs: await this.relatedRefsFor(row.id),
+        }),
+      },
+      201,
+    );
   }
 
   async adminUpdate(
@@ -319,7 +352,12 @@ export class KaryaController {
         createdBy: requireUserId(c),
       });
     }
-    return c.json({ success: true as const, data: toKaryaWire(row, true) });
+    return c.json({
+      success: true as const,
+      data: toKaryaWire(row, true, {
+        relatedRefs: await this.relatedRefsFor(row.id),
+      }),
+    });
   }
 
   async adminPublish(c: Context, id: string, published: boolean) {

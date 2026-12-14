@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  CONTENT_LINK_CAP,
+  contentLinkRefSchema,
+} from '@/modules/content-link/presentation/content-link-ref.schema';
 import { KREATOR_KINDS } from '@/shared/database/drizzle/schema/kreators.schema';
 import { opaqueId } from '@/shared/validation/id';
 
@@ -44,6 +48,7 @@ export const adminKreatorBodySchema = z.object({
     )
     .max(10)
     .optional(),
+  related: z.array(contentLinkRefSchema).max(CONTENT_LINK_CAP).optional(),
 });
 
 export const adminKreatorUpdateSchema = adminKreatorBodySchema.partial();

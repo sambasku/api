@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  CONTENT_LINK_CAP,
+  contentLinkRefSchema,
+} from '@/modules/content-link/presentation/content-link-ref.schema';
 import { choiceId, choiceIdCompat, opaqueId, opaqueIdCompat } from '@/shared/validation/id';
 import { emptyAsUndefined } from '@/shared/validation/empty-string';
 import { queryBooleanSchema } from '@/shared/validation/query-boolean';
@@ -292,6 +296,8 @@ export const createWordBodySchema = z.object({
     .refine((ids) => new Set(ids).size === ids.length, {
       message: 'category_ids tidak boleh ada duplikat',
     }),
+  /** Kartu eksplorasi/artikel terkait (content_links), bukan relasi lemma. */
+  related: z.array(contentLinkRefSchema).max(CONTENT_LINK_CAP).optional(),
   related_words: z
     .array(
       // 04-api-sinonim-inline.md - DUA bentuk per item (Form A link | Form B inline).

@@ -14,6 +14,8 @@ import type {
   KaryaLemmaLinkSource,
   KaryaLemmaLinkStatus,
 } from '@/shared/database/drizzle/schema/karya-lemma-links.schema';
+import { CONTENT_LINK_KINDS } from '@/shared/database/drizzle/schema/content-links.schema';
+
 export const KARYA_SAMBAS_CONNECTION_TYPES = [
   'creator_origin',
   'language',
@@ -23,15 +25,8 @@ export const KARYA_SAMBAS_CONNECTION_TYPES = [
 ] as const;
 export type SambasConnectionType = (typeof KARYA_SAMBAS_CONNECTION_TYPES)[number];
 
-export const KARYA_RELATED_KINDS = [
-  'place',
-  'word',
-  'article',
-  'event',
-  'usaha',
-  'kreator',
-  'karya',
-] as const;
+/** Selaras `CONTENT_LINK_KINDS` (mesh #468). */
+export const KARYA_RELATED_KINDS = CONTENT_LINK_KINDS;
 export type KaryaRelatedKind = (typeof KARYA_RELATED_KINDS)[number];
 
 export interface KaryaRelatedRef {

@@ -144,6 +144,10 @@ export class WordController {
           }>
         >;
       };
+      replaceRelated?: {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        execute(input: any): Promise<unknown>;
+      };
     },
   ) {}
 
@@ -156,6 +160,14 @@ export class WordController {
       toCreateWordDto(body, this.deps.imageProviderName),
       { userId: actor.user_id, role: actor.role, roles: actor.roles, requestId },
     );
+
+    if (body.related !== undefined && this.deps.replaceRelated) {
+      await this.deps.replaceRelated.execute({
+        anchor: { kind: 'word', id: word.id },
+        related: body.related,
+        createdBy: actor.user_id,
+      });
+    }
 
     // Event bisnis + request_id menyambung log & jejak audit (Section 14)
     logger.info(
@@ -493,6 +505,14 @@ export class WordController {
       toUpdateWordDto(body, this.deps.imageProviderName),
       { userId: actor.user_id, role: actor.role, roles: actor.roles, requestId },
     );
+
+    if (body.related !== undefined && this.deps.replaceRelated) {
+      await this.deps.replaceRelated.execute({
+        anchor: { kind: 'word', id: word.id },
+        related: body.related,
+        createdBy: actor.user_id,
+      });
+    }
 
     logger.info(
       { request_id: requestId, word_id: word.id, lemma: word.lemma, status: word.status },

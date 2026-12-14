@@ -1101,6 +1101,7 @@ export const replaceContentLinks = new ReplaceContentLinksUseCase(
 );
 export const wordController = new WordController({
   listRelated: listRelatedContent,
+  replaceRelated: replaceContentLinks,
   create: new CreateWordUseCase(
     wordRepo,
     auditRepo,
@@ -1451,6 +1452,7 @@ export const eventController = new EventController(
   },
   eventGoingRepo,
   listRelatedContent,
+  replaceContentLinks,
 );
 export const eventContributionController = new EventContributionController(
   new EventContributionUseCases(
@@ -1501,6 +1503,7 @@ export const usahaController = new UsahaController(
   ),
   new HideUsahaImageUseCase(usahaRepo, recordEntityChange),
   listRelatedContent,
+  replaceContentLinks,
   usahaVisitRepo,
   {
     listComments: new ListUsahaCommentsUseCase(usahaRepo),
@@ -1586,6 +1589,7 @@ export const layananController = new LayananController(
     recordEntityChange,
   ),
   listRelatedContent,
+  replaceContentLinks,
 );
 export const communityRepo = new CommunityRepositoryImpl(db);
 export const communityUseCases = new CommunityUseCases(
@@ -1646,6 +1650,8 @@ export const karyaCommentController = new KaryaCommentController({
 });
 export const kreatorController = new KreatorController(
   new KreatorUseCases(new KreatorRepositoryImpl(db), activityEvents),
+  listRelatedContent,
+  replaceContentLinks,
 );
 /** Diisi `sendWa` setelah OpenWA di-wire (lihat bawah). */
 export const balehoNotify: {
@@ -1716,6 +1722,7 @@ export const culinaryController = new CulinaryController(
     recordEntityChange,
   ),
   listRelatedContent,
+  replaceContentLinks,
   {
     listComments: new ListCuisineCommentsUseCase(culinaryRepo),
     createComment: new CreateCuisineCommentUseCase(

@@ -71,7 +71,10 @@ export class ResolveKaryaRelated {
           href_kind: ref.kind,
         } satisfies ResolvedKaryaRelatedWire;
       };
-      const maps = {
+      const maps: Record<
+        KaryaRelatedRef['kind'],
+        Map<string, { id: string; slug: string | null; title: string }>
+      > = {
         place: placeMap,
         event: eventMap,
         article: articleMap,
@@ -79,7 +82,10 @@ export class ResolveKaryaRelated {
         kreator: kreatorMap,
         karya: karyaMap,
         word: wordMap,
-      } as const;
+        // Legacy resolver: cuisine/layanan lewat content_links (#468).
+        cuisine: new Map(),
+        layanan: new Map(),
+      };
       const resolved = pick(maps[ref.kind]);
       if (resolved) out.push(resolved);
     }

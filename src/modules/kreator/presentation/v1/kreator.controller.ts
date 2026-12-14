@@ -4,6 +4,8 @@ import type { AppVariables } from '@/shared/types';
 import { UnauthorizedError } from '@/shared/errors/app-error';
 import type { Kreator, KreatorClaimWithMeta } from '../../domain/kreator';
 import type { KreatorUseCases } from '../../application/kreator.use-cases';
+import type { ResolvedContentLink } from '@/modules/content-link/domain/content-link';
+import { toContentRelatedWire } from '@/modules/content-link/presentation/related-wire';
 import type {
   adminClaimsQuerySchema,
   adminKreatorBodySchema,
@@ -53,8 +55,32 @@ function claimAdminWire(row: KreatorClaimWithMeta) {
   };
 }
 
+type ListRelatedFn = {
+  execute(
+    kind: 'kreator',
+    id: string,
+  ): Promise<
+    Array<{
+      kind: string;
+      id: string;
+      slug: string | null;
+      title: string;
+      coverUrl: string | null;
+    }>
+  >;
+};
+
+type ReplaceRelatedFn = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  execute(input: any): Promise<unknown>;
+};
+
 export class KreatorController {
-  constructor(private readonly uc: KreatorUseCases) {}
+  constructor(
+    private readonly uc: KreatorUseCases,
+    private readonly listRelated?: ListRelatedFn,
+    private readonly replaceRelated?: ReplaceRelatedFn,
+  ) {}
 
   async listPublic(c: Context, query: z.infer<typeof listKreatorsQuerySchema>) {
     const items = await this.uc.listPublic({ q: query.q });
@@ -66,6 +92,9 @@ export class KreatorController {
 
   async getPublic(c: Context, slug: string) {
     const data = await this.uc.getBySlug(slug);
+    const relatedRows = this.listRelated
+      ? await this.listRelated.execute('kreator', data.kreator.id)
+      : [];
     return c.json({
       success: true as const,
       data: {
@@ -78,6 +107,7 @@ export class KreatorController {
           year: k.year,
           role: k.role,
         })),
+        related: toContentRelatedWire(relatedRows as ResolvedContentLink[]),
       },
     });
   }
@@ -100,6 +130,7 @@ export class KreatorController {
   }
 
   async adminCreate(c: Context, body: z.infer<typeof adminKreatorBodySchema>) {
+    const userId = requireUserId(c);
     const row = await this.uc.adminCreate({
       displayName: body.display_name,
       kind: body.kind,
@@ -107,6 +138,13 @@ export class KreatorController {
       originRegion: body.origin_region ?? null,
       links: body.links?.map((l) => ({ label: l.label, url: l.url })),
     });
+    if (body.related !== undefined && this.replaceRelated) {
+      await this.replaceRelated.execute({
+        anchor: { kind: 'kreator', id: row.id },
+        related: body.related,
+        createdBy: userId,
+      });
+    }
     return c.json({ success: true as const, data: kreatorWire(row) }, 201);
   }
 
@@ -115,6 +153,7 @@ export class KreatorController {
     id: string,
     body: z.infer<typeof adminKreatorUpdateSchema>,
   ) {
+    const userId = requireUserId(c);
     const row = await this.uc.adminUpdate(id, {
       ...(body.display_name !== undefined ? { displayName: body.display_name } : {}),
       ...(body.kind !== undefined ? { kind: body.kind } : {}),
@@ -124,6 +163,13 @@ export class KreatorController {
         ? { links: body.links.map((l) => ({ label: l.label, url: l.url })) }
         : {}),
     });
+    if (body.related !== undefined && this.replaceRelated) {
+      await this.replaceRelated.execute({
+        anchor: { kind: 'kreator', id: row.id },
+        related: body.related,
+        createdBy: userId,
+      });
+    }
     return c.json({ success: true as const, data: kreatorWire(row) });
   }
 

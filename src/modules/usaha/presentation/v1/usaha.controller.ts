@@ -189,6 +189,11 @@ type ListRelatedFn = {
   >;
 };
 
+type ReplaceRelatedFn = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  execute(input: any): Promise<unknown>;
+};
+
 /** Konteks riwayat perubahan: pelaku = user login (admin), bukan tamu. */
 function changeCtx(c: Context<{ Variables: AppVariables }>) {
   return { actorId: c.get('user')?.user_id ?? null, requestId: c.get('requestId') ?? null };
@@ -209,6 +214,7 @@ export class UsahaController {
     private readonly appendImagesUc: AppendUsahaImagesUseCase,
     private readonly hideImageUc: HideUsahaImageUseCase,
     private readonly listRelated?: ListRelatedFn,
+    private readonly replaceRelated?: ReplaceRelatedFn,
     private readonly visitRepo?: UsahaVisitRepository,
     private readonly commentDeps?: UsahaCommentControllerDeps,
   ) {}
@@ -322,57 +328,69 @@ export class UsahaController {
       );
   }
 
-  create(c: Context<{ Variables: AppVariables }>, body: CreateBody) {
-    return this.createUc
-      .execute({
-        id: body.id,
-        slug: body.slug,
-        name: body.name,
-        description: body.description,
-        categoryId: body.category_id,
-        kind: body.kind,
-        regionId: body.region_id,
-        villageId: body.village_id,
-        addressText: body.address_text,
-        lat: body.lat,
-        lng: body.lng,
-        mapsUrl: body.maps_url,
-        phone: body.phone,
-        whatsapp: body.whatsapp,
-        website: body.website,
-        socialUrl: body.social_url,
-        coverUrl: body.cover_url,
-        publishStatus: body.publish_status,
-        operationalStatus: body.operational_status,
-        authorId: c.get('user')?.user_id ?? null,
-      }, changeCtx(c))
-      .then((usaha) => c.json({ success: true as const, data: serialize(usaha) }));
+  async create(c: Context<{ Variables: AppVariables }>, body: CreateBody) {
+    const usaha = await this.createUc.execute({
+      id: body.id,
+      slug: body.slug,
+      name: body.name,
+      description: body.description,
+      categoryId: body.category_id,
+      kind: body.kind,
+      regionId: body.region_id,
+      villageId: body.village_id,
+      addressText: body.address_text,
+      lat: body.lat,
+      lng: body.lng,
+      mapsUrl: body.maps_url,
+      phone: body.phone,
+      whatsapp: body.whatsapp,
+      website: body.website,
+      socialUrl: body.social_url,
+      coverUrl: body.cover_url,
+      publishStatus: body.publish_status,
+      operationalStatus: body.operational_status,
+      authorId: c.get('user')?.user_id ?? null,
+    }, changeCtx(c));
+    if (body.related !== undefined && this.replaceRelated) {
+      await this.replaceRelated.execute({
+        anchor: { kind: 'usaha', id: usaha.id },
+        related: body.related,
+        createdBy: c.get('user')?.user_id ?? null,
+      });
+    }
+    return c.json({ success: true as const, data: serialize(usaha) });
   }
 
-  update(c: Context<{ Variables: AppVariables }>, id: string, body: UpdateBody) {
-    return this.updateUc
-      .execute({
-        id,
-        slug: body.slug,
-        name: body.name,
-        description: body.description,
-        categoryId: body.category_id,
-        kind: body.kind,
-        regionId: body.region_id,
-        villageId: body.village_id,
-        addressText: body.address_text,
-        lat: body.lat,
-        lng: body.lng,
-        mapsUrl: body.maps_url,
-        phone: body.phone,
-        whatsapp: body.whatsapp,
-        website: body.website,
-        socialUrl: body.social_url,
-        coverUrl: body.cover_url,
-        publishStatus: body.publish_status,
-        operationalStatus: body.operational_status,
-      }, changeCtx(c))
-      .then((usaha) => c.json({ success: true as const, data: serialize(usaha) }));
+  async update(c: Context<{ Variables: AppVariables }>, id: string, body: UpdateBody) {
+    const usaha = await this.updateUc.execute({
+      id,
+      slug: body.slug,
+      name: body.name,
+      description: body.description,
+      categoryId: body.category_id,
+      kind: body.kind,
+      regionId: body.region_id,
+      villageId: body.village_id,
+      addressText: body.address_text,
+      lat: body.lat,
+      lng: body.lng,
+      mapsUrl: body.maps_url,
+      phone: body.phone,
+      whatsapp: body.whatsapp,
+      website: body.website,
+      socialUrl: body.social_url,
+      coverUrl: body.cover_url,
+      publishStatus: body.publish_status,
+      operationalStatus: body.operational_status,
+    }, changeCtx(c));
+    if (body.related !== undefined && this.replaceRelated) {
+      await this.replaceRelated.execute({
+        anchor: { kind: 'usaha', id: usaha.id },
+        related: body.related,
+        createdBy: c.get('user')?.user_id ?? null,
+      });
+    }
+    return c.json({ success: true as const, data: serialize(usaha) });
   }
 
   remove(c: Context<{ Variables: AppVariables }>, id: string) {

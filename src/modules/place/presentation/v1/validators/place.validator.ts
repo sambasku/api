@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  CONTENT_LINK_CAP,
+  contentLinkRefSchema,
+} from "@/modules/content-link/presentation/content-link-ref.schema";
 import { entityCommentWireSchema } from '@/shared/comment/entity-comment-response.schema';
 import { EXPLORE_MARKDOWN_MAX } from "@/shared/markdown/markdown.utils";
 import { opaqueId } from "@/shared/validation/id";
@@ -55,10 +59,7 @@ const sourceSchema = z.object({
   license_url: z.string().url().startsWith("https://").nullable().optional(),
 });
 
-export const placeRelationSchema = z.object({
-  kind: z.enum(["place", "usaha"]),
-  slug: z.string().min(1).max(120),
-});
+export const placeRelationSchema = contentLinkRefSchema;
 
 function optionalCoord(schema: z.ZodNumber) {
   return z.preprocess(
@@ -100,7 +101,7 @@ export const createPlaceBodySchema = z
     contact: z.string().max(500).nullable().optional(),
     author_id: z.string().max(64).nullable().optional(),
     sources: z.array(sourceSchema).max(20).optional(),
-    related: z.array(placeRelationSchema).max(20).optional(),
+    related: z.array(placeRelationSchema).max(CONTENT_LINK_CAP).optional(),
     /** Nama sehari-hari untuk search (#451). Max 10; tiap max 80 karakter. */
     alternative_names: z
       .array(z.string().trim().min(1).max(80))
@@ -183,11 +184,13 @@ export const placeItemResponseSchema = z.object({
     ),
     related: z.array(
       z.object({
-        kind: z.enum(["place", "usaha"]),
+        kind: z.string(),
+        id: z.string().optional(),
         slug: z.string(),
         name: z.string().nullable(),
+        title: z.string().nullable().optional(),
         category: z.string().nullable(),
-        type: placeTypeSchema.nullable(),
+        type: z.string().nullable(),
         cover_url: z.string().nullable(),
       }),
     ),

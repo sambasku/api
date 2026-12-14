@@ -1,5 +1,6 @@
 import type { CommentAudio, CommentImage } from '@/modules/comment/domain/entities/comment.entity';
 import type { PlaceCommentStatus } from '@/shared/database/drizzle/schema/place-comments.schema';
+import type { ContentLinkKind } from '@/shared/database/drizzle/schema/content-links.schema';
 
 /** Id slug di tabel `place_categories`. */
 export type PlaceCategory = string;
@@ -21,18 +22,22 @@ export interface PlaceSource {
   licenseUrl?: string | null;
 }
 
-export type PlaceRelationKind = "place" | "usaha";
+/** Mesh #468: selaras CONTENT_LINK_KINDS. */
+export type PlaceRelationKind = ContentLinkKind;
 
 export interface PlaceRelation {
   kind: PlaceRelationKind;
   slug: string;
+  id?: string;
 }
 
-/** Kartu "Didekat sini". Usaha belum punya nama sampai modulnya ada. */
+/** Kartu terkait (dulu "Didekat sini"; kini semua kinds mesh). */
 export interface PlaceRelatedCard {
   kind: PlaceRelationKind;
   slug: string;
+  id?: string;
   name: string | null;
+  title?: string | null;
   category: string | null;
   type: string | null;
   coverUrl: string | null;

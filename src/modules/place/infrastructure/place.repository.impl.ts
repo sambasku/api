@@ -131,12 +131,18 @@ function parseRelated(raw: string | null | undefined): PlaceRelation[] {
       if (!item || typeof item !== "object") continue;
       const kind = (item as PlaceRelation).kind;
       const slug = (item as PlaceRelation).slug;
+      const id = (item as PlaceRelation).id;
       if (
-        (kind === "place" || kind === "usaha") &&
+        typeof kind === "string" &&
+        kind.length > 0 &&
         typeof slug === "string" &&
         slug
       ) {
-        out.push({ kind, slug });
+        out.push({
+          kind: kind as PlaceRelation["kind"],
+          slug,
+          ...(typeof id === "string" && id ? { id } : {}),
+        });
       }
     }
     return out;

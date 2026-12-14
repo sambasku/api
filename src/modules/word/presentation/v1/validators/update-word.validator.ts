@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import {
+  CONTENT_LINK_CAP,
+  contentLinkRefSchema,
+} from '@/modules/content-link/presentation/content-link-ref.schema';
+import {
   createWordBodySchema,
   relationTypeSchema,
   ulid,
@@ -13,8 +17,9 @@ import {
 // saja. Di-derive dari createWordBodySchema (bukan disalin) supaya field
 // lain tetap satu sumber kebenaran dengan create.
 export const updateWordSchema = createWordBodySchema
-  .omit({ related_words: true, search_miss_id: true })
+  .omit({ related_words: true, search_miss_id: true, related: true })
   .extend({
+    related: z.array(contentLinkRefSchema).max(CONTENT_LINK_CAP).optional(),
     related_words: z
       .array(
         z

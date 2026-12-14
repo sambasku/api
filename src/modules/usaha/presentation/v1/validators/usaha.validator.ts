@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { SPONSORSHIP_TIERS } from '@/shared/database/drizzle/schema/sponsorships.schema';
 import { entityCommentWireSchema } from '@/shared/comment/entity-comment-response.schema';
+import {
+  CONTENT_LINK_CAP,
+  contentLinkRefSchema,
+} from '@/modules/content-link/presentation/content-link-ref.schema';
 import { EXPLORE_MARKDOWN_MAX } from '@/shared/markdown/markdown.utils';
 import { opaqueId } from '@/shared/validation/id';
 
@@ -73,6 +77,7 @@ const usahaBodyFields = {
   cover_url: z.string().url().startsWith('https://').nullable().optional(),
   publish_status: usahaPublishStatusSchema.optional(),
   operational_status: usahaOperationalStatusSchema.optional(),
+  related: z.array(contentLinkRefSchema).max(CONTENT_LINK_CAP).optional(),
 };
 
 export const createUsahaBodySchema = z.object(usahaBodyFields).strict();
