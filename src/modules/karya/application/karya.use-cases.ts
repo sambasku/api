@@ -1,3 +1,6 @@
+import { applyRelatedFromContribution } from '@/modules/content-link/application/apply-related-from-contribution';
+import type { ReplaceContentLinksUseCase } from '@/modules/content-link/application/content-link.use-cases';
+import type { ContentLinkRef } from '@/modules/content-link/domain/content-link';
 import type { RecordActivityEventUseCase } from '@/modules/activity/application/use-cases/record-activity-event.use-case';
 import type { ExplorationGroupNotifier } from '@/modules/wa/application/ports/exploration-group-notifier.port';
 import {
@@ -11,6 +14,7 @@ import { assertAllowedMarkdownImages } from '@/shared/markdown/markdown.utils';
 import { isVerifierRole } from '@/modules/word/application/utils/resolve-publication';
 import type {
   Karya,
+  KaryaContributionFieldsPayload,
   KaryaContributionPayload,
   KaryaExcerptFields,
   KaryaFields,
@@ -41,6 +45,7 @@ private readonly activity: RecordActivityEventUseCase,
 private readonly relatedResolver: ResolveKaryaRelated,
 private readonly groupNotifier?: ExplorationGroupNotifier,
 private readonly changes?: RecordEntityChange,
+private readonly replaceLinks?: ReplaceContentLinksUseCase,
 ) {}
 
   listPublic(input: {
@@ -145,7 +150,7 @@ private readonly changes?: RecordEntityChange,
       }
       stored = { kind: 'excerpt', excerpt: this.excerptFromBody(parsed.data) };
     } else {
-      const schema = kind === 'edit' ? karyaFieldsSchema : newKaryaPayloadSchema;
+      const schema = newKaryaPayloadSchema;
       const parsed = schema.safeParse(payload);
       if (!parsed.success) {
         throw new ValidationError(
@@ -207,8 +212,7 @@ private readonly changes?: RecordEntityChange,
       }
       stored = { kind: 'excerpt', excerpt: this.excerptFromBody(parsed.data) };
     } else {
-      const schema =
-        row.kind === 'edit' ? karyaFieldsSchema : newKaryaPayloadSchema;
+      const schema = newKaryaPayloadSchema;
       const parsed = schema.safeParse(body);
       if (!parsed.success) {
         throw new ValidationError(
@@ -262,7 +266,10 @@ private readonly changes?: RecordEntityChange,
       throw new ConflictError('INVALID_PAYLOAD', 'Payload usulan edit tidak valid');
     }
     const before = await this.mustKarya(row.karyaId);
-    await this.repo.update(row.karyaId, row.payload);
+    const relatedForLinks = this.relatedForLinksFromPayload(row.payload);
+    const fieldsForEntity = this.entityFieldsFromContributionPayload(row.payload);
+    await this.repo.update(row.karyaId, fieldsForEntity);
+    await this.applyRelatedOnApprove(row.karyaId, relatedForLinks, row.userId);
     const after = await this.repo.findById(row.karyaId);
     if (after) {
       await this.changes?.updated(
@@ -282,12 +289,15 @@ private readonly changes?: RecordEntityChange,
     if (isExcerptContributionPayload(row.payload)) {
       throw new ConflictError('INVALID_PAYLOAD', 'Payload usulan karya baru tidak valid');
     }
-    const slug = await this.uniqueSlug(row.payload.title);
+    const relatedForLinks = this.relatedForLinksFromPayload(row.payload);
+    const fieldsForEntity = this.entityFieldsFromContributionPayload(row.payload);
+    const slug = await this.uniqueSlug(fieldsForEntity.title);
     const created = await this.repo.insert({
-      ...row.payload,
+      ...fieldsForEntity,
       slug,
       authorId: row.userId,
     });
+    await this.applyRelatedOnApprove(created.id, relatedForLinks, row.userId);
     await this.changes?.created('karya', created.id, karyaSnapshot(created), {
       actorId: row.userId,
       sourceContributionId: id,
@@ -337,7 +347,7 @@ private readonly changes?: RecordEntityChange,
     }
   }
 
-  private fieldsFromBody(body: KaryaBody): KaryaFields {
+  private fieldsFromBody(body: KaryaBody): KaryaContributionFieldsPayload {
     return {
       title: body.title.trim(),
       year: body.year ?? null,
@@ -367,12 +377,42 @@ private readonly changes?: RecordEntityChange,
       filmType: body.film_type ?? null,
       filmRuntimeMin: body.film_runtime_min ?? null,
       bookType: body.book_type ?? null,
-      related: (body.related ?? []).map((r) => ({
-        kind: r.kind,
-        slug: r.slug,
-        id: r.id,
-      })),
+      related:
+        body.related === undefined
+          ? undefined
+          : body.related.map((r) => ({
+              kind: r.kind,
+              slug: r.slug,
+              id: r.id,
+            })),
     };
+  }
+
+  private relatedForLinksFromPayload(
+    payload: KaryaContributionPayload,
+  ): ContentLinkRef[] | undefined {
+    if (isExcerptContributionPayload(payload)) return undefined;
+    return 'related' in payload ? payload.related : undefined;
+  }
+
+  private entityFieldsFromContributionPayload(
+    payload: KaryaContributionFieldsPayload,
+  ): KaryaFields {
+    return { ...payload, related: [] };
+  }
+
+  private async applyRelatedOnApprove(
+    anchorId: string,
+    related: ContentLinkRef[] | undefined,
+    createdBy: string,
+  ): Promise<void> {
+    if (!this.replaceLinks) return;
+    await applyRelatedFromContribution(this.replaceLinks, {
+      anchorKind: 'karya',
+      anchorId,
+      related,
+      createdBy,
+    });
   }
 
   private excerptFromBody(body: ExcerptBody): KaryaExcerptFields {

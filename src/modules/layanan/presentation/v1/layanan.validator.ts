@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  CONTENT_LINK_CAP,
+  contentLinkRefSchema,
+} from '@/modules/content-link/presentation/content-link-ref.schema';
 import { EXPLORE_MARKDOWN_MAX } from '@/shared/markdown/markdown.utils';
 import { LAYANAN_PHONES_MAX, LAYANAN_PHONES_MIN } from '../../domain/layanan';
 
@@ -31,6 +35,7 @@ export const layananFieldsSchema = z.object({
   village_id: z.string().trim().max(80).nullish(),
   note: optionalText,
   description: z.string().trim().max(EXPLORE_MARKDOWN_MAX).nullish(),
+  related: z.array(contentLinkRefSchema).max(CONTENT_LINK_CAP).optional(),
 });
 
 export const listLayananQuerySchema = z.object({

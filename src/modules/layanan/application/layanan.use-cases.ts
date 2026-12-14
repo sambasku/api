@@ -1,3 +1,6 @@
+import { applyRelatedFromContribution } from '@/modules/content-link/application/apply-related-from-contribution';
+import type { ReplaceContentLinksUseCase } from '@/modules/content-link/application/content-link.use-cases';
+import type { ContentLinkRef } from '@/modules/content-link/domain/content-link';
 import type { RecordActivityEventUseCase } from '@/modules/activity/application/use-cases/record-activity-event.use-case';
 import type { RegionRepository } from '@/modules/region/domain/repositories/region.repository';
 import type { ExplorationGroupNotifier } from '@/modules/wa/application/ports/exploration-group-notifier.port';
@@ -25,6 +28,7 @@ export class LayananUseCases {
     private readonly activity: RecordActivityEventUseCase,
     private readonly groupNotifier?: ExplorationGroupNotifier,
     private readonly changes?: RecordEntityChange,
+    private readonly replaceLinks?: ReplaceContentLinksUseCase,
   ) {}
 
   private async notifyGroup(
@@ -182,6 +186,7 @@ export class LayananUseCases {
         );
       }
       await this.repo.updateContribution(id, { status: 'approved', resultLayananId: row.layananId });
+      await this.applyRelatedOnApprove(row.layananId, row.payload.related, row.userId);
       return;
     }
     const slug = await this.uniqueSlug(row.payload.name);
@@ -192,6 +197,7 @@ export class LayananUseCases {
     });
     await this.repo.updateContribution(id, { status: 'approved', resultLayananId: created.id });
     await this.emitPublished(created);
+    await this.applyRelatedOnApprove(created.id, row.payload.related, row.userId);
   }
 
   async reject(id: string, reasonCode: string, reasonText?: string | null) {
@@ -273,7 +279,7 @@ export class LayananUseCases {
     }
     const description = fields.description?.trim() || null;
     assertAllowedMarkdownImages(description, 'description');
-    return {
+    const normalized: LayananFields = {
       category: fields.category,
       name: fields.name.trim(),
       phones,
@@ -287,6 +293,22 @@ export class LayananUseCases {
       note: fields.note?.trim() || null,
       description,
     };
+    if (fields.related !== undefined) normalized.related = fields.related;
+    return normalized;
+  }
+
+  private async applyRelatedOnApprove(
+    anchorId: string,
+    related: ContentLinkRef[] | undefined,
+    createdBy: string,
+  ): Promise<void> {
+    if (!this.replaceLinks) return;
+    await applyRelatedFromContribution(this.replaceLinks, {
+      anchorKind: 'layanan',
+      anchorId,
+      related,
+      createdBy,
+    });
   }
 
   private async uniqueSlug(name: string): Promise<string> {

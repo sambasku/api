@@ -353,16 +353,29 @@ describe.skipIf(!hasTestDb)("Place E2E - CRUD admin + list publik", () => {
     );
     expect(neighbor.status).toBe(200);
     const neighborBody = (await neighbor.json()).data;
-    await patch(
+    const neighbor2 = await post(
+      "/api/v1/admin/places",
+      {
+        slug: "tetangga-dua-e2e",
+        name: "Tetangga Dua",
+        category: "wisata",
+        short_description: "Juga dekat.",
+        status: "published",
+      },
+      adminToken,
+    );
+    expect(neighbor2.status).toBe(200);
+    const relatedPatch = await patch(
       `/api/v1/admin/places/${place.id}`,
       {
         related: [
           { kind: "place", slug: "tetangga-usulan-e2e" },
-          { kind: "usaha", slug: "warung-kopi" },
+          { kind: "place", slug: "tetangga-dua-e2e" },
         ],
       },
       adminToken,
     );
+    expect(relatedPatch.status).toBe(200);
 
     const edit = await post(
       "/api/v1/place-contributions",
@@ -400,10 +413,10 @@ describe.skipIf(!hasTestDb)("Place E2E - CRUD admin + list publik", () => {
     expect(finalPlace.images[0].is_main).toBe(true);
     expect(finalPlace.related.map((r: { slug: string }) => r.slug)).toEqual([
       "tetangga-usulan-e2e",
-      "warung-kopi",
+      "tetangga-dua-e2e",
     ]);
     expect(finalPlace.related[0].name).toBe("Tetangga");
-    expect(finalPlace.related[1].name).toBeNull();
+    expect(finalPlace.related[1].name).toBe("Tetangga Dua");
     expect(neighborBody.slug).toBe("tetangga-usulan-e2e");
   });
 

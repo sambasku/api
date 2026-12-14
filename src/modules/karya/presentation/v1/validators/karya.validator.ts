@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  CONTENT_LINK_CAP,
+  CONTENT_LINK_KINDS,
+  contentLinkRefSchema,
+} from '@/modules/content-link/presentation/content-link-ref.schema';
 import { EXPLORE_MARKDOWN_MAX } from '@/shared/markdown/markdown.utils';
 import {
   KARYA_BOOK_CREDIT_ROLES,
@@ -39,31 +44,9 @@ export const KARYA_ACCESS_LINK_KINDS = [
 
 const nonEmpty = z.string().trim().min(1);
 
-export const KARYA_RELATED_KINDS = [
-  'place',
-  'word',
-  'article',
-  'event',
-  'usaha',
-  'kreator',
-  'karya',
-] as const;
+export const KARYA_RELATED_KINDS = CONTENT_LINK_KINDS;
 
-export const karyaRelatedRefSchema = z
-  .object({
-    kind: z.enum(KARYA_RELATED_KINDS),
-    slug: z.string().trim().min(1).max(120).optional(),
-    id: z.string().trim().min(1).max(40).optional(),
-  })
-  .strict()
-  .superRefine((data, ctx) => {
-    if (!data.slug && !data.id) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'related wajib punya slug atau id',
-      });
-    }
-  });
+export const karyaRelatedRefSchema = contentLinkRefSchema;
 
 export const sambasConnectionSchema = z
   .object({
@@ -262,20 +245,35 @@ const karyaPayloadShared = {
   film_type: z.enum(KARYA_FILM_TYPES).optional().nullable(),
   film_runtime_min: z.number().int().min(1).max(1000).optional().nullable(),
   book_type: z.enum(KARYA_BOOK_TYPES).optional().nullable(),
-  related: z.array(karyaRelatedRefSchema).max(20).optional().default([]),
 };
+
+/** Usulan contrib: omit `related` = no-op (jangan default ke []). */
+const relatedOptionalNoDefault = z
+  .array(karyaRelatedRefSchema)
+  .max(CONTENT_LINK_CAP)
+  .optional();
+
+/** Admin create/update: body tanpa key boleh dianggap tanpa tautan. */
+const relatedOptionalDefaultEmpty = z
+  .array(karyaRelatedRefSchema)
+  .max(CONTENT_LINK_CAP)
+  .optional()
+  .default([]);
 
 /**
  * Payload usulan kind=new (form cepat: judul + credit).
  * `year` dan `sambas_connections` opsional sampai publish.
  */
 export const newKaryaPayloadSchema = z
-  .object(karyaPayloadShared)
+  .object({ ...karyaPayloadShared, related: relatedOptionalNoDefault })
   .strict()
   .superRefine(refineKaryaPayload);
 
-/** Body admin create/update + usulan edit: year + sambas tetap opsional. */
-export const karyaFieldsSchema = newKaryaPayloadSchema;
+/** Body admin create/update: year + sambas tetap opsional. */
+export const karyaFieldsSchema = z
+  .object({ ...karyaPayloadShared, related: relatedOptionalDefaultEmpty })
+  .strict()
+  .superRefine(refineKaryaPayload);
 
 export const excerptPayloadSchema = z
   .object({
@@ -339,7 +337,7 @@ export const submitKaryaContributionBodySchema = z
       });
     }
     if (data.kind === 'edit') {
-      const parsed = karyaFieldsSchema.safeParse(data.payload);
+      const parsed = newKaryaPayloadSchema.safeParse(data.payload);
       if (!parsed.success) {
         for (const issue of parsed.error.issues) {
           ctx.addIssue({

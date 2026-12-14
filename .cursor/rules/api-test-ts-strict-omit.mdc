@@ -1,0 +1,83 @@
+---
+description: API unit tests - omit union, mock.calls cast, no unused import (CI tsc)
+globs: "**/__tests__/**/*.ts"
+alwaysApply: false
+---
+
+# API test: ketat TypeScript (omit / mock / unused)
+
+CI API jalan `tsc` + vitest. Error berulang dari 3 pola di bawah = PR merah
+meski runtime test lulus lokal.
+
+Melengkapi (bukan mengganti) `api-test-json-typed.mdc`.
+
+## 1. Field omit pada return union
+
+Mapper yang `if (x !== undefined) return { ...base, x }; return base`
+bertipe **union**: branch tanpa key tidak punya properti itu. Akses
+`.related` / field omit lain = error TS:
+
+`Property 'related' does not exist on type 'A | B'`.
+
+```ts
+// ❌ BAD - akses properti yang hanya ada di satu cabang union
+expect('related' in payload).toBe(false);
+expect(payload.related).toBeUndefined();
+
+expect(payload.related).toEqual([]);
+
+// ✅ GOOD - omit: cukup membership
+expect('related' in payload).toBe(false);
+
+// ✅ GOOD - ada key: objectContaining / MatchObject (tanpa narrowing union)
+expect(payload).toEqual(expect.objectContaining({ related: [] }));
+
+// ✅ GOOD - perlu field tunggal: cast eksplisit
+expect((payload as { related?: unknown }).related).toEqual([]);
+```
+
+Acuan benar: pola karya `karya-approve-content-links.test.ts` + place/event
+map related.
+
+## 2. `mock.calls[N]` wajib lewat `unknown`
+
+`vi.fn().mock.calls[0]` sering bertipe `[]` / sempit. Cast langsung ke
+tuple payload = error:
+
+`Conversion of type '[]' to type '[{ payload: ... }]' may be a mistake`.
+
+```ts
+// ❌ BAD
+const stored = (create.mock.calls[0] as [{ payload: T }])[0].payload;
+
+// ✅ GOOD
+const stored = (
+  create.mock.calls[0] as unknown as [{ payload: T }]
+)[0].payload;
+```
+
+## 3. Import / lokal tak terpakai
+
+`noUnusedLocals` / `noUnusedParameters` di API = CI gagal.
+
+```ts
+// ❌ BAD
+import { ANONIM_USER_ID } from '@/shared/constants/anonim';
+// ...tidak dipakai
+
+// ✅ GOOD - hapus import, atau pakai di assert/fixture
+```
+
+## Gate sebelum anggap task test selesai
+
+Jalankan file yang disentuh (bukan hanya vitest runtime jika CI pakai tsc):
+
+```bash
+npx tsc -p tsconfig.json --noEmit 2>&1 | head -40
+# atau suite file:
+npx vitest run path/ke/file.test.ts
+```
+
+Kalau error `Property 'X' does not exist` / `Conversion of type '[]'` /
+`is declared but its value is never read` di `__tests__`: perbaiki di
+sesi yang sama - jangan defer.

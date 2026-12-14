@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { entityCommentWireSchema } from '@/shared/comment/entity-comment-response.schema';
+import {
+  CONTENT_LINK_CAP,
+  contentLinkRefSchema,
+} from "@/modules/content-link/presentation/content-link-ref.schema";
 import { EXPLORE_MARKDOWN_MAX } from "@/shared/markdown/markdown.utils";
 import { opaqueId } from "@/shared/validation/id";
 
@@ -74,6 +78,7 @@ const eventBodyFields = {
   place_ids: z.array(opaqueId).max(20).optional(),
   author_id: z.string().max(64).nullable().optional(),
   status: eventStatusSchema.optional(),
+  related: z.array(contentLinkRefSchema).max(CONTENT_LINK_CAP).optional(),
 };
 
 export const createEventBodySchema = z

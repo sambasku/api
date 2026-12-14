@@ -1,8 +1,19 @@
 import { z } from 'zod';
 import {
+  CONTENT_LINK_CAP,
+  contentLinkRefSchema,
+} from '@/modules/content-link/presentation/content-link-ref.schema';
+import {
   CUISINE_INGREDIENTS_MD_MAX,
   EXPLORE_MARKDOWN_MAX,
 } from '@/shared/markdown/markdown.utils';
+
+/** Validasi `related` di payload kind=cuisine_edit (record bebas, related ketat). */
+export const cuisineEditPayloadRelatedSchema = z
+  .object({
+    related: z.array(contentLinkRefSchema).max(CONTENT_LINK_CAP).optional(),
+  })
+  .passthrough();
 
 function optionalCoord(schema: z.ZodNumber) {
   return z.preprocess(
@@ -68,6 +79,7 @@ export const submitNewCuisineBodySchema = z
         serving_suggestion: z.string().max(1000).nullable().optional(),
         tags: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
         sources: z.array(sourceSchema).max(20).optional(),
+        related: z.array(contentLinkRefSchema).max(CONTENT_LINK_CAP).optional(),
       })
       .strict(),
   })
@@ -144,7 +156,22 @@ export const submitCulinaryChangeBodySchema = z
     payload: z.record(z.string(), z.unknown()),
     fields: z.array(z.union([cuisineFieldSchema, usahaFieldSchema])).max(20).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.kind !== 'cuisine_edit' || !('related' in data.payload)) return;
+    const parsed = z
+      .array(contentLinkRefSchema)
+      .max(CONTENT_LINK_CAP)
+      .safeParse(data.payload.related);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        ctx.addIssue({
+          ...issue,
+          path: ['payload', 'related', ...issue.path],
+        });
+      }
+    }
+  });
 
 export const rejectCulinaryContributionBodySchema = z
   .object({

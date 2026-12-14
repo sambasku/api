@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { entityCommentWireSchema } from '@/shared/comment/entity-comment-response.schema';
 import {
+  CONTENT_LINK_CAP,
+  contentLinkRefSchema,
+} from '@/modules/content-link/presentation/content-link-ref.schema';
+import {
   CUISINE_INGREDIENTS_MD_MAX,
   EXPLORE_MARKDOWN_MAX,
 } from '@/shared/markdown/markdown.utils';
@@ -93,6 +97,7 @@ const cuisineBodyFields = {
   sources: z.array(cuisineSourceSchema).max(20).optional(),
   license: z.string().max(120).nullable().optional(),
   publish_status: cuisinePublishStatusSchema.optional(),
+  related: z.array(contentLinkRefSchema).max(CONTENT_LINK_CAP).optional(),
 };
 
 export const createCuisineBodySchema = z.object(cuisineBodyFields).strict();

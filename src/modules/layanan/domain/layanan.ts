@@ -1,3 +1,5 @@
+import type { ContentLinkRef } from '@/modules/content-link/domain/content-link';
+
 /** Slug dari master `layanan_categories` (validasi di app; lihat modul layanan-category). */
 export type LayananCategory = string;
 
@@ -31,6 +33,8 @@ export interface LayananFields {
   villageId: string | null;
   note: string | null;
   description?: string | null;
+  /** Hanya di payload usulan; diterapkan ke content_links saat approve. */
+  related?: ContentLinkRef[];
 }
 
 export interface Layanan extends LayananFields {

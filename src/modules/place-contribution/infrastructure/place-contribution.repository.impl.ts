@@ -2,6 +2,7 @@ import { and, count, desc, eq } from 'drizzle-orm';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { placeContributions } from '@/shared/database/drizzle/schema/place-contributions.schema';
 import { generateId } from '@/shared/utils/ulid';
+import type { ContentLinkRef } from '@/modules/content-link/domain/content-link';
 
 export type ContributionStatus = 'pending' | 'approved' | 'rejected';
 
@@ -19,6 +20,7 @@ export interface ContributionPayload {
   hours: string | null;
   contact: string | null;
   images: { url: string; isMain?: boolean }[];
+  related?: ContentLinkRef[];
 }
 
 export interface PlaceContribution {

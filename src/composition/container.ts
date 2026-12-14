@@ -1101,6 +1101,7 @@ export const replaceContentLinks = new ReplaceContentLinksUseCase(
 );
 export const wordController = new WordController({
   listRelated: listRelatedContent,
+  replaceRelated: replaceContentLinks,
   create: new CreateWordUseCase(
     wordRepo,
     auditRepo,
@@ -1384,6 +1385,7 @@ export const placeContributionController = new PlaceContributionController(
     notifyUser,
     explorationGroupNotifier,
     recordEntityChange,
+    replaceContentLinks,
   ),
 );
 export const regionController = new RegionController(
@@ -1451,6 +1453,7 @@ export const eventController = new EventController(
   },
   eventGoingRepo,
   listRelatedContent,
+  replaceContentLinks,
 );
 export const eventContributionController = new EventContributionController(
   new EventContributionUseCases(
@@ -1461,6 +1464,7 @@ export const eventContributionController = new EventContributionController(
     recordInbox,
     notifyUser,
     explorationGroupNotifier,
+    replaceContentLinks,
   ),
 );
 
@@ -1501,6 +1505,7 @@ export const usahaController = new UsahaController(
   ),
   new HideUsahaImageUseCase(usahaRepo, recordEntityChange),
   listRelatedContent,
+  replaceContentLinks,
   usahaVisitRepo,
   {
     listComments: new ListUsahaCommentsUseCase(usahaRepo),
@@ -1551,6 +1556,7 @@ export const usahaContributionUseCases = new UsahaContributionUseCases(
   activityEventRepo,
   explorationGroupNotifier,
   recordEntityChange,
+  replaceContentLinks,
 );
 export const usahaContributionController = new UsahaContributionController(
   usahaContributionUseCases,
@@ -1584,8 +1590,10 @@ export const layananController = new LayananController(
     activityEvents,
     explorationGroupNotifier,
     recordEntityChange,
+    replaceContentLinks,
   ),
   listRelatedContent,
+  replaceContentLinks,
 );
 export const communityRepo = new CommunityRepositoryImpl(db);
 export const communityUseCases = new CommunityUseCases(
@@ -1612,6 +1620,7 @@ export const karyaController = new KaryaController(
     new ResolveKaryaRelated(db),
     explorationGroupNotifier,
     recordEntityChange,
+    replaceContentLinks,
   ),
   listRelatedContent,
   replaceContentLinks,
@@ -1646,6 +1655,8 @@ export const karyaCommentController = new KaryaCommentController({
 });
 export const kreatorController = new KreatorController(
   new KreatorUseCases(new KreatorRepositoryImpl(db), activityEvents),
+  listRelatedContent,
+  replaceContentLinks,
 );
 /** Diisi `sendWa` setelah OpenWA di-wire (lihat bawah). */
 export const balehoNotify: {
@@ -1716,6 +1727,7 @@ export const culinaryController = new CulinaryController(
     recordEntityChange,
   ),
   listRelatedContent,
+  replaceContentLinks,
   {
     listComments: new ListCuisineCommentsUseCase(culinaryRepo),
     createComment: new CreateCuisineCommentUseCase(
@@ -1764,6 +1776,7 @@ export const culinaryContributionUseCases = new CulinaryContributionUseCases(
   activityEventRepo,
   explorationGroupNotifier,
   recordEntityChange,
+  replaceContentLinks,
 );
 export const culinaryContributionController = new CulinaryContributionController(
   culinaryContributionUseCases,

@@ -203,6 +203,11 @@ type ListRelatedFn = {
   >;
 };
 
+type ReplaceRelatedFn = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  execute(input: any): Promise<unknown>;
+};
+
 export class EventController {
   constructor(
     private readonly createUc: CreateEventUseCase,
@@ -216,6 +221,7 @@ export class EventController {
     private readonly imageDeps?: EventImageControllerDeps,
     private readonly goingRepo?: EventGoingRepository,
     private readonly listRelated?: ListRelatedFn,
+    private readonly replaceRelated?: ReplaceRelatedFn,
   ) {}
 
   /**
@@ -330,78 +336,86 @@ export class EventController {
     });
   }
 
-  create(
+  async create(
     c: Context<{ Variables: AppVariables }>,
     body: CreateBody,
   ) {
-    return this.createUc
-      .execute({
-        id: body.id,
-        slug: body.slug,
-        name: body.name,
-        description: body.description,
-        categoryId: body.category_id,
-        startsAt: body.starts_at ?? null,
-        endsAt: body.ends_at ?? null,
-        locationText: body.location_text ?? "",
-        lat: body.lat,
-        lng: body.lng,
-        mapsUrl: body.maps_url,
-        posterUrls: body.poster_urls ?? [],
-        organizer: body.organizer,
-        sourceUrl: body.source_url,
-        sourceType: body.source_type,
-        sourceAttribution: body.source_attribution,
-        regionId: body.region_id,
-        villageId: body.village_id,
-        placeIds: body.place_ids,
-        authorId: body.author_id ?? c.get("user")?.user_id ?? null,
-        status: body.status,
-      }, changeCtx(c))
-      .then((event) =>
-        c.json({
-          success: true as const,
-          data: serialize(event, {
-            category: event.category,
-            village: event.village,
-          }),
-        }),
-      );
+    const event = await this.createUc.execute({
+      id: body.id,
+      slug: body.slug,
+      name: body.name,
+      description: body.description,
+      categoryId: body.category_id,
+      startsAt: body.starts_at ?? null,
+      endsAt: body.ends_at ?? null,
+      locationText: body.location_text ?? "",
+      lat: body.lat,
+      lng: body.lng,
+      mapsUrl: body.maps_url,
+      posterUrls: body.poster_urls ?? [],
+      organizer: body.organizer,
+      sourceUrl: body.source_url,
+      sourceType: body.source_type,
+      sourceAttribution: body.source_attribution,
+      regionId: body.region_id,
+      villageId: body.village_id,
+      placeIds: body.place_ids,
+      authorId: body.author_id ?? c.get("user")?.user_id ?? null,
+      status: body.status,
+    }, changeCtx(c));
+    if (body.related !== undefined && this.replaceRelated) {
+      await this.replaceRelated.execute({
+        anchor: { kind: 'event', id: event.id },
+        related: body.related,
+        createdBy: c.get('user')?.user_id ?? null,
+      });
+    }
+    return c.json({
+      success: true as const,
+      data: serialize(event, {
+        category: event.category,
+        village: event.village,
+      }),
+    });
   }
 
-  update(c: Context<{ Variables: AppVariables }>, id: string, body: UpdateBody) {
-    return this.updateUc
-      .execute({
-        id,
-        slug: body.slug,
-        name: body.name,
-        description: body.description,
-        categoryId: body.category_id,
-        startsAt: body.starts_at,
-        endsAt: body.ends_at,
-        locationText: body.location_text,
-        lat: body.lat,
-        lng: body.lng,
-        mapsUrl: body.maps_url,
-        posterUrls: body.poster_urls ?? [],
-        organizer: body.organizer,
-        sourceUrl: body.source_url,
-        sourceType: body.source_type,
-        sourceAttribution: body.source_attribution,
-        regionId: body.region_id,
-        villageId: body.village_id,
-        placeIds: body.place_ids,
-        status: body.status,
-      }, changeCtx(c))
-      .then((event) =>
-        c.json({
-          success: true as const,
-          data: serialize(event, {
-            category: event.category,
-            village: event.village,
-          }),
-        }),
-      );
+  async update(c: Context<{ Variables: AppVariables }>, id: string, body: UpdateBody) {
+    const event = await this.updateUc.execute({
+      id,
+      slug: body.slug,
+      name: body.name,
+      description: body.description,
+      categoryId: body.category_id,
+      startsAt: body.starts_at,
+      endsAt: body.ends_at,
+      locationText: body.location_text,
+      lat: body.lat,
+      lng: body.lng,
+      mapsUrl: body.maps_url,
+      posterUrls: body.poster_urls ?? [],
+      organizer: body.organizer,
+      sourceUrl: body.source_url,
+      sourceType: body.source_type,
+      sourceAttribution: body.source_attribution,
+      regionId: body.region_id,
+      villageId: body.village_id,
+      placeIds: body.place_ids,
+      status: body.status,
+    }, changeCtx(c));
+    if (body.related !== undefined && this.replaceRelated) {
+      await this.replaceRelated.execute({
+        anchor: { kind: 'event', id: event.id },
+        related: body.related,
+        createdBy: c.get('user')?.user_id ?? null,
+      });
+    }
+    return c.json({
+      success: true as const,
+      data: serialize(event, {
+        category: event.category,
+        village: event.village,
+      }),
+    });
   }
 
   remove(c: Context<{ Variables: AppVariables }>, id: string) {

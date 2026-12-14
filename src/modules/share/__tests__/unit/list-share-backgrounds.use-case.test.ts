@@ -49,7 +49,7 @@ describe('ListShareBackgroundsUseCase', () => {
     expect(result.items).toEqual([]);
     expect(result.degraded).toBe(true);
     expect(result.page).toBe(1);
-    expect(result.provider).toBe('pixabay');
+    expect(result.provider).toBe('unsplash');
     expect(result.cache_hit).toBe(false);
     expect(result.media).toBe('photo');
   });

@@ -16,6 +16,9 @@ import type { ExplorationGroupNotifier } from '@/modules/wa/application/ports/ex
 import { BadRequestError, ConflictError, NotFoundError } from '@/shared/errors/app-error';
 import { assertAllowedMarkdownImages } from '@/shared/markdown/markdown.utils';
 import { isVerifierRole } from '@/modules/word/application/utils/resolve-publication';
+import { applyRelatedFromContribution } from '@/modules/content-link/application/apply-related-from-contribution';
+import type { ReplaceContentLinksUseCase } from '@/modules/content-link/application/content-link.use-cases';
+import type { ContentLinkRef } from '@/modules/content-link/domain/content-link';
 import { composePlaceRejectDisplay } from '../domain/place-reject-reason';
 import type {
   ContributionPayload,
@@ -59,6 +62,7 @@ export class PlaceContributionUseCases {
     private readonly notifyUser?: NotifyUserUseCase,
     private readonly groupNotifier?: ExplorationGroupNotifier,
     private readonly changes?: RecordEntityChange,
+    private readonly replaceLinks?: ReplaceContentLinksUseCase,
   ) {}
 
   private async notifyGroup(
@@ -145,8 +149,9 @@ export class PlaceContributionUseCases {
       isMain: i === 0 && targetId == null,
       attribution: { name: credit, provider: 'sambasku', authorId: row.userId },
     }));
+    const relatedForLinks = this.relatedForLinksFromPayload(row.payload);
     if (!targetId) {
-      await this.createPlace.execute({
+      const created = await this.createPlace.execute({
         // Slug usulan bisa bentrok (auto-slug dari nama di klien): ambil
         // slug unik dari nama, bukan pakai mentah - approve kedua untuk
         // nama sama tidak boleh gagal SLUG_TAKEN (pola event/usaha).
@@ -166,6 +171,7 @@ export class PlaceContributionUseCases {
         images,
         status: 'published',
       }, { actorId: row.userId, sourceContributionId: id });
+      await this.applyRelatedOnApprove(created.id, relatedForLinks, row.userId);
       await this.contrib.setStatus(id, 'approved');
       await this.notifyDecision(row, 'approved', undefined, actorId);
       return;
@@ -206,6 +212,7 @@ export class PlaceContributionUseCases {
       actorId: row.userId,
       sourceContributionId: id,
     });
+    await this.applyRelatedOnApprove(place.id, relatedForLinks, row.userId);
     await this.contrib.setStatus(id, 'approved');
     await this.notifyDecision(row, 'approved', undefined, actorId);
   }
@@ -269,6 +276,26 @@ async reject(id: string, reasonCode: string, reasonText?: string | null, actorId
     );
   }
 }
+
+  private relatedForLinksFromPayload(
+    payload: ContributionPayload,
+  ): ContentLinkRef[] | undefined {
+    return 'related' in payload ? payload.related : undefined;
+  }
+
+  private async applyRelatedOnApprove(
+    anchorId: string,
+    related: ContentLinkRef[] | undefined,
+    createdBy: string,
+  ): Promise<void> {
+    if (!this.replaceLinks) return;
+    await applyRelatedFromContribution(this.replaceLinks, {
+      anchorKind: 'place',
+      anchorId,
+      related,
+      createdBy,
+    });
+  }
 
   private async mustPending(id: string): Promise<PlaceContribution> {
     const row = await this.contrib.findById(id);

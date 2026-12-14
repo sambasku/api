@@ -174,6 +174,11 @@ type ListRelatedFn = {
   >;
 };
 
+type ReplaceRelatedFn = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  execute(input: any): Promise<unknown>;
+};
+
 export class CulinaryController {
   constructor(
     private readonly repo: CulinaryRepository,
@@ -186,6 +191,7 @@ export class CulinaryController {
     private readonly deleteCuisineUc: DeleteCulinaryUseCase,
     private readonly appendImagesUc: AppendCuisineImagesUseCase,
     private readonly listRelated?: ListRelatedFn,
+    private readonly replaceRelated?: ReplaceRelatedFn,
     private readonly commentDeps?: CuisineCommentControllerDeps,
     changes?: RecordEntityChange,
   ) {
@@ -360,7 +366,7 @@ export class CulinaryController {
     };
   }
 
-  createCuisine(
+  async createCuisine(
     c: Context<{ Variables: AppVariables }>,
     body: z.infer<typeof createCuisineBodySchema>,
   ) {
@@ -371,29 +377,41 @@ export class CulinaryController {
       publishStatus: 'published',
       authorId: c.get('user')?.user_id ?? null,
     } as CreateCuisineInput;
-    return this.cuisineWriter
-      .create(input, {
+    const cuisine = await this.cuisineWriter.create(input, {
       actorId: c.get('user')?.user_id ?? null,
       requestId: c.get('requestId') ?? null,
-    })
-      .then((cuisine) => c.json({ success: true as const, data: serializeCuisine(cuisine as Cuisine) }));
+    });
+    if (body.related !== undefined && this.replaceRelated) {
+      await this.replaceRelated.execute({
+        anchor: { kind: 'cuisine', id: cuisine.id },
+        related: body.related,
+        createdBy: c.get('user')?.user_id ?? null,
+      });
+    }
+    return c.json({ success: true as const, data: serializeCuisine(cuisine as Cuisine) });
   }
 
-  updateCuisine(
+  async updateCuisine(
     c: Context<{ Variables: AppVariables }>,
     id: string,
     body: z.infer<typeof updateCuisineBodySchema>,
   ) {
     const input = { id, ...this.cuisineInput(body) } as UpdateCuisineInput;
-    return this.cuisineWriter.update(input, {
+    const cuisine = await this.cuisineWriter.update(input, {
       actorId: c.get('user')?.user_id ?? null,
       requestId: c.get('requestId') ?? null,
-    }).then((cuisine) => {
-      if (!cuisine) {
-        throw new NotFoundError('CUISINE_NOT_FOUND', 'Kuliner tidak ditemukan');
-      }
-      return c.json({ success: true as const, data: serializeCuisine(cuisine) });
     });
+    if (!cuisine) {
+      throw new NotFoundError('CUISINE_NOT_FOUND', 'Kuliner tidak ditemukan');
+    }
+    if (body.related !== undefined && this.replaceRelated) {
+      await this.replaceRelated.execute({
+        anchor: { kind: 'cuisine', id: cuisine.id },
+        related: body.related,
+        createdBy: c.get('user')?.user_id ?? null,
+      });
+    }
+    return c.json({ success: true as const, data: serializeCuisine(cuisine) });
   }
 
   createLink(

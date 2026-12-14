@@ -35,12 +35,23 @@ function serialize(row: PlaceContribution) {
       hours: p.hours,
       contact: p.contact,
       images: p.images.map((img) => ({ url: img.url, is_main: !!img.isMain })),
+      ...(p.related !== undefined
+        ? {
+            related: p.related.map((r) => ({
+              kind: r.kind,
+              slug: r.slug,
+              id: r.id,
+            })),
+          }
+        : {}),
     },
   };
 }
 
-function toPayload(body: z.infer<typeof submitContributionBodySchema>) {
-  return {
+export function mapSubmitContributionBodyToPayload(
+  body: z.infer<typeof submitContributionBodySchema>,
+) {
+  const payload = {
     slug: body.slug,
     name: body.name,
     category: body.category,
@@ -55,6 +66,17 @@ function toPayload(body: z.infer<typeof submitContributionBodySchema>) {
     contact: body.contact ?? null,
     images: (body.images ?? []).map((img) => ({ url: img.url, isMain: img.is_main })),
   };
+  if (body.related !== undefined) {
+    return {
+      ...payload,
+      related: body.related.map((r) => ({
+        kind: r.kind,
+        slug: r.slug,
+        id: r.id,
+      })),
+    };
+  }
+  return payload;
 }
 
 export class PlaceContributionController {
@@ -64,7 +86,7 @@ export class PlaceContributionController {
     const userId = c.get('user')?.user_id ?? ANONIM_USER_ID;
     const roles = c.get('user')?.roles;
     return this.uc
-      .submit(userId, body.place_id ?? null, toPayload(body), roles)
+      .submit(userId, body.place_id ?? null, mapSubmitContributionBodyToPayload(body), roles)
       .then((row) => c.json({ success: true as const, data: serialize(row) }));
   }
 

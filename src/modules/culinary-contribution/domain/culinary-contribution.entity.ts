@@ -2,6 +2,7 @@ import type {
   CulinaryContributionKind,
   CulinaryContributionStatus,
 } from '@/shared/database/drizzle/schema/culinary-contributions.schema';
+import type { ContentLinkRef } from '@/modules/content-link/domain/content-link';
 import type { CuisineUsahaAvailability } from '@/shared/database/drizzle/schema/cuisine-usahas.schema';
 
 export type { CulinaryContributionKind, CulinaryContributionStatus };
@@ -36,6 +37,7 @@ export interface NewCuisinePayload {
     license?: string | null;
     licenseUrl?: string | null;
   }>;
+  related?: ContentLinkRef[];
 }
 
 /** Usulan usaha (penjual kuliner) baru (kind=new_usaha). Minimum: name. */
@@ -71,6 +73,7 @@ export interface CuisineEditPayload {
   servingSuggestion?: string | null;
   tags?: string[];
   sources?: NewCuisinePayload['sources'];
+  related?: ContentLinkRef[];
 }
 
 /** Perbaikan data usaha penjual kuliner (kind=usaha_edit) - dialihkan ke

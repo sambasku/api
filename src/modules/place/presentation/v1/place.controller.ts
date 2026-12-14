@@ -116,15 +116,19 @@ function serialize(
     p.related.map((r) => ({
       kind: r.kind,
       slug: r.slug,
-      name: null,
-      category: null,
-      type: null,
-      coverUrl: null,
+      id: r.id,
+      name: null as string | null,
+      title: null as string | null,
+      category: null as string | null,
+      type: null as string | null,
+      coverUrl: null as string | null,
     }))
   ).map((r) => ({
     kind: r.kind,
+    id: r.id,
     slug: r.slug,
-    name: r.name,
+    name: r.name ?? r.title ?? null,
+    title: r.title ?? r.name ?? null,
     category: r.category,
     type: r.type,
     cover_url: r.coverUrl,
@@ -335,31 +339,24 @@ export class PlaceController {
     const fromLinks = this.listRelated
       ? await this.listRelated.execute('place', p.id)
       : [];
-    // Legacy relatedCards tetap place|usaha; content_links penuh di `content_related`
-    // (dan menimpa `related` bila ada edge supaya klien baru dapat id/title).
-    const base = serialize(p, {
-      imageCount: p.imageCount,
-      relatedCards: p.relatedCards,
-      visitCount: visits.counts.get(p.id) ?? 0,
-      viewerVisited: visits.viewer.has(p.id),
-    });
-    if (fromLinks.length === 0) {
-      return c.json({ success: true as const, data: base });
-    }
-    // Jangan timpa `related` legacy (place|usaha "dekat sini");
-    // kartu lintas fitur di field terpisah.
+    const relatedCards = fromLinks.map((r) => ({
+      kind: r.kind as PlaceRelatedCard['kind'],
+      id: r.id,
+      slug: r.slug ?? r.id,
+      name: r.title,
+      title: r.title,
+      category: null as string | null,
+      type: null as string | null,
+      coverUrl: r.coverUrl,
+    }));
     return c.json({
       success: true as const,
-      data: {
-        ...base,
-        content_related: fromLinks.map((r) => ({
-          kind: r.kind,
-          id: r.id,
-          slug: r.slug,
-          title: r.title,
-          cover_url: r.coverUrl,
-        })),
-      },
+      data: serialize(p, {
+        imageCount: p.imageCount,
+        relatedCards,
+        visitCount: visits.counts.get(p.id) ?? 0,
+        viewerVisited: visits.viewer.has(p.id),
+      }),
     });
   }
 
@@ -411,7 +408,8 @@ export class PlaceController {
       contact: body.contact ?? null,
       authorId: body.author_id ?? null,
       sources: mapSources(body.sources),
-      related: body.related,
+      // related_json legacy tidak diisi - SoT content_links (#468).
+      related: [],
       alternativeNames: body.alternative_names,
       images: mapImages(body.images),
       status: body.status,
@@ -425,11 +423,27 @@ export class PlaceController {
         related: body.related.map((r) => ({
           kind: r.kind,
           slug: r.slug,
+          id: r.id,
         })),
         createdBy: c.get('user')?.user_id ?? null,
       });
     }
-    return c.json({ success: true as const, data: serialize(p) });
+    const relatedCards = this.listRelated
+      ? (await this.listRelated.execute('place', p.id)).map((r) => ({
+          kind: r.kind as PlaceRelatedCard['kind'],
+          id: r.id,
+          slug: r.slug ?? r.id,
+          name: r.title,
+          title: r.title,
+          category: null as string | null,
+          type: null as string | null,
+          coverUrl: r.coverUrl,
+        }))
+      : [];
+    return c.json({
+      success: true as const,
+      data: serialize(p, { relatedCards }),
+    });
   }
 
   async update(
@@ -453,7 +467,7 @@ export class PlaceController {
       contact: body.contact,
       authorId: body.author_id,
       sources: mapSources(body.sources),
-      related: body.related,
+      related: body.related !== undefined ? [] : undefined,
       alternativeNames: body.alternative_names,
       images: mapImages(body.images),
       status: body.status,
@@ -467,11 +481,27 @@ export class PlaceController {
         related: body.related.map((r) => ({
           kind: r.kind,
           slug: r.slug,
+          id: r.id,
         })),
         createdBy: c.get('user')?.user_id ?? null,
       });
     }
-    return c.json({ success: true as const, data: serialize(p) });
+    const relatedCards = this.listRelated
+      ? (await this.listRelated.execute('place', p.id)).map((r) => ({
+          kind: r.kind as PlaceRelatedCard['kind'],
+          id: r.id,
+          slug: r.slug ?? r.id,
+          name: r.title,
+          title: r.title,
+          category: null as string | null,
+          type: null as string | null,
+          coverUrl: r.coverUrl,
+        }))
+      : [];
+    return c.json({
+      success: true as const,
+      data: serialize(p, { relatedCards }),
+    });
   }
 
   listImages(

@@ -144,6 +144,10 @@ export class WordController {
           }>
         >;
       };
+      replaceRelated?: {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        execute(input: any): Promise<unknown>;
+      };
     },
   ) {}
 
@@ -156,6 +160,14 @@ export class WordController {
       toCreateWordDto(body, this.deps.imageProviderName),
       { userId: actor.user_id, role: actor.role, roles: actor.roles, requestId },
     );
+
+    if (body.related !== undefined && this.deps.replaceRelated) {
+      await this.deps.replaceRelated.execute({
+        anchor: { kind: 'word', id: word.id },
+        related: body.related,
+        createdBy: actor.user_id,
+      });
+    }
 
     // Event bisnis + request_id menyambung log & jejak audit (Section 14)
     logger.info(
@@ -494,6 +506,14 @@ export class WordController {
       { userId: actor.user_id, role: actor.role, roles: actor.roles, requestId },
     );
 
+    if (body.related !== undefined && this.deps.replaceRelated) {
+      await this.deps.replaceRelated.execute({
+        anchor: { kind: 'word', id: word.id },
+        related: body.related,
+        createdBy: actor.user_id,
+      });
+    }
+
     logger.info(
       { request_id: requestId, word_id: word.id, lemma: word.lemma, status: word.status },
       'word updated',
@@ -737,6 +757,13 @@ export class WordController {
       translationLanguageId: query.translation_language_id,
       wordType: query.word_type,
       isVerified: query.is_verified,
+      category: query.category,
+      categories: query.categories,
+      // Publik: hanya `true` yang menyaring (false/omit = tanpa filter media).
+      hasAudio: query.has_audio === true ? true : undefined,
+      hasImage: query.has_image === true ? true : undefined,
+      hasExample: query.has_example === true ? true : undefined,
+      hasPronunciation: query.has_pronunciation === true ? true : undefined,
       // Omit = true (commit). Typeahead kirim record_miss=false.
       recordMiss: query.record_miss,
       viewerId: user?.user_id,
@@ -782,6 +809,11 @@ export class WordController {
       isVerified: query.is_verified,
       referenceEligible: query.reference_eligible,
       category: query.category,
+      categories: query.categories,
+      hasAudio: query.has_audio === true ? true : undefined,
+      hasImage: query.has_image === true ? true : undefined,
+      hasExample: query.has_example === true ? true : undefined,
+      hasPronunciation: query.has_pronunciation === true ? true : undefined,
       viewerRoles,
     });
     setPublicWordReadCache(c);

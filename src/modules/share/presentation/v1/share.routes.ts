@@ -27,7 +27,7 @@ export function createShareRoutes(deps: { controller: ShareController }) {
     tags: ['Share'],
     summary: 'Cari foto atau video latar untuk kartu share',
     description:
-      'Default `provider=pixabay`, `media=photo`. `sort=relevant` butuh `q`. ' +
+      'Default `provider=unsplash`, `media=photo`. `sort=relevant` butuh `q`. ' +
       '`sort=popular` untuk Media Explorer (q opsional). ' +
       '`limit` 1-30 (default 3). `media=video` hanya `pixabay`. ' +
       'Safe search always-on; Openverse dibatasi lisensi CC. ' +

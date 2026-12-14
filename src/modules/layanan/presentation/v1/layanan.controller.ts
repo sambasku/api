@@ -29,8 +29,10 @@ function phonesFrom(
   }));
 }
 
-function fieldsFrom(body: z.infer<typeof layananFieldsSchema>): LayananFields {
-  return {
+export function mapLayananFieldsFromBody(
+  body: z.infer<typeof layananFieldsSchema>,
+): LayananFields {
+  const fields: LayananFields = {
     category: body.category,
     name: body.name,
     phones: phonesFrom(body.phones),
@@ -44,6 +46,12 @@ function fieldsFrom(body: z.infer<typeof layananFieldsSchema>): LayananFields {
     note: body.note ?? null,
     description: body.description ?? null,
   };
+  if (body.related !== undefined) fields.related = body.related;
+  return fields;
+}
+
+function fieldsFrom(body: z.infer<typeof layananFieldsSchema>): LayananFields {
+  return mapLayananFieldsFromBody(body);
 }
 
 function phoneWire(row: LayananPhone) {
@@ -115,6 +123,9 @@ function toContributionWire(row: LayananContribution) {
       village_id: row.payload.villageId,
       note: row.payload.note,
       description: row.payload.description ?? null,
+      ...(row.payload.related !== undefined
+        ? { related: row.payload.related }
+        : {}),
     },
     revision_note: row.revisionNote,
     reject_reason_code: row.rejectReasonCode,
@@ -137,10 +148,16 @@ type ListRelatedFn = {
   >;
 };
 
+type ReplaceRelatedFn = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  execute(input: any): Promise<unknown>;
+};
+
 export class LayananController {
   constructor(
     private readonly uc: LayananUseCases,
     private readonly listRelated?: ListRelatedFn,
+    private readonly replaceRelated?: ReplaceRelatedFn,
   ) {}
 
   async listPublic(c: Context, query: z.infer<typeof listLayananQuerySchema>) {
@@ -178,14 +195,30 @@ export class LayananController {
   }
 
   async adminCreate(c: Context, body: z.infer<typeof layananFieldsSchema>) {
-    const row = await this.uc.adminCreate(fieldsFrom(body), requireUserId(c));
+    const userId = requireUserId(c);
+    const row = await this.uc.adminCreate(fieldsFrom(body), userId);
+    if (body.related !== undefined && this.replaceRelated) {
+      await this.replaceRelated.execute({
+        anchor: { kind: 'layanan', id: row.id },
+        related: body.related,
+        createdBy: userId,
+      });
+    }
     return c.json({ success: true as const, data: toLayananWire(row, true) }, 201);
   }
 
   async adminUpdate(c: Context, id: string, body: z.infer<typeof layananFieldsSchema>) {
+    const userId = requireUserId(c);
     const row = await this.uc.adminUpdate(id, fieldsFrom(body), {
-      actorId: requireUserId(c),
+      actorId: userId,
     });
+    if (body.related !== undefined && this.replaceRelated) {
+      await this.replaceRelated.execute({
+        anchor: { kind: 'layanan', id: row.id },
+        related: body.related,
+        createdBy: userId,
+      });
+    }
     return c.json({ success: true as const, data: toLayananWire(row, true) });
   }
 

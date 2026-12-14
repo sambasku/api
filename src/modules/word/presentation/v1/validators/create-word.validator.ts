@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  CONTENT_LINK_CAP,
+  contentLinkRefSchema,
+} from '@/modules/content-link/presentation/content-link-ref.schema';
 import { choiceId, choiceIdCompat, opaqueId, opaqueIdCompat } from '@/shared/validation/id';
 import { emptyAsUndefined } from '@/shared/validation/empty-string';
 import { queryBooleanSchema } from '@/shared/validation/query-boolean';
@@ -292,6 +296,8 @@ export const createWordBodySchema = z.object({
     .refine((ids) => new Set(ids).size === ids.length, {
       message: 'category_ids tidak boleh ada duplikat',
     }),
+  /** Kartu eksplorasi/artikel terkait (content_links), bukan relasi lemma. */
+  related: z.array(contentLinkRefSchema).max(CONTENT_LINK_CAP).optional(),
   related_words: z
     .array(
       // 04-api-sinonim-inline.md - DUA bentuk per item (Form A link | Form B inline).
@@ -691,6 +697,31 @@ export const wordClassListResponseSchema = z.object({
   ),
 });
 
+/** CSV id kategori (max 20). Dipakai list + search publik. */
+const categoriesCsvSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(20 * 27)
+  .optional()
+  .transform((raw) => {
+    if (raw === undefined) return undefined;
+    const parts = raw
+      .split(',')
+      .map((p) => p.trim())
+      .filter((p) => p.length > 0);
+    if (parts.length === 0) return undefined;
+    return [...new Set(parts)].slice(0, 20);
+  });
+
+/** Filter kelengkapan media publik (hanya true yang menyaring). */
+const publicMediaFilterQuery = {
+  has_audio: queryBooleanSchema,
+  has_image: queryBooleanSchema,
+  has_example: queryBooleanSchema,
+  has_pronunciation: queryBooleanSchema,
+};
+
 export const searchWordsQuerySchema = z.object({
   q: z.string().trim().max(255).default(''),
   limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -711,6 +742,11 @@ export const searchWordsQuerySchema = z.object({
    * Client commit (Enter / Cari / blur idle) kirim true atau omit.
    */
   record_miss: queryBooleanSchema,
+  /** Compat tunggal; diabaikan bila `categories` non-kosong. */
+  category: z.string().trim().min(1).max(60).optional(),
+  /** Multi id kategori (CSV). OR antar id. */
+  categories: categoriesCsvSchema,
+  ...publicMediaFilterQuery,
 });
 
 /** GET /api/v1/admin/words - panel Kata (tabs tayang / tidak / semua) */
@@ -751,6 +787,9 @@ export const listWordsQuerySchema = z.object({
   reference_eligible: queryBooleanSchema,
   /** Filter kategori (api#50): id ULID 26 atau nama kategori (case-insensitive). */
   category: z.string().trim().min(1).max(60).optional(),
+  /** Multi id kategori (CSV). OR antar id; mengalahkan `category`. */
+  categories: categoriesCsvSchema,
+  ...publicMediaFilterQuery,
 });
 
 export type SearchWordsQueryBody = z.infer<typeof searchWordsQuerySchema>;
