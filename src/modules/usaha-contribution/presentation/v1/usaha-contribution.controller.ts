@@ -40,11 +40,11 @@ function serialize(r: UsahaContribution | UsahaContributionWithUsaha) {
   };
 }
 
-function toNewPayload(
+export function toNewPayload(
   body: z.infer<typeof submitUsahaContributionBodySchema>,
 ): NewUsahaPayload {
   const phone = body.phone?.trim() || null;
-  return {
+  const base: NewUsahaPayload = {
     name: body.name,
     regionId: body.region_id,
     description: body.description ?? null,
@@ -67,6 +67,45 @@ function toNewPayload(
       imageUrl: it.image_url ?? null,
     })),
   };
+  if (body.related !== undefined) {
+    return {
+      ...base,
+      related: body.related.map((r) => ({
+        kind: r.kind,
+        slug: r.slug,
+        id: r.id,
+      })),
+    };
+  }
+  return base;
+}
+
+export function mapSuggestEditBodyToProfilePayload(
+  body: z.infer<typeof submitSuggestEditBodySchema>,
+): ProfilePayload {
+  const payload: ProfilePayload = {};
+  if (body.name !== undefined) payload.name = body.name;
+  if (body.description !== undefined) payload.description = body.description;
+  if (body.category_id !== undefined) payload.categoryId = body.category_id;
+  if (body.kind !== undefined) payload.kind = body.kind;
+  if (body.village_id !== undefined) payload.villageId = body.village_id;
+  if (body.region_id !== undefined) payload.regionId = body.region_id;
+  if (body.address_text !== undefined) payload.addressText = body.address_text;
+  if (body.lat !== undefined) payload.lat = body.lat ?? null;
+  if (body.lng !== undefined) payload.lng = body.lng ?? null;
+  if (body.phone !== undefined) payload.phone = body.phone;
+  if (body.whatsapp !== undefined) payload.whatsapp = body.whatsapp;
+  if (body.website !== undefined) payload.website = body.website;
+  if (body.social_url !== undefined) payload.socialUrl = body.social_url;
+  if (body.cover_url !== undefined) payload.coverUrl = body.cover_url;
+  if (body.related !== undefined) {
+    payload.related = body.related.map((r) => ({
+      kind: r.kind,
+      slug: r.slug,
+      id: r.id,
+    }));
+  }
+  return payload;
 }
 
 export class UsahaContributionController {
@@ -145,21 +184,7 @@ export class UsahaContributionController {
     body: z.infer<typeof submitSuggestEditBodySchema>,
   ) {
     const roles = c.get('user')?.roles;
-    const payload: ProfilePayload = {};
-    if (body.name !== undefined) payload.name = body.name;
-    if (body.description !== undefined) payload.description = body.description;
-    if (body.category_id !== undefined) payload.categoryId = body.category_id;
-    if (body.kind !== undefined) payload.kind = body.kind;
-    if (body.village_id !== undefined) payload.villageId = body.village_id;
-    if (body.region_id !== undefined) payload.regionId = body.region_id;
-    if (body.address_text !== undefined) payload.addressText = body.address_text;
-    if (body.lat !== undefined) payload.lat = body.lat ?? null;
-    if (body.lng !== undefined) payload.lng = body.lng ?? null;
-    if (body.phone !== undefined) payload.phone = body.phone;
-    if (body.whatsapp !== undefined) payload.whatsapp = body.whatsapp;
-    if (body.website !== undefined) payload.website = body.website;
-    if (body.social_url !== undefined) payload.socialUrl = body.social_url;
-    if (body.cover_url !== undefined) payload.coverUrl = body.cover_url;
+    const payload = mapSuggestEditBodyToProfilePayload(body);
 
     return this.uc
       .submitSuggestEdit(this.actorId(c), {

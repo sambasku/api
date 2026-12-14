@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  CONTENT_LINK_CAP,
+  contentLinkRefSchema,
+} from '@/modules/content-link/presentation/content-link-ref.schema';
 import { EXPLORE_MARKDOWN_MAX } from '@/shared/markdown/markdown.utils';
 
 function optionalCoord(schema: z.ZodNumber) {
@@ -48,6 +52,7 @@ export const submitUsahaContributionBodySchema = z
     social_url: httpsUrl,
     cover_url: httpsUrl,
     items: z.array(itemPayloadSchema).max(20).optional(),
+    related: z.array(contentLinkRefSchema).max(CONTENT_LINK_CAP).optional(),
     /** "Ini usaha saya" -> klaim pending dibuat saat approve. */
     wants_claim: z.boolean().optional(),
   })
@@ -119,6 +124,7 @@ export const submitSuggestEditBodySchema = z
     cover_url: httpsUrl,
     /** Field yang berubah (camelCase seperti PROFILE_MANAGED_FIELDS). */
     fields: z.array(profileFieldSchema).max(20).optional(),
+    related: z.array(contentLinkRefSchema).max(CONTENT_LINK_CAP).optional(),
   })
   .strict();
 

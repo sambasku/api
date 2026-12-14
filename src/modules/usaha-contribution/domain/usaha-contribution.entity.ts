@@ -2,6 +2,7 @@ import type {
   UsahaContributionKind,
   UsahaContributionStatus,
 } from '@/shared/database/drizzle/schema/usaha-contributions.schema';
+import type { ContentLinkRef } from '@/modules/content-link/domain/content-link';
 import type { UsahaKind, UsahaOperationalStatus } from '@/shared/database/drizzle/schema/usahas.schema';
 
 export type { UsahaContributionKind, UsahaContributionStatus };
@@ -30,6 +31,7 @@ export interface NewUsahaPayload {
   socialUrl?: string | null;
   coverUrl?: string | null;
   items?: UsahaItemPayload[];
+  related?: ContentLinkRef[];
 }
 
 /** Perubahan profil pengelola (kind=profile) - hanya field di `fields`. */
@@ -48,6 +50,7 @@ export interface ProfilePayload {
   coverUrl?: string | null;
   regionId?: string | null;
   villageId?: string | null;
+  related?: ContentLinkRef[];
 }
 
 /** Semua bentuk payload kontribusi (discriminator `kind`). */

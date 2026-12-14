@@ -1385,6 +1385,7 @@ export const placeContributionController = new PlaceContributionController(
     notifyUser,
     explorationGroupNotifier,
     recordEntityChange,
+    replaceContentLinks,
   ),
 );
 export const regionController = new RegionController(
@@ -1554,6 +1555,7 @@ export const usahaContributionUseCases = new UsahaContributionUseCases(
   activityEventRepo,
   explorationGroupNotifier,
   recordEntityChange,
+  replaceContentLinks,
 );
 export const usahaContributionController = new UsahaContributionController(
   usahaContributionUseCases,

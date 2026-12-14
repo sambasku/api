@@ -33,6 +33,9 @@ import type {
   UsahaContributionPayload,
 } from '../domain/usaha-contribution.entity';
 import type { UsahaContributionRepository } from '../domain/usaha-contribution.repository';
+import { applyRelatedFromContribution } from '@/modules/content-link/application/apply-related-from-contribution';
+import type { ReplaceContentLinksUseCase } from '@/modules/content-link/application/content-link.use-cases';
+import type { ContentLinkRef } from '@/modules/content-link/domain/content-link';
 import type { ExplorationGroupNotifier } from '@/modules/wa/application/ports/exploration-group-notifier.port';
 
 const PENDING_CAP = 10;
@@ -145,6 +148,7 @@ export class UsahaContributionUseCases {
     private readonly activityEvents?: Pick<ActivityEventRepository, 'append'>,
     private readonly groupNotifier?: ExplorationGroupNotifier,
     private readonly changes?: RecordEntityChange,
+    private readonly replaceLinks?: ReplaceContentLinksUseCase,
   ) {}
 
   private async notifyGroup(
@@ -467,6 +471,11 @@ export class UsahaContributionUseCases {
         requestId: requestId ?? null,
       });
       await this.contrib.setStatus(id, 'approved', { resultUsahaId: usaha.id });
+      await this.applyRelatedOnApprove(
+        usaha.id,
+        p.related,
+        row.userId === ANONIM_USER_ID ? null : row.userId,
+      );
 
       // "Ini usaha saya" tidak lagi membuat klaim otomatis (butuh bukti
       // gambar ImageKit). Setelah usaha terbit, user klaim lewat tombol
@@ -510,6 +519,11 @@ export class UsahaContributionUseCases {
           patch.whatsapp = patch.phone;
         }
         await this.usahas.update(patch as unknown as UpdateUsahaInput);
+        await this.applyRelatedOnApprove(
+          usaha.id,
+          p.related,
+          row.userId === ANONIM_USER_ID ? null : row.userId,
+        );
         break;
       }
       case 'item_add': {
@@ -771,7 +785,7 @@ export class UsahaContributionUseCases {
     locked: string,
   ): Promise<ProfilePayload> {
     const fields = locked ? locked.split(',') : [];
-    if (fields.length === 0) {
+    if (fields.length === 0 && payload.related === undefined) {
       throw new BadRequestError(
         'EMPTY_CHANGE',
         'Tidak ada perubahan yang diajukan',
@@ -847,6 +861,20 @@ export class UsahaContributionUseCases {
         'Item katalog bukan milik usaha ini',
       );
     }
+  }
+
+  private async applyRelatedOnApprove(
+    anchorId: string,
+    related: ContentLinkRef[] | undefined,
+    createdBy: string | null,
+  ): Promise<void> {
+    if (!this.replaceLinks) return;
+    await applyRelatedFromContribution(this.replaceLinks, {
+      anchorKind: 'usaha',
+      anchorId,
+      related,
+      createdBy,
+    });
   }
 
   private async mustPending(id: string): Promise<UsahaContribution> {
