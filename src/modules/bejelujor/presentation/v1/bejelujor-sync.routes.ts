@@ -69,6 +69,12 @@ export function createBejelujorSyncRoutes(deps: BejelujorSyncRoutesDeps) {
     return c.json({ success: true as const, data }, 201);
   });
 
+  /** Daftar silsilah online di mana user anggota aktif (rehydrate cache HP). */
+  routes.get('/trees', auth, perUser(30), async (c) => {
+    const data = await deps.service.listMyTrees(userIdOf(c));
+    return c.json({ success: true as const, data });
+  });
+
   routes.get('/trees/:id/changes', auth, perUser(120), async (c) => {
     const sinceRaw = c.req.query('since') ?? '0';
     if (!SINCE_PATTERN.test(sinceRaw)) {

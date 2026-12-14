@@ -669,8 +669,14 @@ export class UsahaContributionUseCases {
         const p = input.payload as Record<string, unknown>;
         const declared =
           input.fields?.length
-            ? input.fields
+            ? [...input.fields]
             : PROFILE_MANAGED_FIELDS.filter((f) => f in p);
+        // lat/lng wajib berpasangan di lock (approve menerapkan keduanya).
+        if (declared.includes('lat') && !declared.includes('lng')) {
+          declared.push('lng');
+        } else if (declared.includes('lng') && !declared.includes('lat')) {
+          declared.push('lat');
+        }
         const unknown = declared.filter(
           (f) => !(PROFILE_MANAGED_FIELDS as readonly string[]).includes(f),
         );
@@ -803,7 +809,13 @@ export class UsahaContributionUseCases {
       }
       assertAllowedMarkdownImages(payload.description, 'description');
     }
-    if ((payload.lat != null) !== (payload.lng != null)) {
+    // Key maupun nilai harus berpasangan (mobile field-diff bisa kirim satu).
+    const latPresent = payload.lat !== undefined;
+    const lngPresent = payload.lng !== undefined;
+    if (
+      latPresent !== lngPresent ||
+      (payload.lat != null) !== (payload.lng != null)
+    ) {
       throw new BadRequestError(
         'LATLNG_PAIR',
         'Latitude dan longitude harus diisi berpasangan',

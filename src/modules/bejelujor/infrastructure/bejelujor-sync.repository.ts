@@ -812,6 +812,32 @@ export class BejelujorSyncRepository {
       .where(and(eq(bjTreeMembers.treeId, treeId), isNull(bjTreeMembers.revokedAt)));
   }
 
+  /**
+   * Silsilah online di mana user anggota aktif. Satu query JOIN
+   * (bukan N+1). Cap 100, terbaru dulu.
+   */
+  async listTreesForUser(userId: string) {
+    return this.db
+      .select({
+        id: bjTrees.id,
+        title: bjTrees.title,
+        rev: bjTrees.rev,
+        updatedAt: bjTrees.updatedAt,
+        myRole: bjTreeMembers.role,
+      })
+      .from(bjTreeMembers)
+      .innerJoin(bjTrees, eq(bjTrees.id, bjTreeMembers.treeId))
+      .where(
+        and(
+          eq(bjTreeMembers.userId, userId),
+          isNull(bjTreeMembers.revokedAt),
+          isNull(bjTrees.deletedAt),
+        ),
+      )
+      .orderBy(desc(bjTrees.updatedAt))
+      .limit(100);
+  }
+
   async findPerson(treeId: string, personId: string) {
     const [row] = await this.db
       .select({

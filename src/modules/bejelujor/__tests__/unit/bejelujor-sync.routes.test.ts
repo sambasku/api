@@ -68,6 +68,28 @@ describe('route sync bejelujor', () => {
     expect(res.status).toBe(401);
   });
 
+  it('list my trees: 200 berisi silsilah milik anggota', async () => {
+    const res = await send('GET', '/api/v1/bejelujor/trees', 'user-owner');
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as {
+      success: boolean;
+      data: {
+        trees: Array<{ id: string; title: string; my_role: string; rev: number }>;
+      };
+    };
+    expect(json.success).toBe(true);
+    expect(json.data.trees.some((t) => t.id === treeId && t.my_role === 'owner')).toBe(
+      true,
+    );
+  });
+
+  it('list my trees: user tanpa membership dapat daftar kosong', async () => {
+    const res = await send('GET', '/api/v1/bejelujor/trees', 'user-orang-lain');
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { data: { trees: unknown[] } };
+    expect(json.data.trees).toEqual([]);
+  });
+
   it('pull: 200 dengan my_role dan data', async () => {
     const res = await send('GET', `/api/v1/bejelujor/trees/${treeId}/changes?since=0`, 'user-owner');
     expect(res.status).toBe(200);
