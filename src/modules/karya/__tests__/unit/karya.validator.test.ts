@@ -16,6 +16,15 @@ const baseMusic = {
   credits: [{ role: 'vocal', name_text: 'Ahmad' }],
 };
 
+function minimalMusicPayload(overrides: Record<string, unknown> = {}) {
+  return {
+    title: 'Lagu X',
+    kind: 'music',
+    credits: [{ role: 'vocal', name_text: 'A' }],
+    ...overrides,
+  };
+}
+
 describe('newKaryaPayloadSchema', () => {
   it('menerima musik minimal valid', () => {
     const parsed = newKaryaPayloadSchema.safeParse(baseMusic);
@@ -267,5 +276,41 @@ describe('access_links trailer film-only', () => {
       ],
     });
     expect(parsed.success).toBe(false);
+  });
+});
+
+describe('newKaryaPayloadSchema - related omit (contrib)', () => {
+  it('usulan tanpa related → field undefined (bukan [])', () => {
+    const parsed = newKaryaPayloadSchema.parse(minimalMusicPayload());
+    expect(parsed.related).toBeUndefined();
+  });
+
+  it('usulan dengan related eksplisit → array ter-parse', () => {
+    const parsed = newKaryaPayloadSchema.parse(
+      minimalMusicPayload({
+        related: [{ kind: 'word', slug: 'makan' }],
+      }),
+    );
+    expect(parsed.related).toEqual([{ kind: 'word', slug: 'makan' }]);
+  });
+});
+
+describe('karyaFieldsSchema - related default (admin)', () => {
+  it('admin tanpa related → default []', () => {
+    const parsed = karyaFieldsSchema.parse(minimalMusicPayload());
+    expect(parsed.related).toEqual([]);
+  });
+});
+
+describe('submitKaryaContributionBodySchema - edit usulan', () => {
+  it('kind edit tanpa related di payload → undefined', () => {
+    const parsed = submitKaryaContributionBodySchema.parse({
+      kind: 'edit',
+      karya_id: '01KARYA0000000000000001',
+      payload: minimalMusicPayload(),
+    });
+    expect(parsed.payload).toMatchObject({ title: 'Lagu X' });
+    const payload = parsed.payload as { related?: unknown };
+    expect(payload.related).toBeUndefined();
   });
 });

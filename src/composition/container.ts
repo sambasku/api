@@ -1616,6 +1616,7 @@ export const karyaController = new KaryaController(
     new ResolveKaryaRelated(db),
     explorationGroupNotifier,
     recordEntityChange,
+    replaceContentLinks,
   ),
   listRelatedContent,
   replaceContentLinks,

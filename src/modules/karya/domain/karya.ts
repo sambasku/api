@@ -162,7 +162,14 @@ export interface ExcerptContributionPayload {
   excerpt: KaryaExcerptFields;
 }
 
-export type KaryaContributionPayload = KaryaFields | ExcerptContributionPayload;
+/** Payload usulan new/edit: `related` absen = omit (no-op content_links). */
+export type KaryaContributionFieldsPayload = Omit<KaryaFields, 'related'> & {
+  related?: KaryaRelatedRef[];
+};
+
+export type KaryaContributionPayload =
+  | KaryaContributionFieldsPayload
+  | ExcerptContributionPayload;
 
 export interface KaryaContribution {
   id: string;
