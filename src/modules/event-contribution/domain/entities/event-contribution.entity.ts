@@ -1,3 +1,4 @@
+import type { ContentLinkRef } from "@/modules/content-link/domain/content-link";
 import type { EventSourceType } from "@/modules/event/domain/entities/event.entity";
 
 export type EventContributionStatus =
@@ -30,6 +31,7 @@ export interface EventContributionPayload {
   regionId: string | null;
   villageId: string | null;
   placeIds: string[];
+  related?: ContentLinkRef[];
 }
 
 export interface EventContribution {

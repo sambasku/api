@@ -15,6 +15,9 @@ import {
 } from "@/shared/errors/app-error";
 import { assertAllowedMarkdownImages } from "@/shared/markdown/markdown.utils";
 import { isVerifierRole } from "@/modules/word/application/utils/resolve-publication";
+import { applyRelatedFromContribution } from "@/modules/content-link/application/apply-related-from-contribution";
+import type { ReplaceContentLinksUseCase } from "@/modules/content-link/application/content-link.use-cases";
+import type { ContentLinkRef } from "@/modules/content-link/domain/content-link";
 import { composeEventRejectDisplay } from "../domain/event-reject-reason";
 import type {
   EventContribution,
@@ -67,6 +70,7 @@ export class EventContributionUseCases {
     private readonly inbox?: RecordInboxNotificationUseCase,
     private readonly notifyUser?: NotifyUserUseCase,
     private readonly groupNotifier?: ExplorationGroupNotifier,
+    private readonly replaceLinks?: ReplaceContentLinksUseCase,
   ) {}
 
   private async notifyGroup(
@@ -174,6 +178,7 @@ export class EventContributionUseCases {
   async approve(id: string, actorId?: string): Promise<void> {
     const row = await this.mustPending(id);
     const p = row.payload;
+    const relatedForLinks = this.relatedForLinksFromPayload(p);
     const event = await this.createEvent.execute({
       slug: await this.uniqueSlug(p.name),
       name: p.name,
@@ -199,6 +204,11 @@ export class EventContributionUseCases {
       actorId: row.userId === ANONIM_USER_ID ? null : row.userId,
       sourceContributionId: id,
     });
+    await this.applyRelatedOnApprove(
+      event.id,
+      relatedForLinks,
+      row.userId === ANONIM_USER_ID ? null : row.userId,
+    );
     await this.contrib.setStatus(id, "approved", { eventId: event.id });
     await this.notifyDecision(row, "approved", undefined, actorId);
   }
@@ -316,6 +326,26 @@ export class EventContributionUseCases {
         }),
       );
     }
+  }
+
+  private relatedForLinksFromPayload(
+    payload: EventContributionPayload,
+  ): ContentLinkRef[] | undefined {
+    return "related" in payload ? payload.related : undefined;
+  }
+
+  private async applyRelatedOnApprove(
+    anchorId: string,
+    related: ContentLinkRef[] | undefined,
+    createdBy: string | null,
+  ): Promise<void> {
+    if (!this.replaceLinks) return;
+    await applyRelatedFromContribution(this.replaceLinks, {
+      anchorKind: "event",
+      anchorId,
+      related,
+      createdBy,
+    });
   }
 
   private async mustPending(id: string): Promise<EventContribution> {

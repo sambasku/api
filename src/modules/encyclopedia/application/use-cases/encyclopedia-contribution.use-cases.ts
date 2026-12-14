@@ -31,6 +31,8 @@ import type { RecordInboxNotificationUseCase } from '@/modules/notification/appl
 import type { WordVotePushCooldownGate } from '@/modules/notification/application/use-cases/word-vote-push-cooldown-gate';
 import { ANONIM_USER_ID } from '@/shared/constants/anonim';
 import { CSV_IMPORTER_USER_ID } from '@/shared/constants/csv-importer';
+import { applyRelatedFromContribution } from '@/modules/content-link/application/apply-related-from-contribution';
+import type { ReplaceContentLinksUseCase } from '@/modules/content-link/application/content-link.use-cases';
 import { validateArticlePayload } from './article.use-cases';
 
 // ---------------------------------------------------------------- komentar
@@ -516,20 +518,12 @@ export class ListMyArticleContributionsUseCase {
   }
 }
 
-type ReplaceArticleRelated = {
-  execute(input: {
-    anchor: { kind: 'article'; id: string };
-    related: import('../../domain/entities/encyclopedia.entity').ArticleRelatedRef[];
-    createdBy: string | null;
-  }): Promise<unknown>;
-};
-
 export class ReviewArticleContributionUseCase {
   constructor(
     private readonly repo: ArticleRepository,
     private readonly auditRepo: AuditLogRepository,
     private readonly activityEvents?: RecordActivityEventUseCase,
-    private readonly replaceRelated?: ReplaceArticleRelated,
+    private readonly replaceRelated?: ReplaceContentLinksUseCase,
   ) {}
 
   private async syncRelated(
@@ -538,9 +532,10 @@ export class ReviewArticleContributionUseCase {
     createdBy: string,
   ): Promise<void> {
     if (!this.replaceRelated) return;
-    await this.replaceRelated.execute({
-      anchor: { kind: 'article', id: articleId },
-      related: related ?? [],
+    await applyRelatedFromContribution(this.replaceRelated, {
+      anchorKind: 'article',
+      anchorId: articleId,
+      related,
       createdBy,
     });
   }

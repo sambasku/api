@@ -47,6 +47,9 @@ import type {
 } from '../domain/culinary-contribution.entity';
 import type { CulinaryContributionRepository } from '../domain/culinary-contribution.repository';
 import type { ExplorationGroupNotifier } from '@/modules/wa/application/ports/exploration-group-notifier.port';
+import { applyRelatedFromContribution } from '@/modules/content-link/application/apply-related-from-contribution';
+import type { ContentLinkRef } from '@/modules/content-link/domain/content-link';
+import type { ReplaceContentLinksUseCase } from '@/modules/content-link/application/content-link.use-cases';
 
 const PENDING_CAP = 10;
 const MAX_IMAGES = 20;
@@ -165,6 +168,7 @@ export class CulinaryContributionUseCases {
     private readonly activityEvents?: Pick<ActivityEventRepository, 'append'>,
     private readonly groupNotifier?: ExplorationGroupNotifier,
     changes?: RecordEntityChange,
+    private readonly replaceLinks?: ReplaceContentLinksUseCase,
   ) {
     this.cuisineWriter = new CuisineChangeWriter(culinary, changes);
   }
@@ -510,6 +514,11 @@ export class CulinaryContributionUseCases {
         authorId: row.userId === ANONIM_USER_ID ? null : row.userId,
       } satisfies CreateCuisineInput, { actorId: row.userId, sourceContributionId: id });
       await this.contrib.setStatus(id, 'approved', { resultCuisineId: cuisine.id });
+      await this.applyRelatedOnApprove(
+        cuisine.id,
+        p.related,
+        row.userId === ANONIM_USER_ID ? null : row.userId,
+      );
       await this.emitPublished('cuisine', cuisine.id, cuisine.name, row.userId);
       await this.audit?.record({
         userId: actorId ?? null,
@@ -579,6 +588,11 @@ export class CulinaryContributionUseCases {
           }
         }
         await this.cuisineWriter.update(patch, { actorId: row.userId, sourceContributionId: id });
+        await this.applyRelatedOnApprove(
+          row.cuisineId!,
+          p.related,
+          row.userId === ANONIM_USER_ID ? null : row.userId,
+        );
         break;
       }
       case 'usaha_edit': {
@@ -878,6 +892,20 @@ export class CulinaryContributionUseCases {
   }
 
   /** Slug unik usaha penjual kuliner (pola UniqueCulinarySlugUseCase). */
+  private async applyRelatedOnApprove(
+    anchorId: string,
+    related: ContentLinkRef[] | undefined,
+    createdBy: string | null,
+  ): Promise<void> {
+    if (!this.replaceLinks) return;
+    await applyRelatedFromContribution(this.replaceLinks, {
+      anchorKind: 'cuisine',
+      anchorId,
+      related,
+      createdBy,
+    });
+  }
+
   private async uniqueUsahaSlug(name: string): Promise<string> {
     const base = slugifyUsaha(name) || 'usaha';
     const candidates = [base];
@@ -959,7 +987,7 @@ export class CulinaryContributionUseCases {
   }
 
   private assertCuisineEdit(p: CuisineEditPayload, locked: string): void {
-    if (!locked) {
+    if (!locked && p.related === undefined) {
       throw new BadRequestError(
         'EMPTY_CHANGE',
         'Tidak ada perubahan yang diajukan',

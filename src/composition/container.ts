@@ -1464,6 +1464,7 @@ export const eventContributionController = new EventContributionController(
     recordInbox,
     notifyUser,
     explorationGroupNotifier,
+    replaceContentLinks,
   ),
 );
 
@@ -1589,6 +1590,7 @@ export const layananController = new LayananController(
     activityEvents,
     explorationGroupNotifier,
     recordEntityChange,
+    replaceContentLinks,
   ),
   listRelatedContent,
   replaceContentLinks,
@@ -1774,6 +1776,7 @@ export const culinaryContributionUseCases = new CulinaryContributionUseCases(
   activityEventRepo,
   explorationGroupNotifier,
   recordEntityChange,
+  replaceContentLinks,
 );
 export const culinaryContributionController = new CulinaryContributionController(
   culinaryContributionUseCases,

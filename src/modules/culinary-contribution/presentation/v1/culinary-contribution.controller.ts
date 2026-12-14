@@ -48,10 +48,22 @@ function serialize(r: CulinaryContribution | CulinaryContributionWithTarget) {
 
 type ImageIn = NonNullable<NewCuisinePayload['images']>[number];
 
-function toNewCuisine(
+function mapRelatedRefs(
+  related: NonNullable<
+    z.infer<typeof submitNewCuisineBodySchema>['payload']['related']
+  >,
+): NonNullable<NewCuisinePayload['related']> {
+  return related.map((r) => ({
+    kind: r.kind,
+    slug: r.slug,
+    id: r.id,
+  }));
+}
+
+export function toNewCuisine(
   payload: z.infer<typeof submitNewCuisineBodySchema>['payload'],
 ): NewCuisinePayload {
-  return {
+  const base: NewCuisinePayload = {
     name: payload.name,
     description: payload.description ?? null,
     categoryId: payload.category_id ?? null,
@@ -82,6 +94,10 @@ function toNewCuisine(
       licenseUrl: s.license_url ?? null,
     })),
   };
+  if (payload.related !== undefined) {
+    base.related = mapRelatedRefs(payload.related);
+  }
+  return base;
 }
 
 function toNewUsaha(

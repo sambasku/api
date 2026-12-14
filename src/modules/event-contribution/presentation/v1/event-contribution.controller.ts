@@ -44,12 +44,23 @@ function serialize(row: EventContribution) {
       region_id: p.regionId,
       village_id: p.villageId,
       place_ids: p.placeIds,
+      ...(p.related !== undefined
+        ? {
+            related: p.related.map((r) => ({
+              kind: r.kind,
+              slug: r.slug,
+              id: r.id,
+            })),
+          }
+        : {}),
     },
   };
 }
 
-function toPayload(body: z.infer<typeof submitEventContributionBodySchema>) {
-  return {
+export function mapSubmitEventContributionBodyToPayload(
+  body: z.infer<typeof submitEventContributionBodySchema>,
+) {
+  const payload = {
     name: body.name,
     description: body.description,
     categoryId: body.category_id,
@@ -68,6 +79,17 @@ function toPayload(body: z.infer<typeof submitEventContributionBodySchema>) {
     villageId: body.village_id ?? null,
     placeIds: body.place_ids ?? [],
   };
+  if (body.related !== undefined) {
+    return {
+      ...payload,
+      related: body.related.map((r) => ({
+        kind: r.kind,
+        slug: r.slug,
+        id: r.id,
+      })),
+    };
+  }
+  return payload;
 }
 
 export class EventContributionController {
@@ -80,7 +102,7 @@ export class EventContributionController {
     const userId = c.get("user")?.user_id ?? ANONIM_USER_ID;
     const roles = c.get("user")?.roles;
     return this.uc
-      .submit(userId, toPayload(body), roles)
+      .submit(userId, mapSubmitEventContributionBodyToPayload(body), roles)
       .then((row) => c.json({ success: true as const, data: serialize(row) }));
   }
 
@@ -104,7 +126,11 @@ export class EventContributionController {
     body: z.infer<typeof submitEventContributionBodySchema>,
   ) {
     return this.uc
-      .resubmit(c.get("user")!.user_id, id, toPayload(body))
+      .resubmit(
+        c.get("user")!.user_id,
+        id,
+        mapSubmitEventContributionBodyToPayload(body),
+      )
       .then((row) => c.json({ success: true as const, data: serialize(row) }));
   }
 

@@ -29,8 +29,10 @@ function phonesFrom(
   }));
 }
 
-function fieldsFrom(body: z.infer<typeof layananFieldsSchema>): LayananFields {
-  return {
+export function mapLayananFieldsFromBody(
+  body: z.infer<typeof layananFieldsSchema>,
+): LayananFields {
+  const fields: LayananFields = {
     category: body.category,
     name: body.name,
     phones: phonesFrom(body.phones),
@@ -44,6 +46,12 @@ function fieldsFrom(body: z.infer<typeof layananFieldsSchema>): LayananFields {
     note: body.note ?? null,
     description: body.description ?? null,
   };
+  if (body.related !== undefined) fields.related = body.related;
+  return fields;
+}
+
+function fieldsFrom(body: z.infer<typeof layananFieldsSchema>): LayananFields {
+  return mapLayananFieldsFromBody(body);
 }
 
 function phoneWire(row: LayananPhone) {
@@ -115,6 +123,9 @@ function toContributionWire(row: LayananContribution) {
       village_id: row.payload.villageId,
       note: row.payload.note,
       description: row.payload.description ?? null,
+      ...(row.payload.related !== undefined
+        ? { related: row.payload.related }
+        : {}),
     },
     revision_note: row.revisionNote,
     reject_reason_code: row.rejectReasonCode,
