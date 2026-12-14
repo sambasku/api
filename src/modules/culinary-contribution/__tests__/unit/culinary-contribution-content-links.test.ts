@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import * as applyRelatedModule from '@/modules/content-link/application/apply-related-from-contribution';
 import type { ReplaceContentLinksUseCase } from '@/modules/content-link/application/content-link.use-cases';
 import { UniqueCulinarySlugUseCase } from '@/modules/culinary/application/use-cases/culinary.use-cases';
-import { ANONIM_USER_ID } from '@/shared/constants/anonim';
 import { CulinaryContributionUseCases } from '../../application/culinary-contribution.use-cases';
 import type {
   CuisineEditPayload,

@@ -171,8 +171,9 @@ describe('LayananUseCases.submit related omit', () => {
 
     await uc.submit(USER, makeLayananFields(), 'new');
 
-    const stored = (insertContribution.mock.calls[0] as [{ payload: LayananFields }])[0]
-      .payload;
+    const stored = (
+      insertContribution.mock.calls[0] as unknown as [{ payload: LayananFields }]
+    )[0].payload;
     expect(stored.related).toBeUndefined();
     expect(stored.related).not.toEqual([]);
   });

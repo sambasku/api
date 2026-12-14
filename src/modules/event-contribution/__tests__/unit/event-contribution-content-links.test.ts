@@ -179,7 +179,6 @@ describe("mapSubmitEventContributionBodyToPayload related", () => {
     const body = submitEventContributionBodySchema.parse(minimalWire);
     const payload = mapSubmitEventContributionBodyToPayload(body);
     expect("related" in payload).toBe(false);
-    expect(payload.related).toBeUndefined();
   });
 
   it("memetakan related [] ketika key ada", () => {
@@ -188,7 +187,7 @@ describe("mapSubmitEventContributionBodyToPayload related", () => {
       related: [],
     });
     const payload = mapSubmitEventContributionBodyToPayload(body);
-    expect(payload.related).toEqual([]);
+    expect(payload).toEqual(expect.objectContaining({ related: [] }));
   });
 });
 
@@ -220,8 +219,9 @@ describe("EventContributionUseCases.submit related omit", () => {
 
     await uc.submit(USER, basePayload());
 
-    const stored = (create.mock.calls[0] as [{ payload: EventContributionPayload }])[0]
-      .payload;
+    const stored = (
+      create.mock.calls[0] as unknown as [{ payload: EventContributionPayload }]
+    )[0].payload;
     expect(stored.related).toBeUndefined();
     expect(stored.related).not.toEqual([]);
   });
