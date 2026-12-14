@@ -16,6 +16,12 @@ export interface SearchWordsQuery {
   translationLanguageId?: string;
   wordType?: string;
   isVerified?: boolean;
+  category?: string;
+  categories?: string[];
+  hasAudio?: boolean;
+  hasImage?: boolean;
+  hasExample?: boolean;
+  hasPronunciation?: boolean;
   /**
    * User yang sedang login (soft auth). Kalau ada, pencarian kosong ikut
    * mencatat siapa pemicunya supaya feed `exclude_self` bisa menyembunyikan

@@ -50,6 +50,11 @@ import { wordImageIsAutoVerified } from '../domain/word-image-provider';
 import { mapDuplicateMeaningIndexes, meaningDeduplicationFingerprint, meaningDedupeKey } from '../application/utils/meaning-deduplication';
 import { normalizeLemma } from '../application/utils/normalize-lemma';
 import { throwDuplicateMeaningConflict } from '../application/utils/throw-duplicate-meaning-conflict';
+import {
+  publicCategoryExistsSql,
+  publicMediaEnrichmentSql,
+  resolvePublicCategoryFilter,
+} from '../application/utils/public-word-filters';
 import { publishOrMergeMeaningsInTx } from './publish-or-merge-meanings';
 import { mergeDuplicateWordsInTx, mergeWordEntriesInTx } from './merge-duplicate-words';
 import type { MergeWordEntriesOptions } from '../application/utils/merge-word-entries-options';
@@ -1456,12 +1461,23 @@ memberLemma: string;
         : undefined,
       params.wordType ? eq(words.wordType, params.wordType) : undefined,
       params.isVerified === undefined ? undefined : eq(words.isVerified, params.isVerified),
-      // Admin: filter gambar. EXISTS - satu baris per kata, cursor words.id tetap aman.
-      params.hasImage === undefined
-        ? undefined
-        : params.hasImage
-          ? sql`EXISTS (SELECT 1 FROM ${wordImages} wi WHERE wi.word_id = ${words.id} AND wi.deleted_at IS NULL)`
-          : sql`NOT EXISTS (SELECT 1 FROM ${wordImages} wi WHERE wi.word_id = ${words.id} AND wi.deleted_at IS NULL)`,
+      // Kategori publik (multi OR / tunggal compat).
+      publicCategoryExistsSql(
+        resolvePublicCategoryFilter({
+          category: params.category,
+          categories: params.categories,
+        }),
+      ),
+      // Media: true flags digabung OR. Admin hasImage=false = NOT EXISTS.
+      publicMediaEnrichmentSql({
+        hasAudio: params.hasAudio,
+        hasImage: params.hasImage === true ? true : undefined,
+        hasExample: params.hasExample,
+        hasPronunciation: params.hasPronunciation,
+      }),
+      params.hasImage === false
+        ? sql`NOT EXISTS (SELECT 1 FROM ${wordImages} wi WHERE wi.word_id = ${words.id} AND wi.deleted_at IS NULL)`
+        : undefined,
       // Admin G5: filter makna needs_review (net jelek setelah verified).
       params.needsReview === undefined
         ? undefined
@@ -1709,16 +1725,19 @@ memberLemma: string;
       params.referenceEligible || params.isVerified === undefined
         ? undefined
         : eq(words.isVerified, params.isVerified),
-      // Filter kategori (api#50): satukan id & nama dalam satu EXISTS -
-      // 1 subquery inline (bukan query tambahan).
-      params.category
-        ? sql`exists (
-            select 1 from word_categories wc
-            inner join categories cg on cg.id = wc.category_id
-            where wc.word_id = ${words.id}
-              and (cg.id = ${params.category} or lower(cg.name) = lower(${params.category}))
-          )`
-        : undefined,
+      // Filter kategori + kelengkapan media (EXISTS, 1 baris/kata).
+      publicCategoryExistsSql(
+        resolvePublicCategoryFilter({
+          category: params.category,
+          categories: params.categories,
+        }),
+      ),
+      publicMediaEnrichmentSql({
+        hasAudio: params.hasAudio,
+        hasImage: params.hasImage,
+        hasExample: params.hasExample,
+        hasPronunciation: params.hasPronunciation,
+      }),
       params.cursor
         ? sql`(${lemmaAz}, ${words.id}) > (lower(${params.cursor.lemma}), ${params.cursor.id})`
         : undefined,
@@ -2020,6 +2039,21 @@ memberLemma: string;
         : undefined,
       params.wordType ? eq(words.wordType, params.wordType) : undefined,
       params.isVerified === undefined ? undefined : eq(words.isVerified, params.isVerified),
+      publicCategoryExistsSql(
+        resolvePublicCategoryFilter({
+          category: params.category,
+          categories: params.categories,
+        }),
+      ),
+      publicMediaEnrichmentSql({
+        hasAudio: params.hasAudio,
+        hasImage: params.hasImage === true ? true : undefined,
+        hasExample: params.hasExample,
+        hasPronunciation: params.hasPronunciation,
+      }),
+      params.hasImage === false
+        ? sql`NOT EXISTS (SELECT 1 FROM ${wordImages} wi WHERE wi.word_id = ${words.id} AND wi.deleted_at IS NULL)`
+        : undefined,
       params.cursor ? lt(words.id, params.cursor) : undefined,
     );
 

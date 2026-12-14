@@ -737,6 +737,13 @@ export class WordController {
       translationLanguageId: query.translation_language_id,
       wordType: query.word_type,
       isVerified: query.is_verified,
+      category: query.category,
+      categories: query.categories,
+      // Publik: hanya `true` yang menyaring (false/omit = tanpa filter media).
+      hasAudio: query.has_audio === true ? true : undefined,
+      hasImage: query.has_image === true ? true : undefined,
+      hasExample: query.has_example === true ? true : undefined,
+      hasPronunciation: query.has_pronunciation === true ? true : undefined,
       // Omit = true (commit). Typeahead kirim record_miss=false.
       recordMiss: query.record_miss,
       viewerId: user?.user_id,
@@ -782,6 +789,11 @@ export class WordController {
       isVerified: query.is_verified,
       referenceEligible: query.reference_eligible,
       category: query.category,
+      categories: query.categories,
+      hasAudio: query.has_audio === true ? true : undefined,
+      hasImage: query.has_image === true ? true : undefined,
+      hasExample: query.has_example === true ? true : undefined,
+      hasPronunciation: query.has_pronunciation === true ? true : undefined,
       viewerRoles,
     });
     setPublicWordReadCache(c);

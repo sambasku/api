@@ -14,6 +14,7 @@ import {
 wordAudios,
 wordCategories,
 wordImages,
+pronunciations,
 wordVariants,
   userRoles,
   users,
@@ -685,6 +686,125 @@ const repo = new WordRepositoryImpl(db, hasTestDb ? new FtsWordSearchIndex(getTe
     // omit = semua
     const semua = await repo.search({ q: '', limit: 10 });
     expect(semua.items).toHaveLength(3);
+  });
+
+  it('listAtoZ + search: multi kategori OR, media OR, grup AND', async () => {
+    const flora = ulid26('01TESTCATFLORA');
+    await db.insert(categories).values({ id: flora, name: 'Flora' });
+
+    const denganSuara = await repo.saveWithRelations(
+      baseWord({ lemma: 'bersuara', categoryIds: [MAKANAN] }),
+      ACTOR,
+    );
+    await db.insert(wordAudios).values({
+      id: ulid26('01TESTAUDFILTER1'),
+      wordId: denganSuara.id,
+      provider: 'github',
+      providerFileId: 'assets/audio/filter/bersuara.m4a',
+      url: 'https://cdn.example/bersuara.m4a',
+      mimeType: 'audio/mp4',
+      fileSize: 900,
+      isPrimary: true,
+      status: 'published',
+    });
+
+    const hanyaContohAudio = await repo.saveWithRelations(
+      baseWord({ lemma: 'contohaja', categoryIds: [MAKANAN] }),
+      ACTOR,
+    );
+    const [meaningContoh] = await db
+      .select()
+      .from(meanings)
+      .where(eq(meanings.wordId, hanyaContohAudio.id));
+    const [exampleContoh] = await db
+      .select()
+      .from(examples)
+      .where(eq(examples.meaningId, meaningContoh.id));
+    await db.insert(wordAudios).values({
+      id: ulid26('01TESTAUDFILTER2'),
+      wordId: hanyaContohAudio.id,
+      exampleId: exampleContoh.id,
+      provider: 'github',
+      providerFileId: 'assets/audio/filter/contohaja.m4a',
+      url: 'https://cdn.example/contohaja.m4a',
+      mimeType: 'audio/mp4',
+      fileSize: 700,
+      isPrimary: true,
+      status: 'published',
+    });
+
+    const floraPron = await repo.saveWithRelations(
+      baseWord({ lemma: 'bunga', categoryIds: [flora] }),
+      ACTOR,
+    );
+    await db.insert(pronunciations).values({
+      id: ulid26('01TESTPRONFILT1'),
+      wordId: floraPron.id,
+      notation: 'ipa',
+      value: '/buŋa/',
+      status: 'published',
+    });
+
+    await repo.saveWithRelations(
+      baseWord({
+        lemma: 'fotoflora',
+        categoryIds: [flora],
+        images: [
+          {
+            url: 'https://ik.imagekit.io/dev/words/fotoflora.jpg',
+            provider: 'imagekit',
+            providerFileId: 'file_fotoflora',
+            isPrimary: true,
+          },
+        ],
+      }),
+      ACTOR,
+    );
+
+    // Multi kategori OR
+    const multi = await repo.listAtoZ({
+      q: '',
+      limit: 20,
+      categories: [MAKANAN, flora],
+    });
+    expect(multi.items.map((w) => w.lemma).sort()).toEqual(
+      ['bersuara', 'bunga', 'contohaja', 'fotoflora'].sort(),
+    );
+
+    // has_audio: hanya lemma audio (bukan contoh)
+    const audioOnly = await repo.listAtoZ({ q: '', limit: 20, hasAudio: true });
+    expect(audioOnly.items.map((w) => w.lemma)).toEqual(['bersuara']);
+
+    // Media OR: audio atau pronunciation
+    const mediaOr = await repo.search({
+      q: '',
+      limit: 20,
+      published: true,
+      hasAudio: true,
+      hasPronunciation: true,
+    });
+    expect(mediaOr.items.map((w) => w.lemma).sort()).toEqual(['bersuara', 'bunga'].sort());
+
+    // Kategori AND media: flora + (image OR pronunciation) → bunga + fotoflora
+    const andGroup = await repo.listAtoZ({
+      q: '',
+      limit: 20,
+      categories: [flora],
+      hasImage: true,
+      hasPronunciation: true,
+    });
+    expect(andGroup.items.map((w) => w.lemma).sort()).toEqual(['bunga', 'fotoflora'].sort());
+
+    // categories mengalahkan category tunggal (kalau hanya flora di multi)
+    const preferMulti = await repo.listAtoZ({
+      q: '',
+      limit: 20,
+      category: MAKANAN,
+      categories: [flora],
+    });
+    expect(preferMulti.items.map((w) => w.lemma).sort()).toEqual(
+      ['bunga', 'fotoflora'].sort(),
+    );
   });
 
   it('findDetailById: lengkap untuk published, null untuk draft', async () => {

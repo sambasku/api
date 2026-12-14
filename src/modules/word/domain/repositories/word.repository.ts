@@ -225,6 +225,16 @@ export interface SearchParams {
    * ada, omit = semua. Filter EXISTS di meanings, bukan kolom words.
    */
   needsReview?: boolean;
+  /** Filter multi kategori (id ULID). OR antar id; mengalahkan `category`. */
+  categories?: string[];
+  /** Compat tunggal: id atau nama (diabaikan bila `categories` non-kosong). */
+  category?: string;
+  /** Publik: true = punya rekaman lemma (bukan audio contoh). */
+  hasAudio?: boolean;
+  /** Publik: true = punya contoh kalimat published. */
+  hasExample?: boolean;
+  /** Publik: true = punya pelafalan teks published. */
+  hasPronunciation?: boolean;
 }
 
 export interface CursorPage<T> {
@@ -251,6 +261,19 @@ export interface ListAtoZParams {
   statuses?: WordStatus[];
   /** Filter kategori (api#50): id ULID atau nama case-insensitive. */
   category?: string;
+  /** Multi kategori (id). OR antar id; mengalahkan `category`. */
+  categories?: string[];
+  /** Publik: true = punya rekaman lemma published. */
+  hasAudio?: boolean;
+  /**
+   * Publik enrichment: true = punya gambar published.
+   * (Beda admin search `hasImage` false = tanpa gambar.)
+   */
+  hasImage?: boolean;
+  /** Publik: true = punya contoh kalimat published. */
+  hasExample?: boolean;
+  /** Publik: true = punya pelafalan teks published. */
+  hasPronunciation?: boolean;
   /**
    * Referensi ensiklopedia / content_links: published + kata verif
    * atau punya makna verif (ensiklopedia #440).

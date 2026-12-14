@@ -17,6 +17,12 @@ export interface ListWordsQuery {
   isVerified?: boolean;
   /** Filter kategori (api#50): id ULID atau nama case-insensitive. */
   category?: string;
+  /** Multi id kategori (OR). Mengalahkan `category` bila non-kosong. */
+  categories?: string[];
+  hasAudio?: boolean;
+  hasImage?: boolean;
+  hasExample?: boolean;
+  hasPronunciation?: boolean;
   /** Role dari soft auth - gate verifikator (pending_review + published). */
   viewerRoles?: string[];
   /** Picker referensi konten: published + verif atau makna verif. */
@@ -48,6 +54,14 @@ export class ListWordsUseCase {
     const gate = publicReadGate(query.viewerRoles);
     // Query is_verified dari klien diabaikan; gate publik memaksa verified.
     // reference_eligible = filter picker tautan; abaikan gate verifikator.
+    const enrichment = {
+      category: query.category?.trim() || undefined,
+      categories: query.categories,
+      hasAudio: query.hasAudio === true ? true : undefined,
+      hasImage: query.hasImage === true ? true : undefined,
+      hasExample: query.hasExample === true ? true : undefined,
+      hasPronunciation: query.hasPronunciation === true ? true : undefined,
+    };
     const { items, nextCursor, hasMore } = await this.wordRepo.listAtoZ(
       query.referenceEligible
         ? {
@@ -55,7 +69,7 @@ export class ListWordsUseCase {
             letter: query.letter,
             limit: query.limit,
             wordType: query.wordType,
-            category: query.category?.trim() || undefined,
+            ...enrichment,
             cursor,
             referenceEligible: true,
           }
@@ -64,7 +78,7 @@ export class ListWordsUseCase {
             letter: query.letter,
             limit: query.limit,
             wordType: query.wordType,
-            category: query.category?.trim() || undefined,
+            ...enrichment,
             cursor,
             ...(gate.statuses ? { statuses: gate.statuses } : { published: true }),
             ...(gate.isVerified === true ? { isVerified: true } : {}),
