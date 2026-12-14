@@ -36,13 +36,19 @@ export function createShareBackgroundProviderRegistry(): ShareBackgroundProvider
 /** @deprecated pakai createShareBackgroundProviderRegistry */
 export function createShareBackgroundProvider(): ShareBackgroundProviderPort | null {
   const registry = createShareBackgroundProviderRegistry();
-  return registry.get('pixabay') ?? registry.get('unsplash') ?? registry.get('openverse') ?? null;
+  return registry.get('unsplash') ?? registry.get('pixabay') ?? registry.get('openverse') ?? null;
 }
 
 export function listShareBackgroundProviderInfos(
   registry: ShareBackgroundProviderRegistry,
 ): ShareBackgroundProviderInfo[] {
   return [
+    {
+      id: 'unsplash',
+      label: 'Unsplash',
+      available: registry.has('unsplash'),
+      media: [...SHARE_PROVIDER_MEDIA.unsplash],
+    },
     {
       id: 'pixabay',
       label: 'Pixabay',
@@ -54,12 +60,6 @@ export function listShareBackgroundProviderInfos(
       label: 'Openverse',
       available: registry.has('openverse'),
       media: [...SHARE_PROVIDER_MEDIA.openverse],
-    },
-    {
-      id: 'unsplash',
-      label: 'Unsplash',
-      available: registry.has('unsplash'),
-      media: [...SHARE_PROVIDER_MEDIA.unsplash],
     },
   ];
 }

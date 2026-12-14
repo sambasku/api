@@ -135,6 +135,11 @@ function mapPhoto(raw: unknown): ShareBackgroundItem | null {
 
   const id = typeof photo.id === 'string' ? photo.id : null;
   const url = typeof urls?.regular === 'string' ? urls.regular : null;
+  // Grid Media Explorer: small/thumb (~400px), bukan regular (~1080px).
+  const previewSource =
+    (typeof urls?.small === 'string' && urls.small) ||
+    (typeof urls?.thumb === 'string' && urls.thumb) ||
+    url;
   const photographer = typeof user?.name === 'string' ? user.name : null;
   const username = typeof user?.username === 'string' ? user.username : null;
   const attributionUrl =
@@ -144,13 +149,15 @@ function mapPhoto(raw: unknown): ShareBackgroundItem | null {
         ? `https://unsplash.com/@${username}`
         : null;
 
-  if (!id || !url || !photographer || !username || !attributionUrl) return null;
+  if (!id || !url || !photographer || !username || !attributionUrl || !previewSource) {
+    return null;
+  }
 
   const width = typeof photo.width === 'number' ? photo.width : 0;
   const height = typeof photo.height === 'number' ? photo.height : 0;
 
-  // url kanonik = CDN Unsplash (lemma submit + guidelines hotlink).
-  // preview_url = wsrv untuk thumbnail grid Media Explorer.
+  // url kanonik = CDN Unsplash regular (lemma submit + guidelines hotlink).
+  // preview_url = wsrv dari small/thumb untuk thumbnail grid Media Explorer.
   return {
     id,
     url,
@@ -160,7 +167,7 @@ function mapPhoto(raw: unknown): ShareBackgroundItem | null {
     unsplash_url: attributionUrl,
     provider: 'unsplash',
     kind: 'photo',
-    preview_url: proxyImageCdnUrl(url),
+    preview_url: proxyImageCdnUrl(previewSource),
     width,
     height,
     duration_seconds: 0,

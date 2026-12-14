@@ -31,7 +31,7 @@ interface CacheEntry {
 
 const DEFAULT_LIMIT = 3;
 /** Bump saat bentuk item berubah (url kanonik vs wsrv preview) agar cache lama tidak tersaji. */
-const CACHE_KEY_PREFIX = 'v4';
+const CACHE_KEY_PREFIX = 'v5';
 
 function isKnownProvider(id: string): id is ShareBackgroundProviderId {
   return (SHARE_BACKGROUND_PROVIDER_IDS as readonly string[]).includes(id);
@@ -63,7 +63,7 @@ export class ListShareBackgroundsUseCase {
     query: string,
     page: number = 1,
     sort: ShareBackgroundSort = 'relevant',
-    providerId: ShareBackgroundProviderId = 'pixabay',
+    providerId: ShareBackgroundProviderId = 'unsplash',
     limit: number = DEFAULT_LIMIT,
     media: ShareMediaKind = 'photo',
     orientation?: ShareOrientation,
