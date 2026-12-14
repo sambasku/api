@@ -228,9 +228,9 @@ describe('KaryaUseCases submit/resubmit related omit', () => {
 
     await uc.submit(USER, 'edit', editWirePayload, KARYA_ID);
 
-    const insertArg = insertContribution.mock.calls[0]?.[0] as {
-      payload: Record<string, unknown>;
-    };
+    const insertArg = (
+      insertContribution.mock.calls[0] as unknown as [{ payload: Record<string, unknown> }]
+    )[0];
     expect(insertArg.payload.related).toBeUndefined();
     expect(insertArg.payload.related).not.toEqual([]);
   });
@@ -249,9 +249,12 @@ describe('KaryaUseCases submit/resubmit related omit', () => {
 
     await uc.resubmit(CONTRIB_ID, USER, editWirePayload);
 
-    const updateArg = updateContribution.mock.calls[0]?.[1] as {
-      payload: Record<string, unknown>;
-    };
+    const updateArg = (
+      updateContribution.mock.calls[0] as unknown as [
+        unknown,
+        { payload: Record<string, unknown> },
+      ]
+    )[1];
     expect(updateArg.payload.related).toBeUndefined();
     expect(updateArg.payload.related).not.toEqual([]);
   });
