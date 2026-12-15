@@ -327,4 +327,13 @@ export class BalehoController {
     await this.uc.resume(placementId);
     return c.json({ success: true as const, data: { id: placementId } });
   }
+
+  async adminForceStop(
+    c: Context<{ Variables: AppVariables }>,
+    placementId: string,
+    body: RejectBody,
+  ) {
+    await this.uc.forceStop(placementId, body.reason);
+    return c.json({ success: true as const, data: { id: placementId } });
+  }
 }

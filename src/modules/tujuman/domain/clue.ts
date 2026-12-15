@@ -1,12 +1,12 @@
-import type { PetakateClueKind } from './petakate-puzzle';
+import type { TujumanClueKind } from './tujuman-puzzle';
 
 export function pickSanitizedClue(
   lemma: string,
   translation: string | null,
   definition: string | null,
   isClean: (sanitized: string) => boolean = () => true,
-): { clue: string; clue_kind: PetakateClueKind } | null {
-  const candidates: { text: string; clue_kind: PetakateClueKind }[] = [];
+): { clue: string; clue_kind: TujumanClueKind } | null {
+  const candidates: { text: string; clue_kind: TujumanClueKind }[] = [];
   if (translation?.trim()) {
     candidates.push({ text: translation.trim(), clue_kind: 'translation' });
   }

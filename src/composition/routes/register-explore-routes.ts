@@ -118,7 +118,7 @@ import {
   createAuthBalehoRoutes,
   createPublicBalehoRoutes,
 } from "@/modules/baleho/presentation/v1/baleho.routes";
-import { createPublicPetakateRoutes } from "@/modules/petakate/presentation/v1/petakate.routes";
+import { createPublicTujumanRoutes } from "@/modules/tujuman/presentation/v1/tujuman.routes";
 import {
   createAdminUsahaClaimRoutes,
   createUsahaClaimRoutes,
@@ -706,13 +706,14 @@ export function registerExploreRoutes(app: OpenAPIHono<{ Variables: AppVariables
       optionalAuthenticate: di.optionalAuthenticate,
     }),
   );
-  app.route(
-    "/api/v1/petakate",
-    createPublicPetakateRoutes({
-      controller: di.petakateController,
+  // Canonical path. Alias /api/v1/petakate kept for old clients (same handlers).
+  const tujumanPublic = () =>
+    createPublicTujumanRoutes({
+      controller: di.tujumanController,
       optionalAuthenticate: di.optionalAuthenticate,
-    }),
-  );
+    });
+  app.route("/api/v1/tujuman", tujumanPublic());
+  app.route("/api/v1/petakate", tujumanPublic());
   app.route(
     "/api/v1/baleho",
     createAuthBalehoRoutes({

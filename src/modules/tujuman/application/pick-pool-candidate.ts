@@ -1,4 +1,4 @@
-import type { PetakatePoolCandidate } from '../domain/repositories/petakate.repository';
+import type { TujumanPoolCandidate } from '../domain/repositories/tujuman.repository';
 
 const encoder = new TextEncoder();
 
@@ -11,11 +11,11 @@ async function sha256Hex(input: string): Promise<string> {
 
 /** Pilih deterministik dari pool (seed = tanggal atau nonce latihan). */
 export async function pickPoolCandidate(
-  candidates: readonly PetakatePoolCandidate[],
+  candidates: readonly TujumanPoolCandidate[],
   seed: string,
-): Promise<PetakatePoolCandidate> {
+): Promise<TujumanPoolCandidate> {
   if (candidates.length === 0) {
-    throw new Error('petakate pool empty');
+    throw new Error('tujuman pool empty');
   }
   let best = candidates[0]!;
   let bestHash = await sha256Hex(`${best.wordId}:${seed}`);

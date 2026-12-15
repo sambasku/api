@@ -548,3 +548,71 @@ describe('BalehoUseCases.pause/resume', () => {
     expect(repo.updatePlacementStatus).not.toHaveBeenCalled();
   });
 });
+
+describe('BalehoUseCases.forceStop', () => {
+  const baseLive = {
+    id: '01PLACEMENT00000000000001',
+    col: 0,
+    row: 0,
+    w: 2,
+    h: 2,
+    status: 'live' as const,
+    endsAt: new Date(Date.now() + 7 * 86400000),
+    advertiserUserId: '01USER000000000000000001',
+    referrerUserId: null,
+  };
+
+  it('forceStop live → expired + clear occupancy + endsAt now', async () => {
+    const updatePlacementStatus = vi.fn().mockResolvedValue(true);
+    const repo = mockRepo({
+      getPlacementNotify: vi.fn().mockResolvedValue(baseLive),
+      updatePlacementStatus,
+    });
+    const uc = new BalehoUseCases(repo);
+    await uc.forceStop(baseLive.id, 'takedown');
+    expect(updatePlacementStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        placementId: baseLive.id,
+        status: 'expired',
+        rejectReason: 'takedown',
+        clearOccupancy: true,
+        endsAt: expect.any(Date),
+      }),
+    );
+  });
+
+  it('forceStop paused → expired + clear occupancy', async () => {
+    const updatePlacementStatus = vi.fn().mockResolvedValue(true);
+    const repo = mockRepo({
+      getPlacementNotify: vi.fn().mockResolvedValue({
+        ...baseLive,
+        status: 'paused',
+      }),
+      updatePlacementStatus,
+    });
+    const uc = new BalehoUseCases(repo);
+    await uc.forceStop(baseLive.id);
+    expect(updatePlacementStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'expired',
+        rejectReason: 'admin_force_stop',
+        clearOccupancy: true,
+      }),
+    );
+  });
+
+  it('forceStop awaiting_payment → BALEHO_BAD_STATUS', async () => {
+    const repo = mockRepo({
+      getPlacementNotify: vi.fn().mockResolvedValue({
+        ...baseLive,
+        status: 'awaiting_payment',
+        endsAt: null,
+      }),
+    });
+    const uc = new BalehoUseCases(repo);
+    await expect(uc.forceStop(baseLive.id)).rejects.toMatchObject({
+      errorCode: 'BALEHO_BAD_STATUS',
+    });
+    expect(repo.updatePlacementStatus).not.toHaveBeenCalled();
+  });
+});

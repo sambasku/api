@@ -1,7 +1,7 @@
-import type { PetakateGuessRow, PetakateMode, PetakatePlayStatus } from '@/shared/database/drizzle/schema/petakate.schema';
-import type { PetakatePuzzleSnapshot } from '../petakate-puzzle';
+import type { TujumanGuessRow, TujumanMode, TujumanPlayStatus } from '@/shared/database/drizzle/schema/tujuman.schema';
+import type { TujumanPuzzleSnapshot } from '../tujuman-puzzle';
 
-export type PetakatePoolCandidate = {
+export type TujumanPoolCandidate = {
   wordId: string;
   lemma: string;
   letterCount: number;
@@ -9,15 +9,15 @@ export type PetakatePoolCandidate = {
   clueKind: 'translation' | 'definition';
 };
 
-export type PetakatePlayRecord = {
+export type TujumanPlayRecord = {
   id: string;
   puzzleId: string;
   viewerKey: string;
-  mode: PetakateMode;
+  mode: TujumanMode;
   dailyDate: string | null;
   remaining: number;
-  status: PetakatePlayStatus;
-  guesses: PetakateGuessRow[];
+  status: TujumanPlayStatus;
+  guesses: TujumanGuessRow[];
   solutionLemma: string | null;
 };
 
@@ -26,53 +26,53 @@ export type LemmaLookup =
   | { kind: 'variant'; baseLemma: string }
   | { kind: 'missing' };
 
-export interface PetakateRepository {
-  getDailySnapshot(date: string): Promise<PetakatePuzzleSnapshot | null>;
-  saveDailySnapshot(date: string, snapshot: PetakatePuzzleSnapshot): Promise<void>;
-  savePuzzleSnapshot(snapshot: PetakatePuzzleSnapshot): Promise<void>;
-  getPuzzleSnapshot(puzzleId: string): Promise<PetakatePuzzleSnapshot | null>;
+export interface TujumanRepository {
+  getDailySnapshot(date: string): Promise<TujumanPuzzleSnapshot | null>;
+  saveDailySnapshot(date: string, snapshot: TujumanPuzzleSnapshot): Promise<void>;
+  savePuzzleSnapshot(snapshot: TujumanPuzzleSnapshot): Promise<void>;
+  getPuzzleSnapshot(puzzleId: string): Promise<TujumanPuzzleSnapshot | null>;
 
   getHistoryRound(): Promise<number>;
   setHistoryRound(round: number): Promise<void>;
   clearHistoryRound(round: number): Promise<void>;
   recordHistoryWord(wordId: string, usedOn: string, round: number): Promise<void>;
 
-  getDailyAssignment(viewerKey: string, date: string): Promise<PetakatePuzzleSnapshot | null>;
-  findViewerDailyPlay(viewerKey: string, date: string): Promise<PetakatePuzzleSnapshot | null>;
+  getDailyAssignment(viewerKey: string, date: string): Promise<TujumanPuzzleSnapshot | null>;
+  findViewerDailyPlay(viewerKey: string, date: string): Promise<TujumanPuzzleSnapshot | null>;
   backfillDailyAssignment(input: {
     viewerKey: string;
     date: string;
     round: number;
-    snapshot: PetakatePuzzleSnapshot;
+    snapshot: TujumanPuzzleSnapshot;
   }): Promise<void>;
   claimDailyAssignment(input: {
     viewerKey: string;
     date: string;
     round: number;
-    snapshot: PetakatePuzzleSnapshot;
+    snapshot: TujumanPuzzleSnapshot;
   }): Promise<'ok' | 'viewer_taken' | 'word_taken'>;
   /** Satu batch acak. Null = tidak ada kata corpus di luar history + assignment hari ini. */
-  pickDailyCandidate(round: number, date: string): Promise<PetakatePoolCandidate | null>;
+  pickDailyCandidate(round: number, date: string): Promise<TujumanPoolCandidate | null>;
 
-  listPoolCandidates(excludeWordIds: readonly string[], round: number): Promise<PetakatePoolCandidate[]>;
+  listPoolCandidates(excludeWordIds: readonly string[], round: number): Promise<TujumanPoolCandidate[]>;
 
-  findPlay(puzzleId: string, viewerKey: string): Promise<PetakatePlayRecord | null>;
+  findPlay(puzzleId: string, viewerKey: string): Promise<TujumanPlayRecord | null>;
   ensurePlay(input: {
     puzzleId: string;
     viewerKey: string;
-    mode: PetakateMode;
+    mode: TujumanMode;
     dailyDate: string | null;
-  }): Promise<PetakatePlayRecord>;
+  }): Promise<TujumanPlayRecord>;
 
   guessIdExists(guessId: string): Promise<boolean>;
-  findGuessInPlay(playId: string, guessId: string): Promise<PetakateGuessRow | null>;
+  findGuessInPlay(playId: string, guessId: string): Promise<TujumanGuessRow | null>;
 
   persistGuess(input: {
     playId: string;
     guessId: string;
     remaining: number;
-    status: PetakatePlayStatus;
-    guesses: PetakateGuessRow[];
+    status: TujumanPlayStatus;
+    guesses: TujumanGuessRow[];
     solutionLemma: string | null;
   }): Promise<void>;
 

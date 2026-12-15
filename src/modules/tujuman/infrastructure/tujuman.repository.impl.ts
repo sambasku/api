@@ -9,30 +9,30 @@ import {
   languages,
   meanings,
   meaningTranslations,
-  petakateDailyAssignments,
-  petakateDictMisses,
-  petakateGuesses,
-  petakateHistory,
-  petakatePlays,
+  tujumanDailyAssignments,
+  tujumanDictMisses,
+  tujumanGuesses,
+  tujumanHistory,
+  tujumanPlays,
   words,
   wordVariants,
 } from '@/shared/database/drizzle/schema';
-import type { PetakateGuessRow, PetakatePlayStatus } from '@/shared/database/drizzle/schema/petakate.schema';
+import type { TujumanGuessRow, TujumanPlayStatus } from '@/shared/database/drizzle/schema/tujuman.schema';
 import { feedSafeUsageLabelsSql } from '@/shared/database/drizzle/usage-label-filters';
 import { generateId } from '@/shared/utils/ulid';
 import { clueGrams, pickSanitizedClue } from '../domain/clue';
-import type { PetakatePuzzleSnapshot } from '../domain/petakate-puzzle';
-import { PETAKATE_HISTORY_ROUND_KEY } from '../domain/petakate-puzzle';
+import type { TujumanPuzzleSnapshot } from '../domain/tujuman-puzzle';
+import { TUJUMAN_HISTORY_ROUND_KEY } from '../domain/tujuman-puzzle';
 import type {
   LemmaLookup,
-  PetakatePlayRecord,
-  PetakatePoolCandidate,
-  PetakateRepository,
-} from '../domain/repositories/petakate.repository';
+  TujumanPlayRecord,
+  TujumanPoolCandidate,
+  TujumanRepository,
+} from '../domain/repositories/tujuman.repository';
 import {
-  petakateDailySettingKey,
-  petakatePuzzleSettingKey,
-} from '../domain/petakate-puzzle';
+  tujumanDailySettingKey,
+  tujumanPuzzleSettingKey,
+} from '../domain/tujuman-puzzle';
 import type { AppSettingsRepository } from '@/modules/legal/domain/repositories/app-settings.repository';
 
 const LETTER_COUNT_SQL = sql<number>`length(replace(replace(replace(${words.lemma}, ' ', ''), ',', ''), '-', ''))`;
@@ -43,18 +43,18 @@ function clueHitsBanned(text: string, banned: readonly string[]): boolean {
   return applyBlocklistFilter(text, [...banned]) !== text;
 }
 
-function parseSnapshot(raw: string | null): PetakatePuzzleSnapshot | null {
+function parseSnapshot(raw: string | null): TujumanPuzzleSnapshot | null {
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as PetakatePuzzleSnapshot;
+    return JSON.parse(raw) as TujumanPuzzleSnapshot;
   } catch {
     return null;
   }
 }
 
 function toPlayRecord(
-  row: typeof petakatePlays.$inferSelect,
-): PetakatePlayRecord {
+  row: typeof tujumanPlays.$inferSelect,
+): TujumanPlayRecord {
   return {
     id: row.id,
     puzzleId: row.puzzleId,
@@ -68,52 +68,52 @@ function toPlayRecord(
   };
 }
 
-export class PetakateRepositoryImpl implements PetakateRepository {
+export class TujumanRepositoryImpl implements TujumanRepository {
   constructor(
     private readonly db: AppDatabase,
     private readonly settings: AppSettingsRepository,
     private readonly blocklist: Pick<CommentBlocklistRepository, 'listAllActiveWords'>,
   ) {}
 
-  async getDailySnapshot(date: string): Promise<PetakatePuzzleSnapshot | null> {
-    const raw = await this.settings.getValue(petakateDailySettingKey(date));
+  async getDailySnapshot(date: string): Promise<TujumanPuzzleSnapshot | null> {
+    const raw = await this.settings.getValue(tujumanDailySettingKey(date));
     return parseSnapshot(raw);
   }
 
   async saveDailySnapshot(
     date: string,
-    snapshot: PetakatePuzzleSnapshot,
+    snapshot: TujumanPuzzleSnapshot,
   ): Promise<void> {
     const body = JSON.stringify({ ...snapshot, date, mode: 'daily' });
-    await this.settings.setIfAbsent(petakateDailySettingKey(date), body, {
+    await this.settings.setIfAbsent(tujumanDailySettingKey(date), body, {
       type: 'string',
-      description: `Petakate harian ${date}`,
+      description: `Tujuman harian ${date}`,
     });
-    await this.settings.setIfAbsent(petakatePuzzleSettingKey(snapshot.puzzle_id), body, {
+    await this.settings.setIfAbsent(tujumanPuzzleSettingKey(snapshot.puzzle_id), body, {
       type: 'string',
-      description: `Petakate puzzle ${snapshot.puzzle_id}`,
+      description: `Tujuman puzzle ${snapshot.puzzle_id}`,
     });
   }
 
-  async savePuzzleSnapshot(snapshot: PetakatePuzzleSnapshot): Promise<void> {
+  async savePuzzleSnapshot(snapshot: TujumanPuzzleSnapshot): Promise<void> {
     const body = JSON.stringify(snapshot);
     await this.settings.setIfAbsent(
-      petakatePuzzleSettingKey(snapshot.puzzle_id),
+      tujumanPuzzleSettingKey(snapshot.puzzle_id),
       body,
       {
         type: 'string',
-        description: `Petakate puzzle ${snapshot.puzzle_id}`,
+        description: `Tujuman puzzle ${snapshot.puzzle_id}`,
       },
     );
   }
 
-  async getPuzzleSnapshot(puzzleId: string): Promise<PetakatePuzzleSnapshot | null> {
-    const raw = await this.settings.getValue(petakatePuzzleSettingKey(puzzleId));
+  async getPuzzleSnapshot(puzzleId: string): Promise<TujumanPuzzleSnapshot | null> {
+    const raw = await this.settings.getValue(tujumanPuzzleSettingKey(puzzleId));
     return parseSnapshot(raw);
   }
 
   async getHistoryRound(): Promise<number> {
-    const raw = await this.settings.getValue(PETAKATE_HISTORY_ROUND_KEY);
+    const raw = await this.settings.getValue(TUJUMAN_HISTORY_ROUND_KEY);
     const n = raw ? Number.parseInt(raw, 10) : 1;
     return Number.isFinite(n) && n > 0 ? n : 1;
   }
@@ -122,10 +122,10 @@ export class PetakateRepositoryImpl implements PetakateRepository {
     await this.settings.upsertMany(
       [
         {
-          key: PETAKATE_HISTORY_ROUND_KEY,
+          key: TUJUMAN_HISTORY_ROUND_KEY,
           value: String(round),
           type: 'number',
-          description: 'Putaran anti-ulang Petakate',
+          description: 'Putaran anti-ulang Tujuman',
         },
       ],
       null,
@@ -133,12 +133,12 @@ export class PetakateRepositoryImpl implements PetakateRepository {
   }
 
   async clearHistoryRound(round: number): Promise<void> {
-    await this.db.delete(petakateHistory).where(eq(petakateHistory.round, round));
+    await this.db.delete(tujumanHistory).where(eq(tujumanHistory.round, round));
   }
 
   async recordHistoryWord(wordId: string, usedOn: string, round: number): Promise<void> {
     await this.db
-      .insert(petakateHistory)
+      .insert(tujumanHistory)
       .values({ wordId, usedOn, round })
       .onConflictDoNothing();
   }
@@ -146,14 +146,14 @@ export class PetakateRepositoryImpl implements PetakateRepository {
   async getDailyAssignment(
     viewerKey: string,
     date: string,
-  ): Promise<PetakatePuzzleSnapshot | null> {
+  ): Promise<TujumanPuzzleSnapshot | null> {
     const [row] = await this.db
-      .select({ snapshotJson: petakateDailyAssignments.snapshotJson })
-      .from(petakateDailyAssignments)
+      .select({ snapshotJson: tujumanDailyAssignments.snapshotJson })
+      .from(tujumanDailyAssignments)
       .where(
         and(
-          eq(petakateDailyAssignments.viewerKey, viewerKey),
-          eq(petakateDailyAssignments.dailyDate, date),
+          eq(tujumanDailyAssignments.viewerKey, viewerKey),
+          eq(tujumanDailyAssignments.dailyDate, date),
         ),
       )
       .limit(1);
@@ -163,15 +163,15 @@ export class PetakateRepositoryImpl implements PetakateRepository {
   async findViewerDailyPlay(
     viewerKey: string,
     date: string,
-  ): Promise<PetakatePuzzleSnapshot | null> {
+  ): Promise<TujumanPuzzleSnapshot | null> {
     const [play] = await this.db
-      .select({ puzzleId: petakatePlays.puzzleId })
-      .from(petakatePlays)
+      .select({ puzzleId: tujumanPlays.puzzleId })
+      .from(tujumanPlays)
       .where(
         and(
-          eq(petakatePlays.viewerKey, viewerKey),
-          eq(petakatePlays.mode, 'daily'),
-          eq(petakatePlays.dailyDate, date),
+          eq(tujumanPlays.viewerKey, viewerKey),
+          eq(tujumanPlays.mode, 'daily'),
+          eq(tujumanPlays.dailyDate, date),
         ),
       )
       .limit(1);
@@ -183,10 +183,10 @@ export class PetakateRepositoryImpl implements PetakateRepository {
     viewerKey: string;
     date: string;
     round: number;
-    snapshot: PetakatePuzzleSnapshot;
+    snapshot: TujumanPuzzleSnapshot;
   }): Promise<void> {
     await this.db
-      .insert(petakateDailyAssignments)
+      .insert(tujumanDailyAssignments)
       .values({
         viewerKey: input.viewerKey,
         dailyDate: input.date,
@@ -203,19 +203,19 @@ export class PetakateRepositoryImpl implements PetakateRepository {
     viewerKey: string;
     date: string;
     round: number;
-    snapshot: PetakatePuzzleSnapshot;
+    snapshot: TujumanPuzzleSnapshot;
   }): Promise<'ok' | 'viewer_taken' | 'word_taken'> {
     const wordId = input.snapshot.word_id;
     return this.db.transaction(async (tx) => {
       const historyRows = await tx
-        .insert(petakateHistory)
+        .insert(tujumanHistory)
         .values({ wordId, usedOn: input.date, round: input.round })
         .onConflictDoNothing()
-        .returning({ wordId: petakateHistory.wordId });
+        .returning({ wordId: tujumanHistory.wordId });
       if (historyRows.length === 0) return 'word_taken';
 
       const assignRows = await tx
-        .insert(petakateDailyAssignments)
+        .insert(tujumanDailyAssignments)
         .values({
           viewerKey: input.viewerKey,
           dailyDate: input.date,
@@ -225,9 +225,9 @@ export class PetakateRepositoryImpl implements PetakateRepository {
           snapshotJson: JSON.stringify(input.snapshot),
         })
         .onConflictDoNothing()
-        .returning({ viewerKey: petakateDailyAssignments.viewerKey });
+        .returning({ viewerKey: tujumanDailyAssignments.viewerKey });
       if (assignRows.length === 0) {
-        await tx.delete(petakateHistory).where(eq(petakateHistory.wordId, wordId));
+        await tx.delete(tujumanHistory).where(eq(tujumanHistory.wordId, wordId));
         return 'viewer_taken';
       }
       return 'ok';
@@ -237,30 +237,30 @@ export class PetakateRepositoryImpl implements PetakateRepository {
   async pickDailyCandidate(
     round: number,
     date: string,
-  ): Promise<PetakatePoolCandidate | null> {
+  ): Promise<TujumanPoolCandidate | null> {
     const skipped = new Set<string>();
     for (let batch = 0; batch < 4; batch++) {
       const conditions = this.eligibleWordConditions();
       conditions.push(
         notExists(
           this.db
-            .select({ wordId: petakateHistory.wordId })
-            .from(petakateHistory)
+            .select({ wordId: tujumanHistory.wordId })
+            .from(tujumanHistory)
             .where(
               and(
-                eq(petakateHistory.wordId, words.id),
-                eq(petakateHistory.round, round),
+                eq(tujumanHistory.wordId, words.id),
+                eq(tujumanHistory.round, round),
               ),
             ),
         ),
         notExists(
           this.db
-            .select({ wordId: petakateDailyAssignments.wordId })
-            .from(petakateDailyAssignments)
+            .select({ wordId: tujumanDailyAssignments.wordId })
+            .from(tujumanDailyAssignments)
             .where(
               and(
-                eq(petakateDailyAssignments.wordId, words.id),
-                eq(petakateDailyAssignments.dailyDate, date),
+                eq(tujumanDailyAssignments.wordId, words.id),
+                eq(tujumanDailyAssignments.dailyDate, date),
               ),
             ),
         ),
@@ -316,7 +316,7 @@ export class PetakateRepositoryImpl implements PetakateRepository {
 
   private async attachClues(
     rows: { id: string; lemma: string; letterCount: number }[],
-  ): Promise<PetakatePoolCandidate[]> {
+  ): Promise<TujumanPoolCandidate[]> {
     if (rows.length === 0) return [];
     const wordIds = rows.map((r) => r.id);
     const clueRows = await this.db
@@ -373,7 +373,7 @@ export class PetakateRepositoryImpl implements PetakateRepository {
       ),
     );
 
-    const out: PetakatePoolCandidate[] = [];
+    const out: TujumanPoolCandidate[] = [];
     for (const row of rows) {
       const clues = clueByWord.get(row.id);
       if (!clues) continue;
@@ -438,11 +438,11 @@ export class PetakateRepositoryImpl implements PetakateRepository {
   async listPoolCandidates(
     excludeWordIds: readonly string[],
     round: number,
-  ): Promise<PetakatePoolCandidate[]> {
+  ): Promise<TujumanPoolCandidate[]> {
     const usedRows = await this.db
-      .select({ wordId: petakateHistory.wordId })
-      .from(petakateHistory)
-      .where(eq(petakateHistory.round, round));
+      .select({ wordId: tujumanHistory.wordId })
+      .from(tujumanHistory)
+      .where(eq(tujumanHistory.round, round));
     const used = new Set(usedRows.map((r) => r.wordId));
     for (const id of excludeWordIds) used.add(id);
 
@@ -463,14 +463,14 @@ export class PetakateRepositoryImpl implements PetakateRepository {
     return this.attachClues(rows);
   }
 
-  async findPlay(puzzleId: string, viewerKey: string): Promise<PetakatePlayRecord | null> {
+  async findPlay(puzzleId: string, viewerKey: string): Promise<TujumanPlayRecord | null> {
     const [row] = await this.db
       .select()
-      .from(petakatePlays)
+      .from(tujumanPlays)
       .where(
         and(
-          eq(petakatePlays.puzzleId, puzzleId),
-          eq(petakatePlays.viewerKey, viewerKey),
+          eq(tujumanPlays.puzzleId, puzzleId),
+          eq(tujumanPlays.viewerKey, viewerKey),
         ),
       )
       .limit(1);
@@ -482,14 +482,14 @@ export class PetakateRepositoryImpl implements PetakateRepository {
     viewerKey: string;
     mode: 'daily' | 'practice';
     dailyDate: string | null;
-  }): Promise<PetakatePlayRecord> {
+  }): Promise<TujumanPlayRecord> {
     const existing = await this.findPlay(input.puzzleId, input.viewerKey);
     if (existing) return existing;
 
     const id = generateId();
     const now = new Date();
     await this.db
-      .insert(petakatePlays)
+      .insert(tujumanPlays)
       .values({
         id,
         puzzleId: input.puzzleId,
@@ -507,16 +507,16 @@ export class PetakateRepositoryImpl implements PetakateRepository {
 
     const row = await this.findPlay(input.puzzleId, input.viewerKey);
     if (!row) {
-      throw new Error('petakate play insert failed');
+      throw new Error('tujuman play insert failed');
     }
     return row;
   }
 
   async guessIdExists(guessId: string): Promise<boolean> {
     const [row] = await this.db
-      .select({ guessId: petakateGuesses.guessId })
-      .from(petakateGuesses)
-      .where(eq(petakateGuesses.guessId, guessId))
+      .select({ guessId: tujumanGuesses.guessId })
+      .from(tujumanGuesses)
+      .where(eq(tujumanGuesses.guessId, guessId))
       .limit(1);
     return Boolean(row);
   }
@@ -524,11 +524,11 @@ export class PetakateRepositoryImpl implements PetakateRepository {
   async findGuessInPlay(
     playId: string,
     guessId: string,
-  ): Promise<PetakateGuessRow | null> {
+  ): Promise<TujumanGuessRow | null> {
     const [row] = await this.db
-      .select({ guessesJson: petakatePlays.guessesJson })
-      .from(petakatePlays)
-      .where(eq(petakatePlays.id, playId))
+      .select({ guessesJson: tujumanPlays.guessesJson })
+      .from(tujumanPlays)
+      .where(eq(tujumanPlays.id, playId))
       .limit(1);
     const guesses = row?.guessesJson ?? [];
     return guesses.find((g) => g.guess_id === guessId) ?? null;
@@ -538,14 +538,14 @@ export class PetakateRepositoryImpl implements PetakateRepository {
     playId: string;
     guessId: string;
     remaining: number;
-    status: PetakatePlayStatus;
-    guesses: PetakateGuessRow[];
+    status: TujumanPlayStatus;
+    guesses: TujumanGuessRow[];
     solutionLemma: string | null;
   }): Promise<void> {
     const now = new Date();
     await this.db.transaction(async (tx) => {
       await tx
-        .insert(petakateGuesses)
+        .insert(tujumanGuesses)
         .values({
           guessId: input.guessId,
           playId: input.playId,
@@ -554,23 +554,23 @@ export class PetakateRepositoryImpl implements PetakateRepository {
         .onConflictDoNothing();
 
       const [existing] = await tx
-        .select({ guessId: petakateGuesses.guessId })
-        .from(petakateGuesses)
-        .where(eq(petakateGuesses.guessId, input.guessId))
+        .select({ guessId: tujumanGuesses.guessId })
+        .from(tujumanGuesses)
+        .where(eq(tujumanGuesses.guessId, input.guessId))
         .limit(1);
       if (!existing) return;
 
       const [playRow] = await tx
-        .select({ guessesJson: petakatePlays.guessesJson })
-        .from(petakatePlays)
-        .where(eq(petakatePlays.id, input.playId))
+        .select({ guessesJson: tujumanPlays.guessesJson })
+        .from(tujumanPlays)
+        .where(eq(tujumanPlays.id, input.playId))
         .limit(1);
       if (playRow?.guessesJson?.some((g) => g.guess_id === input.guessId)) {
         return;
       }
 
       await tx
-        .update(petakatePlays)
+        .update(tujumanPlays)
         .set({
           remaining: input.remaining,
           status: input.status,
@@ -578,7 +578,7 @@ export class PetakateRepositoryImpl implements PetakateRepository {
           solutionLemma: input.solutionLemma,
           updatedAt: now,
         })
-        .where(eq(petakatePlays.id, input.playId));
+        .where(eq(tujumanPlays.id, input.playId));
     });
   }
 
@@ -645,7 +645,7 @@ export class PetakateRepositoryImpl implements PetakateRepository {
     const pendingId = pending?.id ?? null;
 
     await this.db
-      .insert(petakateDictMisses)
+      .insert(tujumanDictMisses)
       .values({
         id: generateId(),
         normalizedLemma: input.normalizedLemma,
@@ -657,9 +657,9 @@ export class PetakateRepositoryImpl implements PetakateRepository {
         lastSeenAt: now,
       })
       .onConflictDoUpdate({
-        target: petakateDictMisses.normalizedLemma,
+        target: tujumanDictMisses.normalizedLemma,
         set: {
-          hitCount: sql`${petakateDictMisses.hitCount} + 1`,
+          hitCount: sql`${tujumanDictMisses.hitCount} + 1`,
           hasPendingContribution: hasPending,
           pendingContributionId: pendingId,
           samplePuzzleId: input.puzzleId,

@@ -1,5 +1,5 @@
 /** Trim, uppercase, strip aksen latin dan kutip typografis. */
-export function normalizePetakateGuess(raw: string): string {
+export function normalizeTujumanGuess(raw: string): string {
   return raw
     .trim()
     .normalize('NFD')
@@ -9,6 +9,6 @@ export function normalizePetakateGuess(raw: string): string {
 }
 
 /** Bentuk bandingkan tebakan dengan lemma (tanpa spasi/koma/hubung). */
-export function normalizePetakateLemma(lemma: string): string {
-  return normalizePetakateGuess(lemma.replace(/[\s,\-]+/g, ''));
+export function normalizeTujumanLemma(lemma: string): string {
+  return normalizeTujumanGuess(lemma.replace(/[\s,\-]+/g, ''));
 }

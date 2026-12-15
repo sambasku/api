@@ -7,16 +7,16 @@ const hasTestDb = !!parsed?.DATABASE_URL;
 if (parsed?.DATABASE_URL) process.env.DATABASE_URL = parsed.DATABASE_URL;
 
 const ulid26 = (prefix: string) => prefix.padEnd(26, '0').slice(0, 26);
-const PUZZLE_ID = ulid26('01PETAKATEQCPuzzle01');
-const WORD_ID = ulid26('01PETAKATEQCWordBUKU');
-const LANG_ID = ulid26('01PETAKATEQCLang');
+const PUZZLE_ID = ulid26('01TUJUMANQCPuzzle01');
+const WORD_ID = ulid26('01TUJUMANQCWordBUKU');
+const LANG_ID = ulid26('01TUJUMANQCLang');
 
 /**
  * Budget hot path GET /today saat puzzle harian SUDAH di-seed
- * (app_settings petakate:YYYY-MM-DD ada). Cold path (pilih pool) di luar
+ * (app_settings tujuman:YYYY-MM-DD ada). Cold path (pilih pool) di luar
  * assert ini - itu >3 query dan hanya sekali per hari.
  */
-describe.skipIf(!hasTestDb)('Petakate query budget', () => {
+describe.skipIf(!hasTestDb)('Tujuman query budget', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let app: any;
   let queryCount = 0;
@@ -27,13 +27,13 @@ describe.skipIf(!hasTestDb)('Petakate query budget', () => {
     const { getTestDb, getTestClient } = await import(
       '@/shared/database/drizzle/test-client'
     );
-    const { appSettings, petakateDailyAssignments, languages, words } =
+    const { appSettings, tujumanDailyAssignments, languages, words } =
       await import('@/shared/database/drizzle/schema');
     const { wibDateString } = await import(
       '@/modules/word/application/use-cases/get-word-of-day.use-case'
     );
-    const { petakateDailySettingKey, petakatePuzzleSettingKey } = await import(
-      '@/modules/petakate/domain/petakate-puzzle'
+    const { tujumanDailySettingKey, tujumanPuzzleSettingKey } = await import(
+      '@/modules/tujuman/domain/tujuman-puzzle'
     );
 
     await getTestClient().executeMultiple(`
@@ -103,13 +103,13 @@ describe.skipIf(!hasTestDb)('Petakate query budget', () => {
       .insert(appSettings)
       .values([
         {
-          key: petakateDailySettingKey(date),
+          key: tujumanDailySettingKey(date),
           value: body,
           type: 'string',
           updatedAt: new Date(),
         },
         {
-          key: petakatePuzzleSettingKey(PUZZLE_ID),
+          key: tujumanPuzzleSettingKey(PUZZLE_ID),
           value: body,
           type: 'string',
           updatedAt: new Date(),
@@ -122,7 +122,7 @@ describe.skipIf(!hasTestDb)('Petakate query budget', () => {
     // FK petakate_daily_assignments.word_id -> words.id (tabel migrasi di CI).
     await db
       .insert(languages)
-      .values({ id: LANG_ID, code: 'qcpetakate', name: 'Petakate QC' })
+      .values({ id: LANG_ID, code: 'qctujuman', name: 'Tujuman QC' })
       .onConflictDoNothing();
     await db
       .insert(words)
@@ -138,9 +138,9 @@ describe.skipIf(!hasTestDb)('Petakate query budget', () => {
       })
       .onConflictDoNothing();
     await db
-      .insert(petakateDailyAssignments)
+      .insert(tujumanDailyAssignments)
       .values({
-        viewerKey: 'd:petakate-qc-device-001',
+        viewerKey: 'd:tujuman-qc-device-001',
         dailyDate: date,
         puzzleId: PUZZLE_ID,
         wordId: WORD_ID,
@@ -149,8 +149,8 @@ describe.skipIf(!hasTestDb)('Petakate query budget', () => {
       })
       .onConflictDoUpdate({
         target: [
-          petakateDailyAssignments.viewerKey,
-          petakateDailyAssignments.dailyDate,
+          tujumanDailyAssignments.viewerKey,
+          tujumanDailyAssignments.dailyDate,
         ],
         set: { snapshotJson: body, puzzleId: PUZZLE_ID, wordId: WORD_ID },
       });
@@ -175,8 +175,8 @@ describe.skipIf(!hasTestDb)('Petakate query budget', () => {
   });
 
   it('GET today seeded ≤3 subrequest', async () => {
-    const res = await app.request('/api/v1/petakate/today', {
-      headers: { 'X-Device-Id': 'petakate-qc-device-001' },
+    const res = await app.request('/api/v1/tujuman/today', {
+      headers: { 'X-Device-Id': 'tujuman-qc-device-001' },
     });
     expect(res.status).toBe(200);
     const json = (await res.json()) as {

@@ -386,9 +386,9 @@ import { KreatorController } from "@/modules/kreator/presentation/v1/kreator.con
 import { BalehoRepositoryImpl } from "@/modules/baleho/infrastructure/baleho.repository.impl";
 import { BalehoUseCases } from "@/modules/baleho/application/baleho.use-cases";
 import { BalehoController } from "@/modules/baleho/presentation/v1/baleho.controller";
-import { PetakateRepositoryImpl } from "@/modules/petakate/infrastructure/petakate.repository.impl";
-import { PetakateUseCases } from "@/modules/petakate/application/petakate.use-cases";
-import { PetakateController } from "@/modules/petakate/presentation/v1/petakate.controller";
+import { TujumanRepositoryImpl } from "@/modules/tujuman/infrastructure/tujuman.repository.impl";
+import { TujumanUseCases } from "@/modules/tujuman/application/tujuman.use-cases";
+import { TujumanController } from "@/modules/tujuman/presentation/v1/tujuman.controller";
 import { UsahaClaimRepositoryImpl } from "@/modules/usaha-claim/infrastructure/usaha-claim.repository.impl";
 import { UsahaClaimUseCases } from "@/modules/usaha-claim/application/usaha-claim.use-cases";
 import { UsahaClaimController } from "@/modules/usaha-claim/presentation/v1/usaha-claim.controller";
@@ -1672,10 +1672,10 @@ export const balehoUseCases = new BalehoUseCases(
   appSettingsRepo,
 );
 export const balehoController = new BalehoController(balehoUseCases, imageStorage);
-export const petakateUseCases = new PetakateUseCases(
-  new PetakateRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo),
+export const tujumanUseCases = new TujumanUseCases(
+  new TujumanRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo),
 );
-export const petakateController = new PetakateController(petakateUseCases);
+export const tujumanController = new TujumanController(tujumanUseCases);
 export const usahaClaimUseCases = new UsahaClaimUseCases(
   usahaClaimRepo,
   usahaRepo,

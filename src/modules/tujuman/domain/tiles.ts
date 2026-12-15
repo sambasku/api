@@ -1,15 +1,15 @@
-import type { PetakateTileState } from '@/shared/database/drizzle/schema/petakate.schema';
+import type { TujumanTileState } from '@/shared/database/drizzle/schema/tujuman.schema';
 
 /**
- * Dua pass (hijau lalu kuning) - lihat docs/PETAKATE.md.
+ * Dua pass (hijau lalu kuning) - lihat docs/TUJUMAN.md.
  * Input sudah dinormalisasi dan panjang sama.
  */
-export function computePetakateTiles(
+export function computeTujumanTiles(
   answer: string,
   guess: string,
-): PetakateTileState[] {
+): TujumanTileState[] {
   const n = answer.length;
-  const tiles: PetakateTileState[] = Array.from({ length: n }, () => 'absent');
+  const tiles: TujumanTileState[] = Array.from({ length: n }, () => 'absent');
   const remaining = new Map<string, number>();
   for (const ch of answer) {
     remaining.set(ch, (remaining.get(ch) ?? 0) + 1);

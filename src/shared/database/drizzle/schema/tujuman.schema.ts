@@ -1,3 +1,4 @@
+/** Physical SQLite table names stay petakate_* (live data). */
 import {
   index,
   integer,
@@ -9,19 +10,19 @@ import {
 import { generateId } from '@/shared/utils/ulid';
 import { words } from './words.schema';
 
-export const PETAKATE_MODES = ['daily', 'practice'] as const;
-export type PetakateMode = (typeof PETAKATE_MODES)[number];
+export const TUJUMAN_MODES = ['daily', 'practice'] as const;
+export type TujumanMode = (typeof TUJUMAN_MODES)[number];
 
-export const PETAKATE_PLAY_STATUSES = ['in_progress', 'won', 'lost'] as const;
-export type PetakatePlayStatus = (typeof PETAKATE_PLAY_STATUSES)[number];
+export const TUJUMAN_PLAY_STATUSES = ['in_progress', 'won', 'lost'] as const;
+export type TujumanPlayStatus = (typeof TUJUMAN_PLAY_STATUSES)[number];
 
-export const PETAKATE_TILE_STATES = ['correct', 'present', 'absent'] as const;
-export type PetakateTileState = (typeof PETAKATE_TILE_STATES)[number];
+export const TUJUMAN_TILE_STATES = ['correct', 'present', 'absent'] as const;
+export type TujumanTileState = (typeof TUJUMAN_TILE_STATES)[number];
 
-export type PetakateGuessRow = {
+export type TujumanGuessRow = {
   guess: string;
   guess_id: string;
-  tiles: PetakateTileState[] | null;
+  tiles: TujumanTileState[] | null;
   status: 'ok' | 'invalid';
   reason?: string;
   /** Tebakan panjang benar tapi belum lemma kamus (tetap makan nyawa). */
@@ -32,7 +33,7 @@ export type PetakateGuessRow = {
  * Puzzle harian per viewer (akun atau perangkat) untuk satu tanggal WIB.
  * `snapshot_json` dipakai hot path supaya GET today tidak baca app_settings.
  */
-export const petakateDailyAssignments = sqliteTable(
+export const tujumanDailyAssignments = sqliteTable(
   'petakate_daily_assignments',
   {
     viewerKey: text('viewer_key').notNull(),
@@ -51,7 +52,7 @@ export const petakateDailyAssignments = sqliteTable(
 );
 
 /** Kata yang pernah jadi puzzle harian (anti-ulang per putaran). */
-export const petakateHistory = sqliteTable('petakate_history', {
+export const tujumanHistory = sqliteTable('petakate_history', {
   wordId: text('word_id')
     .primaryKey()
     .references(() => words.id),
@@ -60,7 +61,7 @@ export const petakateHistory = sqliteTable('petakate_history', {
 });
 
 /** Progress permainan per puzzle + identitas pembaca. */
-export const petakatePlays = sqliteTable(
+export const tujumanPlays = sqliteTable(
   'petakate_plays',
   {
     id: text('id')
@@ -68,14 +69,14 @@ export const petakatePlays = sqliteTable(
       .$defaultFn(() => generateId()),
     puzzleId: text('puzzle_id').notNull(),
     viewerKey: text('viewer_key').notNull(),
-    mode: text('mode', { enum: PETAKATE_MODES }).notNull(),
+    mode: text('mode', { enum: TUJUMAN_MODES }).notNull(),
     dailyDate: text('daily_date'),
     remaining: integer('remaining').notNull().default(6),
-    status: text('status', { enum: PETAKATE_PLAY_STATUSES })
+    status: text('status', { enum: TUJUMAN_PLAY_STATUSES })
       .notNull()
       .default('in_progress'),
     guessesJson: text('guesses_json', { mode: 'json' })
-      .$type<PetakateGuessRow[]>()
+      .$type<TujumanGuessRow[]>()
       .notNull()
       .$defaultFn(() => []),
     solutionLemma: text('solution_lemma'),
@@ -93,13 +94,13 @@ export const petakatePlays = sqliteTable(
 );
 
 /** Idempotency tebakan (retry / double tap). */
-export const petakateGuesses = sqliteTable(
+export const tujumanGuesses = sqliteTable(
   'petakate_guesses',
   {
     guessId: text('guess_id').primaryKey(),
     playId: text('play_id')
       .notNull()
-      .references(() => petakatePlays.id),
+      .references(() => tujumanPlays.id),
     createdAt: integer('created_at', { mode: 'timestamp' })
       .notNull()
       .$defaultFn(() => new Date()),
@@ -108,10 +109,10 @@ export const petakateGuesses = sqliteTable(
 );
 
 /**
- * Tebakan Petakate yang belum ada di kamus published.
+ * Tebakan Tujuman yang belum ada di kamus published.
  * Sumber kandidat lemma; cek antrian usulan via denorm pending.
  */
-export const petakateDictMisses = sqliteTable(
+export const tujumanDictMisses = sqliteTable(
   'petakate_dict_misses',
   {
     id: text('id')

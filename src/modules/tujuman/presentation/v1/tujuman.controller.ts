@@ -2,13 +2,13 @@ import type { Context } from 'hono';
 import type { AppVariables } from '@/shared/types';
 import { viewerKey } from '@/shared/http/viewer-key';
 import type { z } from 'zod';
-import type { PetakateUseCases } from '../../application/petakate.use-cases';
-import type { petakateGuessBodySchema } from './validators/petakate.validator';
+import type { TujumanUseCases } from '../../application/tujuman.use-cases';
+import type { tujumanGuessBodySchema } from './validators/tujuman.validator';
 
-type GuessBody = z.infer<typeof petakateGuessBodySchema>;
+type GuessBody = z.infer<typeof tujumanGuessBodySchema>;
 
-export class PetakateController {
-  constructor(private readonly uc: PetakateUseCases) {}
+export class TujumanController {
+  constructor(private readonly uc: TujumanUseCases) {}
 
   async getToday(c: Context<{ Variables: AppVariables }>) {
     const data = await this.uc.getToday(viewerKey(c));

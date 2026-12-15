@@ -1,53 +1,53 @@
 import { wibDateString } from '@/modules/word/application/use-cases/get-word-of-day.use-case';
 import type {
-  PetakateGuessRow,
-  PetakatePlayStatus,
-} from '@/shared/database/drizzle/schema/petakate.schema';
+  TujumanGuessRow,
+  TujumanPlayStatus,
+} from '@/shared/database/drizzle/schema/tujuman.schema';
 import {
   ConflictError,
   GoneError,
 } from '@/shared/errors/app-error';
 import { generateId } from '@/shared/utils/ulid';
-import { computePetakateTiles } from '../domain/tiles';
+import { computeTujumanTiles } from '../domain/tiles';
 import {
-  normalizePetakateGuess,
-  normalizePetakateLemma,
+  normalizeTujumanGuess,
+  normalizeTujumanLemma,
 } from '../domain/normalize-guess';
-import type { PetakatePuzzleSnapshot } from '../domain/petakate-puzzle';
-import type { PetakatePlayRecord, PetakateRepository } from '../domain/repositories/petakate.repository';
+import type { TujumanPuzzleSnapshot } from '../domain/tujuman-puzzle';
+import type { TujumanPlayRecord, TujumanRepository } from '../domain/repositories/tujuman.repository';
 import { pickPoolCandidate } from './pick-pool-candidate';
 import {
-  petakateViewerCanHoldDaily,
-  resolveDailyPetakatePuzzle,
+  tujumanViewerCanHoldDaily,
+  resolveDailyTujumanPuzzle,
 } from './resolve-daily-puzzle';
 
-export type PetakatePlayWire = {
+export type TujumanPlayWire = {
   status: 'in_progress' | 'won' | 'lost';
   remaining: number;
-  guesses: PetakateGuessRow[];
+  guesses: TujumanGuessRow[];
   solution?: string;
 };
 
-export type PetakateTodayWire = {
+export type TujumanTodayWire = {
   mode: 'daily';
   date: string;
   puzzle_id: string;
   letter_count: number;
   clue: string;
   clue_kind: 'translation' | 'definition';
-  play: PetakatePlayWire;
+  play: TujumanPlayWire;
 } | null;
 
-export type PetakatePracticeWire = {
+export type TujumanPracticeWire = {
   mode: 'practice';
   puzzle_id: string;
   letter_count: number;
   clue: string;
   clue_kind: 'translation' | 'definition';
-  play: PetakatePlayWire;
+  play: TujumanPlayWire;
 } | null;
 
-export type PetakateGuessResult = {
+export type TujumanGuessResult = {
   status: 'ok' | 'invalid';
   reason?: string;
   message?: string;
@@ -61,13 +61,13 @@ export type PetakateGuessResult = {
 };
 
 function serializePlay(
-  play: PetakatePlayRecord | null,
+  play: TujumanPlayRecord | null,
   revealSolution: boolean,
-): PetakatePlayWire {
+): TujumanPlayWire {
   if (!play) {
     return { status: 'in_progress', remaining: 6, guesses: [] };
   }
-  const wire: PetakatePlayWire = {
+  const wire: TujumanPlayWire = {
     status: play.status,
     remaining: play.remaining,
     guesses: play.guesses.filter((g) => g.status === 'ok'),
@@ -79,9 +79,9 @@ function serializePlay(
 }
 
 function publicPuzzle(
-  snapshot: PetakatePuzzleSnapshot,
-  play: PetakatePlayRecord | null,
-): Omit<PetakatePuzzleSnapshot, 'lemma' | 'word_id'> & { play: PetakatePlayWire } {
+  snapshot: TujumanPuzzleSnapshot,
+  play: TujumanPlayRecord | null,
+): Omit<TujumanPuzzleSnapshot, 'lemma' | 'word_id'> & { play: TujumanPlayWire } {
   const reveal = play?.status === 'won' || play?.status === 'lost';
   return {
     puzzle_id: snapshot.puzzle_id,
@@ -94,14 +94,14 @@ function publicPuzzle(
   };
 }
 
-export class PetakateUseCases {
-  constructor(private readonly repo: PetakateRepository) {}
+export class TujumanUseCases {
+  constructor(private readonly repo: TujumanRepository) {}
 
   async getToday(
     viewerKey: string,
     now: Date = new Date(),
-  ): Promise<PetakateTodayWire> {
-    const snapshot = await resolveDailyPetakatePuzzle(this.repo, viewerKey, now);
+  ): Promise<TujumanTodayWire> {
+    const snapshot = await resolveDailyTujumanPuzzle(this.repo, viewerKey, now);
     if (!snapshot) return null;
     const date = wibDateString(now);
     const play = await this.repo.findPlay(snapshot.puzzle_id, viewerKey);
@@ -120,9 +120,9 @@ export class PetakateUseCases {
   async getPractice(
     viewerKey: string,
     now: Date = new Date(),
-  ): Promise<PetakatePracticeWire> {
+  ): Promise<TujumanPracticeWire> {
     const date = wibDateString(now);
-    const assignment = petakateViewerCanHoldDaily(viewerKey)
+    const assignment = tujumanViewerCanHoldDaily(viewerKey)
       ? await this.repo.getDailyAssignment(viewerKey, date)
       : null;
     const exclude = assignment ? [assignment.word_id] : [];
@@ -135,7 +135,7 @@ export class PetakateUseCases {
 
     const seed = `${generateId()}:${viewerKey}`;
     const picked = await pickPoolCandidate(candidates, seed);
-    const snapshot: PetakatePuzzleSnapshot = {
+    const snapshot: TujumanPuzzleSnapshot = {
       puzzle_id: generateId(),
       word_id: picked.wordId,
       lemma: picked.lemma,
@@ -168,7 +168,7 @@ export class PetakateUseCases {
     guessId: string;
     viewerKey: string;
     now?: Date;
-  }): Promise<PetakateGuessResult> {
+  }): Promise<TujumanGuessResult> {
     const now = input.now ?? new Date();
     const today = wibDateString(now);
     const snapshot = await this.repo.getPuzzleSnapshot(input.puzzleId);
@@ -209,15 +209,15 @@ export class PetakateUseCases {
       }
     }
 
-    const normalized = normalizePetakateGuess(input.guess);
-  const answer = normalizePetakateLemma(snapshot.lemma);
+    const normalized = normalizeTujumanGuess(input.guess);
+  const answer = normalizeTujumanLemma(snapshot.lemma);
 
     if (normalized.length !== snapshot.letter_count) {
       return invalidResponse('WRONG_LENGTH', 'Panjang tebakan belum pas', play);
     }
 
     const priorGuess = play.guesses.find(
-      (g) => g.status === 'ok' && normalizePetakateGuess(g.guess) === normalized,
+      (g) => g.status === 'ok' && normalizeTujumanGuess(g.guess) === normalized,
     );
     if (priorGuess) {
       return invalidResponse('ALREADY_GUESSED', 'Kamu sudah pernah menebak kata ini', play);
@@ -238,13 +238,13 @@ export class PetakateUseCases {
     }
     const notInDict = lookup.kind === 'missing';
 
-    const tiles = computePetakateTiles(answer, normalized);
+    const tiles = computeTujumanTiles(answer, normalized);
     // Lemma jawaban selalu published → missing tidak bisa menang.
     const won = !notInDict && normalized === answer;
     let remaining = play.remaining;
-    let status: PetakatePlayStatus = play.status;
+    let status: TujumanPlayStatus = play.status;
     let solutionLemma: string | null = play.solutionLemma;
-    const guessRow: PetakateGuessRow = {
+    const guessRow: TujumanGuessRow = {
       guess: normalized,
       guess_id: input.guessId,
       tiles,
@@ -295,8 +295,8 @@ export class PetakateUseCases {
 function invalidResponse(
   reason: string,
   message: string,
-  play: PetakatePlayRecord,
-): PetakateGuessResult {
+  play: TujumanPlayRecord,
+): TujumanGuessResult {
   return {
     status: 'invalid',
     reason,
@@ -310,10 +310,10 @@ function invalidResponse(
 }
 
 function replayFromRow(
-  row: PetakateGuessRow,
-  play: PetakatePlayRecord,
-  snapshot: PetakatePuzzleSnapshot,
-): PetakateGuessResult {
+  row: TujumanGuessRow,
+  play: TujumanPlayRecord,
+  snapshot: TujumanPuzzleSnapshot,
+): TujumanGuessResult {
   if (row.status === 'invalid') {
     return {
       status: 'invalid',

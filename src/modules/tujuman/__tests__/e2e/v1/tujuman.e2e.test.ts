@@ -6,29 +6,29 @@ const hasTestDb = !!parsed?.DATABASE_URL;
 if (parsed?.DATABASE_URL) process.env.DATABASE_URL = parsed.DATABASE_URL;
 
 const ulid26 = (prefix: string) => prefix.padEnd(26, '0').slice(0, 26);
-const LANG = ulid26('01PETAKATELANGSMB');
-const IDN = ulid26('01PETAKATELANGIDN');
-const WORD_BUKU = ulid26('01PETAKATEWORDBUKU');
-const WORD_JATI = ulid26('01PETAKATEWORDJATI');
-const WORD_KATA1 = ulid26('01PETAKATEWORDKAT1');
-const WORD_SEMI = ulid26('01PETAKATEWORDSEMI');
-const MEANING_BUKU = ulid26('01PETAKATEMEANBUKU');
-const MEANING_JATI = ulid26('01PETAKATEMANJATI');
-const MEANING_KATA1 = ulid26('01PETAKATEMEANKAT1');
-const MEANING_SEMI = ulid26('01PETAKATEMEANSEMI');
-const TRANS_BUKU = ulid26('01PETAKATETRANBUKU');
-const TRANS_JATI = ulid26('01PETAKATETRANJATI');
-const TRANS_KATA1 = ulid26('01PETAKATETRNKAT1');
-const TRANS_SEMI = ulid26('01PETAKATETRNSEMI');
-const PUZZLE_ID = ulid26('01PETAKATEPUZZLE01');
-const GUESS_WIN = ulid26('01PETAKATEGUESSWIN1');
-const GUESS_BAD = ulid26('01PETAKATEGUESSBAD1');
-const GUESS_IDEM = ulid26('01PETAKATEGUESSID1');
-const DEVICE_INVALID = 'petakate-e2e-invalid-dv';
-const DEVICE_IDEM = 'petakate-e2e-idem-dev01';
-const DEVICE_WIN = 'petakate-e2e-win-dev-001';
+const LANG = ulid26('01TUJUMANLANGSMB');
+const IDN = ulid26('01TUJUMANLANGIDN');
+const WORD_BUKU = ulid26('01TUJUMANWORDBUKU');
+const WORD_JATI = ulid26('01TUJUMANWORDJATI');
+const WORD_KATA1 = ulid26('01TUJUMANWORDKAT1');
+const WORD_SEMI = ulid26('01TUJUMANWORDSEMI');
+const MEANING_BUKU = ulid26('01TUJUMANMEANBUKU');
+const MEANING_JATI = ulid26('01TUJUMANMANJATI');
+const MEANING_KATA1 = ulid26('01TUJUMANMEANKAT1');
+const MEANING_SEMI = ulid26('01TUJUMANMEANSEMI');
+const TRANS_BUKU = ulid26('01TUJUMANTRANBUKU');
+const TRANS_JATI = ulid26('01TUJUMANTRANJATI');
+const TRANS_KATA1 = ulid26('01TUJUMANTRNKAT1');
+const TRANS_SEMI = ulid26('01TUJUMANTRNSEMI');
+const PUZZLE_ID = ulid26('01TUJUMANPUZZLE01');
+const GUESS_WIN = ulid26('01TUJUMANGUESSWIN1');
+const GUESS_BAD = ulid26('01TUJUMANGUESSBAD1');
+const GUESS_IDEM = ulid26('01TUJUMANGUESSID1');
+const DEVICE_INVALID = 'tujuman-e2e-invalid-dv';
+const DEVICE_IDEM = 'tujuman-e2e-idem-dev01';
+const DEVICE_WIN = 'tujuman-e2e-win-dev-001';
 
-describe.skipIf(!hasTestDb)('Petakate API', () => {
+describe.skipIf(!hasTestDb)('Tujuman API', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let app: any;
 
@@ -42,14 +42,14 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
       meanings,
       meaningTranslations,
       appSettings,
-      petakateDailyAssignments,
+      tujumanDailyAssignments,
     } = await import('@/shared/database/drizzle/schema');
     const { truncateAll } = await import('@/shared/database/drizzle/test-utils');
     const { wibDateString } = await import(
       '@/modules/word/application/use-cases/get-word-of-day.use-case'
     );
-    const { petakateDailySettingKey, petakatePuzzleSettingKey } = await import(
-      '@/modules/petakate/domain/petakate-puzzle'
+    const { tujumanDailySettingKey, tujumanPuzzleSettingKey } = await import(
+      '@/modules/tujuman/domain/tujuman-puzzle'
     );
 
     const db = getTestDb();
@@ -229,20 +229,20 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
     const body = JSON.stringify(snapshot);
     await db.insert(appSettings).values([
       {
-        key: petakateDailySettingKey(date),
+        key: tujumanDailySettingKey(date),
         value: body,
         type: 'string',
         updatedAt: new Date(),
       },
       {
-        key: petakatePuzzleSettingKey(PUZZLE_ID),
+        key: tujumanPuzzleSettingKey(PUZZLE_ID),
         value: body,
         type: 'string',
         updatedAt: new Date(),
       },
     ]);
-    await db.insert(petakateDailyAssignments).values({
-      viewerKey: 'd:petakate-e2e-today-dev01',
+    await db.insert(tujumanDailyAssignments).values({
+      viewerKey: 'd:tujuman-e2e-today-dev01',
       dailyDate: date,
       puzzleId: PUZZLE_ID,
       wordId: WORD_BUKU,
@@ -259,10 +259,10 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
     const { appSettingsRepo, commentBlocklistRepo } = await import(
       '@/composition/container'
     );
-    const { PetakateRepositoryImpl } = await import(
-      '@/modules/petakate/infrastructure/petakate.repository.impl'
+    const { TujumanRepositoryImpl } = await import(
+      '@/modules/tujuman/infrastructure/tujuman.repository.impl'
     );
-    const repo = new PetakateRepositoryImpl(
+    const repo = new TujumanRepositoryImpl(
       getTestDb(),
       appSettingsRepo,
       commentBlocklistRepo,
@@ -276,8 +276,8 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
   });
 
   it('GET practice tidak memilih lemma berpemisah dan tidak membuat harian', async () => {
-    const device = 'petakate-e2e-practice-pool';
-    const res = await app.request('/api/v1/petakate/practice', {
+    const device = 'tujuman-e2e-practice-pool';
+    const res = await app.request('/api/v1/tujuman/practice', {
       headers: { 'X-Device-Id': device },
     });
     expect(res.status).toBe(200);
@@ -288,29 +288,29 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
     expect(body.data!.letter_count).toBe(4);
 
     const { getTestDb } = await import('@/shared/database/drizzle/test-client');
-    const { appSettings, petakateDailyAssignments } = await import(
+    const { appSettings, tujumanDailyAssignments } = await import(
       '@/shared/database/drizzle/schema'
     );
     const { eq } = await import('drizzle-orm');
-    const { petakatePuzzleSettingKey } = await import(
-      '@/modules/petakate/domain/petakate-puzzle'
+    const { tujumanPuzzleSettingKey } = await import(
+      '@/modules/tujuman/domain/tujuman-puzzle'
     );
     const db = getTestDb();
     const assigned = await db
-      .select({ viewerKey: petakateDailyAssignments.viewerKey })
-      .from(petakateDailyAssignments)
-      .where(eq(petakateDailyAssignments.viewerKey, `d:${device}`));
+      .select({ viewerKey: tujumanDailyAssignments.viewerKey })
+      .from(tujumanDailyAssignments)
+      .where(eq(tujumanDailyAssignments.viewerKey, `d:${device}`));
     expect(assigned).toHaveLength(0);
 
     const [stored] = await db
       .select({ value: appSettings.value })
       .from(appSettings)
-      .where(eq(appSettings.key, petakatePuzzleSettingKey(body.data!.puzzle_id)))
+      .where(eq(appSettings.key, tujumanPuzzleSettingKey(body.data!.puzzle_id)))
       .limit(1);
     const snap = JSON.parse(stored?.value ?? '{}') as { lemma?: string };
     expect(['BUKU', 'JATI']).toContain(snap.lemma);
 
-    const win = await app.request('/api/v1/petakate/guess', {
+    const win = await app.request('/api/v1/tujuman/guess', {
       method: 'POST',
       headers: {
         'X-Device-Id': device,
@@ -319,7 +319,7 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
       body: JSON.stringify({
         puzzle_id: body.data!.puzzle_id,
         guess: snap.lemma,
-        guess_id: ulid26('01PETAKATEGUESSPRA1'),
+        guess_id: ulid26('01TUJUMANGUESSPRA1'),
       }),
     });
     const winBody = (await win.json()) as {
@@ -330,8 +330,8 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
   });
 
   it('GET today tanpa lemma di wire', async () => {
-    const res = await app.request('/api/v1/petakate/today', {
-      headers: { 'X-Device-Id': 'petakate-e2e-today-dev01' },
+    const res = await app.request('/api/v1/tujuman/today', {
+      headers: { 'X-Device-Id': 'tujuman-e2e-today-dev01' },
     });
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
@@ -343,7 +343,7 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
   });
 
   it('NOT_IN_DICT tetap ok: tiles + nyawa berkurang + flag', async () => {
-    const res = await app.request('/api/v1/petakate/guess', {
+    const res = await app.request('/api/v1/tujuman/guess', {
       method: 'POST',
       headers: {
         'X-Device-Id': DEVICE_INVALID,
@@ -380,12 +380,12 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
       'X-Device-Id': DEVICE_IDEM,
       'Content-Type': 'application/json',
     };
-    const res1 = await app.request('/api/v1/petakate/guess', {
+    const res1 = await app.request('/api/v1/tujuman/guess', {
       method: 'POST',
       headers,
       body: JSON.stringify(payload),
     });
-    const res2 = await app.request('/api/v1/petakate/guess', {
+    const res2 = await app.request('/api/v1/tujuman/guess', {
       method: 'POST',
       headers,
       body: JSON.stringify(payload),
@@ -397,7 +397,7 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
   });
 
   it('POST guess menang mengembalikan solution', async () => {
-    const res = await app.request('/api/v1/petakate/guess', {
+    const res = await app.request('/api/v1/tujuman/guess', {
       method: 'POST',
       headers: {
         'X-Device-Id': DEVICE_WIN,
@@ -429,8 +429,8 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
     );
     const db = getTestDb();
     const extra = [
-      { id: ulid26('01PETAKATEWORDRUMA'), lemma: 'RUMA', meaning: ulid26('01PETAKATEMEANRUMA'), trans: ulid26('01PETAKATETRANRUMA') },
-      { id: ulid26('01PETAKATEWORDPOHO'), lemma: 'POHO', meaning: ulid26('01PETAKATEMEANPOHO'), trans: ulid26('01PETAKATETRANPOHO') },
+      { id: ulid26('01TUJUMANWORDRUMA'), lemma: 'RUMA', meaning: ulid26('01TUJUMANMEANRUMA'), trans: ulid26('01TUJUMANTRANRUMA') },
+      { id: ulid26('01TUJUMANWORDPOHO'), lemma: 'POHO', meaning: ulid26('01TUJUMANMEANPOHO'), trans: ulid26('01TUJUMANTRANPOHO') },
     ];
     await db.insert(words).values(
       extra.map((row) => ({
@@ -464,15 +464,15 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
       })),
     );
 
-    const deviceA = 'petakate-e2e-daily-user-a';
-    const deviceB = 'petakate-e2e-daily-user-b';
-    const first = await app.request('/api/v1/petakate/today', {
+    const deviceA = 'tujuman-e2e-daily-user-a';
+    const deviceB = 'tujuman-e2e-daily-user-b';
+    const first = await app.request('/api/v1/tujuman/today', {
       headers: { 'X-Device-Id': deviceA },
     });
-    const second = await app.request('/api/v1/petakate/today', {
+    const second = await app.request('/api/v1/tujuman/today', {
       headers: { 'X-Device-Id': deviceA },
     });
-    const other = await app.request('/api/v1/petakate/today', {
+    const other = await app.request('/api/v1/tujuman/today', {
       headers: { 'X-Device-Id': deviceB },
     });
     const a1 = (await first.json()) as { data: { puzzle_id: string } | null };
@@ -483,15 +483,15 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
     expect(b.data).not.toBeNull();
     expect(b.data!.puzzle_id).not.toBe(a1.data!.puzzle_id);
 
-    const { petakateDailyAssignments } = await import(
+    const { tujumanDailyAssignments } = await import(
       '@/shared/database/drizzle/schema'
     );
     const { eq } = await import('drizzle-orm');
     const load = async (device: string) => {
       const [row] = await db
-        .select({ snapshotJson: petakateDailyAssignments.snapshotJson })
-        .from(petakateDailyAssignments)
-        .where(eq(petakateDailyAssignments.viewerKey, `d:${device}`))
+        .select({ snapshotJson: tujumanDailyAssignments.snapshotJson })
+        .from(tujumanDailyAssignments)
+        .where(eq(tujumanDailyAssignments.viewerKey, `d:${device}`))
         .limit(1);
       return JSON.parse(row?.snapshotJson ?? '{}') as {
         lemma: string;
@@ -503,7 +503,7 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
     expect(snapA.lemma).not.toBe(snapB.lemma);
 
     const win = async (device: string, puzzleId: string, lemma: string, guessId: string) => {
-      const res = await app.request('/api/v1/petakate/guess', {
+      const res = await app.request('/api/v1/tujuman/guess', {
         method: 'POST',
         headers: {
           'X-Device-Id': device,
@@ -519,8 +519,8 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
         data: { play_status: string; solution: string | null };
       };
     };
-    const wonA = await win(deviceA, snapA.puzzle_id, snapA.lemma, ulid26('01PETAKATEGUESSDAILYA'));
-    const wonB = await win(deviceB, snapB.puzzle_id, snapB.lemma, ulid26('01PETAKATEGUESSDAILYB'));
+    const wonA = await win(deviceA, snapA.puzzle_id, snapA.lemma, ulid26('01TUJUMANGUESSDAILYA'));
+    const wonB = await win(deviceB, snapB.puzzle_id, snapB.lemma, ulid26('01TUJUMANGUESSDAILYB'));
     expect(wonA.data.play_status).toBe('won');
     expect(wonB.data.play_status).toBe('won');
     expect(wonA.data.solution).not.toBe(wonB.data.solution);
@@ -534,16 +534,16 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
     const { words, meanings, meaningTranslations } = await import(
       '@/shared/database/drizzle/schema'
     );
-    const { PetakateRepositoryImpl } = await import(
-      '@/modules/petakate/infrastructure/petakate.repository.impl'
+    const { TujumanRepositoryImpl } = await import(
+      '@/modules/tujuman/infrastructure/tujuman.repository.impl'
     );
     const { wibDateString } = await import(
       '@/modules/word/application/use-cases/get-word-of-day.use-case'
     );
     const db = getTestDb();
-    const kasar = ulid26('01PETAKATEWORDKASR');
-    const seksual = ulid26('01PETAKATEWORDSEKS');
-    const diskriminatif = ulid26('01PETAKATEWORDDISK');
+    const kasar = ulid26('01TUJUMANWORDKASR');
+    const seksual = ulid26('01TUJUMANWORDSEKS');
+    const diskriminatif = ulid26('01TUJUMANWORDDISK');
     const bad = [
       { id: kasar, lemma: 'KASR', label: 'kasar' as const },
       { id: seksual, lemma: 'SEKS', label: 'seksual' as const },
@@ -564,7 +564,7 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
     );
     await db.insert(meanings).values(
       bad.map((row) => ({
-        id: ulid26(`01PETAKATEMEAN${row.lemma}`),
+        id: ulid26(`01TUJUMANMEAN${row.lemma}`),
         wordId: row.id,
         definition: 'makna terlarang',
         status: 'published' as const,
@@ -575,14 +575,14 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
     );
     await db.insert(meaningTranslations).values(
       bad.map((row) => ({
-        id: ulid26(`01PETAKATETRAN${row.lemma}`),
-        meaningId: ulid26(`01PETAKATEMEAN${row.lemma}`),
+        id: ulid26(`01TUJUMANTRAN${row.lemma}`),
+        meaningId: ulid26(`01TUJUMANMEAN${row.lemma}`),
         languageId: IDN,
         translationText: 'padanan terlarang',
       })),
     );
 
-    const repo = new PetakateRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo);
+    const repo = new TujumanRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo);
     const candidates = await repo.listPoolCandidates([], 1);
     const ids = new Set(candidates.map((c) => c.wordId));
     expect(ids.has(kasar)).toBe(false);
@@ -596,24 +596,31 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
 
   it('request tanpa device id tidak membakar history', async () => {
     const { getTestDb } = await import('@/shared/database/drizzle/test-client');
-    const { petakateHistory, petakateDailyAssignments } = await import(
+    const { tujumanHistory, tujumanDailyAssignments } = await import(
       '@/shared/database/drizzle/schema'
     );
     const db = getTestDb();
-    const historyBefore = await db.select({ wordId: petakateHistory.wordId }).from(petakateHistory);
+    const historyBefore = await db.select({ wordId: tujumanHistory.wordId }).from(tujumanHistory);
     const assignBefore = await db
-      .select({ viewerKey: petakateDailyAssignments.viewerKey })
-      .from(petakateDailyAssignments);
-    const res = await app.request('/api/v1/petakate/today');
+      .select({ viewerKey: tujumanDailyAssignments.viewerKey })
+      .from(tujumanDailyAssignments);
+    const res = await app.request('/api/v1/tujuman/today');
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: unknown };
     expect(body.data).toBeNull();
-    const historyAfter = await db.select({ wordId: petakateHistory.wordId }).from(petakateHistory);
+    const historyAfter = await db.select({ wordId: tujumanHistory.wordId }).from(tujumanHistory);
     const assignAfter = await db
-      .select({ viewerKey: petakateDailyAssignments.viewerKey })
-      .from(petakateDailyAssignments);
+      .select({ viewerKey: tujumanDailyAssignments.viewerKey })
+      .from(tujumanDailyAssignments);
     expect(historyAfter).toHaveLength(historyBefore.length);
     expect(assignAfter).toHaveLength(assignBefore.length);
+  });
+
+  it('alias /api/v1/petakate/today masih dilayani', async () => {
+    const res = await app.request('/api/v1/petakate/today', {
+      headers: { 'X-Device-Id': 'device-alias-petakate' },
+    });
+    expect(res.status).toBe(200);
   });
 
   it('padanan yang memuat lemma kasar jatuh ke definisi', async () => {
@@ -624,14 +631,14 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
     const { words, meanings, meaningTranslations } = await import(
       '@/shared/database/drizzle/schema'
     );
-    const { PetakateRepositoryImpl } = await import(
-      '@/modules/petakate/infrastructure/petakate.repository.impl'
+    const { TujumanRepositoryImpl } = await import(
+      '@/modules/tujuman/infrastructure/tujuman.repository.impl'
     );
     const db = getTestDb();
-    const rough = ulid26('01PETAKATEWORDKSTK');
-    const clean = ulid26('01PETAKATEWORDRAPI');
-    const roughMeaning = ulid26('01PETAKATEMEANKSTK');
-    const cleanMeaning = ulid26('01PETAKATEMEANRAPI');
+    const rough = ulid26('01TUJUMANWORDKSTK');
+    const clean = ulid26('01TUJUMANWORDRAPI');
+    const roughMeaning = ulid26('01TUJUMANMEANKSTK');
+    const cleanMeaning = ulid26('01TUJUMANMEANRAPI');
     await db.insert(words).values([
       {
         id: rough,
@@ -676,13 +683,13 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
       },
     ]);
     await db.insert(meaningTranslations).values({
-      id: ulid26('01PETAKATETRANRAPI'),
+      id: ulid26('01TUJUMANTRANRAPI'),
       meaningId: cleanMeaning,
       languageId: IDN,
       translationText: 'alat kasartok di rumah',
     });
 
-    const repo = new PetakateRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo);
+    const repo = new TujumanRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo);
     const candidates = await repo.listPoolCandidates([], 1);
     const hit = candidates.find((c) => c.wordId === clean);
     expect(hit?.clueKind).toBe('definition');
@@ -696,17 +703,17 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
     );
     const { words, meanings, meaningTranslations, commentBlocklistWords } =
       await import('@/shared/database/drizzle/schema');
-    const { PetakateRepositoryImpl } = await import(
-      '@/modules/petakate/infrastructure/petakate.repository.impl'
+    const { TujumanRepositoryImpl } = await import(
+      '@/modules/tujuman/infrastructure/tujuman.repository.impl'
     );
     const { wibDateString } = await import(
       '@/modules/word/application/use-cases/get-word-of-day.use-case'
     );
     const db = getTestDb();
-    const dirty = ulid26('01PETAKATEWORDKOTR');
-    const meaningId = ulid26('01PETAKATEMEANKOTR');
+    const dirty = ulid26('01TUJUMANWORDKOTR');
+    const meaningId = ulid26('01TUJUMANMEANKOTR');
     await db.insert(commentBlocklistWords).values({
-      id: ulid26('01PETAKATEBLKFRASA'),
+      id: ulid26('01TUJUMANBLKFRASA'),
       word: 'frasa larang',
     });
     await db.insert(words).values({
@@ -729,13 +736,13 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
       isHaveTranslation: true,
     });
     await db.insert(meaningTranslations).values({
-      id: ulid26('01PETAKATETRANKOTR'),
+      id: ulid26('01TUJUMANTRANKOTR'),
       meaningId,
       languageId: IDN,
       translationText: 'ada frasa larang di sini',
     });
 
-    const repo = new PetakateRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo);
+    const repo = new TujumanRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo);
     const candidates = await repo.listPoolCandidates([], 1);
     expect(candidates.some((c) => c.wordId === dirty)).toBe(false);
     const picked = await repo.pickDailyCandidate(1, wibDateString(new Date()));
@@ -749,17 +756,17 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
     );
     const { words, meanings, meaningTranslations, commentBlocklistWords } =
       await import('@/shared/database/drizzle/schema');
-    const { PetakateRepositoryImpl } = await import(
-      '@/modules/petakate/infrastructure/petakate.repository.impl'
+    const { TujumanRepositoryImpl } = await import(
+      '@/modules/tujuman/infrastructure/tujuman.repository.impl'
     );
     const { wibDateString } = await import(
       '@/modules/word/application/use-cases/get-word-of-day.use-case'
     );
     const db = getTestDb();
-    const answer = ulid26('01PETAKATEWORDLRNG');
-    const meaningId = ulid26('01PETAKATEMEANLRNG');
+    const answer = ulid26('01TUJUMANWORDLRNG');
+    const meaningId = ulid26('01TUJUMANMEANLRNG');
     await db.insert(commentBlocklistWords).values({
-      id: ulid26('01PETAKATEBLKFRASL'),
+      id: ulid26('01TUJUMANBLKFRASL'),
       word: 'frasa larang',
     });
     await db.insert(words).values({
@@ -782,13 +789,13 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
       isHaveTranslation: true,
     });
     await db.insert(meaningTranslations).values({
-      id: ulid26('01PETAKATETRANLRNG'),
+      id: ulid26('01TUJUMANTRANLRNG'),
       meaningId,
       languageId: IDN,
       translationText: 'ada frasa larang di sini',
     });
 
-    const repo = new PetakateRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo);
+    const repo = new TujumanRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo);
     const candidates = await repo.listPoolCandidates([], 1);
     expect(candidates.some((c) => c.wordId === answer)).toBe(false);
     const picked = await repo.pickDailyCandidate(1, wibDateString(new Date()));
@@ -802,17 +809,17 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
     );
     const { words, meanings, meaningTranslations, commentBlocklistWords } =
       await import('@/shared/database/drizzle/schema');
-    const { PetakateRepositoryImpl } = await import(
-      '@/modules/petakate/infrastructure/petakate.repository.impl'
+    const { TujumanRepositoryImpl } = await import(
+      '@/modules/tujuman/infrastructure/tujuman.repository.impl'
     );
     const { wibDateString } = await import(
       '@/modules/word/application/use-cases/get-word-of-day.use-case'
     );
     const db = getTestDb();
-    const blocked = ulid26('01PETAKATEWORDZZBL');
-    const meaningId = ulid26('01PETAKATEMEANZZBL');
+    const blocked = ulid26('01TUJUMANWORDZZBL');
+    const meaningId = ulid26('01TUJUMANMEANZZBL');
     await db.insert(commentBlocklistWords).values({
-      id: ulid26('01PETAKATEBLKZZBLK'),
+      id: ulid26('01TUJUMANBLKZZBLK'),
       word: 'zzblok',
     });
     await db.insert(words).values({
@@ -835,13 +842,13 @@ describe.skipIf(!hasTestDb)('Petakate API', () => {
       isHaveTranslation: true,
     });
     await db.insert(meaningTranslations).values({
-      id: ulid26('01PETAKATETRANZZBL'),
+      id: ulid26('01TUJUMANTRANZZBL'),
       meaningId,
       languageId: IDN,
       translationText: 'arti yang aman',
     });
 
-    const repo = new PetakateRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo);
+    const repo = new TujumanRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo);
     const candidates = await repo.listPoolCandidates([], 1);
     expect(candidates.some((c) => c.wordId === blocked)).toBe(false);
     const picked = await repo.pickDailyCandidate(1, wibDateString(new Date()));

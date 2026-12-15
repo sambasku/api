@@ -1,23 +1,23 @@
-export type PetakateClueKind = 'translation' | 'definition';
+export type TujumanClueKind = 'translation' | 'definition';
 
-export interface PetakatePuzzleSnapshot {
+export interface TujumanPuzzleSnapshot {
   puzzle_id: string;
   word_id: string;
   lemma: string;
   letter_count: number;
   clue: string;
-  clue_kind: PetakateClueKind;
+  clue_kind: TujumanClueKind;
   date?: string;
   mode?: 'daily' | 'practice';
 }
 
-export function petakateDailySettingKey(date: string): string {
+export function tujumanDailySettingKey(date: string): string {
   return `petakate:${date}`;
 }
 
-export function petakatePuzzleSettingKey(puzzleId: string): string {
+export function tujumanPuzzleSettingKey(puzzleId: string): string {
   return `petakate:puzzle:${puzzleId}`;
 }
 
-export const PETAKATE_HISTORY_ROUND_KEY = 'petakate:history_round';
-export const PETAKATE_INITIAL_LIVES = 6;
+export const TUJUMAN_HISTORY_ROUND_KEY = 'petakate:history_round';
+export const TUJUMAN_INITIAL_LIVES = 6;

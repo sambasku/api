@@ -1,19 +1,19 @@
 import { wibDateString } from '@/modules/word/application/use-cases/get-word-of-day.use-case';
 import { generateId } from '@/shared/utils/ulid';
-import type { PetakatePuzzleSnapshot } from '../domain/petakate-puzzle';
-import type { PetakateRepository } from '../domain/repositories/petakate.repository';
+import type { TujumanPuzzleSnapshot } from '../domain/tujuman-puzzle';
+import type { TujumanRepository } from '../domain/repositories/tujuman.repository';
 
 /** Akun login atau perangkat. IP bersama tidak membakar kata harian. */
-export function petakateViewerCanHoldDaily(viewerKey: string): boolean {
+export function tujumanViewerCanHoldDaily(viewerKey: string): boolean {
   return viewerKey.startsWith('u:') || viewerKey.startsWith('d:');
 }
 
-export async function resolveDailyPetakatePuzzle(
-  repo: PetakateRepository,
+export async function resolveDailyTujumanPuzzle(
+  repo: TujumanRepository,
   viewerKey: string,
   now: Date,
-): Promise<PetakatePuzzleSnapshot | null> {
-  if (!petakateViewerCanHoldDaily(viewerKey)) return null;
+): Promise<TujumanPuzzleSnapshot | null> {
+  if (!tujumanViewerCanHoldDaily(viewerKey)) return null;
 
   const date = wibDateString(now);
   const existing = await repo.getDailyAssignment(viewerKey, date);
@@ -47,7 +47,7 @@ export async function resolveDailyPetakatePuzzle(
       continue;
     }
 
-    const snapshot: PetakatePuzzleSnapshot = {
+    const snapshot: TujumanPuzzleSnapshot = {
       puzzle_id: generateId(),
       word_id: picked.wordId,
       lemma: picked.lemma,

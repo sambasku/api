@@ -6,8 +6,8 @@ import { createOpenApiApp } from '@/shared/openapi/openapi-app';
 import { errorResponseSchema } from '@/shared/openapi/error-response.schema';
 import { viewerKey } from '@/shared/http/viewer-key';
 import type { AppVariables } from '@/shared/types';
-import type { PetakateController } from './petakate.controller';
-import { petakateGuessBodySchema } from './validators/petakate.validator';
+import type { TujumanController } from './tujuman.controller';
+import { tujumanGuessBodySchema } from './validators/tujuman.validator';
 
 const json = <T extends z.ZodType>(schema: T) => ({
   'application/json': { schema },
@@ -15,8 +15,8 @@ const json = <T extends z.ZodType>(schema: T) => ({
 
 const okUnknown = z.object({ success: z.literal(true), data: z.unknown() });
 
-export function createPublicPetakateRoutes(deps: {
-  controller: PetakateController;
+export function createPublicTujumanRoutes(deps: {
+  controller: TujumanController;
   optionalAuthenticate: MiddlewareHandler<{ Variables: AppVariables }>;
 }) {
   const routes = createOpenApiApp();
@@ -26,11 +26,11 @@ export function createPublicPetakateRoutes(deps: {
   const guessRoute = createRoute({
     method: 'post',
     path: '/guess',
-    tags: ['Petakate'],
-    summary: 'Kirim tebakan Petakate',
+    tags: ['Tujuman'],
+    summary: 'Kirim tebakan Tujuman',
     request: {
       body: {
-        content: { 'application/json': { schema: petakateGuessBodySchema } },
+        content: { 'application/json': { schema: tujumanGuessBodySchema } },
       },
     },
     responses: {
@@ -63,8 +63,8 @@ export function createPublicPetakateRoutes(deps: {
     createRoute({
       method: 'get',
       path: '/today',
-      tags: ['Petakate'],
-      summary: 'Puzzle harian Petakate',
+      tags: ['Tujuman'],
+      summary: 'Puzzle harian Tujuman',
       responses: {
         200: { description: 'Puzzle hari ini', content: json(okUnknown) },
       },
@@ -76,7 +76,7 @@ export function createPublicPetakateRoutes(deps: {
     createRoute({
       method: 'get',
       path: '/practice',
-      tags: ['Petakate'],
+      tags: ['Tujuman'],
       summary: 'Puzzle latihan acak',
       responses: {
         200: { description: 'Puzzle latihan', content: json(okUnknown) },
