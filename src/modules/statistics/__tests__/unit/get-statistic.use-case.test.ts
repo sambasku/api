@@ -53,6 +53,7 @@ function makeRepo(row: DataStatisticWithProvider | null): StatisticRepository {
     updateProvider: vi.fn(),
     findProviderById: vi.fn(),
     listProviders: vi.fn(),
+    findExistingSlugs: vi.fn(),
     createStatistic: vi.fn(),
     updateStatistic: vi.fn(),
     findStatisticById: vi.fn(),

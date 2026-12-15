@@ -188,7 +188,6 @@ export class StatisticsController {
   ) {
     return this.createStatisticUc
       .execute({
-        slug: body.slug,
         providerId: body.provider_id,
         enabled: body.enabled,
         chartType: body.chart_type,
@@ -211,7 +210,6 @@ export class StatisticsController {
     return this.updateStatisticUc
       .execute({
         id,
-        slug: body.slug,
         providerId: body.provider_id,
         enabled: body.enabled,
         chartType: body.chart_type,

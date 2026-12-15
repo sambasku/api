@@ -29,11 +29,6 @@ export const updateProviderBodySchema = z.object({
 });
 
 export const createStatisticBodySchema = z.object({
-  slug: z
-    .string()
-    .min(1)
-    .max(120)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug huruf kecil dan hyphen'),
   provider_id: z.string().min(26).max(26),
   enabled: z.boolean().optional(),
   chart_type: chartTypeSchema,
@@ -47,12 +42,6 @@ export const createStatisticBodySchema = z.object({
 });
 
 export const updateStatisticBodySchema = z.object({
-  slug: z
-    .string()
-    .min(1)
-    .max(120)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug huruf kecil dan hyphen')
-    .optional(),
   provider_id: z.string().min(26).max(26).optional(),
   enabled: z.boolean().optional(),
   chart_type: chartTypeSchema.optional(),

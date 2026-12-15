@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm';
+import { desc, eq, inArray } from 'drizzle-orm';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import {
   dataProviders,
@@ -102,7 +102,16 @@ export class StatisticRepositoryImpl implements StatisticRepository {
     return rows.map(mapProvider);
   }
 
-  async createStatistic(input: CreateDataStatisticInput): Promise<DataStatistic> {
+  async findExistingSlugs(candidates: string[]): Promise<Set<string>> {
+    if (candidates.length === 0) return new Set();
+    const rows = await this.db
+      .select({ slug: dataStatistics.slug })
+      .from(dataStatistics)
+      .where(inArray(dataStatistics.slug, candidates));
+    return new Set(rows.map((row) => row.slug));
+  }
+
+  async createStatistic(input: CreateDataStatisticInput & { slug: string }): Promise<DataStatistic> {
     const id = generateId();
     try {
       await this.db.insert(dataStatistics).values({
@@ -134,7 +143,6 @@ export class StatisticRepositoryImpl implements StatisticRepository {
     const existing = await this.findStatisticById(input.id);
     if (!existing) return null;
     const values: Partial<typeof dataStatistics.$inferInsert> = { updatedAt: new Date() };
-    if (input.slug !== undefined) values.slug = input.slug;
     if (input.providerId !== undefined) values.providerId = input.providerId;
     if (input.enabled !== undefined) values.enabled = input.enabled ? 1 : 0;
     if (input.chartType !== undefined) values.chartType = input.chartType;

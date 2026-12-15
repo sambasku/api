@@ -17,7 +17,6 @@ export interface UpdateDataProviderInput {
 }
 
 export interface CreateDataStatisticInput {
-  slug: string;
   providerId: string;
   enabled?: boolean;
   chartType: StatisticChartType;
@@ -32,7 +31,6 @@ export interface CreateDataStatisticInput {
 
 export interface UpdateDataStatisticInput {
   id: string;
-  slug?: string;
   providerId?: string;
   enabled?: boolean;
   chartType?: StatisticChartType;
@@ -51,7 +49,9 @@ export interface StatisticRepository {
   findProviderById(id: string): Promise<DataProvider | null>;
   listProviders(): Promise<DataProvider[]>;
 
-  createStatistic(input: CreateDataStatisticInput): Promise<DataStatistic>;
+  /** Slug yang sudah ada di antara kandidat (1 query IN). */
+  findExistingSlugs(candidates: string[]): Promise<Set<string>>;
+  createStatistic(input: CreateDataStatisticInput & { slug: string }): Promise<DataStatistic>;
   updateStatistic(input: UpdateDataStatisticInput): Promise<DataStatistic | null>;
   findStatisticById(id: string): Promise<DataStatistic | null>;
   findStatisticBySlug(slug: string): Promise<DataStatisticWithProvider | null>;
