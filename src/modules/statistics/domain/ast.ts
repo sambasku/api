@@ -1,0 +1,217 @@
+/**
+ * Kontrak ast_json map version 1.
+ * Acuan: docs/STATISTIC_AST_BOOK.md
+ */
+
+export type StatisticChartType = 'line' | 'bar_vertical' | 'bar_horizontal' | 'pie';
+
+export type AstNormalizeOp = 'nfc' | 'trim' | 'collapseSpace';
+
+export type AstFieldType = 'year' | 'int' | 'string';
+
+export interface AstEncodingSlot {
+  field: string;
+  type: AstFieldType;
+  label: string;
+  unit?: string;
+}
+
+export interface AstAlias {
+  from: string;
+  localId: string;
+}
+
+export interface AstJoin {
+  local: { entity: 'kecamatan'; field: string };
+  source: { field: string };
+  normalize: AstNormalizeOp[];
+  aliases: AstAlias[];
+}
+
+export interface AstDocumentV1 {
+  reshape: { op: 'identity' };
+  join: AstJoin;
+  encoding: {
+    x?: AstEncodingSlot;
+    y: AstEncodingSlot;
+    series?: AstEncodingSlot;
+    slice?: AstEncodingSlot;
+  };
+}
+
+export type AstProbeReason =
+  | 'OK'
+  | 'AST_INVALID'
+  | 'RESHAPE_UNSUPPORTED'
+  | 'JOIN_INVALID'
+  | 'ENCODING_INVALID'
+  | 'ROWS_MISSING_FIELD'
+  | 'INT_PARSE_FAILED'
+  | 'YEAR_PARSE_FAILED'
+  | 'TOO_MANY_ROWS';
+
+const ALLOWED_NORMALIZE = new Set<AstNormalizeOp>(['nfc', 'trim', 'collapseSpace']);
+const ALLOWED_FIELD_TYPES = new Set<AstFieldType>(['year', 'int', 'string']);
+const MAX_ROWS = 5000;
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function isString(v: unknown): v is string {
+  return typeof v === 'string';
+}
+
+function parseEncodingSlot(raw: unknown, requireUnit = false): AstEncodingSlot | null {
+  if (!isPlainObject(raw)) return null;
+  if (!isString(raw.field) || raw.field.length === 0) return null;
+  if (!isString(raw.type) || !ALLOWED_FIELD_TYPES.has(raw.type as AstFieldType)) return null;
+  if (!isString(raw.label) || raw.label.length === 0) return null;
+  const slot: AstEncodingSlot = {
+    field: raw.field,
+    type: raw.type as AstFieldType,
+    label: raw.label,
+  };
+  if (isString(raw.unit) && raw.unit.length > 0) {
+    slot.unit = raw.unit;
+  } else if (requireUnit) {
+    return null;
+  }
+  return slot;
+}
+
+/** Parse + validasi bentuk dokumen. Tidak cek isi rows. */
+export function parseAstDocumentV1(rawJson: string): AstDocumentV1 | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson) as unknown;
+  } catch {
+    return null;
+  }
+  if (!isPlainObject(parsed)) return null;
+
+  const reshape = parsed.reshape;
+  if (!isPlainObject(reshape) || reshape.op !== 'identity') return null;
+
+  const joinRaw = parsed.join;
+  if (!isPlainObject(joinRaw)) return null;
+  const local = joinRaw.local;
+  const source = joinRaw.source;
+  if (!isPlainObject(local) || !isPlainObject(source)) return null;
+  if (local.entity !== 'kecamatan') return null;
+  if (!isString(local.field) || local.field.length === 0) return null;
+  if (!isString(source.field) || source.field.length === 0) return null;
+  if (!Array.isArray(joinRaw.normalize)) return null;
+  const normalize: AstNormalizeOp[] = [];
+  for (const op of joinRaw.normalize) {
+    if (!isString(op) || !ALLOWED_NORMALIZE.has(op as AstNormalizeOp)) return null;
+    normalize.push(op as AstNormalizeOp);
+  }
+  if (!Array.isArray(joinRaw.aliases)) return null;
+  const aliases: AstAlias[] = [];
+  for (const a of joinRaw.aliases) {
+    if (!isPlainObject(a)) return null;
+    if (!isString(a.from) || a.from.length === 0) return null;
+    if (!isString(a.localId) || a.localId.length === 0) return null;
+    aliases.push({ from: a.from, localId: a.localId });
+  }
+
+  const encodingRaw = parsed.encoding;
+  if (!isPlainObject(encodingRaw)) return null;
+  const y = parseEncodingSlot(encodingRaw.y);
+  if (!y) return null;
+
+  const encoding: AstDocumentV1['encoding'] = { y };
+  if (encodingRaw.x !== undefined) {
+    const x = parseEncodingSlot(encodingRaw.x);
+    if (!x) return null;
+    encoding.x = x;
+  }
+  if (encodingRaw.series !== undefined) {
+    const series = parseEncodingSlot(encodingRaw.series);
+    if (!series) return null;
+    encoding.series = series;
+  }
+  if (encodingRaw.slice !== undefined) {
+    const slice = parseEncodingSlot(encodingRaw.slice);
+    if (!slice) return null;
+    encoding.slice = slice;
+  }
+
+  return {
+    reshape: { op: 'identity' },
+    join: {
+      local: { entity: 'kecamatan', field: local.field },
+      source: { field: source.field },
+      normalize,
+      aliases,
+    },
+    encoding,
+  };
+}
+
+function cellAsString(row: Record<string, unknown>, field: string): string | null {
+  if (!(field in row)) return null;
+  const v = row[field];
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number' && Number.isFinite(v)) return String(v);
+  return null;
+}
+
+function probeSlotValue(slot: AstEncodingSlot, row: Record<string, unknown>): AstProbeReason {
+  const raw = cellAsString(row, slot.field);
+  if (raw === null) return 'ROWS_MISSING_FIELD';
+  if (slot.type === 'int') {
+    if (!/^\d+$/.test(raw)) return 'INT_PARSE_FAILED';
+    return 'OK';
+  }
+  if (slot.type === 'year') {
+    if (!/^\d{4}$/.test(raw)) return 'YEAR_PARSE_FAILED';
+    const n = Number(raw);
+    if (n < 1900 || n > 2100) return 'YEAR_PARSE_FAILED';
+    return 'OK';
+  }
+  return 'OK';
+}
+
+/** Probe dokumen + rows datar. */
+export function probeAstAgainstRows(
+  ast: AstDocumentV1,
+  rows: Record<string, unknown>[],
+  chartType: StatisticChartType,
+): AstProbeReason {
+  if (rows.length > MAX_ROWS) return 'TOO_MANY_ROWS';
+  if (ast.reshape.op !== 'identity') return 'RESHAPE_UNSUPPORTED';
+  if (ast.join.local.entity !== 'kecamatan') return 'JOIN_INVALID';
+
+  if (chartType === 'pie') {
+    if (!ast.encoding.slice) return 'ENCODING_INVALID';
+  } else {
+    if (!ast.encoding.x) return 'ENCODING_INVALID';
+  }
+
+  const slots: AstEncodingSlot[] = [ast.encoding.y];
+  if (ast.encoding.x) slots.push(ast.encoding.x);
+  if (ast.encoding.series) slots.push(ast.encoding.series);
+  if (ast.encoding.slice) slots.push(ast.encoding.slice);
+
+  for (const row of rows) {
+    if (!isPlainObject(row)) return 'ROWS_MISSING_FIELD';
+    if (cellAsString(row, ast.join.source.field) === null) return 'ROWS_MISSING_FIELD';
+    for (const slot of slots) {
+      const reason = probeSlotValue(slot, row);
+      if (reason !== 'OK') return reason;
+    }
+  }
+  return 'OK';
+}
+
+export function normalizeJoinValue(raw: string, ops: AstNormalizeOp[]): string {
+  let out = raw;
+  for (const op of ops) {
+    if (op === 'nfc') out = out.normalize('NFC');
+    else if (op === 'trim') out = out.trim();
+    else if (op === 'collapseSpace') out = out.replace(/\s+/g, ' ');
+  }
+  return out;
+}

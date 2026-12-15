@@ -1,0 +1,238 @@
+import type { Context } from 'hono';
+import type { z } from 'zod';
+import type { AppVariables } from '@/shared/types';
+import type {
+  CreateDataProviderUseCase,
+  CreateDataStatisticUseCase,
+  ListAllStatisticsUseCase,
+  ListDataProvidersUseCase,
+  SetStatisticEnabledUseCase,
+  UpdateDataProviderUseCase,
+  UpdateDataStatisticUseCase,
+} from '../../application/use-cases/admin-statistic.use-cases';
+import type {
+  GetStatisticUseCase,
+  ListEnabledStatisticsUseCase,
+} from '../../application/use-cases/get-statistic.use-case';
+import type { DataProvider, DataStatistic } from '../../domain/entities/statistic.entity';
+import type {
+  createProviderBodySchema,
+  createStatisticBodySchema,
+  setEnabledBodySchema,
+  updateProviderBodySchema,
+  updateStatisticBodySchema,
+} from './validators/statistics.validator';
+
+function serializeProvider(p: DataProvider) {
+  return {
+    id: p.id,
+    name: p.name,
+    url: p.url,
+    logo_url: p.logoUrl,
+    description: p.description,
+    created_at: Math.floor(p.createdAt.getTime() / 1000),
+    updated_at: p.updatedAt ? Math.floor(p.updatedAt.getTime() / 1000) : null,
+  };
+}
+
+function serializeStatistic(s: DataStatistic) {
+  return {
+    id: s.id,
+    slug: s.slug,
+    provider_id: s.providerId,
+    enabled: s.enabled,
+    chart_type: s.chartType,
+    map_version: s.mapVersion,
+    source_adapter: s.sourceAdapter,
+    source_url: s.sourceUrl,
+    rows_path: s.rowsPath,
+    metadata_title: s.metadataTitle,
+    title_template: s.titleTemplate,
+    ast_json: s.astJson,
+    created_at: Math.floor(s.createdAt.getTime() / 1000),
+    updated_at: s.updatedAt ? Math.floor(s.updatedAt.getTime() / 1000) : null,
+  };
+}
+
+export class StatisticsController {
+  constructor(
+    private readonly getUc: GetStatisticUseCase,
+    private readonly listEnabledUc: ListEnabledStatisticsUseCase,
+    private readonly createProviderUc: CreateDataProviderUseCase,
+    private readonly updateProviderUc: UpdateDataProviderUseCase,
+    private readonly listProvidersUc: ListDataProvidersUseCase,
+    private readonly createStatisticUc: CreateDataStatisticUseCase,
+    private readonly updateStatisticUc: UpdateDataStatisticUseCase,
+    private readonly listAllUc: ListAllStatisticsUseCase,
+    private readonly setEnabledUc: SetStatisticEnabledUseCase,
+  ) {}
+
+  listPublic(c: Context<{ Variables: AppVariables }>) {
+    return this.listEnabledUc.execute().then((items) =>
+      c.json({
+        success: true as const,
+        data: {
+          items: items.map((s) => ({
+            slug: s.slug,
+            chart_type: s.chartType,
+            map_version: s.mapVersion,
+            metadata_title: s.metadataTitle,
+            title_template: s.titleTemplate,
+            provider: {
+              name: s.provider.name,
+              url: s.provider.url,
+              logo_url: s.provider.logoUrl,
+              description: s.provider.description,
+            },
+          })),
+        },
+      }),
+    );
+  }
+
+  getBySlug(c: Context<{ Variables: AppVariables }>, slug: string) {
+    return this.getUc.execute(slug).then((data) => {
+      if (!data.enabled) {
+        return c.json({
+          success: true as const,
+          data: {
+            enabled: false as const,
+            slug: data.slug,
+            reason: data.reason,
+          },
+        });
+      }
+      return c.json({
+        success: true as const,
+        data: {
+          enabled: true as const,
+          slug: data.slug,
+          map_version: data.mapVersion,
+          chart_type: data.chartType,
+          metadata_title: data.metadataTitle,
+          title_template: data.titleTemplate,
+          provider: {
+            name: data.provider.name,
+            url: data.provider.url,
+            logo_url: data.provider.logoUrl,
+            description: data.provider.description,
+          },
+          ast: data.ast,
+          rows: data.rows,
+        },
+      });
+    });
+  }
+
+  listProviders(c: Context<{ Variables: AppVariables }>) {
+    return this.listProvidersUc.execute().then((items) =>
+      c.json({
+        success: true as const,
+        data: { items: items.map(serializeProvider) },
+      }),
+    );
+  }
+
+  createProvider(
+    c: Context<{ Variables: AppVariables }>,
+    body: z.infer<typeof createProviderBodySchema>,
+  ) {
+    return this.createProviderUc
+      .execute({
+        name: body.name,
+        url: body.url,
+        logoUrl: body.logo_url ?? null,
+        description: body.description ?? null,
+      })
+      .then((p) => c.json({ success: true as const, data: serializeProvider(p) }));
+  }
+
+  updateProvider(
+    c: Context<{ Variables: AppVariables }>,
+    id: string,
+    body: z.infer<typeof updateProviderBodySchema>,
+  ) {
+    return this.updateProviderUc
+      .execute({
+        id,
+        name: body.name,
+        url: body.url,
+        logoUrl: body.logo_url,
+        description: body.description,
+      })
+      .then((p) => c.json({ success: true as const, data: serializeProvider(p) }));
+  }
+
+  listAdmin(c: Context<{ Variables: AppVariables }>) {
+    return this.listAllUc.execute().then((items) =>
+      c.json({
+        success: true as const,
+        data: {
+          items: items.map((s) => ({
+            ...serializeStatistic(s),
+            provider: {
+              name: s.provider.name,
+              url: s.provider.url,
+              logo_url: s.provider.logoUrl,
+              description: s.provider.description,
+            },
+          })),
+        },
+      }),
+    );
+  }
+
+  createStatistic(
+    c: Context<{ Variables: AppVariables }>,
+    body: z.infer<typeof createStatisticBodySchema>,
+  ) {
+    return this.createStatisticUc
+      .execute({
+        slug: body.slug,
+        providerId: body.provider_id,
+        enabled: body.enabled,
+        chartType: body.chart_type,
+        mapVersion: body.map_version,
+        sourceAdapter: body.source_adapter,
+        sourceUrl: body.source_url,
+        rowsPath: body.rows_path,
+        metadataTitle: body.metadata_title,
+        titleTemplate: body.title_template,
+        astJson: body.ast_json,
+      })
+      .then((s) => c.json({ success: true as const, data: serializeStatistic(s) }));
+  }
+
+  updateStatistic(
+    c: Context<{ Variables: AppVariables }>,
+    id: string,
+    body: z.infer<typeof updateStatisticBodySchema>,
+  ) {
+    return this.updateStatisticUc
+      .execute({
+        id,
+        slug: body.slug,
+        providerId: body.provider_id,
+        enabled: body.enabled,
+        chartType: body.chart_type,
+        mapVersion: body.map_version,
+        sourceAdapter: body.source_adapter,
+        sourceUrl: body.source_url,
+        rowsPath: body.rows_path,
+        metadataTitle: body.metadata_title,
+        titleTemplate: body.title_template,
+        astJson: body.ast_json,
+      })
+      .then((s) => c.json({ success: true as const, data: serializeStatistic(s) }));
+  }
+
+  setEnabled(
+    c: Context<{ Variables: AppVariables }>,
+    id: string,
+    body: z.infer<typeof setEnabledBodySchema>,
+  ) {
+    return this.setEnabledUc
+      .execute(id, body.enabled)
+      .then((s) => c.json({ success: true as const, data: serializeStatistic(s) }));
+  }
+}

@@ -205,6 +205,8 @@ discussions,
   kreatorClaims,
   kreators,
   voteResetArchives,
+  dataProviders,
+  dataStatistics,
 } from "./schema";
 import { FIRST_PARTY_SCOPE_STRING } from "@/modules/developer-oauth/domain/entities/api-client.entity";
 
@@ -674,6 +676,8 @@ culinaryCategories,
       eventPlaces,
       events,
       eventCategories,
+      dataStatistics,
+      dataProviders,
       regions,
       // Ensiklopedia (artikel FK users) + impor web - sebelum users
       articleCommentRevisions,

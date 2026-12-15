@@ -162,6 +162,10 @@ import {
   createPublicRegionRoutes,
 } from "@/modules/region/presentation/v1/region.routes";
 import {
+  createAdminStatisticsRoutes,
+  createPublicStatisticsRoutes,
+} from "@/modules/statistics/presentation/v1/statistics.routes";
+import {
   createDialectRoutes,
   createLanguageRoutes,
 } from "@/modules/language/presentation/v1/language.routes";
@@ -842,6 +846,17 @@ app.route(
   app.route(
     "/api/v1/regions",
     createPublicRegionRoutes({ controller: di.regionController }),
+  );
+  app.route(
+    "/api/v1/statistics",
+    createPublicStatisticsRoutes({ controller: di.statisticsController }),
+  );
+  app.route(
+    "/api/v1/admin/statistics",
+    createAdminStatisticsRoutes({
+      controller: di.statisticsController,
+      authenticate: di.authenticate,
+    }),
   );
 
   // Data referensi form admin

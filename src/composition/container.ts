@@ -467,6 +467,21 @@ import {
   UpdateRegionUseCase,
 } from "@/modules/region/application/use-cases/region.use-cases";
 import { RegionController } from "@/modules/region/presentation/v1/region.controller";
+import { StatisticRepositoryImpl } from "@/modules/statistics/infrastructure/statistic.repository.impl";
+import {
+  CreateDataProviderUseCase,
+  CreateDataStatisticUseCase,
+  ListAllStatisticsUseCase,
+  ListDataProvidersUseCase,
+  SetStatisticEnabledUseCase,
+  UpdateDataProviderUseCase,
+  UpdateDataStatisticUseCase,
+} from "@/modules/statistics/application/use-cases/admin-statistic.use-cases";
+import {
+  GetStatisticUseCase,
+  ListEnabledStatisticsUseCase,
+} from "@/modules/statistics/application/use-cases/get-statistic.use-case";
+import { StatisticsController } from "@/modules/statistics/presentation/v1/statistics.controller";
 import { LanguageRepositoryImpl } from "@/modules/language/infrastructure/language.repository.impl";
 import { ListLanguagesUseCase } from "@/modules/language/application/use-cases/list-languages.use-case";
 import { ListDialectsUseCase } from "@/modules/language/application/use-cases/list-dialects.use-case";
@@ -1407,6 +1422,19 @@ export const regionController = new RegionController(
   new DeleteRegionUseCase(regionRepo),
   new ListRegionsUseCase(regionRepo),
   new GetRegionByIdUseCase(regionRepo),
+);
+
+export const statisticRepo = new StatisticRepositoryImpl(db);
+export const statisticsController = new StatisticsController(
+  new GetStatisticUseCase(statisticRepo),
+  new ListEnabledStatisticsUseCase(statisticRepo),
+  new CreateDataProviderUseCase(statisticRepo),
+  new UpdateDataProviderUseCase(statisticRepo),
+  new ListDataProvidersUseCase(statisticRepo),
+  new CreateDataStatisticUseCase(statisticRepo),
+  new UpdateDataStatisticUseCase(statisticRepo),
+  new ListAllStatisticsUseCase(statisticRepo),
+  new SetStatisticEnabledUseCase(statisticRepo),
 );
 
 // ---- Modul event/acara (PRD event) ----
