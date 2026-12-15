@@ -53,6 +53,9 @@ export interface Jinye {
   audio: JinyeAudio | null;
   repostOfId: string | null;
   quoteBody: string | null;
+  /** Lemma yang ditanyakan. Null = Jinye biasa. */
+  askLemma?: string | null;
+  askWordId?: string | null;
   status: JinyeStatus;
   publishedCommentCount: number;
   repostCount: number;
@@ -72,6 +75,7 @@ export interface NewJinye {
   id?: string;
   repostOfId?: string | null;
   quoteBody?: string | null;
+  askLemma?: string | null;
 }
 
 export interface JinyeRevision {
@@ -178,6 +182,12 @@ export interface JinyePromoteImageResult {
   }[];
 }
 
+export interface JinyeCircleSlide {
+  jinyeId: string;
+  createdAt: Date;
+  seen: boolean;
+}
+
 export interface JinyeCircleItem {
   userId: string;
   username: string | null;
@@ -186,7 +196,10 @@ export interface JinyeCircleItem {
   jinyeId: string;
   createdAt: Date;
   thumbUrl: string | null;
+  /** True bila semua slide di ring ini sudah dilihat. */
   seen: boolean;
+  /** Lama ke baru. Paling baru 20. Kosong hanya bila tidak ada Jinye. */
+  slides: JinyeCircleSlide[];
 }
 
 export interface JinyeCircleMe {
@@ -198,6 +211,7 @@ export interface JinyeCircleMe {
   createdAt: Date | null;
   thumbUrl: string | null;
   seen: boolean;
+  slides: JinyeCircleSlide[];
 }
 
 export interface JinyeCirclePage {

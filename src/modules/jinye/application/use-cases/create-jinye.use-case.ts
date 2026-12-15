@@ -27,6 +27,7 @@ export interface CreateJinyeCommand {
   hasPendingAudio?: boolean;
   canvasColor?: string | null;
   textColor?: string | null;
+  askLemma?: string | null;
   requestId?: string | null;
 }
 
@@ -66,7 +67,14 @@ export class CreateJinyeUseCase {
       }
     }
 
-    let body = (cmd.body ?? '').trim();
+    const askLemma = cmd.askLemma?.trim() || null;
+    if (askLemma && (askLemma.length > 80 || /[\r\n]/.test(askLemma))) {
+      throw new ValidationError([
+        { field: 'ask_lemma', message: 'Tulis satu kata, maksimal 80 karakter.' },
+      ]);
+    }
+
+    let body = askLemma ?? (cmd.body ?? '').trim();
     if (body.length > MAX_BODY) {
       throw new ValidationError([
         { field: 'body', message: `Teks maksimal ${MAX_BODY} karakter` },
@@ -112,6 +120,15 @@ export class CreateJinyeUseCase {
       }
     }
 
+    if (askLemma && (images.length > 0 || cmd.hasPendingAudio)) {
+      throw new ValidationError([
+        {
+          field: 'ask_lemma',
+          message: 'Tanya arti tidak bisa digabung dengan foto atau suara.',
+        },
+      ]);
+    }
+
     if (!body && images.length === 0 && !cmd.hasPendingAudio) {
       throw new ValidationError([
         {
@@ -129,7 +146,7 @@ export class CreateJinyeUseCase {
         entityType: 'jinye',
         requestId: cmd.requestId,
         field: 'body',
-        minMeaningfulChars: 2,
+        minMeaningfulChars: askLemma ? 1 : 2,
       });
       const blocked = await this.blocklistRepo.listAllActiveWords();
       const filtered = applyBlocklistFilter(quality, blocked);
@@ -145,6 +162,7 @@ export class CreateJinyeUseCase {
       bodyOriginal,
       canvasColor,
       textColor,
+      askLemma,
       images: images.map((i) => ({
         url: i.url.trim(),
         providerFileId: i.providerFileId.trim(),
@@ -180,6 +198,7 @@ export class CreateJinyeUseCase {
         body: created.body,
         imageCount: created.images.length,
         hasAudio: !!cmd.hasPendingAudio,
+        askLemma: created.askLemma,
       }),
     });
 

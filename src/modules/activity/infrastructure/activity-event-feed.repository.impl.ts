@@ -305,7 +305,12 @@ function jinyeCopyFromRow(
   kind: ActivityEventKind,
   row: Pick<
     FeedRow,
-    'payload' | 'jinyeBody' | 'jinyeQuoteBody' | 'jinyeAudioUrl' | 'jinyeImages'
+    | 'payload'
+    | 'jinyeBody'
+    | 'jinyeAskLemma'
+    | 'jinyeQuoteBody'
+    | 'jinyeAudioUrl'
+    | 'jinyeImages'
   >,
 ): string | null {
   if (!kind.startsWith('jinye_')) return null;
@@ -321,6 +326,7 @@ function jinyeCopyFromRow(
         quoteBody: kind === 'jinye_quote_created' ? row.jinyeQuoteBody : null,
         imageCount: jinyeImageCount(row.jinyeImages),
         hasAudio: !!row.jinyeAudioUrl?.trim(),
+        askLemma: row.jinyeAskLemma,
       });
     }
   }
@@ -417,6 +423,7 @@ interface FeedRow {
   jinyeCommentParentId: string | null;
   /** Fallback copy Jinye bila payload beku kosong (event lama). */
   jinyeBody: string | null;
+  jinyeAskLemma?: string | null;
   jinyeQuoteBody: string | null;
   jinyeAudioUrl: string | null;
   jinyeAudioDurationMs: number | null;
@@ -861,6 +868,7 @@ export class ActivityEventFeedRepositoryImpl {
       replyParentId: parentPantuns.id,
       jinyeCommentParentId: jinyeForComment.id,
       jinyeBody: jinye.body,
+      jinyeAskLemma: jinye.askLemma,
       jinyeQuoteBody: jinye.quoteBody,
       jinyeAudioUrl: jinye.audioUrl,
       jinyeAudioDurationMs: jinye.audioDurationMs,

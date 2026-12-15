@@ -1110,10 +1110,7 @@ export const replaceContentLinks = new ReplaceContentLinksUseCase(
   contentLinkRepo,
   resolveContentLinks,
 );
-export const wordController = new WordController({
-  listRelated: listRelatedContent,
-  replaceRelated: replaceContentLinks,
-  create: new CreateWordUseCase(
+export const createWordUseCase = new CreateWordUseCase(
     wordRepo,
     auditRepo,
     searchMissRepo,
@@ -1121,7 +1118,12 @@ export const wordController = new WordController({
     recordAnonAbuseSignal,
     activityEventRepo,
     syncLiveWordContributions,
-  ),
+  );
+export const addMeaningUseCase = new AddMeaningUseCase(wordRepo, auditRepo);
+export const wordController = new WordController({
+  listRelated: listRelatedContent,
+  replaceRelated: replaceContentLinks,
+  create: createWordUseCase,
   update: new UpdateWordUseCase(wordRepo, auditRepo, syncLiveWordContributions),
   getById: new GetWordByIdUseCase(wordRepo, karyaRepo),
   getByLemma: new GetWordByLemmaUseCase(wordRepo, karyaRepo),
@@ -1161,7 +1163,7 @@ export const wordController = new WordController({
     autoPromoteLemmaExampleTranslation,
   ),
   updateExample: new UpdateExampleUseCase(wordRepo, auditRepo, commentBlocklistRepo),
-  addMeaning: new AddMeaningUseCase(wordRepo, auditRepo),
+  addMeaning: addMeaningUseCase,
   importWords: new ImportWordsUseCase(wordRepo, languageRepo, userRepo, activityEventRepo),
   batchContributeWords: new BatchContributeWordsUseCase(
     wordRepo,

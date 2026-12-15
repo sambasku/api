@@ -55,7 +55,10 @@ export function jinyeFeedPayload(input: {
   quoteBody?: string | null;
   imageCount?: number;
   hasAudio?: boolean;
+  askLemma?: string | null;
 }): string {
+  const ask = input.askLemma?.trim();
+  if (ask) return `menanyakan makna ${ask}, bantu jawab`;
   const text = (input.quoteBody ?? input.body ?? '').trim();
   if (text) return snippetActivityBody(text, 120);
   if ((input.imageCount ?? 0) > 0) return 'Foto';
