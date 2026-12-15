@@ -1870,6 +1870,13 @@
       "when": 1801806400000,
       "tag": "0266_regions_adm_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 267,
+      "version": "6",
+      "when": 1801806500000,
+      "tag": "0267_data_statistics",
+      "breakpoints": true
     }
   ]
 }
