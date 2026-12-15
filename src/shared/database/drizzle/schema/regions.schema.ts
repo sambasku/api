@@ -13,6 +13,13 @@ export const regions = sqliteTable(
     }).notNull(),
     parentId: text('parent_id'),
     code: text('code'),
+    /** Kode Kemendagri: 61 / 61.01 / 61.01.19 / 61.01.19.2004 */
+    adm1Code: text('adm1_code'),
+    adm2Code: text('adm2_code'),
+    adm3Code: text('adm3_code'),
+    adm4Code: text('adm4_code'),
+    /** URL kanonis id.wikipedia, tanpa UTM. Hanya desa yang halamannya ada. */
+    wikipediaUrl: text('wikipedia_url'),
     lat: real('lat'),
     lng: real('lng'),
     status: text('status', {

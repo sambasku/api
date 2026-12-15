@@ -27,6 +27,34 @@ export const createRegionBodySchema = z
       .regex(/^\d{10}$/, 'Kode BPS harus 10 digit')
       .nullable()
       .optional(),
+    adm1_code: z
+      .string()
+      .regex(/^61$/, 'Kode provinsi harus 61')
+      .nullable()
+      .optional(),
+    adm2_code: z
+      .string()
+      .regex(/^61\.01$/, 'Kode kabupaten harus 61.01')
+      .nullable()
+      .optional(),
+    adm3_code: z
+      .string()
+      .regex(/^61\.01\.\d{2}$/, 'Kode kecamatan harus 61.01 diikuti dua digit')
+      .nullable()
+      .optional(),
+    adm4_code: z
+      .string()
+      .regex(/^61\.01\.\d{2}\.\d{4}$/, 'Kode desa harus 61.01, dua digit, lalu empat digit')
+      .nullable()
+      .optional(),
+    wikipedia_url: z
+      .string()
+      .regex(
+        /^https:\/\/id\.wikipedia\.org\/wiki\/[^?#\s]+$/,
+        'Tautan harus halaman Wikipedia bahasa Indonesia',
+      )
+      .nullable()
+      .optional(),
     lat: sambasLat,
     lng: sambasLng,
     status: regionStatusSchema.optional(),
@@ -61,6 +89,11 @@ export const regionItemResponseSchema = z.object({
     type: regionTypeSchema,
     parent_id: z.string().nullable(),
     code: z.string().nullable(),
+    adm1_code: z.string().nullable(),
+    adm2_code: z.string().nullable(),
+    adm3_code: z.string().nullable(),
+    adm4_code: z.string().nullable(),
+    wikipedia_url: z.string().nullable(),
     lat: z.number().nullable(),
     lng: z.number().nullable(),
     status: regionStatusSchema,
@@ -80,6 +113,11 @@ export const regionCatalogItemSchema = z.object({
   /** ULID induk (desa → kecamatan). */
   parent_id: z.string().nullable(),
   code: z.string().nullable(),
+  adm1_code: z.string().nullable(),
+  adm2_code: z.string().nullable(),
+  adm3_code: z.string().nullable(),
+  adm4_code: z.string().nullable(),
+  wikipedia_url: z.string().nullable(),
   lat: z.number().nullable(),
   lng: z.number().nullable(),
 });

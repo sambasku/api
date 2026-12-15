@@ -25,6 +25,11 @@ function mapRegion(row: RegionRow): Region {
     type: row.type,
     parentId: row.parentId ?? null,
     code: row.code ?? null,
+    adm1Code: row.adm1Code ?? null,
+    adm2Code: row.adm2Code ?? null,
+    adm3Code: row.adm3Code ?? null,
+    adm4Code: row.adm4Code ?? null,
+    wikipediaUrl: row.wikipediaUrl ?? null,
     lat: row.lat ?? null,
     lng: row.lng ?? null,
     status: row.status,
@@ -46,6 +51,11 @@ export class RegionRepositoryImpl implements RegionRepository {
         type: input.type,
         parentId: input.parentId ?? null,
         code: input.code ?? null,
+        adm1Code: input.adm1Code ?? null,
+        adm2Code: input.adm2Code ?? null,
+        adm3Code: input.adm3Code ?? null,
+        adm4Code: input.adm4Code ?? null,
+        wikipediaUrl: input.wikipediaUrl ?? null,
         lat: input.lat ?? null,
         lng: input.lng ?? null,
         status: input.status ?? 'published',
@@ -70,6 +80,11 @@ export class RegionRepositoryImpl implements RegionRepository {
     if (input.name !== undefined) values.name = input.name;
     if (input.parentId !== undefined) values.parentId = input.parentId;
     if (input.code !== undefined) values.code = input.code;
+    if (input.adm1Code !== undefined) values.adm1Code = input.adm1Code;
+    if (input.adm2Code !== undefined) values.adm2Code = input.adm2Code;
+    if (input.adm3Code !== undefined) values.adm3Code = input.adm3Code;
+    if (input.adm4Code !== undefined) values.adm4Code = input.adm4Code;
+    if (input.wikipediaUrl !== undefined) values.wikipediaUrl = input.wikipediaUrl;
     if (input.lat !== undefined) values.lat = input.lat;
     if (input.lng !== undefined) values.lng = input.lng;
     if (input.status !== undefined) values.status = input.status;
@@ -162,6 +177,11 @@ export class RegionRepositoryImpl implements RegionRepository {
         type: regions.type,
         parentId: regions.parentId,
         code: regions.code,
+        adm1Code: regions.adm1Code,
+        adm2Code: regions.adm2Code,
+        adm3Code: regions.adm3Code,
+        adm4Code: regions.adm4Code,
+        wikipediaUrl: regions.wikipediaUrl,
         lat: regions.lat,
         lng: regions.lng,
       })
@@ -175,6 +195,11 @@ export class RegionRepositoryImpl implements RegionRepository {
       type: row.type,
       parentId: row.parentId ?? null,
       code: row.code ?? null,
+      adm1Code: row.adm1Code ?? null,
+      adm2Code: row.adm2Code ?? null,
+      adm3Code: row.adm3Code ?? null,
+      adm4Code: row.adm4Code ?? null,
+      wikipediaUrl: row.wikipediaUrl ?? null,
       lat: row.lat ?? null,
       lng: row.lng ?? null,
     }));

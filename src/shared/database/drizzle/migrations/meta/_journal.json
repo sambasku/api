@@ -1863,6 +1863,13 @@
       "when": 1801806300000,
       "tag": "0265_jinye_ask",
       "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "6",
+      "when": 1801806400000,
+      "tag": "0266_regions_adm_codes",
+      "breakpoints": true
     }
   ]
 }
