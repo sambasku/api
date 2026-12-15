@@ -411,4 +411,44 @@ describe('CreateJinyeUseCase', () => {
     ).rejects.toBeInstanceOf(ValidationError);
     expect(create).not.toHaveBeenCalled();
   });
+
+  it('tanya arti menolak foto dan menulis kalimat feed', async () => {
+    const created = makeJinye({ body: 'batang', askLemma: 'batang' });
+    const create = vi.fn(async () => created);
+    const repo = {
+      create,
+      findLatestCreatedAtByUser: vi.fn(async () => null),
+      findLatestQuotaConsumingCreatedAtByUser: vi.fn(async () => null),
+      purgeViewsForAuthorExcept: vi.fn(async () => 0),
+    } as unknown as JinyeRepository;
+    const activity = { safe: vi.fn(async () => undefined) };
+    const uc = new CreateJinyeUseCase(
+      repo,
+      { record: vi.fn(async () => undefined) } as never,
+      { listAllActiveWords: vi.fn(async () => []) },
+      undefined,
+      activity,
+    );
+    await expect(
+      uc.execute({
+        userId: ACTOR,
+        askLemma: 'batang',
+        hasPendingAudio: true,
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+
+    await uc.execute({ userId: ACTOR, askLemma: 'batang' });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ body: 'batang', askLemma: 'batang' }),
+    );
+    expect(activity.safe).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: 'menanyakan makna batang, bantu jawab',
+      }),
+    );
+    expect(repo.purgeViewsForAuthorExcept).toHaveBeenCalledWith(
+      ACTOR,
+      created.id,
+    );
+  });
 });

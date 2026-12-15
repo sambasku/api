@@ -92,7 +92,12 @@ describe('AnswerJinyeAskUseCase', () => {
       lemma: 'batang',
       body: 'pohon',
     });
-    expect(createWord.execute).toHaveBeenCalledOnce();
+    expect(createWord.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        meanings: [expect.objectContaining({ definition: 'pohon' })],
+      }),
+      expect.anything(),
+    );
     expect(addMeaning.execute).not.toHaveBeenCalled();
     expect(links.insertAskAnswer).toHaveBeenCalledOnce();
     expect(out.isVerified).toBe(false);
@@ -142,6 +147,143 @@ describe('AnswerJinyeAskUseCase', () => {
     expect(out.status).toBe('rejected');
     expect(out.meanings).toEqual(['rumah besar']);
     expect(lookup.findLanguageIdByCode).toHaveBeenCalledWith('SBS');
+  });
+
+  it('rejects a reply, a sticker, and a draft word', async () => {
+    const reply = harness();
+    await expect(
+      reply.uc.assertReady({
+        jinyeId: JINYE,
+        userId: USER,
+        lemma: 'batang',
+        body: 'pohon tinggi',
+        parentId: '01PARENT',
+        hasSticker: false,
+        hasImages: false,
+      }),
+    ).rejects.toMatchObject({
+      details: [
+        expect.objectContaining({
+          message: 'Balasan tidak bisa jadi jawaban arti.',
+        }),
+      ],
+    });
+
+    const sticker = harness();
+    await expect(
+      sticker.uc.assertReady({
+        jinyeId: JINYE,
+        userId: USER,
+        lemma: 'batang',
+        body: 'pohon tinggi',
+        hasSticker: true,
+        hasImages: false,
+      }),
+    ).rejects.toMatchObject({
+      details: [expect.objectContaining({ message: 'Jawaban arti hanya teks.' })],
+    });
+
+    const draft = harness({
+      findActiveByLemma: vi.fn(async () => ({ id: WORD, status: 'taken_down' })),
+    });
+    await expect(
+      draft.uc.assertReady({
+        jinyeId: JINYE,
+        userId: USER,
+        lemma: 'batang',
+        body: 'pohon tinggi',
+        hasSticker: false,
+        hasImages: false,
+      }),
+    ).rejects.toMatchObject({
+      details: [
+        expect.objectContaining({ message: 'Kata ini belum bisa dijawab.' }),
+      ],
+    });
+  });
+
+  it('rejects an answer that only repeats the lemma', async () => {
+    const { uc, createWord } = harness();
+    await expect(
+      uc.assertReady({
+        jinyeId: JINYE,
+        userId: USER,
+        lemma: 'Batang',
+        body: '  batang ',
+        hasSticker: false,
+        hasImages: false,
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(createWord.execute).not.toHaveBeenCalled();
+  });
+
+  it('allows another answer when a rejected meaning has the same text', async () => {
+    const { uc, links } = harness({
+      findActiveByLemma: vi.fn(async () => ({ id: WORD, status: 'published' })),
+      listPublishedDefinitions: vi.fn(async () => [] as string[]),
+    });
+    links.countUserAskAnswers.mockResolvedValueOnce(1);
+    await expect(
+      uc.assertReady({
+        jinyeId: JINYE,
+        userId: USER,
+        lemma: 'rumah',
+        body: 'rumah besar',
+        hasSticker: false,
+        hasImages: false,
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('adds a meaning when the same user answers again', async () => {
+    const { uc, addMeaning, createWord } = harness({
+      findActiveByLemma: vi.fn(async () => ({ id: WORD, status: 'published' })),
+    });
+    await uc.commit({
+      jinyeId: JINYE,
+      commentId: '01JDCOMMENT000000000000002',
+      userId: USER,
+      roles: ['contributor'],
+      lemma: 'batang',
+      body: 'pohon tinggi',
+    });
+    expect(createWord.execute).not.toHaveBeenCalled();
+    expect(addMeaning.execute).toHaveBeenCalledOnce();
+  });
+
+  it('rejects the new meaning when the link write fails', async () => {
+    const { uc, links } = harness();
+    links.insertAskAnswer.mockRejectedValueOnce(new Error('db'));
+    await expect(
+      uc.commit({
+        jinyeId: JINYE,
+        commentId: '01JDCOMMENT000000000000001',
+        userId: USER,
+        roles: ['contributor'],
+        lemma: 'batang',
+        body: 'pohon',
+      }),
+    ).rejects.toThrow('db');
+    expect(links.rejectUnverifiedMeaning).toHaveBeenCalledWith(MEANING);
+  });
+
+  it('adds a meaning when create races and the lemma then exists', async () => {
+    const findActiveByLemma = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: WORD, status: 'published' });
+    const { uc, createWord, addMeaning } = harness({ findActiveByLemma });
+    createWord.execute.mockRejectedValueOnce(new Error('dup'));
+    const out = await uc.commit({
+      jinyeId: JINYE,
+      commentId: '01JDCOMMENT000000000000001',
+      userId: USER,
+      roles: ['contributor'],
+      lemma: 'batang',
+      body: 'pohon',
+    });
+    expect(addMeaning.execute).toHaveBeenCalledOnce();
+    expect(out.wordId).toBe(WORD);
   });
 
   it('preview misses a draft lemma', async () => {

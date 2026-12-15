@@ -51,7 +51,10 @@ import type {
   NewJinyeComment,
 } from '../domain/entities/jinye.entity';
 import { toImageRows, toJinyeImages } from '../domain/entities/jinye.entity';
-import { takeNewestCircleSlides } from '../application/utils/circle-slides';
+import {
+  circleSeenPurgeBefore,
+  takeNewestCircleSlides,
+} from '../application/utils/circle-slides';
 import { tallyJinyeAnswers } from '../application/utils/tally-jinye-answers';
 import type { JinyeRepository } from '../domain/repositories/jinye.repository';
 import { JINYE_COMMENT_REVISION_CAP } from '../domain/repositories/jinye.repository';
@@ -1311,7 +1314,7 @@ export class JinyeRepositoryImpl implements JinyeRepository {
           select ${jinye.id} from ${jinye}
           where ${jinye.userId} = ${authorId}
             and ${jinye.id} <> ${exceptJinyeId}
-            and ${jinye.createdAt} < ${new Date(Date.now() - 24 * 60 * 60 * 1000)}
+            and ${jinye.createdAt} < ${circleSeenPurgeBefore()}
         )`,
       )
       .returning({ id: jinyeViews.id });

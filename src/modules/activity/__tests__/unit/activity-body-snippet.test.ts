@@ -21,6 +21,9 @@ describe('activity-body-snippet', () => {
     expect(jinyeFeedPayload({ imageCount: 2 })).toBe('Foto');
     expect(jinyeFeedPayload({ hasAudio: true })).toBe('Rekaman suara');
     expect(jinyeFeedPayload({})).toBe('');
+    expect(jinyeFeedPayload({ body: 'batang', askLemma: 'batang' })).toBe(
+      'menanyakan makna batang, bantu jawab',
+    );
   });
 
   it('commentFeedPayload prioritas teks lalu media', () => {
