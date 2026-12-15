@@ -221,6 +221,14 @@ export const jinyeDetailResponseSchema = z.object({
     lemma_links: z.array(z.any()).optional(),
     reaction_summary: jinyeReactionSummaryWireSchema.optional(),
     viewer_count: z.number().int().nonnegative().optional(),
+    my_answer: z
+      .object({
+        count: z.number().int().positive(),
+        verified_count: z.number().int().nonnegative(),
+        pending_count: z.number().int().nonnegative(),
+        rejected_count: z.number().int().nonnegative(),
+      })
+      .optional(),
   }),
 });
 

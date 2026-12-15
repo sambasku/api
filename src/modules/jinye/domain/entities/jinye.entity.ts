@@ -28,6 +28,14 @@ export type JinyeAudio = {
   sha: string | null;
 };
 
+/** Jawaban viewer pada satu Jinye tanya. Absen di wire bila count 0. */
+export interface JinyeMyAnswer {
+  count: number;
+  verifiedCount: number;
+  pendingCount: number;
+  rejectedCount: number;
+}
+
 export interface Jinye {
   id: string;
   userId: string;

@@ -41,6 +41,31 @@ describe('GetJinyeDetailUseCase block soft-404', () => {
     });
     expect(result.id).toBe('01JDJINYE00000000000000001');
     expect(result.isPinned).toBe(false);
+    expect(result.myAnswer).toBeNull();
+  });
+
+  it('attaches the viewer answer summary', async () => {
+    const summary = {
+      count: 2,
+      verifiedCount: 1,
+      pendingCount: 1,
+      rejectedCount: 0,
+    };
+    const repo = {
+      findById: vi.fn(async () => makeRow()),
+      getPinnedJinyeId: vi.fn(async () => null),
+      summarizeViewerAnswers: vi.fn(async () => summary),
+    };
+    const uc = new GetJinyeDetailUseCase(repo as never);
+    const result = await uc.execute({
+      id: '01JDJINYE00000000000000001',
+      viewerId: VIEWER,
+    });
+    expect(result.myAnswer).toEqual(summary);
+    expect(repo.summarizeViewerAnswers).toHaveBeenCalledWith({
+      jinyeId: '01JDJINYE00000000000000001',
+      userId: VIEWER,
+    });
   });
 
   it('skips block check for admin', async () => {

@@ -6,6 +6,7 @@ import type {
   JinyeCommentRevision,
   JinyeLemmaLink,
   JinyeListFilter,
+  JinyeMyAnswer,
   JinyeRevision,
   NewJinye,
   NewJinyeComment,
@@ -118,4 +119,10 @@ export interface JinyeRepository {
     authorId: string,
     exceptJinyeId: string,
   ): Promise<number>;
+
+  /** Jawaban viewer pada Jinye tanya. Null bila belum menjawab. */
+  summarizeViewerAnswers?(input: {
+    jinyeId: string;
+    userId: string;
+  }): Promise<JinyeMyAnswer | null>;
 }

@@ -1,7 +1,7 @@
 import type { JinyeAuthorMuteRepository } from '@/modules/jinye-author-mute/domain/repositories/jinye-author-mute.repository';
 import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
 import { NotFoundError } from '@/shared/errors/app-error';
-import type { Jinye } from '../../domain/entities/jinye.entity';
+import type { Jinye, JinyeMyAnswer } from '../../domain/entities/jinye.entity';
 import type { JinyeRepository } from '../../domain/repositories/jinye.repository';
 
 export class GetJinyeDetailUseCase {
@@ -15,7 +15,7 @@ export class GetJinyeDetailUseCase {
     id: string;
     viewerId?: string | null;
     viewerIsAdmin?: boolean;
-  }): Promise<Jinye & { isPinned: boolean }> {
+  }): Promise<Jinye & { isPinned: boolean; myAnswer: JinyeMyAnswer | null }> {
     const row = await this.repo.findById(input.id);
     if (!row) throw new NotFoundError('JINYE_NOT_FOUND', 'Jinye tidak ditemukan');
 
@@ -42,6 +42,13 @@ export class GetJinyeDetailUseCase {
     }
 
     const pinnedId = await this.repo.getPinnedJinyeId(row.userId);
-    return { ...row, isPinned: pinnedId === row.id };
+    const myAnswer =
+      input.viewerId && this.repo.summarizeViewerAnswers
+        ? await this.repo.summarizeViewerAnswers({
+            jinyeId: row.id,
+            userId: input.viewerId,
+          })
+        : null;
+    return { ...row, isPinned: pinnedId === row.id, myAnswer };
   }
 }

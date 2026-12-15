@@ -537,6 +537,16 @@ export class JinyeController {
         lemma_links: links.map(toLemmaLinkWire),
         reaction_summary: toReactionSummaryWire(reactionSummary),
         ...(viewerCount !== undefined ? { viewer_count: viewerCount } : {}),
+        ...(row.myAnswer
+          ? {
+              my_answer: {
+                count: row.myAnswer.count,
+                verified_count: row.myAnswer.verifiedCount,
+                pending_count: row.myAnswer.pendingCount,
+                rejected_count: row.myAnswer.rejectedCount,
+              },
+            }
+          : {}),
       },
     });
   }

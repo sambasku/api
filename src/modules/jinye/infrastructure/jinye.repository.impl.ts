@@ -1,5 +1,5 @@
 import { entityCommentAudioInsertValues, toEntityCommentAudio } from '@/shared/comment/entity-comment-media';
-import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import { highestUserRoleSql } from '@/shared/database/highest-user-role-sql';
 import { activeSponsorTierSql } from '@/shared/database/active-sponsor-sql';
 import {
@@ -9,11 +9,13 @@ import {
 import { alias } from 'drizzle-orm/sqlite-core';
 import {
   jinye,
+  jinyeAskAnswers,
   jinyeCommentRevisions,
   jinyeComments,
   jinyeLemmaLinks,
   jinyeRevisions,
   jinyeViews,
+  meanings,
   users,
   words,
 } from '@/shared/database/drizzle/schema';
@@ -39,11 +41,13 @@ import type {
   JinyeCommentRevision,
   JinyeLemmaLink,
   JinyeListFilter,
+  JinyeMyAnswer,
   JinyeRevision,
   NewJinye,
   NewJinyeComment,
 } from '../domain/entities/jinye.entity';
 import { toImageRows, toJinyeImages } from '../domain/entities/jinye.entity';
+import { tallyJinyeAnswers } from '../application/utils/tally-jinye-answers';
 import type { JinyeRepository } from '../domain/repositories/jinye.repository';
 import { JINYE_COMMENT_REVISION_CAP } from '../domain/repositories/jinye.repository';
 
@@ -1205,6 +1209,27 @@ export class JinyeRepositoryImpl implements JinyeRepository {
       )
       .returning({ id: jinyeViews.id });
     return deleted.length;
+  }
+
+  async summarizeViewerAnswers(input: {
+    jinyeId: string;
+    userId: string;
+  }): Promise<JinyeMyAnswer | null> {
+    const rows = await this.db
+      .select({
+        status: meanings.status,
+        isVerified: meanings.isVerified,
+      })
+      .from(jinyeAskAnswers)
+      .innerJoin(meanings, eq(meanings.id, jinyeAskAnswers.meaningId))
+      .where(
+        and(
+          eq(jinyeAskAnswers.jinyeId, input.jinyeId),
+          eq(jinyeAskAnswers.userId, input.userId),
+          isNull(meanings.deletedAt),
+        ),
+      );
+    return tallyJinyeAnswers(rows);
   }
 }
 
