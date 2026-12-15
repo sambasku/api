@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
-import { activityEvents, articleComments, comments, articles, contributions, cuisineComments, cuisines, discussions, eventComments, events, jinye, jinyeComments, karyaComments, karyas, kreators, layanans, pantunReplies, pantuns, photoComments, placeComments, places, searchMisses, sponsorships, tuturAdatComments, tuturAdatEntries, usahaComments, users, usahas, votes, wordAudios, wordImages, words } from '@/shared/database/drizzle/schema';
+import { activityEvents, articleComments, comments, articles, contributions, cuisineComments, cuisines, discussions, eventComments, events, jinye, jinyeComments, karyaComments, karyas, kreators, layanans, pantunReplies, pantuns, photoComments, placeComments, places, searchMisses, sponsorships, tuturAdatComments, tuturAdatEntries, usahaComments, users, usahas, votes, welcomeComments, wordAudios, wordImages, words } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import {
   actorNotMutedOnJinyeActivity,
@@ -24,6 +24,7 @@ import {
   stripJinyeFeedPrefix,
 } from '../application/utils/activity-body-snippet';
 import { resolveFeedPreview } from '../application/utils/feed-preview';
+import { parseTujumanSharePayload } from '@/modules/tujuman/domain/tujuman-share-payload';
 import {
   FEED_CATEGORY_KINDS,
   PUBLIC_FEED_HIDDEN_EVENT_KINDS,
@@ -33,6 +34,7 @@ import {
 
 const parentPantuns = alias(pantuns, 'parent_pantuns');
 const jinyeForComment = alias(jinye, 'jinye_for_comment');
+const welcomeJoinedUsers = alias(users, 'welcome_joined_users');
 
 /**
  * Baca feed dari `activity_events` (write-through log) - pengganti agregasi
@@ -74,6 +76,7 @@ vote_meaning: 'vote',
   contribution_submitted: 'contribution',
   search_miss: 'search_miss',
   user_joined: 'welcome',
+  welcome_comment_created: 'welcome',
   card_shared: 'card_share',
   usaha_published: 'usaha',
   usaha_visited: 'usaha',
@@ -109,6 +112,7 @@ announcement: 'announcement',
   community_proposal_created: 'community',
   community_published: 'community',
   leaderboard_rank_shared: 'leaderboard_rank',
+  tujuman_shared: 'tujuman',
   user_avatar_updated: 'avatar_update',
   bejelujor_member_invited: 'bejelujor',
   bejelujor_tree_shared: 'bejelujor',
@@ -141,6 +145,7 @@ const KIND_BODY: Record<ActivityEventKind, string> = {
   contribution_submitted: 'Mengusulkan kata baru',
   search_miss: '',
   user_joined: 'Bergabung di SambasKu',
+  welcome_comment_created: 'Menyapa warga baru',
   card_shared: 'Membagikan kartu',
   usaha_published: 'Menambahkan usaha',
   usaha_visited: 'Pernah bertransaksi di usaha',
@@ -176,6 +181,7 @@ announcement: 'Pengumuman',
   community_proposal_created: 'Mengusulkan komunitas',
   community_published: 'Menambahkan komunitas',
   leaderboard_rank_shared: 'Membagikan posisi papan peringkat',
+  tujuman_shared: 'Menyelesaikan Tujuman',
   user_avatar_updated: 'Mengubah foto profil',
   bejelujor_member_invited: 'Mengundang anggota silsilah',
   bejelujor_tree_shared: 'Membagikan silsilah publik',
@@ -242,6 +248,7 @@ const PROFILE_KIND_SETS: Record<ProfileCategory, ActivityEventKind[]> = {
     'community_published',
     'community_proposal_created',
     'leaderboard_rank_shared',
+    'tujuman_shared',
   ],
   correction: FEED_CATEGORY_KINDS.correction!,
   comment: [
@@ -255,6 +262,7 @@ const PROFILE_KIND_SETS: Record<ProfileCategory, ActivityEventKind[]> = {
     'usaha_comment_created',
     'cuisine_comment_created',
     'jinye_comment_created',
+    'welcome_comment_created',
   ],
   jinye: [
     'jinye_created',
@@ -336,6 +344,7 @@ const COMMENT_FEED_BODY_KINDS = new Set<ActivityEventKind>([
   'article_comment_created',
   'tutur_adat_comment_created',
   'jinye_comment_created',
+  'welcome_comment_created',
 ]);
 
 function liveCommentBodyFromRow(kind: ActivityEventKind, row: FeedRow): string | null {
@@ -358,7 +367,9 @@ function liveCommentBodyFromRow(kind: ActivityEventKind, row: FeedRow): string |
                     ? row.tuturAdatCommentBody
                     : kind === 'jinye_comment_created'
                       ? row.jinyeCommentBody
-                      : null;
+                      : kind === 'welcome_comment_created'
+                        ? row.welcomeCommentBody
+                        : null;
   const t = raw?.trim();
   return t ? snippetActivityBody(t, 120) : null;
 }
@@ -438,6 +449,9 @@ interface FeedRow {
   karyaCommentBody: string | null;
   articleCommentBody: string | null;
   jinyeCommentBody: string | null;
+  welcomeCommentBody: string | null;
+  /** Username pemilik welcome untuk welcome_comment_created. */
+  welcomeJoinedUsername: string | null;
   usahaName: string | null;
   /** Acara untuk event_published (LEFT JOIN events, published saja). */
   eventSlug: string | null;
@@ -556,6 +570,8 @@ export class ActivityEventFeedRepositoryImpl {
         category === 'merged' ? profileCategoryOf(kind) : category;
       const jinyeCopy = jinyeCopyFromRow(kind, row);
       const frozen = row.payload?.trim() || null;
+      const tujumanShare =
+        kind === 'tujuman_shared' ? parseTujumanSharePayload(frozen) : null;
       const goingBody =
         kind === 'event_going'
           ? eventGoingActivityBody(row.eventName, row.eventStartsAt)
@@ -586,7 +602,10 @@ export class ActivityEventFeedRepositoryImpl {
         lemma,
         targetType: navTarget?.type ?? null,
         visibility: row.visibility === 'owner_only' ? 'owner_only' : 'public',
-        summary: goingBody
+        previewImageUrl: tujumanShare?.imageUrl ?? null,
+        summary: tujumanShare
+          ? tujumanShare.copy
+          : goingBody
           ? goingBody
           : jinyeCopy
             ? jinyeCopy
@@ -878,6 +897,8 @@ wordCommentBody: comments.body,
       karyaCommentBody: karyaComments.body,
       articleCommentBody: articleComments.body,
       jinyeCommentBody: jinyeComments.body,
+      welcomeCommentBody: welcomeComments.body,
+      welcomeJoinedUsername: welcomeJoinedUsers.username,
 articleSlug: articles.slug,
 articleTitle: articles.title,
 tuturAdatSlug: tuturAdatEntries.slug,
@@ -1139,6 +1160,22 @@ tuturAdatCommentBody: tuturAdatComments.body,
         eq(jinyeForComment.status, 'published'),
       ),
     )
+    .leftJoin(
+      welcomeComments,
+      and(
+        eq(activityEvents.kind, 'welcome_comment_created'),
+        eq(welcomeComments.id, activityEvents.targetId),
+        eq(welcomeComments.status, 'published'),
+      ),
+    )
+    .leftJoin(
+      welcomeJoinedUsers,
+      and(
+        eq(activityEvents.kind, 'welcome_comment_created'),
+        eq(welcomeJoinedUsers.id, welcomeComments.joinedUserId),
+        isNull(welcomeJoinedUsers.deletedAt),
+      ),
+    )
     // pantun_reply_created: join balasan (published) + pantun induknya.
     // Balasan takedown/deleted → join kosong → baris feed sembunyi (visibility read-time).
     .leftJoin(
@@ -1247,6 +1284,8 @@ tuturAdatCommentBody: tuturAdatComments.body,
       sql`(${activityEvents.kind} not in ('jinye_created','jinye_reposted','jinye_quote_created') or ${jinye.id} is not null)`,
       sql`(${activityEvents.kind} <> 'jinye_comment_created' or ${jinyeComments.id} is not null)`,
       sql`(${activityEvents.kind} <> 'jinye_comment_created' or ${jinyeForComment.id} is not null)`,
+      sql`(${activityEvents.kind} <> 'welcome_comment_created' or ${welcomeComments.id} is not null)`,
+      sql`(${activityEvents.kind} <> 'welcome_comment_created' or ${welcomeJoinedUsers.id} is not null)`,
       // Balasan pantun: balasan & induknya harus published (visibility read-time).
       sql`(${activityEvents.kind} <> 'pantun_reply_created' or ${pantunReplies.id} is not null)`,
       sql`(${activityEvents.kind} <> 'pantun_reply_created' or ${parentPantuns.id} is not null)`,
@@ -1454,6 +1493,7 @@ sql`(${activityEvents.kind} <> 'search_miss' or not exists (
       else if (kind === 'article_comment_created') r.articleCommentBody = body;
       else if (kind === 'tutur_adat_comment_created') r.tuturAdatCommentBody = body;
       else if (kind === 'jinye_comment_created') r.jinyeCommentBody = body;
+      else if (kind === 'welcome_comment_created') r.welcomeCommentBody = body;
     }
   }
 
@@ -1500,8 +1540,12 @@ sql`(${activityEvents.kind} <> 'search_miss' or not exists (
       frozen === null && !jinyeCopy && !goingBody && COMMENT_FEED_BODY_KINDS.has(kind)
         ? liveCommentBodyFromRow(kind, row)
         : null;
+    const tujumanShare =
+      kind === 'tujuman_shared' ? parseTujumanSharePayload(frozen) : null;
     const body =
-      isAnnouncement
+      tujumanShare
+        ? tujumanShare.copy
+        : isAnnouncement
         ? ''
         : goingBody
           ? goingBody
@@ -1634,7 +1678,7 @@ kind === 'place_photo_added' || kind === 'place_published' || kind === 'place_vi
       body: isAnnouncement ? announcementTitle : body,
       subtitle,
       target,
-      previewImageUrl: preview.previewImageUrl,
+      previewImageUrl: tujumanShare?.imageUrl ?? preview.previewImageUrl,
       previewImageCount: preview.previewImageCount,
       previewAudioUrl: preview.previewAudioUrl,
       previewAudioDurationMs: preview.previewAudioDurationMs,
@@ -1710,6 +1754,7 @@ case 'jinye_created':
 case 'jinye_comment_created':
 case 'jinye_reposted':
 case 'jinye_quote_created':
+case 'welcome_comment_created':
 return KIND_BODY[kind];
       case 'search_miss':
         return lemma ? `Mencari "${lemma}" - belum ada di kamus.` : 'Mencari - belum ada di kamus.';
@@ -1767,6 +1812,7 @@ return KIND_BODY[kind];
       eventSlug?: string | null;
 cuisineSlug?: string | null;
 replyParentId?: string | null;
+welcomeJoinedUsername?: string | null;
 jinyeCommentParentId?: string | null;
 articleSlug?: string | null;
 tuturAdatSlug?: string | null;
@@ -1803,6 +1849,8 @@ tuturAdatSlug?: string | null;
         return { type: 'chat', id: 'public' };
       case 'leaderboard_rank_shared':
         return row.targetId ? { type: 'leaderboard', id: row.targetId! } : null;
+      case 'tujuman_shared':
+        return row.targetId ? { type: 'tujuman', id: row.targetId! } : null;
       case 'search_miss':
         return row.targetId
           ? {
@@ -1866,6 +1914,10 @@ case 'place_comment_created':
       case 'user_joined':
       case 'user_avatar_updated':
         return row.targetId ? { type: 'user', id: row.targetId! } : null;
+      case 'welcome_comment_created':
+        return row.welcomeJoinedUsername
+          ? { type: 'welcome', id: row.welcomeJoinedUsername }
+          : null;
 case 'announcement':
 return row.targetId ? { type: 'announcement', id: row.targetId! } : null;
 case 'article_published':

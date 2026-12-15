@@ -101,14 +101,14 @@ describe('ListActivityUseCase - kategori feed (#193)', () => {
     expect(repo.listFeed).toHaveBeenCalledWith(21, undefined, undefined, null, undefined);
   });
 
-  it('kategori "joined" -> kinds [user_joined, user_avatar_updated]', async () => {
+  it('kategori "joined" -> kinds [user_joined, user_avatar_updated, welcome_comment_created]', async () => {
     const repo = feedRepo([[]]);
     await new ListActivityUseCase(repo).execute({ category: 'joined' });
     expect(repo.listFeed).toHaveBeenCalledWith(
       21,
       undefined,
       undefined,
-      ['user_joined', 'user_avatar_updated'],
+      ['user_joined', 'user_avatar_updated', 'welcome_comment_created'],
       undefined,
     );
   });
@@ -135,6 +135,14 @@ describe('ListActivityUseCase - kategori feed (#193)', () => {
       'jinye_quote_created',
     ]);
     expect(FEED_CATEGORY_KINDS.jinye).not.toContain('jinye_comment_created');
+  });
+
+  it('FEED_CATEGORY_KINDS.joined memuat welcome_comment_created', () => {
+    expect(FEED_CATEGORY_KINDS.joined).toEqual([
+      'user_joined',
+      'user_avatar_updated',
+      'welcome_comment_created',
+    ]);
   });
 
 it('FEED_CATEGORY_KINDS.all === null (bukan [])', () => {

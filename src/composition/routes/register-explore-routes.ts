@@ -118,7 +118,10 @@ import {
   createAuthBalehoRoutes,
   createPublicBalehoRoutes,
 } from "@/modules/baleho/presentation/v1/baleho.routes";
-import { createPublicTujumanRoutes } from "@/modules/tujuman/presentation/v1/tujuman.routes";
+import {
+  createAuthTujumanRoutes,
+  createPublicTujumanRoutes,
+} from "@/modules/tujuman/presentation/v1/tujuman.routes";
 import {
   createAdminUsahaClaimRoutes,
   createUsahaClaimRoutes,
@@ -714,6 +717,13 @@ export function registerExploreRoutes(app: OpenAPIHono<{ Variables: AppVariables
     });
   app.route("/api/v1/tujuman", tujumanPublic());
   app.route("/api/v1/petakate", tujumanPublic());
+  app.route(
+    "/api/v1/tujuman",
+    createAuthTujumanRoutes({
+      controller: di.tujumanController,
+      authenticate: di.authenticate,
+    }),
+  );
   app.route(
     "/api/v1/baleho",
     createAuthBalehoRoutes({

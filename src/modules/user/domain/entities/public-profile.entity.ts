@@ -100,6 +100,8 @@ export interface PublicActivityItem {
   targetType: string | null;
   /** mobile#402: visibilitas per-item ('public' | 'owner_only'). */
   visibility?: 'public' | 'owner_only';
+  /** Gambar grid Tujuman. Null untuk kind lain. */
+  previewImageUrl?: string | null;
 }
 
 /** Halaman aktivitas (mode cursor): items + meta keyset. */

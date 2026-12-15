@@ -4,6 +4,8 @@ export type ReviewPushCooldownChannel = 'contribution_approved' | 'contribution_
 export type NotificationPushCooldownChannel =
   | ReviewPushCooldownChannel
   | 'word_comment'
+  /** Sapaan di feed welcome; menit sama word_comment. */
+  | 'welcome_comment'
   /** #387: push komentar foto. */
   | 'photo_comment'
   /** Push love foto. */

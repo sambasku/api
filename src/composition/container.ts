@@ -388,6 +388,8 @@ import { BalehoUseCases } from "@/modules/baleho/application/baleho.use-cases";
 import { BalehoController } from "@/modules/baleho/presentation/v1/baleho.controller";
 import { TujumanRepositoryImpl } from "@/modules/tujuman/infrastructure/tujuman.repository.impl";
 import { TujumanUseCases } from "@/modules/tujuman/application/tujuman.use-cases";
+import { ShareTujumanWinUseCase } from "@/modules/tujuman/application/share-tujuman-win.use-case";
+import { UploadPublicImageUseCase } from "@/modules/public-image/application/use-cases/upload-public-image.use-case";
 import { TujumanController } from "@/modules/tujuman/presentation/v1/tujuman.controller";
 import { UsahaClaimRepositoryImpl } from "@/modules/usaha-claim/infrastructure/usaha-claim.repository.impl";
 import { UsahaClaimUseCases } from "@/modules/usaha-claim/application/usaha-claim.use-cases";
@@ -632,6 +634,15 @@ import {
   UpdatePhotoCommentUseCase,
 } from "@/modules/photo-comment/application/use-cases/photo-comment.use-cases";
 import { PhotoCommentController } from "@/modules/photo-comment/presentation/v1/photo-comment.controller";
+import { WelcomeCommentRepositoryImpl } from "@/modules/welcome-comment/infrastructure/welcome-comment.repository.impl";
+import {
+  CreateWelcomeCommentUseCase,
+  DeleteWelcomeCommentUseCase,
+  ListWelcomeCommentsUseCase,
+  TakedownWelcomeCommentUseCase,
+  UpdateWelcomeCommentUseCase,
+} from "@/modules/welcome-comment/application/use-cases/welcome-comment.use-cases";
+import { WelcomeCommentController } from "@/modules/welcome-comment/presentation/v1/welcome-comment.controller";
 import { DiscussionReplyPushCooldownGate, ReplyPushCooldownGate } from "@/modules/notification/application/use-cases/discussion-reply-push-cooldown-gate";
 import { WordVotePushCooldownGate } from "@/modules/notification/application/use-cases/word-vote-push-cooldown-gate";
 import { ArticleClapPushCooldownGate } from "@/modules/notification/application/use-cases/article-clap-push-cooldown-gate";
@@ -1675,7 +1686,14 @@ export const balehoController = new BalehoController(balehoUseCases, imageStorag
 export const tujumanUseCases = new TujumanUseCases(
   new TujumanRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo),
 );
-export const tujumanController = new TujumanController(tujumanUseCases);
+export const tujumanController = new TujumanController(
+  tujumanUseCases,
+  new ShareTujumanWinUseCase(
+    new TujumanRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo),
+    activityEventRepo,
+    new UploadPublicImageUseCase(publicImageStorage),
+  ),
+);
 export const usahaClaimUseCases = new UsahaClaimUseCases(
   usahaClaimRepo,
   usahaRepo,
@@ -1964,6 +1982,11 @@ export const photoLovePushCooldown = new WordCommentPushCooldownGate(
   notificationPushCooldownRepo,
   "photo_love",
 );
+export const welcomeCommentPushCooldown = new WordCommentPushCooldownGate(
+  appSettingsRepo,
+  notificationPushCooldownRepo,
+  "welcome_comment",
+);
 // ---- Komentar foto UGC (#387): lemma, wisata, usaha, kuliner, acara. ----
 export const photoCommentRepo = new PhotoCommentRepositoryImpl(db);
 export const photoResolver = new PhotoResolverImpl(db);
@@ -2013,6 +2036,32 @@ export const photoCommentController = new PhotoCommentController({
   deleteComment: new DeletePhotoCommentUseCase(photoCommentRepo),
   takedownComment: new TakedownPhotoCommentUseCase(photoCommentRepo, auditRepo),
   ugcLemmaLinks: ugcCommentLemmaRepo,
+});
+export const welcomeCommentRepo = new WelcomeCommentRepositoryImpl(db);
+export const welcomeCommentController = new WelcomeCommentController({
+  list: new ListWelcomeCommentsUseCase(welcomeCommentRepo),
+  create: new CreateWelcomeCommentUseCase(
+    welcomeCommentRepo,
+    auditRepo,
+    commentBlocklistRepo,
+    userRepo,
+    recordAbuseSignal,
+    activityEvents,
+    stickerRepo,
+    recordInbox,
+    notifyUser,
+    welcomeCommentPushCooldown,
+    userBlockRepo,
+  ),
+  update: new UpdateWelcomeCommentUseCase(
+    welcomeCommentRepo,
+    auditRepo,
+    commentBlocklistRepo,
+    recordAbuseSignal,
+  ),
+  delete: new DeleteWelcomeCommentUseCase(welcomeCommentRepo),
+  takedown: new TakedownWelcomeCommentUseCase(welcomeCommentRepo, auditRepo),
+  users: userRepo,
 });
 export const discussionReplyPushCooldown = new DiscussionReplyPushCooldownGate(
   appSettingsRepo,

@@ -33,6 +33,7 @@ export const ACTIVITY_EVENT_KINDS = [
   'contribution_submitted',
   'search_miss',
   'user_joined',
+  'welcome_comment_created',
   'card_shared',
  'usaha_published',
   'layanan_published',
@@ -68,6 +69,7 @@ export const ACTIVITY_EVENT_KINDS = [
   'community_proposal_created',
   'community_published',
   'leaderboard_rank_shared',
+  'tujuman_shared',
   'user_avatar_updated',
   'bejelujor_member_invited',
   'bejelujor_tree_shared',
@@ -119,6 +121,7 @@ export function wireKind(kind: ActivityEventKind): string {
     case 'search_miss':
       return 'search_miss';
     case 'user_joined':
+    case 'welcome_comment_created':
       return 'welcome';
     case 'card_shared':
       return 'card_share';
@@ -176,6 +179,8 @@ case 'announcement':
       return 'chat';
     case 'leaderboard_rank_shared':
       return 'leaderboard_rank';
+    case 'tujuman_shared':
+      return 'tujuman';
     case 'user_avatar_updated':
       return 'avatar_update';
     case 'bejelujor_member_invited':

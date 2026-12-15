@@ -1,5 +1,6 @@
 import type { MiddlewareHandler } from 'hono';
 import { createRoute } from '@hono/zod-openapi';
+import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { rateLimit } from '@/shared/middlewares/rate-limit.middleware';
 import { createOpenApiApp } from '@/shared/openapi/openapi-app';
@@ -87,6 +88,50 @@ export function createPublicTujumanRoutes(deps: {
 
   routes.openapi(guessRoute, (c) =>
     deps.controller.submitGuess(c, c.req.valid('json')) as never,
+  );
+
+  return routes;
+}
+
+/** Share menang ke feed. Hanya path kanonik, wajib login. */
+export function createAuthTujumanRoutes(deps: {
+  controller: TujumanController;
+  authenticate: MiddlewareHandler<{ Variables: AppVariables }>;
+}) {
+  const routes = createOpenApiApp();
+  routes.use('*', deps.authenticate);
+  routes.use('*', rateLimit({ points: 10, duration: 60 }));
+  routes.use(
+    '*',
+    bodyLimit({
+      maxSize: 6 * 1024 * 1024,
+      onError: (c) =>
+        c.json(
+          {
+            success: false as const,
+            error_code: 'IMAGE_TOO_LARGE',
+            message: 'File gambar terlalu besar (maks 5 MB)',
+          },
+          400,
+        ),
+    }),
+  );
+
+  routes.openapi(
+    createRoute({
+      method: 'post',
+      path: '/share',
+      tags: ['Tujuman'],
+      summary: 'Bagikan kemenangan Tujuman ke linimasa (multipart puzzle_id + file)',
+      responses: {
+        200: { description: 'Event feed tertulis', content: json(okUnknown) },
+        400: { description: 'Gambar atau puzzle tidak valid', content: json(errorResponseSchema) },
+        401: { description: 'Belum masuk', content: json(errorResponseSchema) },
+        404: { description: 'Play tidak ada di akun ini', content: json(errorResponseSchema) },
+        409: { description: 'Belum menang', content: json(errorResponseSchema) },
+      },
+    }),
+    (c) => deps.controller.shareWin(c) as never,
   );
 
   return routes;
