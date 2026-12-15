@@ -16,6 +16,7 @@ import {
 import { assertCanContribute } from '@/modules/word/application/utils/assert-can-contribute';
 import type { JinyeComment } from '../../domain/entities/jinye.entity';
 import type { JinyeRepository } from '../../domain/repositories/jinye.repository';
+import { normalizeAskText } from './answer-jinye-ask.use-case';
 
 const MAX_BODY = 500;
 
@@ -97,6 +98,41 @@ export class UpdateJinyeCommentUseCase {
     const wasFiltered = filteredBody !== body;
     const bodyOriginal = wasFiltered ? body : null;
 
+    const linked = await this.repo.findAskMeaningForComment?.(cmd.commentId);
+    if (linked && filteredBody) {
+      if (linked.isVerified) {
+        throw new ValidationError([
+          { field: 'body', message: 'Makna ini sudah terverifikasi.' },
+        ]);
+      }
+      if (linked.status === 'rejected') {
+        throw new ValidationError([
+          { field: 'body', message: 'Jawaban ini tidak bisa diubah.' },
+        ]);
+      }
+      if (await this.repo.meaningHasVotes?.(linked.meaningId)) {
+        throw new ValidationError([
+          {
+            field: 'body',
+            message: 'Jawaban ini sudah dinilai. Teks tidak bisa diubah.',
+          },
+        ]);
+      }
+      const definitions =
+        (await this.repo.listPublishedMeaningDefinitions?.(linked.wordId)) ?? [];
+      const wanted = normalizeAskText(filteredBody);
+      const current = normalizeAskText(existing.body);
+      if (
+        definitions.some(
+          (d) => normalizeAskText(d) === wanted && normalizeAskText(d) !== current,
+        )
+      ) {
+        throw new ValidationError([
+          { field: 'body', message: 'Makna ini sudah ada.' },
+        ]);
+      }
+    }
+
     const updated = await this.repo.updateCommentWithRevision({
       commentId: cmd.commentId,
       editorId: cmd.userId,
@@ -146,6 +182,9 @@ export class UpdateJinyeCommentUseCase {
     // Span lemma di body lama jadi stale (sama pola edit OP Jinye).
     if (bodyChanged) {
       await this.repo.markCommentLemmaLinksStale(cmd.commentId);
+      if (linked && filteredBody) {
+        await this.repo.syncAskMeaningText?.(linked.meaningId, filteredBody);
+      }
     }
 
     return updated;

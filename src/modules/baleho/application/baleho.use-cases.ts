@@ -481,6 +481,34 @@ export class BalehoUseCases {
   }
 
   /**
+   * Berhentikan paksa: live/paused → expired + lepas slot.
+   * Beda dari pause: slot dibebaskan, tidak bisa ditayangkan ulang.
+   */
+  async forceStop(placementId: string, reason?: string) {
+    const row = await this.repo.getPlacementNotify(placementId);
+    if (!row) {
+      throw new NotFoundError('BALEHO_PLACEMENT_NOT_FOUND', 'Pesanan tidak ditemukan');
+    }
+    if (row.status !== 'live' && row.status !== 'paused') {
+      throw new BadRequestError(
+        'BALEHO_BAD_STATUS',
+        'Hanya pesanan live atau paused yang bisa dihentikan paksa',
+      );
+    }
+    const now = new Date();
+    const ok = await this.repo.updatePlacementStatus({
+      placementId,
+      status: 'expired',
+      rejectReason: reason ?? 'admin_force_stop',
+      endsAt: now,
+      clearOccupancy: true,
+    });
+    if (!ok) {
+      throw new NotFoundError('BALEHO_PLACEMENT_NOT_FOUND', 'Pesanan tidak ditemukan');
+    }
+  }
+
+  /**
    * Tayangkan ulang placement yang di-pause, selama masa berlaku (ends_at) belum lewat.
    * Slot tetap dipegang selama pause - cukup flip status ke live.
    */

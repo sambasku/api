@@ -295,5 +295,32 @@ export function createAdminBalehoRoutes(deps: {
       deps.controller.adminResume(c, c.req.valid('param').id) as never,
   );
 
+  routes.openapi(
+    createRoute({
+      method: 'post',
+      path: '/placements/{id}/force-stop',
+      tags: ['Baleho'],
+      request: {
+        params: idParam,
+        body: {
+          content: { 'application/json': { schema: rejectBalehoBodySchema } },
+        },
+      },
+      responses: {
+        200: {
+          description:
+            'live/paused → expired + lepas slot (berhentikan paksa)',
+          content: json,
+        },
+      },
+    }),
+    (c) =>
+      deps.controller.adminForceStop(
+        c,
+        c.req.valid('param').id,
+        c.req.valid('json'),
+      ) as never,
+  );
+
   return routes;
 }

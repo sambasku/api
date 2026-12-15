@@ -362,4 +362,120 @@ describe('CreateJinyeCommentUseCase', () => {
     );
   });
 
+  function answerAskDouble() {
+    return {
+      assertReady: vi.fn(async () => undefined),
+      commit: vi.fn(async () => ({
+        wordId: '01WORD',
+        meaningId: '01MEANING',
+        isVerified: false,
+      })),
+    };
+  }
+
+  function withAnswerAsk(
+    repo: JinyeRepository,
+    answerAsk: ReturnType<typeof answerAskDouble>,
+  ) {
+    return new CreateJinyeCommentUseCase(
+      repo,
+      { record: vi.fn(async () => undefined) } as never,
+      { listAllActiveWords: vi.fn(async () => []) },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      answerAsk as never,
+    );
+  }
+
+  it('as_answer pada Jinye biasa hanya menyimpan komentar', async () => {
+    const answerAsk = answerAskDouble();
+    const repo = emptyRepo();
+    const uc = withAnswerAsk(repo, answerAsk);
+    await uc.execute({
+      jinyeId: JINYE_ID,
+      userId: ACTOR,
+      body: 'cuma komen',
+      asAnswer: true,
+    });
+    expect(answerAsk.assertReady).not.toHaveBeenCalled();
+    expect(repo.createComment).toHaveBeenCalled();
+  });
+
+  it('as_answer pada Jinye tanya menulis makna', async () => {
+    const answerAsk = answerAskDouble();
+    const repo = emptyRepo({
+      findById: vi.fn(async () => ({ ...makeJinye(), askLemma: 'batang' })),
+    });
+    const uc = withAnswerAsk(repo, answerAsk);
+    const out = await uc.execute({
+      jinyeId: JINYE_ID,
+      userId: ACTOR,
+      body: 'pohon tinggi',
+      asAnswer: true,
+    });
+    expect(answerAsk.assertReady).toHaveBeenCalledOnce();
+    expect(answerAsk.commit).toHaveBeenCalledOnce();
+    expect(out.answerVerified).toBe(false);
+  });
+
+  it('tanpa flag tidak menulis makna', async () => {
+    const answerAsk = answerAskDouble();
+    const repo = emptyRepo({
+      findById: vi.fn(async () => ({ ...makeJinye(), askLemma: 'batang' })),
+    });
+    const uc = withAnswerAsk(repo, answerAsk);
+    await uc.execute({
+      jinyeId: JINYE_ID,
+      userId: ACTOR,
+      body: 'cuma komen',
+    });
+    expect(answerAsk.commit).not.toHaveBeenCalled();
+  });
+
+  it('gagal cek jawaban tidak menyimpan komentar', async () => {
+    const answerAsk = answerAskDouble();
+    answerAsk.assertReady.mockRejectedValueOnce(
+      new ValidationError([{ field: 'body', message: 'Makna ini sudah ada.' }]),
+    );
+    const repo = emptyRepo({
+      findById: vi.fn(async () => ({ ...makeJinye(), askLemma: 'batang' })),
+    });
+    const uc = withAnswerAsk(repo, answerAsk);
+    await expect(
+      uc.execute({
+        jinyeId: JINYE_ID,
+        userId: ACTOR,
+        body: 'pohon tinggi',
+        asAnswer: true,
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(repo.createComment).not.toHaveBeenCalled();
+  });
+
+  it('gagal makna menghapus komentar baru', async () => {
+    const answerAsk = answerAskDouble();
+    answerAsk.commit.mockRejectedValueOnce(new Error('makna gagal'));
+    const removeFreshComment = vi.fn(async () => undefined);
+    const repo = emptyRepo({
+      findById: vi.fn(async () => ({ ...makeJinye(), askLemma: 'batang' })),
+      removeFreshComment,
+    });
+    const uc = withAnswerAsk(repo, answerAsk);
+    await expect(
+      uc.execute({
+        jinyeId: JINYE_ID,
+        userId: ACTOR,
+        body: 'pohon tinggi',
+        asAnswer: true,
+      }),
+    ).rejects.toThrow('makna gagal');
+    expect(removeFreshComment).toHaveBeenCalledWith('01JINYECOMMENT000000000001');
+  });
+
 });

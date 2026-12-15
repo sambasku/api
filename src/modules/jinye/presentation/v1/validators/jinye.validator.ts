@@ -47,6 +47,14 @@ export const createJinyeBodySchema = z.object({
   has_pending_audio: z.boolean().optional(),
   canvas_color: jinyeHexColorSchema.optional().nullable(),
   text_color: jinyeHexColorSchema.optional().nullable(),
+  ask_lemma: z
+    .string({ error: 'Kata tidak valid' })
+    .trim()
+    .min(1, 'Tulis satu kata dulu ya.')
+    .max(80, 'Kata maksimal 80 karakter')
+    .refine((v) => !/[\r\n]/.test(v), 'Tulis satu kata, tanpa baris baru.')
+    .optional()
+    .nullable(),
 });
 
 export type CreateJinyeBody = z.infer<typeof createJinyeBodySchema>;
@@ -78,6 +86,21 @@ export const listJinyeCirclesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(50),
 });
 export type ListJinyeCirclesQuery = z.infer<typeof listJinyeCirclesQuerySchema>;
+
+export const previewJinyeAskQuerySchema = z.object({
+  lemma: z.string().trim().min(1).max(80),
+});
+export type PreviewJinyeAskQuery = z.infer<typeof previewJinyeAskQuerySchema>;
+
+export const previewJinyeAskResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({
+    found: z.boolean(),
+    lemma: z.string(),
+    status: z.string().nullable(),
+    meanings: z.array(z.string()),
+  }),
+});
 
 export const listJinyeViewersQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
@@ -203,6 +226,8 @@ export const jinyeItemSchema = z.object({
   updated_at: z.string().nullable(),
   is_edited: z.boolean(),
   is_pinned: z.boolean().optional(),
+  ask_lemma: z.string().nullable().optional(),
+  ask_word_id: z.string().nullable().optional(),
 });
 
 export const createJinyeResponseSchema = z.object({
@@ -221,7 +246,36 @@ export const jinyeDetailResponseSchema = z.object({
     lemma_links: z.array(z.any()).optional(),
     reaction_summary: jinyeReactionSummaryWireSchema.optional(),
     viewer_count: z.number().int().nonnegative().optional(),
+    answers: z
+      .array(
+        z.object({
+          comment_id: z.string(),
+          user_id: z.string(),
+          username: z.string().nullable(),
+          display_name: z.string().nullable(),
+          body: z.string(),
+          word_id: z.string(),
+          meaning_id: z.string(),
+          is_verified: z.boolean(),
+          status: z.string(),
+        }),
+      )
+      .optional(),
+    my_answer: z
+      .object({
+        count: z.number().int().positive(),
+        verified_count: z.number().int().nonnegative(),
+        pending_count: z.number().int().nonnegative(),
+        rejected_count: z.number().int().nonnegative(),
+      })
+      .optional(),
   }),
+});
+
+const jinyeCircleSlideSchema = z.object({
+  jinye_id: z.string(),
+  created_at: z.string(),
+  seen: z.boolean(),
 });
 
 export const jinyeCircleItemSchema = z.object({
@@ -233,6 +287,7 @@ export const jinyeCircleItemSchema = z.object({
   created_at: z.string(),
   thumb_url: z.string().nullable(),
   seen: z.boolean(),
+  slides: z.array(jinyeCircleSlideSchema).optional(),
 });
 
 export const listJinyeCirclesResponseSchema = z.object({
@@ -247,6 +302,7 @@ export const listJinyeCirclesResponseSchema = z.object({
         created_at: z.string().nullable(),
         thumb_url: z.string().nullable(),
         seen: z.boolean(),
+        slides: z.array(jinyeCircleSlideSchema).optional(),
       })
       .nullable(),
     items: z.array(jinyeCircleItemSchema),
@@ -275,6 +331,7 @@ export const createJinyeCommentBodySchema = z
       .min(1, 'Stiker tidak valid')
       .max(64, 'Stiker tidak valid')
       .nullish(),
+    as_answer: z.boolean().optional(),
   })
   .superRefine((val, ctx) => {
     const hasBody = (val.body?.trim().length ?? 0) > 0;

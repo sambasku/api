@@ -21,6 +21,7 @@ import {
   bjTrees,
 } from '@/shared/database/drizzle/schema/bejelujor.schema';
 import { users } from '@/shared/database/drizzle/schema/users.schema';
+import { ForbiddenError } from '@/shared/errors/app-error';
 import { generateId } from '@/shared/utils/ulid';
 import type {
   AppellationRow,
@@ -811,6 +812,32 @@ export class BejelujorSyncRepository {
       .where(and(eq(bjTreeMembers.treeId, treeId), isNull(bjTreeMembers.revokedAt)));
   }
 
+  /**
+   * Silsilah online di mana user anggota aktif. Satu query JOIN
+   * (bukan N+1). Cap 100, terbaru dulu.
+   */
+  async listTreesForUser(userId: string) {
+    return this.db
+      .select({
+        id: bjTrees.id,
+        title: bjTrees.title,
+        rev: bjTrees.rev,
+        updatedAt: bjTrees.updatedAt,
+        myRole: bjTreeMembers.role,
+      })
+      .from(bjTreeMembers)
+      .innerJoin(bjTrees, eq(bjTrees.id, bjTreeMembers.treeId))
+      .where(
+        and(
+          eq(bjTreeMembers.userId, userId),
+          isNull(bjTreeMembers.revokedAt),
+          isNull(bjTrees.deletedAt),
+        ),
+      )
+      .orderBy(desc(bjTrees.updatedAt))
+      .limit(100);
+  }
+
   async findPerson(treeId: string, personId: string) {
     const [row] = await this.db
       .select({
@@ -1021,7 +1048,7 @@ export class BejelujorSyncRepository {
     return (result.rowsAffected ?? 0) > 0;
   }
 
-  /** Terima undangan: aktifkan anggota (insert atau clear revoke). */
+  /** Terima undangan: aktifkan anggota (insert atau clear revoke). Tidak pernah demote owner. */
   async upsertMember(row: {
     treeId: string;
     userId: string;
@@ -1029,25 +1056,45 @@ export class BejelujorSyncRepository {
     invitedBy: string;
     joinedAt: string;
   }): Promise<void> {
-    await this.db
-      .insert(bjTreeMembers)
-      .values({
-        treeId: row.treeId,
-        userId: row.userId,
-        role: row.role,
-        joinedAt: row.joinedAt,
-        invitedBy: row.invitedBy,
-        revokedAt: null,
-      })
-      .onConflictDoUpdate({
-        target: [bjTreeMembers.treeId, bjTreeMembers.userId],
-        set: {
+    const tree = await this.findTree(row.treeId);
+    if (tree?.ownerUserId === row.userId) {
+      throw new ForbiddenError('ALREADY_OWNER', 'Kamu sudah pemilik silsilah ini.');
+    }
+    const [existing] = await this.db
+      .select({ role: bjTreeMembers.role })
+      .from(bjTreeMembers)
+      .where(and(eq(bjTreeMembers.treeId, row.treeId), eq(bjTreeMembers.userId, row.userId)))
+      .limit(1);
+    if (existing?.role === 'owner') {
+      throw new ForbiddenError('ALREADY_OWNER', 'Kamu sudah pemilik silsilah ini.');
+    }
+    if (existing) {
+      await this.db
+        .update(bjTreeMembers)
+        .set({
           role: row.role,
           invitedBy: row.invitedBy,
           joinedAt: row.joinedAt,
           revokedAt: null,
-        },
-      });
+        })
+        .where(
+          and(
+            eq(bjTreeMembers.treeId, row.treeId),
+            eq(bjTreeMembers.userId, row.userId),
+            // Jangan sentuh baris owner meski race mengubah role di antara select/update.
+            sql`${bjTreeMembers.role} != 'owner'`,
+          ),
+        );
+      return;
+    }
+    await this.db.insert(bjTreeMembers).values({
+      treeId: row.treeId,
+      userId: row.userId,
+      role: row.role,
+      joinedAt: row.joinedAt,
+      invitedBy: row.invitedBy,
+      revokedAt: null,
+    });
   }
 
   async revokeMember(treeId: string, userId: string, at: string): Promise<boolean> {

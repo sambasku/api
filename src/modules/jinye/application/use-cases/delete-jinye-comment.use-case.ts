@@ -27,6 +27,7 @@ export class DeleteJinyeCommentUseCase {
     }
 
     await this.repo.incrementPublishedCommentCount(existing.jinyeId, -1);
+    await this.repo.retireAskMeaningForComment?.(cmd.id);
 
     await this.auditRepo.record({
       userId: cmd.userId,

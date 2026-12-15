@@ -1,0 +1,128 @@
+import { describe, expect, it, vi } from 'vitest';
+import { GetStatisticUseCase } from '../../application/use-cases/get-statistic.use-case';
+import type { DataStatisticWithProvider } from '../../domain/entities/statistic.entity';
+import type { StatisticRepository } from '../../domain/repositories/statistic.repository';
+
+const astJson = JSON.stringify({
+  reshape: { op: 'identity' },
+  join: {
+    local: { entity: 'kecamatan', field: 'name' },
+    source: { field: 'uraian' },
+    normalize: ['nfc', 'trim', 'collapseSpace'],
+    aliases: [],
+  },
+  encoding: {
+    x: { field: 'tahun', type: 'year', label: 'Tahun' },
+    y: { field: 'jumlah', type: 'int', label: 'Jumlah', unit: 'Orang' },
+    series: { field: 'keterangan', type: 'string', label: 'Jenis kelamin' },
+  },
+});
+
+function makeRow(overrides: Partial<DataStatisticWithProvider> = {}): DataStatisticWithProvider {
+  return {
+    id: '01STATISTIC00000000000001',
+    slug: 'penduduk-jenis-kelamin',
+    providerId: '01PROVIDER000000000000001',
+    enabled: true,
+    chartType: 'line',
+    mapVersion: 1,
+    sourceAdapter: 'opendata_sambas_json_v1',
+    sourceUrl: 'https://opendata.sambas.go.id/json/94',
+    rowsPath: 'data',
+    metadataTitle: 'Kompilasi Data Penduduk Kabupaten Sambas Menurut Jenis Kelamin',
+    titleTemplate: 'Kompilasi Data Penduduk Kec. {name}',
+    astJson,
+    createdAt: new Date(),
+    updatedAt: null,
+    provider: {
+      id: '01PROVIDER000000000000001',
+      name: 'Open Data Sambas',
+      url: 'https://opendata.sambas.go.id',
+      logoUrl: null,
+      description: null,
+      createdAt: new Date(),
+      updatedAt: null,
+    },
+    ...overrides,
+  };
+}
+
+function makeRepo(row: DataStatisticWithProvider | null): StatisticRepository {
+  return {
+    createProvider: vi.fn(),
+    updateProvider: vi.fn(),
+    findProviderById: vi.fn(),
+    listProviders: vi.fn(),
+    createStatistic: vi.fn(),
+    updateStatistic: vi.fn(),
+    findStatisticById: vi.fn(),
+    findStatisticBySlug: vi.fn().mockResolvedValue(row),
+    listEnabledStatistics: vi.fn(),
+    listAllStatistics: vi.fn(),
+  };
+}
+
+describe('GetStatisticUseCase', () => {
+  it('DISABLED bila master mati', async () => {
+    const uc = new GetStatisticUseCase(makeRepo(makeRow({ enabled: false })));
+    const result = await uc.execute('penduduk-jenis-kelamin');
+    expect(result).toEqual({
+      enabled: false,
+      slug: 'penduduk-jenis-kelamin',
+      reason: 'DISABLED',
+    });
+  });
+
+  it('enabled true + rows saat upstream valid', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          status: 200,
+          data: [
+            {
+              uraian: 'Selakau Timur',
+              keterangan: 'Perempuan',
+              jumlah: '6668',
+              tahun: '2025',
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    const uc = new GetStatisticUseCase(makeRepo(makeRow()), fetchImpl);
+    const result = await uc.execute('penduduk-jenis-kelamin');
+    expect(result.enabled).toBe(true);
+    if (result.enabled) {
+      expect(result.rows).toHaveLength(1);
+      expect(result.provider.name).toBe('Open Data Sambas');
+      expect(result.ast.join.source.field).toBe('uraian');
+    }
+  });
+
+  it('CONTRACT_BROKEN bila jumlah bertitik', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          status: 200,
+          data: [
+            {
+              uraian: 'Selakau Timur',
+              keterangan: 'Perempuan',
+              jumlah: '6.668',
+              tahun: '2025',
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    const uc = new GetStatisticUseCase(makeRepo(makeRow()), fetchImpl);
+    const result = await uc.execute('penduduk-jenis-kelamin');
+    expect(result).toEqual({
+      enabled: false,
+      slug: 'penduduk-jenis-kelamin',
+      reason: 'CONTRACT_BROKEN',
+    });
+  });
+});

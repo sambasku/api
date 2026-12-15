@@ -83,6 +83,10 @@ import {
   createMeProfileRoutes,
   createPublicUserRoutes,
 } from "@/modules/user/presentation/v1/user.routes";
+import {
+  createAdminWelcomeCommentRoutes,
+  createPublicWelcomeCommentRoutes,
+} from "@/modules/welcome-comment/presentation/v1/welcome-comment.routes";
 import { createUserBlockRoutes } from "@/modules/user-block/presentation/v1/user-block.routes";
 import { createJinyeAuthorMuteRoutes } from "@/modules/jinye-author-mute/presentation/v1/jinye-author-mute.routes";
 import { createPublicImageRoutes } from "@/modules/public-image/presentation/v1/public-image.routes";
@@ -298,6 +302,21 @@ export function registerDictionaryRoutes(app: OpenAPIHono<{ Variables: AppVariab
   app.route(
     "/api/v1/users",
     createPublicUserRoutes({ controller: di.userController, softAuthenticate: di.softAuthenticate }),
+  );
+  app.route(
+    "/api/v1/users",
+    createPublicWelcomeCommentRoutes({
+      controller: di.welcomeCommentController,
+      authenticate: di.authenticate,
+      optionalAuthenticate: di.optionalAuthenticate,
+    }),
+  );
+  app.route(
+    "/api/v1/admin/users",
+    createAdminWelcomeCommentRoutes({
+      controller: di.welcomeCommentController,
+      authenticate: di.authenticate,
+    }),
   );
   // Badge profil: GET /api/v1/users/:username/achievements (kontrak mobile/Bruno).
   app.route(

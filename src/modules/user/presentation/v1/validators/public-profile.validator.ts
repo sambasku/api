@@ -95,6 +95,7 @@ export const publicActivityResponseSchema = z.object({
         lemma: z.string().nullable(),
         summary: z.string(),
         visibility: z.enum(['public', 'owner_only']).optional(),
+        preview_image_url: z.string().nullable().optional(),
       }),
     ),
   }),

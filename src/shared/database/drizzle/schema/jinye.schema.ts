@@ -1,6 +1,8 @@
 import { sqliteTable, text, integer, index } from 'drizzle-orm/sqlite-core';
 import { generateId } from '@/shared/utils/ulid';
 import { users } from './users.schema';
+import { words } from './words.schema';
+import { meanings } from './meanings.schema';
 
 /** Image row: url staging = public_url (auto-tayang post-moderation). */
 export type JinyeImageRow = {
@@ -59,6 +61,10 @@ export const jinye = sqliteTable(
       .default('published'),
     takenDownBy: text('taken_down_by').references(() => users.id),
     takenDownAt: integer('taken_down_at', { mode: 'timestamp' }),
+    /** Lemma yang ditanyakan. Null = Jinye biasa. */
+    askLemma: text('ask_lemma'),
+    /** Kata kamus yang ditanya, bila sudah ada. Diisi ulang saat dijawab. */
+    askWordId: text('ask_word_id').references(() => words.id),
     publishedCommentCount: integer('published_comment_count').notNull().default(0),
     repostCount: integer('repost_count').notNull().default(0),
     createdAt: integer('created_at', { mode: 'timestamp' })
@@ -172,5 +178,37 @@ export const jinyeCommentRevisions = sqliteTable(
   },
   (t) => [
     index('jinye_comment_revisions_comment_idx').on(t.commentId, t.createdAt),
+  ],
+);
+
+/** Jawaban "Jawab arti" pada Jinye tanya. Teks jawaban = body komentar. */
+export const jinyeAskAnswers = sqliteTable(
+  'jinye_ask_answers',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => generateId()),
+    jinyeId: text('jinye_id')
+      .notNull()
+      .references(() => jinye.id, { onDelete: 'cascade' }),
+    commentId: text('comment_id')
+      .notNull()
+      .unique()
+      .references(() => jinyeComments.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id),
+    wordId: text('word_id')
+      .notNull()
+      .references(() => words.id),
+    meaningId: text('meaning_id')
+      .notNull()
+      .references(() => meanings.id),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [
+    index('jinye_ask_answers_jinye_user_idx').on(t.jinyeId, t.userId),
   ],
 );

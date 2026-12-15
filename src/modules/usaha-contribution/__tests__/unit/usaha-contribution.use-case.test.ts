@@ -284,6 +284,71 @@ describe("UsahaContributionUseCases - usulan perubahan publik", () => {
       }),
     ).rejects.toMatchObject({ errorCode: "PENDING_FIELD_LOCK" });
   });
+
+  it("LATLNG_PAIR: hanya lat di payload ditolak", async () => {
+    const usaha = makeUsaha({
+      findBySlug: vi.fn().mockResolvedValue({
+        id: "U1",
+        managerId: null,
+        publishStatus: "published",
+        updatedAt: NOW,
+        createdAt: NOW,
+      }),
+    });
+    const uc = build(makeContrib(), usaha);
+    await expect(
+      uc.submitSuggestEdit("USER2", {
+        slug: "warung-kopi",
+        payload: { lat: 1.35 },
+        fields: ["lat"],
+      }),
+    ).rejects.toMatchObject({ errorCode: "LATLNG_PAIR" });
+  });
+
+  it("LATLNG_PAIR: lat null tanpa lng ditolak", async () => {
+    const usaha = makeUsaha({
+      findBySlug: vi.fn().mockResolvedValue({
+        id: "U1",
+        managerId: null,
+        publishStatus: "published",
+        updatedAt: NOW,
+        createdAt: NOW,
+      }),
+    });
+    const uc = build(makeContrib(), usaha);
+    await expect(
+      uc.submitSuggestEdit("USER2", {
+        slug: "warung-kopi",
+        payload: { lat: null },
+        fields: ["lat"],
+      }),
+    ).rejects.toMatchObject({ errorCode: "LATLNG_PAIR" });
+  });
+
+  it("lat+lng berpasangan diterima; lock ikut digandeng", async () => {
+    const contrib = makeContrib();
+    const usaha = makeUsaha({
+      findBySlug: vi.fn().mockResolvedValue({
+        id: "U1",
+        managerId: null,
+        publishStatus: "published",
+        updatedAt: NOW,
+        createdAt: NOW,
+      }),
+    });
+    const uc = build(contrib, usaha);
+    await uc.submitSuggestEdit("USER2", {
+      slug: "warung-kopi",
+      payload: { lat: 1.35, lng: 109.3 },
+      fields: ["lat"],
+    });
+    expect(contrib.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lockedFields: "lat,lng",
+        payload: { lat: 1.35, lng: 109.3 },
+      }),
+    );
+  });
 });
 
 describe("UsahaContributionUseCases - pengajuan pengelola", () => {

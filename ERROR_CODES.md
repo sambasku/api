@@ -66,6 +66,10 @@ Dokumen hidup - wajib diupdate tiap ada `errorCode` baru di PR yang sama
 | `LEGAL_DOCUMENT_NOT_FOUND` | 404 | Dokumen legal tidak ada / belum dipublish |
 | `LEGAL_VERSION_EXISTS` | 409 | Draft legal dengan type+version yang sama sudah ada |
 | `LEGAL_DRAFT_ONLY` | 400 | Mengubah dokumen yang bukan status draft |
+| `STATISTIC_NOT_FOUND` | 404 | Master statistik slug/id tidak ada |
+| `PROVIDER_NOT_FOUND` | 404 | Data provider id tidak ada |
+| `STATISTIC_SLUG_TAKEN` | 409 | Slug master statistik sudah dipakai |
+| `AST_INVALID` | 400 | `ast_json` tidak sesuai map version 1 (lihat STATISTIC_AST_BOOK.md) |
 | `INVALID_SETTING_KEY` | 400 | PATCH app_settings dengan key yang tidak diizinkan |
 | `INVALID_SETTING_VALUE` | 400 | Nilai app_settings tidak valid (mis. third_party_registration / retensi) |
 | `CLIENT_REQUIRED` | 401 | Write dengan JWT tanpa claim `azp` saat `OAUTH_REQUIRE_AZP=true` |

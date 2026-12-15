@@ -22,6 +22,11 @@ type SeedRegion = {
   type: 'kecamatan' | 'desa';
   parentId?: string;
   code?: string;
+  adm1Code?: string;
+  adm2Code?: string;
+  adm3Code?: string;
+  adm4Code?: string;
+  wikipediaUrl?: string;
   lat?: number;
   lng?: number;
 };
@@ -56,6 +61,11 @@ for (const r of list) {
     type: r.type,
     parentId: r.type === 'desa' && r.parentId ? regionSeedId(r.parentId) : null,
     code: r.code ?? null,
+    adm1Code: r.adm1Code ?? null,
+    adm2Code: r.adm2Code ?? null,
+    adm3Code: r.adm3Code ?? null,
+    adm4Code: r.adm4Code ?? null,
+    wikipediaUrl: r.wikipediaUrl ?? null,
     lat: r.lat ?? null,
     lng: r.lng ?? null,
     status: 'published' as const,
@@ -73,6 +83,11 @@ for (const r of list) {
         type: values.type,
         parentId: values.parentId,
         code: values.code,
+        adm1Code: values.adm1Code,
+        adm2Code: values.adm2Code,
+        adm3Code: values.adm3Code,
+        adm4Code: values.adm4Code,
+        wikipediaUrl: values.wikipediaUrl,
         lat: values.lat,
         lng: values.lng,
         status: values.status,

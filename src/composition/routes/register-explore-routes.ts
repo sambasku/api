@@ -118,7 +118,10 @@ import {
   createAuthBalehoRoutes,
   createPublicBalehoRoutes,
 } from "@/modules/baleho/presentation/v1/baleho.routes";
-import { createPublicPetakateRoutes } from "@/modules/petakate/presentation/v1/petakate.routes";
+import {
+  createAuthTujumanRoutes,
+  createPublicTujumanRoutes,
+} from "@/modules/tujuman/presentation/v1/tujuman.routes";
 import {
   createAdminUsahaClaimRoutes,
   createUsahaClaimRoutes,
@@ -158,6 +161,10 @@ import {
   createAdminRegionRoutes,
   createPublicRegionRoutes,
 } from "@/modules/region/presentation/v1/region.routes";
+import {
+  createAdminStatisticsRoutes,
+  createPublicStatisticsRoutes,
+} from "@/modules/statistics/presentation/v1/statistics.routes";
 import {
   createDialectRoutes,
   createLanguageRoutes,
@@ -706,11 +713,19 @@ export function registerExploreRoutes(app: OpenAPIHono<{ Variables: AppVariables
       optionalAuthenticate: di.optionalAuthenticate,
     }),
   );
-  app.route(
-    "/api/v1/petakate",
-    createPublicPetakateRoutes({
-      controller: di.petakateController,
+  // Canonical path. Alias /api/v1/petakate kept for old clients (same handlers).
+  const tujumanPublic = () =>
+    createPublicTujumanRoutes({
+      controller: di.tujumanController,
       optionalAuthenticate: di.optionalAuthenticate,
+    });
+  app.route("/api/v1/tujuman", tujumanPublic());
+  app.route("/api/v1/petakate", tujumanPublic());
+  app.route(
+    "/api/v1/tujuman",
+    createAuthTujumanRoutes({
+      controller: di.tujumanController,
+      authenticate: di.authenticate,
     }),
   );
   app.route(
@@ -831,6 +846,17 @@ app.route(
   app.route(
     "/api/v1/regions",
     createPublicRegionRoutes({ controller: di.regionController }),
+  );
+  app.route(
+    "/api/v1/statistics",
+    createPublicStatisticsRoutes({ controller: di.statisticsController }),
+  );
+  app.route(
+    "/api/v1/admin/statistics",
+    createAdminStatisticsRoutes({
+      controller: di.statisticsController,
+      authenticate: di.authenticate,
+    }),
   );
 
   // Data referensi form admin

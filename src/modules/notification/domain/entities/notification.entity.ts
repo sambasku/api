@@ -25,6 +25,8 @@ export type InboxNotificationType =
   | 'chat_react'
   | 'word_comment'
   | 'word_comment_mention'
+  /** Sapaan di thread welcome warga baru. */
+  | 'welcome_comment'
   /** #387: foto yang diunggah user dikomentari / komentar foto dibalas. */
   | 'photo_comment'
   | 'photo_comment_reply'
@@ -94,6 +96,7 @@ export type NotificationTargetKind =
   | 'achievement'
   | 'pantun'
   | 'jinye'
+  | 'welcome'
   | 'chat'
   | 'photo'
   | 'day'
@@ -104,7 +107,7 @@ export type NotificationTargetKind =
   | 'event'
   | 'karya'
   | 'tutur_adat'
-  | 'comment';
+  | 'comment'
 
 /** CTA tap (#19). Null = fallback ke target_kind/target_id. */
 export type NotificationActionKind =
@@ -123,6 +126,7 @@ export type NotificationActionKind =
 | 'baleho_placement'
 | 'pantun'
 | 'jinye'
+| 'welcome'
 | 'chat'
 | 'photo'
 | 'bejelujor_tree'
@@ -258,6 +262,12 @@ export function inboxCopyFor(type: InboxNotificationType): { title: string; body
       return {
         title: 'Balasan Jinye baru',
         body: 'Ada balasan baru di Jinye kamu.',
+        bodyType: 'plain',
+      };
+    case 'welcome_comment':
+      return {
+        title: 'Sapaan baru',
+        body: 'Ada yang menyapa di welcome kamu.',
         bodyType: 'plain',
       };
     case 'jinye_react':

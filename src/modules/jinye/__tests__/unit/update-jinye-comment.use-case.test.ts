@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UpdateJinyeCommentUseCase } from '../../application/use-cases/update-jinye-comment.use-case';
 import { GetJinyeCommentEditHistoryUseCase } from '../../application/use-cases/get-jinye-comment-edit-history.use-case';
 import { DeleteJinyeCommentUseCase } from '../../application/use-cases/delete-jinye-comment.use-case';
+import { TakedownJinyeCommentUseCase } from '../../application/use-cases/takedown-jinye-comment.use-case';
 import type { Jinye, JinyeComment } from '../../domain/entities/jinye.entity';
 import type { JinyeRepository } from '../../domain/repositories/jinye.repository';
 
@@ -198,6 +199,85 @@ describe('UpdateJinyeCommentUseCase', () => {
       }),
     ).rejects.toMatchObject({ errorCode: 'VALIDATION_ERROR' });
   });
+
+  it('edit jawaban verified ditolak', async () => {
+    const repo = emptyRepo({
+      findAskMeaningForComment: vi.fn(async () => ({
+        meaningId: '01MEANING',
+        wordId: '01WORD',
+        isVerified: true,
+        status: 'published',
+      })),
+    });
+    const uc = new UpdateJinyeCommentUseCase(repo, audit as never, blocklist);
+    await expect(
+      uc.execute({
+        jinyeId: JINYE_ID,
+        commentId: COMMENT_ID,
+        userId: ACTOR,
+        body: 'pohon lain',
+      }),
+    ).rejects.toMatchObject({
+      details: [
+        expect.objectContaining({ message: 'Makna ini sudah terverifikasi.' }),
+      ],
+    });
+    expect(repo.updateCommentWithRevision).not.toHaveBeenCalled();
+  });
+
+  it('edit ditolak bila makna sudah divote', async () => {
+    const repo = emptyRepo({
+      findAskMeaningForComment: vi.fn(async () => ({
+        meaningId: '01MEANING',
+        wordId: '01WORD',
+        isVerified: false,
+        status: 'published',
+      })),
+      meaningHasVotes: vi.fn(async () => true),
+    });
+    const uc = new UpdateJinyeCommentUseCase(repo, audit as never, blocklist);
+    await expect(
+      uc.execute({
+        jinyeId: JINYE_ID,
+        commentId: COMMENT_ID,
+        userId: ACTOR,
+        body: 'pohon lain',
+      }),
+    ).rejects.toMatchObject({
+      details: [
+        expect.objectContaining({
+          message: 'Jawaban ini sudah dinilai. Teks tidak bisa diubah.',
+        }),
+      ],
+    });
+    expect(repo.updateCommentWithRevision).not.toHaveBeenCalled();
+  });
+
+  it('edit jawaban belum verified mengubah teks makna', async () => {
+    const syncAskMeaningText = vi.fn(async () => undefined);
+    const repo = emptyRepo({
+      findAskMeaningForComment: vi.fn(async () => ({
+        meaningId: '01MEANING',
+        wordId: '01WORD',
+        isVerified: false,
+        status: 'published',
+      })),
+      meaningHasVotes: vi.fn(async () => false),
+      listPublishedMeaningDefinitions: vi.fn(async () => [] as string[]),
+      syncAskMeaningText,
+      updateCommentWithRevision: vi.fn(async () =>
+        makeComment({ body: 'pohon lain', isEdited: true }),
+      ),
+    });
+    const uc = new UpdateJinyeCommentUseCase(repo, audit as never, blocklist);
+    await uc.execute({
+      jinyeId: JINYE_ID,
+      commentId: COMMENT_ID,
+      userId: ACTOR,
+      body: 'pohon lain',
+    });
+    expect(syncAskMeaningText).toHaveBeenCalledWith('01MEANING', 'pohon lain');
+  });
 });
 
 describe('GetJinyeCommentEditHistoryUseCase', () => {
@@ -248,6 +328,7 @@ describe('DeleteJinyeCommentUseCase', () => {
     const repo = emptyRepo({
       markCommentDeletedByAuthor: vi.fn(async () => true),
       incrementPublishedCommentCount: vi.fn(),
+      retireAskMeaningForComment: vi.fn(async () => undefined),
     });
     const uc = new DeleteJinyeCommentUseCase(repo, audit as never);
     await uc.execute({ id: COMMENT_ID, userId: ACTOR });
@@ -259,6 +340,7 @@ describe('DeleteJinyeCommentUseCase', () => {
       JINYE_ID,
       -1,
     );
+    expect(repo.retireAskMeaningForComment).toHaveBeenCalledWith(COMMENT_ID);
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'delete',
@@ -273,5 +355,20 @@ describe('DeleteJinyeCommentUseCase', () => {
     await expect(
       uc.execute({ id: COMMENT_ID, userId: OTHER }),
     ).rejects.toMatchObject({ errorCode: 'FORBIDDEN' });
+  });
+});
+
+describe('TakedownJinyeCommentUseCase', () => {
+  it('takedown menolak makna jawaban yang belum verified', async () => {
+    const retireAskMeaningForComment = vi.fn(async () => undefined);
+    const repo = {
+      takedownComment: vi.fn(async () => true),
+      retireAskMeaningForComment,
+    } as unknown as JinyeRepository;
+    const uc = new TakedownJinyeCommentUseCase(repo, {
+      record: vi.fn(async () => undefined),
+    } as never);
+    await uc.execute({ commentId: COMMENT_ID, actorId: ACTOR });
+    expect(retireAskMeaningForComment).toHaveBeenCalledWith(COMMENT_ID);
   });
 });

@@ -6,6 +6,11 @@ export interface CreateRegionInput {
   type: RegionType;
   parentId?: string | null;
   code?: string | null;
+  adm1Code?: string | null;
+  adm2Code?: string | null;
+  adm3Code?: string | null;
+  adm4Code?: string | null;
+  wikipediaUrl?: string | null;
   lat?: number | null;
   lng?: number | null;
   status?: RegionStatus;
@@ -17,6 +22,11 @@ export interface UpdateRegionInput {
   name?: string;
   parentId?: string | null;
   code?: string | null;
+  adm1Code?: string | null;
+  adm2Code?: string | null;
+  adm3Code?: string | null;
+  adm4Code?: string | null;
+  wikipediaUrl?: string | null;
   lat?: number | null;
   lng?: number | null;
   status?: RegionStatus;
@@ -49,6 +59,11 @@ export interface RegionCatalogItem {
   type: RegionType;
   parentId: string | null;
   code: string | null;
+  adm1Code: string | null;
+  adm2Code: string | null;
+  adm3Code: string | null;
+  adm4Code: string | null;
+  wikipediaUrl: string | null;
   lat: number | null;
   lng: number | null;
 }

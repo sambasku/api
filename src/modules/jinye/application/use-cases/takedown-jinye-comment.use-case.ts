@@ -20,6 +20,7 @@ export class TakedownJinyeCommentUseCase {
         'Komentar Jinye tidak ditemukan',
       );
     }
+    await this.repo.retireAskMeaningForComment?.(cmd.commentId);
     await this.auditRepo.record({
       userId: cmd.actorId,
       action: 'takedown',

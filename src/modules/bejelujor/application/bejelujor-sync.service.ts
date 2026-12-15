@@ -503,6 +503,20 @@ export class BejelujorSyncService {
     return { rev: membership.rev };
   }
 
+  /** Daftar silsilah online milik user (anggota aktif). Untuk rehydrate cache mobile. */
+  async listMyTrees(userId: string) {
+    const rows = await this.repo.listTreesForUser(userId);
+    return {
+      trees: rows.map((r) => ({
+        id: r.id,
+        title: r.title,
+        my_role: r.myRole,
+        rev: r.rev,
+        updated_at: r.updatedAt,
+      })),
+    };
+  }
+
   /**
    * Baris dengan rev > since (termasuk tombstone). Non-anggota dan tree yang
    * dihapus sama-sama 404 supaya keberadaan silsilah tidak bocor.

@@ -97,3 +97,8 @@ export function buildKaryaImagePath(mimeType: string): string {
 export function buildJinyeImagePath(mimeType: string): string {
   return `assets/jinye/${generateId()}.${extensionForImageMime(mimeType)}`;
 }
+
+/** Path grid Tujuman yang dibagikan: assets/tujuman/<ulid>.<ext> */
+export function buildTujumanImagePath(mimeType: string): string {
+  return `assets/tujuman/${generateId()}.${extensionForImageMime(mimeType)}`;
+}

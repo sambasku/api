@@ -1,5 +1,5 @@
 import { entityCommentAudioInsertValues, toEntityCommentAudio } from '@/shared/comment/entity-comment-media';
-import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import { highestUserRoleSql } from '@/shared/database/highest-user-role-sql';
 import { activeSponsorTierSql } from '@/shared/database/active-sponsor-sql';
 import {
@@ -8,13 +8,18 @@ import {
 } from '@/shared/constants/deleted-account';
 import { alias } from 'drizzle-orm/sqlite-core';
 import {
+  contributions,
   jinye,
+  jinyeAskAnswers,
   jinyeCommentRevisions,
   jinyeComments,
   jinyeLemmaLinks,
   jinyeRevisions,
   jinyeViews,
+  meaningTranslations,
+  meanings,
   users,
+  votes,
   words,
 } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
@@ -33,17 +38,24 @@ import type {
   JinyeCirclePage,
   JinyeCircleMe,
   JinyeCircleItem,
+  JinyeCircleSlide,
   JinyeViewer,
   JinyeAudio,
   JinyeComment,
   JinyeCommentRevision,
   JinyeLemmaLink,
   JinyeListFilter,
+  JinyeMyAnswer,
   JinyeRevision,
   NewJinye,
   NewJinyeComment,
 } from '../domain/entities/jinye.entity';
 import { toImageRows, toJinyeImages } from '../domain/entities/jinye.entity';
+import {
+  circleSeenPurgeBefore,
+  takeNewestCircleSlides,
+} from '../application/utils/circle-slides';
+import { tallyJinyeAnswers } from '../application/utils/tally-jinye-answers';
 import type { JinyeRepository } from '../domain/repositories/jinye.repository';
 import { JINYE_COMMENT_REVISION_CAP } from '../domain/repositories/jinye.repository';
 
@@ -150,6 +162,8 @@ function mapJoined(row: {
     audio: toAudio(row.jinye),
     repostOfId: row.jinye.repostOfId ?? null,
     quoteBody: row.jinye.quoteBody ?? null,
+    askLemma: row.jinye.askLemma ?? null,
+    askWordId: row.jinye.askWordId ?? null,
     status: row.jinye.status as JinyeStatus,
     publishedCommentCount: row.jinye.publishedCommentCount ?? 0,
     repostCount: row.jinye.repostCount ?? 0,
@@ -222,6 +236,7 @@ export class JinyeRepositoryImpl implements JinyeRepository {
         ...audioInsertValues(input.audio),
         repostOfId: input.repostOfId ?? null,
         quoteBody: input.quoteBody ?? null,
+        askLemma: input.askLemma?.trim() || null,
         status: 'published',
       })
       .returning();
@@ -1016,13 +1031,14 @@ export class JinyeRepositoryImpl implements JinyeRepository {
           createdAt: row.createdAt ?? null,
           thumbUrl: row.images ? findThumbUrl(row.images) : null,
           seen: true,
+          slides: [],
         };
       }
     }
 
     const othersLimit = viewerId ? Math.max(totalLimit - 1, 0) : totalLimit;
     if (othersLimit === 0) {
-      return { me, items: [] };
+      return this.attachCircleSlides({ me, items: [], cutoff, viewerId });
     }
 
     const othersConds = [...baseConds];
@@ -1075,6 +1091,103 @@ export class JinyeRepositoryImpl implements JinyeRepository {
         createdAt: row.createdAt,
         thumbUrl: findThumbUrl(row.images),
         seen: viewerId ? row.seenAt != null : false,
+        slides: [],
+      };
+    });
+
+    return this.attachCircleSlides({ me, items, cutoff, viewerId });
+  }
+
+  /** Satu query untuk semua slide ring yang sudah dipilih. Bukan satu query per user. */
+  private async attachCircleSlides(input: {
+    me: JinyeCircleMe | null;
+    items: JinyeCircleItem[];
+    cutoff: Date;
+    viewerId: string | null;
+  }): Promise<JinyeCirclePage> {
+    const userIds = [
+      ...(input.me ? [input.me.userId] : []),
+      ...input.items.map((item) => item.userId),
+    ];
+    if (userIds.length === 0) return { me: input.me, items: input.items };
+
+    const rows = await this.db
+      .select({
+        userId: jinye.userId,
+        jinyeId: jinye.id,
+        createdAt: jinye.createdAt,
+        seenAt: jinyeViews.seenAt,
+      })
+      .from(jinye)
+      .leftJoin(
+        jinyeViews,
+        input.viewerId
+          ? and(
+              eq(jinyeViews.jinyeId, jinye.id),
+              eq(jinyeViews.viewerId, input.viewerId),
+            )
+          : sql`1 = 0`,
+      )
+      .where(
+        and(
+          inArray(jinye.userId, userIds),
+          eq(jinye.status, 'published'),
+          gte(jinye.createdAt, input.cutoff),
+          sql`(${jinye.repostOfId} is null or exists (
+            select 1 from ${jinye} as orig
+            where orig.id = ${jinye.repostOfId}
+              and orig.status = 'published'
+          ))`,
+        ),
+      );
+
+    const grouped = new Map<string, { id: string; createdAt: Date; seen: boolean }[]>();
+    for (const row of rows) {
+      const list = grouped.get(row.userId) ?? [];
+      list.push({
+        id: row.jinyeId,
+        createdAt: row.createdAt,
+        seen: input.viewerId ? row.seenAt != null : false,
+      });
+      grouped.set(row.userId, list);
+    }
+
+    const slidesFor = (userId: string, fallback: JinyeCircleSlide | null) => {
+      const kept = takeNewestCircleSlides(grouped.get(userId) ?? []).map((row) => ({
+        jinyeId: row.id,
+        createdAt: row.createdAt,
+        seen: row.seen,
+      }));
+      if (kept.length > 0) return kept;
+      return fallback ? [fallback] : [];
+    };
+
+    const me = input.me
+      ? {
+          ...input.me,
+          slides: slidesFor(
+            input.me.userId,
+            input.me.jinyeId && input.me.createdAt
+              ? {
+                  jinyeId: input.me.jinyeId,
+                  createdAt: input.me.createdAt,
+                  seen: true,
+                }
+              : null,
+          ),
+        }
+      : null;
+
+    const items = input.items.map((item) => {
+      const slides = slidesFor(item.userId, {
+        jinyeId: item.jinyeId,
+        createdAt: item.createdAt,
+        seen: item.seen,
+      });
+      return {
+        ...item,
+        slides,
+        seen: input.viewerId ? slides.every((slide) => slide.seen) : false,
       };
     });
 
@@ -1201,10 +1314,224 @@ export class JinyeRepositoryImpl implements JinyeRepository {
           select ${jinye.id} from ${jinye}
           where ${jinye.userId} = ${authorId}
             and ${jinye.id} <> ${exceptJinyeId}
+            and ${jinye.createdAt} < ${circleSeenPurgeBefore()}
         )`,
       )
       .returning({ id: jinyeViews.id });
     return deleted.length;
+  }
+
+  async summarizeViewerAnswers(input: {
+    jinyeId: string;
+    userId: string;
+  }): Promise<JinyeMyAnswer | null> {
+    const rows = await this.db
+      .select({
+        status: meanings.status,
+        isVerified: meanings.isVerified,
+      })
+      .from(jinyeAskAnswers)
+      .innerJoin(meanings, eq(meanings.id, jinyeAskAnswers.meaningId))
+      .where(
+        and(
+          eq(jinyeAskAnswers.jinyeId, input.jinyeId),
+          eq(jinyeAskAnswers.userId, input.userId),
+          isNull(meanings.deletedAt),
+        ),
+      );
+    return tallyJinyeAnswers(rows);
+  }
+
+  async countUserAskAnswers(jinyeId: string, userId: string): Promise<number> {
+    const rows = await this.db
+      .select({ count: sql<number>`count(*)` })
+      .from(jinyeAskAnswers)
+      .where(
+        and(eq(jinyeAskAnswers.jinyeId, jinyeId), eq(jinyeAskAnswers.userId, userId)),
+      );
+    return Number(rows[0]?.count ?? 0);
+  }
+
+  async listPublishedMeaningDefinitions(wordId: string): Promise<string[]> {
+    const rows = await this.db
+      .select({ definition: meanings.definition })
+      .from(meanings)
+      .where(
+        and(
+          eq(meanings.wordId, wordId),
+          eq(meanings.status, 'published'),
+          isNull(meanings.deletedAt),
+        ),
+      );
+    return rows.map((r) => r.definition);
+  }
+
+  async listVerifiedMeaningDefinitions(wordId: string): Promise<string[]> {
+    const rows = await this.db
+      .select({ definition: meanings.definition })
+      .from(meanings)
+      .where(
+        and(
+          eq(meanings.wordId, wordId),
+          eq(meanings.status, 'published'),
+          eq(meanings.isVerified, true),
+          isNull(meanings.deletedAt),
+        ),
+      );
+    return rows.map((r) => r.definition);
+  }
+
+  async findMeaningByDefinition(
+    wordId: string,
+    definition: string,
+  ): Promise<{ id: string; isVerified: boolean } | null> {
+    const rows = await this.db
+      .select({
+        id: meanings.id,
+        definition: meanings.definition,
+        isVerified: meanings.isVerified,
+      })
+      .from(meanings)
+      .where(and(eq(meanings.wordId, wordId), isNull(meanings.deletedAt)));
+    const wanted = definition.trim().replace(/\s+/g, ' ').toLocaleLowerCase('id');
+    const hit = rows.find(
+      (r) => r.definition.trim().replace(/\s+/g, ' ').toLocaleLowerCase('id') === wanted,
+    );
+    return hit ? { id: hit.id, isVerified: hit.isVerified } : null;
+  }
+
+  async republishRejectedWord(wordId: string): Promise<void> {
+    await this.db
+      .update(words)
+      .set({ status: 'published', updatedAt: new Date() })
+      .where(and(eq(words.id, wordId), eq(words.status, 'rejected')));
+  }
+
+  async insertAskAnswer(input: {
+    jinyeId: string;
+    commentId: string;
+    userId: string;
+    wordId: string;
+    meaningId: string;
+  }): Promise<void> {
+    await this.db.insert(jinyeAskAnswers).values(input);
+  }
+
+  async setAskWordId(jinyeId: string, wordId: string): Promise<void> {
+    await this.db
+      .update(jinye)
+      .set({ askWordId: wordId, updatedAt: new Date() })
+      .where(eq(jinye.id, jinyeId));
+  }
+
+  async rejectUnverifiedMeaning(meaningId: string): Promise<void> {
+    const rows = await this.db
+      .select({ isVerified: meanings.isVerified, status: meanings.status })
+      .from(meanings)
+      .where(and(eq(meanings.id, meaningId), isNull(meanings.deletedAt)))
+      .limit(1);
+    const row = rows[0];
+    if (!row || row.isVerified || row.status === 'rejected') return;
+    await this.db
+      .update(meanings)
+      .set({ status: 'rejected', updatedAt: new Date() })
+      .where(eq(meanings.id, meaningId));
+    await this.db
+      .update(contributions)
+      .set({ status: 'rejected' })
+      .where(
+        and(
+          eq(contributions.entityType, 'meaning'),
+          eq(contributions.entityId, meaningId),
+        ),
+      );
+  }
+
+  async removeFreshComment(commentId: string): Promise<void> {
+    const rows = await this.db
+      .delete(jinyeComments)
+      .where(eq(jinyeComments.id, commentId))
+      .returning({ jinyeId: jinyeComments.jinyeId });
+    const jinyeId = rows[0]?.jinyeId;
+    if (jinyeId) await this.incrementPublishedCommentCount(jinyeId, -1);
+  }
+
+  async retireAskMeaningForComment(commentId: string): Promise<void> {
+    const rows = await this.db
+      .select({ meaningId: jinyeAskAnswers.meaningId })
+      .from(jinyeAskAnswers)
+      .where(eq(jinyeAskAnswers.commentId, commentId))
+      .limit(1);
+    const meaningId = rows[0]?.meaningId;
+    if (meaningId) await this.rejectUnverifiedMeaning(meaningId);
+  }
+
+  async meaningHasVotes(meaningId: string): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: votes.id })
+      .from(votes)
+      .where(and(eq(votes.entityType, 'meaning'), eq(votes.entityId, meaningId)))
+      .limit(1);
+    return rows.length > 0;
+  }
+
+  async listAskAnswers(jinyeId: string) {
+    return this.db
+      .select({
+        commentId: jinyeAskAnswers.commentId,
+        userId: jinyeAskAnswers.userId,
+        username: users.username,
+        displayName: users.displayName,
+        body: jinyeComments.body,
+        wordId: jinyeAskAnswers.wordId,
+        meaningId: meanings.id,
+        isVerified: meanings.isVerified,
+        status: meanings.status,
+      })
+      .from(jinyeAskAnswers)
+      .innerJoin(jinyeComments, eq(jinyeComments.id, jinyeAskAnswers.commentId))
+      .innerJoin(users, eq(users.id, jinyeAskAnswers.userId))
+      .innerJoin(meanings, eq(meanings.id, jinyeAskAnswers.meaningId))
+      .where(
+        and(
+          eq(jinyeAskAnswers.jinyeId, jinyeId),
+          eq(jinyeComments.status, 'published'),
+          isNull(meanings.deletedAt),
+        ),
+      );
+  }
+
+  async findAskMeaningForComment(commentId: string): Promise<{
+    meaningId: string;
+    wordId: string;
+    isVerified: boolean;
+    status: string;
+  } | null> {
+    const rows = await this.db
+      .select({
+        meaningId: jinyeAskAnswers.meaningId,
+        wordId: jinyeAskAnswers.wordId,
+        isVerified: meanings.isVerified,
+        status: meanings.status,
+      })
+      .from(jinyeAskAnswers)
+      .innerJoin(meanings, eq(meanings.id, jinyeAskAnswers.meaningId))
+      .where(and(eq(jinyeAskAnswers.commentId, commentId), isNull(meanings.deletedAt)))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async syncAskMeaningText(meaningId: string, text: string): Promise<void> {
+    await this.db
+      .update(meanings)
+      .set({ definition: text, updatedAt: new Date() })
+      .where(eq(meanings.id, meaningId));
+    await this.db
+      .update(meaningTranslations)
+      .set({ translationText: text, updatedAt: new Date() })
+      .where(
+        and(eq(meaningTranslations.meaningId, meaningId), isNull(meaningTranslations.deletedAt)),
+      );
   }
 }
 

@@ -6,6 +6,7 @@ import type {
   JinyeCommentRevision,
   JinyeLemmaLink,
   JinyeListFilter,
+  JinyeMyAnswer,
   JinyeRevision,
   NewJinye,
   NewJinyeComment,
@@ -118,4 +119,51 @@ export interface JinyeRepository {
     authorId: string,
     exceptJinyeId: string,
   ): Promise<number>;
+
+  /** Jawaban viewer pada Jinye tanya. Null bila belum menjawab. */
+  summarizeViewerAnswers?(input: {
+    jinyeId: string;
+    userId: string;
+  }): Promise<JinyeMyAnswer | null>;
+
+  countUserAskAnswers?(jinyeId: string, userId: string): Promise<number>;
+  listPublishedMeaningDefinitions?(wordId: string): Promise<string[]>;
+  listVerifiedMeaningDefinitions?(wordId: string): Promise<string[]>;
+  findMeaningByDefinition?(
+    wordId: string,
+    definition: string,
+  ): Promise<{ id: string; isVerified: boolean } | null>;
+  republishRejectedWord?(wordId: string): Promise<void>;
+  insertAskAnswer?(input: {
+    jinyeId: string;
+    commentId: string;
+    userId: string;
+    wordId: string;
+    meaningId: string;
+  }): Promise<void>;
+  setAskWordId?(jinyeId: string, wordId: string): Promise<void>;
+  rejectUnverifiedMeaning?(meaningId: string): Promise<void>;
+  removeFreshComment?(commentId: string): Promise<void>;
+  retireAskMeaningForComment?(commentId: string): Promise<void>;
+  listAskAnswers?(jinyeId: string): Promise<
+    {
+      commentId: string;
+      userId: string;
+      username: string | null;
+      displayName: string | null;
+      body: string;
+      wordId: string;
+      meaningId: string;
+      isVerified: boolean;
+      status: string;
+    }[]
+  >;
+  findAskMeaningForComment?(commentId: string): Promise<{
+    meaningId: string;
+    wordId: string;
+    isVerified: boolean;
+    status: string;
+  } | null>;
+  meaningHasVotes?(meaningId: string): Promise<boolean>;
+  syncAskMeaningText?(meaningId: string, text: string): Promise<void>;
 }

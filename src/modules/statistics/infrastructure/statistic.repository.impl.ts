@@ -1,0 +1,206 @@
+import { desc, eq } from 'drizzle-orm';
+import type { AppDatabase } from '@/shared/database/drizzle/client';
+import {
+  dataProviders,
+  dataStatistics,
+} from '@/shared/database/drizzle/schema/data-statistics.schema';
+import { ConflictError } from '@/shared/errors/app-error';
+import { generateId } from '@/shared/utils/ulid';
+import type { StatisticChartType } from '../domain/ast';
+import type {
+  DataProvider,
+  DataStatistic,
+  DataStatisticWithProvider,
+} from '../domain/entities/statistic.entity';
+import type {
+  CreateDataProviderInput,
+  CreateDataStatisticInput,
+  StatisticRepository,
+  UpdateDataProviderInput,
+  UpdateDataStatisticInput,
+} from '../domain/repositories/statistic.repository';
+
+type ProviderRow = typeof dataProviders.$inferSelect;
+type StatisticRow = typeof dataStatistics.$inferSelect;
+
+function mapProvider(row: ProviderRow): DataProvider {
+  return {
+    id: row.id,
+    name: row.name,
+    url: row.url,
+    logoUrl: row.logoUrl ?? null,
+    description: row.description ?? null,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt ?? null,
+  };
+}
+
+function mapStatistic(row: StatisticRow): DataStatistic {
+  return {
+    id: row.id,
+    slug: row.slug,
+    providerId: row.providerId,
+    enabled: row.enabled === 1,
+    chartType: row.chartType as StatisticChartType,
+    mapVersion: row.mapVersion,
+    sourceAdapter: row.sourceAdapter,
+    sourceUrl: row.sourceUrl,
+    rowsPath: row.rowsPath,
+    metadataTitle: row.metadataTitle,
+    titleTemplate: row.titleTemplate,
+    astJson: row.astJson,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt ?? null,
+  };
+}
+
+function isUniqueError(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : String(e);
+  return msg.includes('UNIQUE') || msg.includes('unique');
+}
+
+export class StatisticRepositoryImpl implements StatisticRepository {
+  constructor(private readonly db: AppDatabase) {}
+
+  async createProvider(input: CreateDataProviderInput): Promise<DataProvider> {
+    const id = generateId();
+    await this.db.insert(dataProviders).values({
+      id,
+      name: input.name,
+      url: input.url,
+      logoUrl: input.logoUrl ?? null,
+      description: input.description ?? null,
+    });
+    const created = await this.findProviderById(id);
+    if (!created) throw new Error('Provider create gagal');
+    return created;
+  }
+
+  async updateProvider(input: UpdateDataProviderInput): Promise<DataProvider | null> {
+    const existing = await this.findProviderById(input.id);
+    if (!existing) return null;
+    const values: Partial<typeof dataProviders.$inferInsert> = { updatedAt: new Date() };
+    if (input.name !== undefined) values.name = input.name;
+    if (input.url !== undefined) values.url = input.url;
+    if (input.logoUrl !== undefined) values.logoUrl = input.logoUrl;
+    if (input.description !== undefined) values.description = input.description;
+    await this.db.update(dataProviders).set(values).where(eq(dataProviders.id, input.id));
+    return this.findProviderById(input.id);
+  }
+
+  async findProviderById(id: string): Promise<DataProvider | null> {
+    const [row] = await this.db
+      .select()
+      .from(dataProviders)
+      .where(eq(dataProviders.id, id))
+      .limit(1);
+    return row ? mapProvider(row) : null;
+  }
+
+  async listProviders(): Promise<DataProvider[]> {
+    const rows = await this.db.select().from(dataProviders).orderBy(desc(dataProviders.createdAt));
+    return rows.map(mapProvider);
+  }
+
+  async createStatistic(input: CreateDataStatisticInput): Promise<DataStatistic> {
+    const id = generateId();
+    try {
+      await this.db.insert(dataStatistics).values({
+        id,
+        slug: input.slug,
+        providerId: input.providerId,
+        enabled: input.enabled ? 1 : 0,
+        chartType: input.chartType,
+        mapVersion: input.mapVersion ?? 1,
+        sourceAdapter: input.sourceAdapter,
+        sourceUrl: input.sourceUrl,
+        rowsPath: input.rowsPath ?? 'data',
+        metadataTitle: input.metadataTitle,
+        titleTemplate: input.titleTemplate,
+        astJson: input.astJson,
+      });
+    } catch (e) {
+      if (isUniqueError(e)) {
+        throw new ConflictError('STATISTIC_SLUG_TAKEN', 'Slug statistik sudah dipakai');
+      }
+      throw e;
+    }
+    const created = await this.findStatisticById(id);
+    if (!created) throw new Error('Statistic create gagal');
+    return created;
+  }
+
+  async updateStatistic(input: UpdateDataStatisticInput): Promise<DataStatistic | null> {
+    const existing = await this.findStatisticById(input.id);
+    if (!existing) return null;
+    const values: Partial<typeof dataStatistics.$inferInsert> = { updatedAt: new Date() };
+    if (input.slug !== undefined) values.slug = input.slug;
+    if (input.providerId !== undefined) values.providerId = input.providerId;
+    if (input.enabled !== undefined) values.enabled = input.enabled ? 1 : 0;
+    if (input.chartType !== undefined) values.chartType = input.chartType;
+    if (input.mapVersion !== undefined) values.mapVersion = input.mapVersion;
+    if (input.sourceAdapter !== undefined) values.sourceAdapter = input.sourceAdapter;
+    if (input.sourceUrl !== undefined) values.sourceUrl = input.sourceUrl;
+    if (input.rowsPath !== undefined) values.rowsPath = input.rowsPath;
+    if (input.metadataTitle !== undefined) values.metadataTitle = input.metadataTitle;
+    if (input.titleTemplate !== undefined) values.titleTemplate = input.titleTemplate;
+    if (input.astJson !== undefined) values.astJson = input.astJson;
+    try {
+      await this.db.update(dataStatistics).set(values).where(eq(dataStatistics.id, input.id));
+    } catch (e) {
+      if (isUniqueError(e)) {
+        throw new ConflictError('STATISTIC_SLUG_TAKEN', 'Slug statistik sudah dipakai');
+      }
+      throw e;
+    }
+    return this.findStatisticById(input.id);
+  }
+
+  async findStatisticById(id: string): Promise<DataStatistic | null> {
+    const [row] = await this.db
+      .select()
+      .from(dataStatistics)
+      .where(eq(dataStatistics.id, id))
+      .limit(1);
+    return row ? mapStatistic(row) : null;
+  }
+
+  async findStatisticBySlug(slug: string): Promise<DataStatisticWithProvider | null> {
+    const [row] = await this.db
+      .select({
+        statistic: dataStatistics,
+        provider: dataProviders,
+      })
+      .from(dataStatistics)
+      .innerJoin(dataProviders, eq(dataStatistics.providerId, dataProviders.id))
+      .where(eq(dataStatistics.slug, slug))
+      .limit(1);
+    if (!row) return null;
+    return { ...mapStatistic(row.statistic), provider: mapProvider(row.provider) };
+  }
+
+  async listEnabledStatistics(): Promise<DataStatisticWithProvider[]> {
+    const rows = await this.db
+      .select({
+        statistic: dataStatistics,
+        provider: dataProviders,
+      })
+      .from(dataStatistics)
+      .innerJoin(dataProviders, eq(dataStatistics.providerId, dataProviders.id))
+      .where(eq(dataStatistics.enabled, 1))
+      .orderBy(desc(dataStatistics.createdAt));
+    return rows.map((r) => ({ ...mapStatistic(r.statistic), provider: mapProvider(r.provider) }));
+  }
+
+  async listAllStatistics(): Promise<DataStatisticWithProvider[]> {
+    const rows = await this.db
+      .select({
+        statistic: dataStatistics,
+        provider: dataProviders,
+      })
+      .from(dataStatistics)
+      .innerJoin(dataProviders, eq(dataStatistics.providerId, dataProviders.id))
+      .orderBy(desc(dataStatistics.createdAt));
+    return rows.map((r) => ({ ...mapStatistic(r.statistic), provider: mapProvider(r.provider) }));
+  }
+}

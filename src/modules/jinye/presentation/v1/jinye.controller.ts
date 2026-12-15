@@ -80,6 +80,14 @@ function requireUser(c: Context<{ Variables: AppVariables }>): AuthUser {
   return user;
 }
 
+function toCircleSlideWire(slide: { jinyeId: string; createdAt: Date; seen: boolean }) {
+  return {
+    jinye_id: slide.jinyeId,
+    created_at: slide.createdAt.toISOString(),
+    seen: slide.seen,
+  };
+}
+
 function toWire(
   j: Jinye,
   opts?: { exposeStaging?: boolean; isPinned?: boolean },
@@ -135,6 +143,8 @@ function toWire(
     updated_at: j.updatedAt?.toISOString() ?? null,
     is_edited: !!j.isEdited,
     is_pinned: opts?.isPinned === true,
+    ask_lemma: j.askLemma ?? null,
+    ask_word_id: j.askWordId ?? null,
   };
 }
 
@@ -241,6 +251,25 @@ export class JinyeController {
       listViewers: ListJinyeViewersUseCase;
       countViewers: CountJinyeViewersUseCase;
       getDetail: GetJinyeDetailUseCase;
+      previewAsk?: (lemma: string) => Promise<{
+        found: boolean;
+        lemma: string;
+        status: string | null;
+        meanings: string[];
+      }>;
+      listAskAnswers?: (jinyeId: string) => Promise<
+        {
+          commentId: string;
+          userId: string;
+          username: string | null;
+          displayName: string | null;
+          body: string;
+          wordId: string;
+          meaningId: string;
+          isVerified: boolean;
+          status: string;
+        }[]
+      >;
       deleteJinye: DeleteJinyeUseCase;
       attachAudio: AttachJinyeAudioUseCase;
       uploadImage: UploadPublicImageUseCase;
@@ -356,6 +385,7 @@ export class JinyeController {
       hasPendingAudio: body.has_pending_audio === true,
       canvasColor: body.canvas_color ?? null,
       textColor: body.text_color ?? null,
+      askLemma: body.ask_lemma ?? null,
       requestId: c.get('requestId') ?? null,
     });
     return c.json({ data: toWire(row, { exposeStaging: true }) }, 201);
@@ -399,6 +429,7 @@ export class JinyeController {
               created_at: page.me.createdAt?.toISOString() ?? null,
               thumb_url: page.me.thumbUrl,
               seen: page.me.seen,
+              slides: page.me.slides.map(toCircleSlideWire),
             }
           : null,
         items: page.items.map((item) => ({
@@ -410,6 +441,7 @@ export class JinyeController {
           created_at: item.createdAt.toISOString(),
           thumb_url: item.thumbUrl,
           seen: item.seen,
+          slides: item.slides.map(toCircleSlideWire),
         })),
       },
     });
@@ -518,6 +550,9 @@ export class JinyeController {
     const exposeStaging =
       !!user && (user.user_id === row.userId || viewerIsAdmin);
     const links = await this.deps.listLemmaLinks.execute(row.id);
+    const answers = this.deps.listAskAnswers
+      ? await this.deps.listAskAnswers(row.id)
+      : [];
     const reactionSummary = await this.deps.getReactionSummary.execute({
       jinyeId: row.id,
       viewerUserId: user?.user_id ?? null,
@@ -535,8 +570,29 @@ export class JinyeController {
           isPinned: row.isPinned,
         }),
         lemma_links: links.map(toLemmaLinkWire),
+        answers: answers.map((a) => ({
+          comment_id: a.commentId,
+          user_id: a.userId,
+          username: a.username,
+          display_name: a.displayName,
+          body: a.body,
+          word_id: a.wordId,
+          meaning_id: a.meaningId,
+          is_verified: a.isVerified,
+          status: a.status,
+        })),
         reaction_summary: toReactionSummaryWire(reactionSummary),
         ...(viewerCount !== undefined ? { viewer_count: viewerCount } : {}),
+        ...(row.myAnswer
+          ? {
+              my_answer: {
+                count: row.myAnswer.count,
+                verified_count: row.myAnswer.verifiedCount,
+                pending_count: row.myAnswer.pendingCount,
+                rejected_count: row.myAnswer.rejectedCount,
+              },
+            }
+          : {}),
       },
     });
   }
@@ -718,12 +774,27 @@ export class JinyeController {
         publicUrl: i.url,
         contentWarnings: [],
       })),
+      asAnswer: body.as_answer === true,
+      roles: user.roles ?? [],
       requestId: c.get('requestId') ?? null,
     });
+    const wire = toCommentWire(row, { exposeStaging: true });
     return c.json(
-      { data: toCommentWire(row, { exposeStaging: true }) },
+      {
+        data:
+          row.answerVerified == null
+            ? wire
+            : { ...wire, answer_verified: row.answerVerified },
+      },
       201,
     );
+  }
+
+  async previewAsk(c: Context<{ Variables: AppVariables }>, lemma: string) {
+    const data = this.deps.previewAsk
+      ? await this.deps.previewAsk(lemma)
+      : { found: false, lemma, status: null, meanings: [] as string[] };
+    return c.json({ success: true as const, data }, 200);
   }
 
   async createCommentAudio(c: Context<{ Variables: AppVariables }>) {

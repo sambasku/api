@@ -121,6 +121,9 @@ export class UserController {
           lemma: item.lemma,
           summary: item.summary,
           visibility: item.visibility ?? 'public',
+          ...(item.previewImageUrl
+            ? { preview_image_url: item.previewImageUrl }
+            : {}),
         })),
       },
       // Mode merge (tanpa filter kind) tidak punya cursor - meta diabaikan.

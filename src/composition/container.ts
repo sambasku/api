@@ -386,9 +386,11 @@ import { KreatorController } from "@/modules/kreator/presentation/v1/kreator.con
 import { BalehoRepositoryImpl } from "@/modules/baleho/infrastructure/baleho.repository.impl";
 import { BalehoUseCases } from "@/modules/baleho/application/baleho.use-cases";
 import { BalehoController } from "@/modules/baleho/presentation/v1/baleho.controller";
-import { PetakateRepositoryImpl } from "@/modules/petakate/infrastructure/petakate.repository.impl";
-import { PetakateUseCases } from "@/modules/petakate/application/petakate.use-cases";
-import { PetakateController } from "@/modules/petakate/presentation/v1/petakate.controller";
+import { TujumanRepositoryImpl } from "@/modules/tujuman/infrastructure/tujuman.repository.impl";
+import { TujumanUseCases } from "@/modules/tujuman/application/tujuman.use-cases";
+import { ShareTujumanWinUseCase } from "@/modules/tujuman/application/share-tujuman-win.use-case";
+import { UploadPublicImageUseCase } from "@/modules/public-image/application/use-cases/upload-public-image.use-case";
+import { TujumanController } from "@/modules/tujuman/presentation/v1/tujuman.controller";
 import { UsahaClaimRepositoryImpl } from "@/modules/usaha-claim/infrastructure/usaha-claim.repository.impl";
 import { UsahaClaimUseCases } from "@/modules/usaha-claim/application/usaha-claim.use-cases";
 import { UsahaClaimController } from "@/modules/usaha-claim/presentation/v1/usaha-claim.controller";
@@ -465,6 +467,21 @@ import {
   UpdateRegionUseCase,
 } from "@/modules/region/application/use-cases/region.use-cases";
 import { RegionController } from "@/modules/region/presentation/v1/region.controller";
+import { StatisticRepositoryImpl } from "@/modules/statistics/infrastructure/statistic.repository.impl";
+import {
+  CreateDataProviderUseCase,
+  CreateDataStatisticUseCase,
+  ListAllStatisticsUseCase,
+  ListDataProvidersUseCase,
+  SetStatisticEnabledUseCase,
+  UpdateDataProviderUseCase,
+  UpdateDataStatisticUseCase,
+} from "@/modules/statistics/application/use-cases/admin-statistic.use-cases";
+import {
+  GetStatisticUseCase,
+  ListEnabledStatisticsUseCase,
+} from "@/modules/statistics/application/use-cases/get-statistic.use-case";
+import { StatisticsController } from "@/modules/statistics/presentation/v1/statistics.controller";
 import { LanguageRepositoryImpl } from "@/modules/language/infrastructure/language.repository.impl";
 import { ListLanguagesUseCase } from "@/modules/language/application/use-cases/list-languages.use-case";
 import { ListDialectsUseCase } from "@/modules/language/application/use-cases/list-dialects.use-case";
@@ -632,6 +649,15 @@ import {
   UpdatePhotoCommentUseCase,
 } from "@/modules/photo-comment/application/use-cases/photo-comment.use-cases";
 import { PhotoCommentController } from "@/modules/photo-comment/presentation/v1/photo-comment.controller";
+import { WelcomeCommentRepositoryImpl } from "@/modules/welcome-comment/infrastructure/welcome-comment.repository.impl";
+import {
+  CreateWelcomeCommentUseCase,
+  DeleteWelcomeCommentUseCase,
+  ListWelcomeCommentsUseCase,
+  TakedownWelcomeCommentUseCase,
+  UpdateWelcomeCommentUseCase,
+} from "@/modules/welcome-comment/application/use-cases/welcome-comment.use-cases";
+import { WelcomeCommentController } from "@/modules/welcome-comment/presentation/v1/welcome-comment.controller";
 import { DiscussionReplyPushCooldownGate, ReplyPushCooldownGate } from "@/modules/notification/application/use-cases/discussion-reply-push-cooldown-gate";
 import { WordVotePushCooldownGate } from "@/modules/notification/application/use-cases/word-vote-push-cooldown-gate";
 import { ArticleClapPushCooldownGate } from "@/modules/notification/application/use-cases/article-clap-push-cooldown-gate";
@@ -1099,10 +1125,7 @@ export const replaceContentLinks = new ReplaceContentLinksUseCase(
   contentLinkRepo,
   resolveContentLinks,
 );
-export const wordController = new WordController({
-  listRelated: listRelatedContent,
-  replaceRelated: replaceContentLinks,
-  create: new CreateWordUseCase(
+export const createWordUseCase = new CreateWordUseCase(
     wordRepo,
     auditRepo,
     searchMissRepo,
@@ -1110,7 +1133,12 @@ export const wordController = new WordController({
     recordAnonAbuseSignal,
     activityEventRepo,
     syncLiveWordContributions,
-  ),
+  );
+export const addMeaningUseCase = new AddMeaningUseCase(wordRepo, auditRepo);
+export const wordController = new WordController({
+  listRelated: listRelatedContent,
+  replaceRelated: replaceContentLinks,
+  create: createWordUseCase,
   update: new UpdateWordUseCase(wordRepo, auditRepo, syncLiveWordContributions),
   getById: new GetWordByIdUseCase(wordRepo, karyaRepo),
   getByLemma: new GetWordByLemmaUseCase(wordRepo, karyaRepo),
@@ -1150,7 +1178,7 @@ export const wordController = new WordController({
     autoPromoteLemmaExampleTranslation,
   ),
   updateExample: new UpdateExampleUseCase(wordRepo, auditRepo, commentBlocklistRepo),
-  addMeaning: new AddMeaningUseCase(wordRepo, auditRepo),
+  addMeaning: addMeaningUseCase,
   importWords: new ImportWordsUseCase(wordRepo, languageRepo, userRepo, activityEventRepo),
   batchContributeWords: new BatchContributeWordsUseCase(
     wordRepo,
@@ -1394,6 +1422,19 @@ export const regionController = new RegionController(
   new DeleteRegionUseCase(regionRepo),
   new ListRegionsUseCase(regionRepo),
   new GetRegionByIdUseCase(regionRepo),
+);
+
+export const statisticRepo = new StatisticRepositoryImpl(db);
+export const statisticsController = new StatisticsController(
+  new GetStatisticUseCase(statisticRepo),
+  new ListEnabledStatisticsUseCase(statisticRepo),
+  new CreateDataProviderUseCase(statisticRepo),
+  new UpdateDataProviderUseCase(statisticRepo),
+  new ListDataProvidersUseCase(statisticRepo),
+  new CreateDataStatisticUseCase(statisticRepo),
+  new UpdateDataStatisticUseCase(statisticRepo),
+  new ListAllStatisticsUseCase(statisticRepo),
+  new SetStatisticEnabledUseCase(statisticRepo),
 );
 
 // ---- Modul event/acara (PRD event) ----
@@ -1672,10 +1713,17 @@ export const balehoUseCases = new BalehoUseCases(
   appSettingsRepo,
 );
 export const balehoController = new BalehoController(balehoUseCases, imageStorage);
-export const petakateUseCases = new PetakateUseCases(
-  new PetakateRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo),
+export const tujumanUseCases = new TujumanUseCases(
+  new TujumanRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo),
 );
-export const petakateController = new PetakateController(petakateUseCases);
+export const tujumanController = new TujumanController(
+  tujumanUseCases,
+  new ShareTujumanWinUseCase(
+    new TujumanRepositoryImpl(db, appSettingsRepo, commentBlocklistRepo),
+    activityEventRepo,
+    new UploadPublicImageUseCase(publicImageStorage),
+  ),
+);
 export const usahaClaimUseCases = new UsahaClaimUseCases(
   usahaClaimRepo,
   usahaRepo,
@@ -1964,6 +2012,11 @@ export const photoLovePushCooldown = new WordCommentPushCooldownGate(
   notificationPushCooldownRepo,
   "photo_love",
 );
+export const welcomeCommentPushCooldown = new WordCommentPushCooldownGate(
+  appSettingsRepo,
+  notificationPushCooldownRepo,
+  "welcome_comment",
+);
 // ---- Komentar foto UGC (#387): lemma, wisata, usaha, kuliner, acara. ----
 export const photoCommentRepo = new PhotoCommentRepositoryImpl(db);
 export const photoResolver = new PhotoResolverImpl(db);
@@ -2013,6 +2066,32 @@ export const photoCommentController = new PhotoCommentController({
   deleteComment: new DeletePhotoCommentUseCase(photoCommentRepo),
   takedownComment: new TakedownPhotoCommentUseCase(photoCommentRepo, auditRepo),
   ugcLemmaLinks: ugcCommentLemmaRepo,
+});
+export const welcomeCommentRepo = new WelcomeCommentRepositoryImpl(db);
+export const welcomeCommentController = new WelcomeCommentController({
+  list: new ListWelcomeCommentsUseCase(welcomeCommentRepo),
+  create: new CreateWelcomeCommentUseCase(
+    welcomeCommentRepo,
+    auditRepo,
+    commentBlocklistRepo,
+    userRepo,
+    recordAbuseSignal,
+    activityEvents,
+    stickerRepo,
+    recordInbox,
+    notifyUser,
+    welcomeCommentPushCooldown,
+    userBlockRepo,
+  ),
+  update: new UpdateWelcomeCommentUseCase(
+    welcomeCommentRepo,
+    auditRepo,
+    commentBlocklistRepo,
+    recordAbuseSignal,
+  ),
+  delete: new DeleteWelcomeCommentUseCase(welcomeCommentRepo),
+  takedown: new TakedownWelcomeCommentUseCase(welcomeCommentRepo, auditRepo),
+  users: userRepo,
 });
 export const discussionReplyPushCooldown = new DiscussionReplyPushCooldownGate(
   appSettingsRepo,

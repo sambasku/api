@@ -96,7 +96,7 @@ explore: [
 'cuisine_photo_added',
 ],
   announcement: ['announcement'],
-  joined: ['user_joined', 'user_avatar_updated'],
+  joined: ['user_joined', 'user_avatar_updated', 'welcome_comment_created'],
   jinye: [
     'jinye_created',
     'jinye_reposted',

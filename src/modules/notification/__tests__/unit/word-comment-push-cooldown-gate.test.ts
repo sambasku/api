@@ -62,4 +62,25 @@ describe('WordCommentPushCooldownGate', () => {
     await gate.touchAfterSend('01USER');
     expect(cooldownRepo.touch).toHaveBeenCalledWith('01USER', 'word_comment');
   });
+
+  it('channel welcome_comment terpisah dari word_comment', async () => {
+    const settingsRepo = { getValue: vi.fn().mockResolvedValue('3') };
+    const cooldownRepo = {
+      get: vi.fn().mockResolvedValue({
+        userId: '01USER',
+        channel: 'welcome_comment',
+        lastPushAt: new Date(Date.now() - 60_000),
+      }),
+      touch: vi.fn().mockResolvedValue(undefined),
+    } as unknown as NotificationPushCooldownRepository;
+    const gate = new WordCommentPushCooldownGate(
+      settingsRepo as never,
+      cooldownRepo,
+      'welcome_comment',
+    );
+    await expect(gate.maySend('01USER')).resolves.toBe(false);
+    expect(cooldownRepo.get).toHaveBeenCalledWith('01USER', 'welcome_comment');
+    await gate.touchAfterSend('01USER');
+    expect(cooldownRepo.touch).toHaveBeenCalledWith('01USER', 'welcome_comment');
+  });
 });

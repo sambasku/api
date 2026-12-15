@@ -69,6 +69,51 @@ describe('BejelujorMembersService', () => {
     expect(listed.members.map((m) => m.user_id).sort()).toEqual(['user-editor', 'user-owner']);
   });
 
+  it('setelah acceptInvite, owner tetap role owner dan bisa pull', async () => {
+    const { sync, members, repo, db } = await setup();
+    const body = miniTree();
+    await sync.createFromSnapshot('user-owner', body);
+
+    const invite = await members.createInvite('user-owner', body.tree.id, 'viewer');
+    await members.acceptInvite('user-viewer', invite.token);
+
+    const ownerMembership = await repo.findMembership(body.tree.id, 'user-owner');
+    expect(ownerMembership?.role).toBe('owner');
+
+    const tree = await repo.findTree(body.tree.id);
+    expect(tree?.ownerUserId).toBe('user-owner');
+
+    const allMembers = await db
+      .select()
+      .from(schema.bjTreeMembers)
+      .where(eq(schema.bjTreeMembers.treeId, body.tree.id));
+    expect(allMembers).toHaveLength(2);
+    expect(allMembers.find((m) => m.userId === 'user-owner')?.role).toBe('owner');
+    expect(allMembers.find((m) => m.userId === 'user-viewer')?.role).toBe('viewer');
+
+    const pull = await sync.pull('user-owner', body.tree.id, 0);
+    expect(pull.my_role).toBe('owner');
+  });
+
+  it('upsertMember menolak overwrite role owner', async () => {
+    const { sync, repo } = await setup();
+    const body = miniTree();
+    await sync.createFromSnapshot('user-owner', body);
+
+    await expect(
+      repo.upsertMember({
+        treeId: body.tree.id,
+        userId: 'user-owner',
+        role: 'editor',
+        invitedBy: 'user-hacker',
+        joinedAt: NOW,
+      }),
+    ).rejects.toMatchObject({ errorCode: 'ALREADY_OWNER' });
+
+    const owner = await repo.findMembership(body.tree.id, 'user-owner');
+    expect(owner?.role).toBe('owner');
+  });
+
   it('viewer tidak bisa push; editor bisa', async () => {
     const { sync, members } = await setup();
     const body = miniTree();

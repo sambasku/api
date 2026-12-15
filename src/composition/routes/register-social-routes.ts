@@ -1,4 +1,5 @@
 import { CreateJinyeCommentAudioUseCase } from '@/modules/jinye/application/use-cases/create-jinye-comment-audio.use-case';
+import { AnswerJinyeAskUseCase } from '@/modules/jinye/application/use-cases/answer-jinye-ask.use-case';
 /** Audit/images/bug + discussions, chat, pantun, jinye. */
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import type { AppVariables } from '@/shared/types';
@@ -781,6 +782,30 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       requireLegalConsent: di.requireLegalConsent,
     }),
   );
+  const answerJinyeAsk = new AnswerJinyeAskUseCase(
+    {
+      findLanguageIdByCode: (code) => di.wordRepo.findLanguageIdByCode(code),
+      findActiveByLemma: (languageId, lemma) =>
+        di.wordRepo.findActiveByLemma(languageId, lemma),
+      listPublishedDefinitions: (wordId) =>
+        jinyeRepo.listPublishedMeaningDefinitions(wordId),
+      listVerifiedDefinitions: (wordId) =>
+        jinyeRepo.listVerifiedMeaningDefinitions(wordId),
+      findMeaningByDefinition: (wordId, definition) =>
+        jinyeRepo.findMeaningByDefinition(wordId, definition),
+      republishRejected: (wordId) => jinyeRepo.republishRejectedWord(wordId),
+    },
+    {
+      countUserAskAnswers: (jinyeId, userId) =>
+        jinyeRepo.countUserAskAnswers(jinyeId, userId),
+      insertAskAnswer: (input) => jinyeRepo.insertAskAnswer(input),
+      setAskWordId: (jinyeId, wordId) => jinyeRepo.setAskWordId(jinyeId, wordId),
+      rejectUnverifiedMeaning: (meaningId) =>
+        jinyeRepo.rejectUnverifiedMeaning(meaningId),
+    },
+    di.createWordUseCase,
+    di.addMeaningUseCase,
+  );
   const jinyeController = new JinyeController({
     create: new CreateJinyeUseCase(
       jinyeRepo,
@@ -796,6 +821,8 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     recordView: new RecordJinyeViewUseCase(jinyeRepo),
     listViewers: new ListJinyeViewersUseCase(jinyeRepo),
     countViewers: new CountJinyeViewersUseCase(jinyeRepo),
+    listAskAnswers: (jinyeId: string) => jinyeRepo.listAskAnswers(jinyeId),
+    previewAsk: (lemma: string) => answerJinyeAsk.preview(lemma),
     getDetail: new GetJinyeDetailUseCase(
       jinyeRepo,
       di.userBlockRepo,
@@ -826,6 +853,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.stickerRepo,
       env.IMAGEKIT_URL_ENDPOINT,
       di.userBlockRepo,
+      answerJinyeAsk,
     ),
     createCommentAudio: new CreateJinyeCommentAudioUseCase(
       jinyeRepo,

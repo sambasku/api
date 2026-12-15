@@ -1849,6 +1849,41 @@
       "when": 1801806100000,
       "tag": "0263_chat_reactions",
       "breakpoints": true
+    },
+    {
+      "idx": 264,
+      "version": "6",
+      "when": 1801806200000,
+      "tag": "0264_welcome_comments",
+      "breakpoints": true
+    },
+    {
+      "idx": 265,
+      "version": "6",
+      "when": 1801806300000,
+      "tag": "0265_jinye_ask",
+      "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "6",
+      "when": 1801806400000,
+      "tag": "0266_regions_adm_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 267,
+      "version": "6",
+      "when": 1801806500000,
+      "tag": "0267_data_statistics",
+      "breakpoints": true
+    },
+    {
+      "idx": 268,
+      "version": "6",
+      "when": 1801806600000,
+      "tag": "0268_notifications_user_type_target_unique",
+      "breakpoints": true
     }
   ]
 }

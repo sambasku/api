@@ -32,6 +32,7 @@ export type ActivityKind =
 | 'jinye'
   | 'chat'
   | 'leaderboard_rank'
+  | 'tujuman'
   | 'avatar_update'
   | 'bejelujor';
 

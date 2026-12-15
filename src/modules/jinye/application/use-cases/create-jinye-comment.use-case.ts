@@ -17,6 +17,7 @@ import { commentFeedPayload } from '@/modules/activity/application/utils/activit
 import { resolveDiscussionNotifyRecipients } from '@/modules/comment/application/utils/resolve-discussion-notify-recipients';
 import { assertNotBlockedInteraction } from '@/modules/user-block/application/assert-not-blocked-interaction';
 import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
+import type { AnswerJinyeAskUseCase } from './answer-jinye-ask.use-case';
 
 const MAX_BODY = 500;
 const MAX_IMAGES = 4;
@@ -37,6 +38,8 @@ export interface CreateJinyeCommentCommand {
   parentId?: string | null;
   images?: JinyeImage[];
   stickerId?: string | null;
+  asAnswer?: boolean;
+  roles?: string[];
   requestId?: string | null;
 }
 
@@ -57,9 +60,12 @@ export class CreateJinyeCommentUseCase {
     /** IMAGEKIT_URL_ENDPOINT: host ImageKit lama yang masih diterima. */
     private readonly imageKitEndpoint?: string,
     private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
+    private readonly answerAsk?: AnswerJinyeAskUseCase,
   ) {}
 
-  async execute(cmd: CreateJinyeCommentCommand): Promise<JinyeComment> {
+  async execute(
+    cmd: CreateJinyeCommentCommand,
+  ): Promise<JinyeComment & { answerVerified?: boolean | null }> {
     await assertCanContribute(cmd.userId);
 
     const jinye = await this.repo.findById(cmd.jinyeId);
@@ -175,6 +181,24 @@ export class CreateJinyeCommentUseCase {
       body = filtered;
     }
 
+    const answering = cmd.asAnswer === true && !!jinye.askLemma;
+    if (answering) {
+      if (!this.answerAsk) {
+        throw new ValidationError([
+          { field: 'as_answer', message: 'Jawaban arti belum aktif.' },
+        ]);
+      }
+      await this.answerAsk.assertReady({
+        jinyeId: cmd.jinyeId,
+        userId: cmd.userId,
+        lemma: jinye.askLemma ?? '',
+        body,
+        parentId,
+        hasSticker: !!stickerId,
+        hasImages: images.length > 0,
+      });
+    }
+
     const created = await this.repo.createComment({
       jinyeId: cmd.jinyeId,
       parentId,
@@ -192,6 +216,25 @@ export class CreateJinyeCommentUseCase {
     });
 
     await this.repo.incrementPublishedCommentCount(cmd.jinyeId, 1);
+
+    let answerVerified: boolean | null = null;
+    if (answering && this.answerAsk) {
+      try {
+        const linked = await this.answerAsk.commit({
+          jinyeId: cmd.jinyeId,
+          commentId: created.id,
+          userId: cmd.userId,
+          roles: cmd.roles ?? [],
+          lemma: jinye.askLemma ?? '',
+          body,
+          requestId: cmd.requestId,
+        });
+        answerVerified = linked.isVerified;
+      } catch (err) {
+        await this.repo.removeFreshComment?.(created.id);
+        throw err;
+      }
+    }
 
     await this.auditRepo.record({
       userId: cmd.userId,
@@ -233,7 +276,7 @@ export class CreateJinyeCommentUseCase {
             : ''),
     });
 
-    return created;
+    return answerVerified == null ? created : { ...created, answerVerified };
   }
 
   /** Best-effort: owner Jinye + semua komentator sebelumnya (sama pola Ruang Diskusi). */

@@ -27,6 +27,8 @@ import {
   jinyeUploadTokenQuerySchema,
   listJinyeCirclesQuerySchema,
   listJinyeCirclesResponseSchema,
+  previewJinyeAskQuerySchema,
+  previewJinyeAskResponseSchema,
   listJinyeCommentsResponseSchema,
   listJinyeLemmaLinksResponseSchema,
   listJinyeQuerySchema,
@@ -115,6 +117,17 @@ const createQuotaRouteDef = createRoute({
       content: json(jinyeCreateQuotaResponseSchema),
     },
     401: { description: 'Unauthorized', content: json(errorResponseSchema) },
+  },
+});
+
+const previewAskRouteDef = createRoute({
+  method: 'get',
+  path: '/ask-preview',
+  tags: ['Jinye'],
+  summary: 'Pratinjau lemma SBS untuk Tanya arti (published atau rejected)',
+  request: { query: previewJinyeAskQuerySchema },
+  responses: {
+    200: { description: 'OK', content: json(previewJinyeAskResponseSchema) },
   },
 });
 
@@ -1067,6 +1080,9 @@ export function createJinyeRoutes(deps: JinyeRoutesDeps) {
   );
   routes.openapi(createQuotaRouteDef, (c) =>
     deps.controller.createQuotaStatus(c) as never,
+  );
+  routes.openapi(previewAskRouteDef, (c) =>
+    deps.controller.previewAsk(c, c.req.valid('query').lemma) as never,
   );
   routes.openapi(listRouteDef, (c) =>
     deps.controller.list(c, c.req.valid('query')) as never,

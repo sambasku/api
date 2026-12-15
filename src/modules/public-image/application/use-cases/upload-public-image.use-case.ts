@@ -11,6 +11,7 @@ import {
   buildCommunityImagePath,
   buildKaryaImagePath,
   buildJinyeImagePath,
+  buildTujumanImagePath,
   buildAchievementLottiePath,
   buildUsahaImagePath,
   buildWordImagePath,
@@ -32,6 +33,7 @@ export type PublicImagePurpose =
   | 'community'
   | 'karya'
   | 'jinye'
+  | 'tujuman'
   | 'achievement';
 
 export interface UploadPublicImageResult {
@@ -67,6 +69,8 @@ function pathForPurpose(purpose: PublicImagePurpose, mimeType: string): string {
       return buildKaryaImagePath(mimeType);
     case 'jinye':
       return buildJinyeImagePath(mimeType);
+    case 'tujuman':
+      return buildTujumanImagePath(mimeType);
     case 'achievement':
       throw new Error('achievement purpose memakai path Lottie khusus');
     case 'word':
