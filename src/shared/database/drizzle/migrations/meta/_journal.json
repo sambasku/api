@@ -1891,6 +1891,13 @@
       "when": 1801806700000,
       "tag": "0269_statistic_views",
       "breakpoints": true
+    },
+    {
+      "idx": 270,
+      "version": "6",
+      "when": 1801806800000,
+      "tag": "0270_karya_music_album",
+      "breakpoints": true
     }
   ]
 }

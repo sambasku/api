@@ -157,6 +157,7 @@ export class KreatorRepositoryImpl {
         title: karyas.title,
         kind: karyas.kind,
         year: karyas.year,
+        musicAlbumTitle: karyas.musicAlbumTitle,
         role: karyaCredits.role,
       })
       .from(karyaCredits)

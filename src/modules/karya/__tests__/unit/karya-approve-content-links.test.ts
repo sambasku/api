@@ -25,6 +25,7 @@ function baseFieldsPayload(overrides: Record<string, unknown> = {}) {
     credits: [{ role: 'Vokal', nameText: 'Ani', kreatorId: null, sortOrder: 0 }],
     musicReleaseType: 'single' as const,
     musicDurationMs: null,
+    musicAlbumTitle: null,
     musicIsCover: false,
     filmType: null,
     filmRuntimeMin: null,

@@ -38,6 +38,7 @@ describe.skipIf(!hasTestDb)('Kreator query budget', () => {
         sourcesJson: '[]',
         relatedJson: '[]',
         publishStatus: 'published',
+        musicAlbumTitle: null,
         musicIsCover: false,
         publishedAt: now,
         createdAt: now,

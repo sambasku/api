@@ -26,6 +26,30 @@ function minimalMusicPayload(overrides: Record<string, unknown> = {}) {
 }
 
 describe('newKaryaPayloadSchema', () => {
+  it('menerima music_album_title opsional untuk musik', () => {
+    expect(
+      newKaryaPayloadSchema.safeParse(baseMusic).success,
+    ).toBe(true);
+    const parsed = newKaryaPayloadSchema.safeParse({
+      ...baseMusic,
+      music_album_title: '  Album Pertama ',
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.music_album_title).toBe('Album Pertama');
+    }
+  });
+
+  it('menolak music_album_title untuk film', () => {
+    const parsed = newKaryaPayloadSchema.safeParse({
+      title: 'Film X',
+      kind: 'film',
+      credits: [{ role: 'director', name_text: 'A' }],
+      music_album_title: 'Album',
+    });
+    expect(parsed.success).toBe(false);
+  });
+
   it('menerima musik minimal valid', () => {
     const parsed = newKaryaPayloadSchema.safeParse(baseMusic);
     expect(parsed.success).toBe(true);

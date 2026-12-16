@@ -131,6 +131,8 @@ export const karyas = sqliteTable(
     musicReleaseType: text('music_release_type', {
       enum: KARYA_MUSIC_RELEASE_TYPES,
     }),
+    /** Musik: judul album (teks bebas, opsional); bukan entitas. */
+    musicAlbumTitle: text('music_album_title'),
     musicDurationMs: integer('music_duration_ms'),
     musicIsCover: integer('music_is_cover', { mode: 'boolean' })
       .notNull()
