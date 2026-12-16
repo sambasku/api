@@ -42,6 +42,8 @@ export default {
     env: Env,
     _ctx: { waitUntil: (p: Promise<unknown>) => void },
   ): Promise<void> {
+    // #472 Phase 0: ukur durasi tick untuk budget cron FYP (hapus bila tidak perlu).
+    const tickStartedAt = Date.now();
     let m: AppModule;
     try {
       m = await loadApp(env);
@@ -204,6 +206,14 @@ export default {
         }),
       );
     }
+
+    console.log(
+      JSON.stringify({
+        level: 'info',
+        msg: 'scheduled tick done',
+        durationMs: Date.now() - tickStartedAt,
+      }),
+    );
   },
 };
 
