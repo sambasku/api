@@ -101,6 +101,67 @@ describe('GetStatisticUseCase', () => {
     }
   });
 
+  it('baris dengan jumlah kosong dibuang, sisanya lolos', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          status: 200,
+          data: [
+            { uraian: 'Selakau Timur', keterangan: 'a', jumlah: '580', tahun: '2022' },
+            { uraian: 'Selakau Timur', keterangan: 'a', jumlah: '', tahun: '2023' },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    const uc = new GetStatisticUseCase(makeRepo(makeRow()), fetchImpl);
+    const result = await uc.execute('penduduk-jenis-kelamin');
+    expect(result.enabled).toBe(true);
+    if (result.enabled) {
+      expect(result.rows).toHaveLength(1);
+      expect(result.rows[0]?.tahun).toBe('2022');
+    }
+  });
+
+  it('emptyAs zero: jumlah kosong dibaca 0, baris tetap ada', async () => {
+    const ast = JSON.parse(astJson) as { encoding: { y: Record<string, unknown> } };
+    ast.encoding.y.emptyAs = 'zero';
+    const fetchImpl = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          status: 200,
+          data: [
+            { uraian: 'Selakau Timur', keterangan: 'a', jumlah: '580', tahun: '2022' },
+            { uraian: 'Selakau Timur', keterangan: 'a', jumlah: '', tahun: '2023' },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    const uc = new GetStatisticUseCase(
+      makeRepo(makeRow({ astJson: JSON.stringify(ast) })),
+      fetchImpl,
+    );
+    const result = await uc.execute('penduduk-jenis-kelamin');
+    expect(result.enabled).toBe(true);
+    if (result.enabled) {
+      expect(result.rows).toHaveLength(2);
+      expect(result.rows[1]?.jumlah).toBe('0');
+    }
+  });
+
+  it('AST_INVALID bila emptyAs bukan zero', async () => {
+    const ast = JSON.parse(astJson) as { encoding: { y: Record<string, unknown> } };
+    ast.encoding.y.emptyAs = 'null';
+    const uc = new GetStatisticUseCase(makeRepo(makeRow({ astJson: JSON.stringify(ast) })));
+    const result = await uc.execute('penduduk-jenis-kelamin');
+    expect(result).toEqual({
+      enabled: false,
+      slug: 'penduduk-jenis-kelamin',
+      reason: 'AST_INVALID',
+    });
+  });
+
   it('CONTRACT_BROKEN bila jumlah bertitik', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(
       new Response(

@@ -78,7 +78,18 @@ export class GetStatisticUseCase {
       return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
     }
 
-    const probe = probeAstAgainstRows(ast, upstream.rows, row.chartType);
+    // Sel Y kosong (mis. 2023 di Open Data 101). Mobile menolak sel Y kosong.
+    // Default: buang baris (tahun bolong = garis putus). `emptyAs: 'zero'`:
+    // baca sebagai 0 (hanya bila penyedia memang mengosongkan untuk nol).
+    const { field: yField, emptyAs } = ast.encoding.y;
+    const isEmpty = (r: Record<string, unknown>) =>
+      typeof r[yField] === 'string' && r[yField].trim() === '';
+    const rows =
+      emptyAs === 'zero'
+        ? upstream.rows.map((r) => (isEmpty(r) ? { ...r, [yField]: '0' } : r))
+        : upstream.rows.filter((r) => !isEmpty(r));
+
+    const probe = probeAstAgainstRows(ast, rows, row.chartType);
     if (probe !== 'OK') {
       return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
     }
@@ -97,7 +108,7 @@ export class GetStatisticUseCase {
         description: row.provider.description,
       },
       ast,
-      rows: upstream.rows,
+      rows,
     };
   }
 }

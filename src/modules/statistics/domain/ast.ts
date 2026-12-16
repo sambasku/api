@@ -14,6 +14,8 @@ export interface AstEncodingSlot {
   type: AstFieldType;
   label: string;
   unit?: string;
+  /** Hanya slot Y: sel kosong dibaca 0 (default: baris kosong dibuang). */
+  emptyAs?: 'zero';
 }
 
 export interface AstAlias {
@@ -120,6 +122,11 @@ export function parseAstDocumentV1(rawJson: string): AstDocumentV1 | null {
   if (!isPlainObject(encodingRaw)) return null;
   const y = parseEncodingSlot(encodingRaw.y);
   if (!y) return null;
+  const emptyAs = (encodingRaw.y as Record<string, unknown>).emptyAs;
+  if (emptyAs !== undefined) {
+    if (emptyAs !== 'zero') return null;
+    y.emptyAs = 'zero';
+  }
 
   const encoding: AstDocumentV1['encoding'] = { y };
   if (encodingRaw.x !== undefined) {
