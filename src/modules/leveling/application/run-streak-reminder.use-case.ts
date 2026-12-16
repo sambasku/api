@@ -8,7 +8,8 @@ import type { NotifyUserUseCase } from '@/modules/device/application/use-cases/n
 import { wibDateKey, WIB_OFFSET_HOURS } from '../domain/streak';
 
 export const STREAK_REMINDER_ENABLED_KEY = 'streak_reminder_enabled';
-export const STREAK_REMINDER_BATCH = 5;
+/** Dagu tiap 10 menit (Worker lama tiap menit x 5): 50 menjaga throughput setara. */
+export const STREAK_REMINDER_BATCH = 50;
 export const STREAK_REMINDER_INACTIVE_MS = 48 * 3600_000;
 /** Akun harus verified minimal 3 hari sebelum eligible. */
 export const STREAK_REMINDER_MIN_VERIFIED_MS = 3 * 24 * 3600_000;

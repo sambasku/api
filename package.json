@@ -24,6 +24,7 @@
     "sync:feed-trending": "tsx src/scripts/sync-feed-trending.ts",
     "sync:hot-viewed-slots": "tsx src/scripts/sync-hot-viewed-slots.ts",
     "run:leaderboard-jobs": "tsx src/scripts/run-leaderboard-jobs.ts",
+    "run:streak-reminder": "tsx src/scripts/run-streak-reminder.ts",
     "seed:places": "tsx src/scripts/seed-places.ts",
     "seed:cuisines": "tsx src/scripts/seed-cuisines.ts",
     "cleanup-tokens": "tsx src/scripts/cleanup-tokens.ts",
