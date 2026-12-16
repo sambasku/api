@@ -1,0 +1,49 @@
+# Dagu DAG: purge view Jinye yatim (#137, roadmap #5 ADR).
+# Runbook: docs/api/ADR-dagu-scheduler.md. Spesifikasi: docs/api/56-api-jinye.md.
+#
+# Pasang: salin file ini (scp) ke folder dags Dagu di homelab
+# (default `~/.config/dagu/dags/`). Server tidak punya checkout repo, jadi
+# tidak ada symlink dan tidak ada `working_dir`.
+# Uji manual: `dagu start jinye-circle-purge` atau tombol Start di UI.
+#
+# Nama container ada di `env.API_CONTAINER` (samakan dengan `container_name`
+# di api/compose.yaml; cek: `docker ps --format '{{.Names}}'`). Produksi:
+# ubah nilainya di salinan DAG di server.
+#
+# Step memakai action bawaan `docker.run` ke container API yang sedang jalan
+# (script sudah ada di image, DATABASE_URL ikut env container itu).
+# Container Dagu wajib: mount `/var/run/docker.sock` + `group_add` GID socket.
+# Syarat: image yang jalan memuat `src/scripts/purge-jinye-views.ts`
+# (deploy API dulu).
+#
+# Idempoten: satu DELETE atas `jinye_views` yang Jinye targetnya tidak lagi
+# `published`. Tick ganda dengan Worker aman selama fase paralel.
+#
+# Dagu mati: baris view yatim menumpuk sementara. Tidak mengganggu pengguna
+# (daftar viewers hanya dijangkau lewat Jinye published) dan tidak ada data
+# hilang; tick pertama setelah Dagu hidup membersihkan semuanya.
+
+name: jinye-circle-purge
+group: sambasku-api
+description: Hapus view Jinye yang Jinye targetnya sudah tidak published (arsip/takedown).
+tags:
+  - sambasku
+  - jinye
+
+# Tiap jam. Satu run biasanya hitungan detik; timeout melindungi dari macet.
+schedule: "0 * * * *"
+env:
+  - API_CONTAINER: sambasku-api-staging
+timeout_sec: 300
+hist_retention_days: 14
+
+steps:
+  - name: purge-jinye-views
+    action: docker.run
+    with:
+      container_name: ${API_CONTAINER}
+      command: pnpm purge:jinye-views
+    retry_policy:
+      limit: 2
+      interval_sec: 30
+      backoff: true

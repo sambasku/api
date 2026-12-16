@@ -11,16 +11,6 @@ import { requestIdMiddleware } from "@/shared/middlewares/request-id.middleware"
 import { requestDb } from "@/shared/middlewares/request-db.middleware";
 import { createOpenApiApp } from "@/shared/openapi/openapi-app";
 import { registerRoutes } from './composition/register-routes';
-export {
-  runDueNotificationCampaigns,
-  runDueAchievementScan,
-  runDueLeaderboardJobs,
-  runDueStreakReminder,
-  runDueBalehoRelease,
-  runDueHotViewedSlotsSync,
-  runDueJinyeCirclePurge,
-} from './composition/cron-jobs';
-
 // ---- HTTP app ----
 export const app = createOpenApiApp();
 app.onError(errorHandler);
