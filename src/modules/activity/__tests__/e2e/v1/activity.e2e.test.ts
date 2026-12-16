@@ -517,12 +517,31 @@ let pendingLemma = '';
       expect(res.headers.get('vary')).toContain('Authorization');
     });
 
+    it('#497 login sah: meta.self_excluded=true', async () => {
+      const res = await request('/api/v1/activity?limit=5', {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      const body = (await res.json()) as { meta: { self_excluded: boolean } };
+      expect(body.meta.self_excluded).toBe(true);
+    });
+
     it('tamu + flag: 200 dan feed tetap publik penuh (bukan gate)', async () => {
       const { usernames } = await feedUsernames(
         '/api/v1/activity?limit=50&exclude_self=true',
       );
       // Fixture utama ikut terlihat - tanpa token sah tidak ada yang bisa disaring.
       expect(usernames).toContain(ownUsername);
+    });
+
+    it('#497 tamu / token basi: meta.self_excluded=false', async () => {
+      for (const bearer of [undefined, 'bukan-token-yang-sah']) {
+        const res = await request(
+          '/api/v1/activity?limit=5&exclude_self=true',
+          bearer ? { headers: { authorization: `Bearer ${bearer}` } } : {},
+        );
+        const body = (await res.json()) as { meta: { self_excluded: boolean } };
+        expect(body.meta.self_excluded).toBe(false);
+      }
     });
 
     it('token basi + flag: 200 dengan feed lengkap, bukan 401', async () => {

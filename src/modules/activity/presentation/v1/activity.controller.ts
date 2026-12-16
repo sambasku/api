@@ -88,6 +88,10 @@ export class ActivityController {
         limit: query.limit,
         next_cursor: page.nextCursor,
         has_more: page.hasMore,
+        // #497: true = Bearer sah, karya sendiri sudah disaring. false = tamu
+        // atau token basi ditelan soft-auth (feed penuh). Klien login yang
+        // minta exclude tapi dapat false wajib refresh token + ulang, jangan cache.
+        self_excluded: Boolean(viewerId),
       },
     });
   }
