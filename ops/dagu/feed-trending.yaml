@@ -1,12 +1,19 @@
 # Dagu DAG: snapshot chip Rekomendasi / FYP (#472).
 # Runbook: docs/api/ADR-dagu-scheduler.md. Spesifikasi: docs/api/82-api-feed-trending.md.
 #
-# Pasang: salin/symlink file ini ke folder dags Dagu di homelab
-# (default `~/.config/dagu/dags/`), sesuaikan `working_dir` ke checkout `api/`
-# di host. Uji manual: `dagu start feed-trending` atau tombol Start di UI.
+# Pasang: salin file ini (scp) ke folder dags Dagu di homelab
+# (default `~/.config/dagu/dags/`). Server tidak punya checkout repo, jadi
+# tidak ada symlink dan tidak ada `working_dir`.
+# Uji manual: `dagu start feed-trending` atau tombol Start di UI.
 #
-# Step memakai image app yang sama dengan staging (compose.yaml): tidak perlu
-# Node/pnpm di host, DATABASE_URL dan secret datang dari `.env` app.
+# Nama container ada di `env.API_CONTAINER` (samakan dengan `container_name`
+# di api/compose.yaml; cek: `docker ps --format '{{.Names}}'`). Produksi:
+# ubah nilainya di salinan DAG di server.
+#
+# Step `docker exec` ke container API yang sedang jalan: script
+# sudah ada di image, DATABASE_URL dan secret ikut env container itu. User
+# Dagu harus anggota grup `docker`. Syarat: image yang jalan sudah memuat
+# `src/scripts/sync-feed-trending.ts` (deploy API dulu).
 name: feed-trending
 group: sambasku-api
 description: Hitung snapshot trending (kata + wisata) untuk chip Rekomendasi.
@@ -16,13 +23,14 @@ tags:
 
 # Tiap 15 menit. Satu run biasanya < 10 detik; timeout melindungi dari macet.
 schedule: "*/15 * * * *"
-working_dir: /srv/sambasku/api
+env:
+  - API_CONTAINER: sambasku-api-staging
 timeout_sec: 600
 hist_retention_days: 14
 
 steps:
   - name: sync-feed-trending
-    run: docker compose run --rm --no-deps app pnpm sync:feed-trending
+    run: docker exec ${API_CONTAINER} pnpm sync:feed-trending
     retry_policy:
       limit: 2
       interval_sec: 30
