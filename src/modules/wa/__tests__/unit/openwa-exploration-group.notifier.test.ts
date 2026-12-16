@@ -42,6 +42,18 @@ describe("formatExplorationGroupMessage", () => {
     ).toBe("Usulan dikirim ulang.\nJenis: Acara\nNama: tanpa nama\nDari: Anonim");
   });
 
+  it("name '-' melewati baris Nama (laporan)", () => {
+    expect(
+      formatExplorationGroupMessage({
+        jenis: "Komentar",
+        name: "-",
+        from: "@warga",
+        heading: "Ada laporan baru.",
+        jenisLabel: "Kategori",
+      }),
+    ).toBe("Ada laporan baru.\nKategori: Komentar\nDari: @warga");
+  });
+
   it("menandai env Staging di footer italic", () => {
     expect(
       formatExplorationGroupMessage({

@@ -20,6 +20,8 @@ export interface ExplorationGroupNotice {
   resubmit?: boolean;
   /** Judul baris pertama opsional (default: "Usulan baru masuk." / "Usulan dikirim ulang."). */
   heading?: string;
+  /** Label baris jenis (default: "Jenis"); laporan pakai "Kategori". */
+  jenisLabel?: string;
   /** Log `wa_message_logs.event_key` (default: exploration_proposal_submitted). */
   eventKey?: string;
   /**
@@ -48,6 +50,7 @@ export function formatExplorationGroupMessage(input: {
   from: string;
   resubmit?: boolean;
   heading?: string;
+  jenisLabel?: string;
   /** Nama env non-prod, mis. `Staging`. Footer italic WA: _Dikirim dari Staging._ */
   envTag?: string | null;
 }): string {
@@ -59,6 +62,8 @@ export function formatExplorationGroupMessage(input: {
   const name =
     (trimmed.length > NAME_MAX ? `${trimmed.slice(0, NAME_MAX)}...` : trimmed) ||
     "tanpa nama";
-  const body = `${head}\nJenis: ${input.jenis}\nNama: ${name}\nDari: ${input.from}`;
+  // name "-" = tidak ada nama (mis. laporan): baris Nama dilewati.
+  const nameLine = trimmed === "-" ? "" : `\nNama: ${name}`;
+  const body = `${head}\n${input.jenisLabel?.trim() || "Jenis"}: ${input.jenis}${nameLine}\nDari: ${input.from}`;
   return appendGroupEnvTag(body, input.envTag);
 }

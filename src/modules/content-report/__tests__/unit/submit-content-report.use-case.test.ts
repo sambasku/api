@@ -180,7 +180,8 @@ describe('SubmitContentReportUseCase', () => {
       jenis: 'Komentar',
       name: '-',
       userId: REPORTER,
-      text: 'Ada laporan baru.\nKomentar',
+      heading: 'Ada laporan baru.',
+      jenisLabel: 'Kategori',
       eventKey: 'ugc_report_submitted',
     });
 

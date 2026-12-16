@@ -145,10 +145,11 @@ describe('CreateBugReportUseCase', () => {
       platform: 'android',
     });
     expect(groupNotifier.notify).toHaveBeenCalledWith({
-      jenis: 'Masalah',
+      jenis: 'Kritik, Masukan atau Saran',
       name: '-',
       userId: USER,
-      text: 'Ada laporan baru.\nMasalah',
+      heading: 'Ada laporan baru.',
+      jenisLabel: 'Kategori',
       eventKey: 'bug_report_submitted',
     });
   });
@@ -167,8 +168,9 @@ describe('CreateBugReportUseCase', () => {
     expect(groupNotifier.notify).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: ANONIM_USER_ID,
-        jenis: 'Masalah',
-        text: 'Ada laporan baru.\nMasalah',
+        jenis: 'Kritik, Masukan atau Saran',
+        heading: 'Ada laporan baru.',
+        jenisLabel: 'Kategori',
         eventKey: 'bug_report_submitted',
       }),
     );

@@ -2,18 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   BUG_REPORT_GROUP_EVENT_KEY,
   contentReportSubtitle,
-  formatUgcReportGroupText,
   notifyReportToGroup,
   UGC_REPORT_GROUP_EVENT_KEY,
+  UGC_REPORT_GROUP_HEADING,
 } from '../../application/notify-report-to-group';
-
-describe('formatUgcReportGroupText', () => {
-  it('heading + subtitle dua baris', () => {
-    expect(formatUgcReportGroupText('Komentar')).toBe(
-      'Ada laporan baru.\nKomentar',
-    );
-  });
-});
 
 describe('contentReportSubtitle', () => {
   it('map target content-report ke label ID', () => {
@@ -30,7 +22,7 @@ describe('notifyReportToGroup', () => {
     ).resolves.toBeUndefined();
   });
 
-  it('kirim text pendek + eventKey default', async () => {
+  it('kirim heading + jenis + eventKey default', async () => {
     const notify = vi.fn().mockResolvedValue(undefined);
     await notifyReportToGroup(
       { notify },
@@ -40,7 +32,8 @@ describe('notifyReportToGroup', () => {
       jenis: 'Pantun',
       name: '-',
       userId: 'u1',
-      text: 'Ada laporan baru.\nPantun',
+      heading: UGC_REPORT_GROUP_HEADING,
+      jenisLabel: 'Kategori',
       eventKey: UGC_REPORT_GROUP_EVENT_KEY,
     });
   });
