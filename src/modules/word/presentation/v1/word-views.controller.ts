@@ -29,9 +29,13 @@ export class WordViewsController {
     private readonly viewSeries: GetWordViewSeriesUseCase,
   ) {}
 
-  recordViewById(c: Context<{ Variables: AppVariables }>, wordId: string) {
+  recordViewById(
+    c: Context<{ Variables: AppVariables }>,
+    wordId: string,
+    fromSearch = false,
+  ) {
     return this.recordById
-      .execute(wordId, viewerKey(c))
+      .execute(wordId, viewerKey(c), fromSearch)
       .then(() => c.json({ success: true as const, data: null }));
   }
 

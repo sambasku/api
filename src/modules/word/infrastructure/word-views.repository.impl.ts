@@ -17,10 +17,19 @@ function dayOffset(days: number): string {
 export class WordViewsRepositoryImpl implements WordViewsRepository {
   constructor(private readonly db: AppDatabase) {}
 
-  async recordViewById(wordId: string, viewerKey: string): Promise<void> {
+  async recordViewById(wordId: string, viewerKey: string, fromSearch = false): Promise<void> {
+    const day = searchDayWib(new Date());
     await this.db.run(sql`
       INSERT INTO word_views (word_id, day, viewer_key, count)
-      SELECT id, ${searchDayWib(new Date())}, ${viewerKey}, 1
+      SELECT id, ${day}, ${viewerKey}, 1
+      FROM words
+      WHERE id = ${wordId} AND status = 'published' AND deleted_at IS NULL
+      ON CONFLICT (word_id, day, viewer_key) DO NOTHING
+    `);
+    if (!fromSearch) return;
+    await this.db.run(sql`
+      INSERT INTO word_search_daily (word_id, day, viewer_key, count)
+      SELECT id, ${day}, ${viewerKey}, 1
       FROM words
       WHERE id = ${wordId} AND status = 'published' AND deleted_at IS NULL
       ON CONFLICT (word_id, day, viewer_key) DO NOTHING

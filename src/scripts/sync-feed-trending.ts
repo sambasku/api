@@ -31,12 +31,23 @@ const { WordTrendingSource } = await import(
 const { PlaceTrendingSource } = await import(
   '../modules/feed-trending/infrastructure/sources/place.source'
 );
+const { CuisineTrendingSource } = await import(
+  '../modules/feed-trending/infrastructure/sources/cuisine.source'
+);
+const { KaryaTrendingSource } = await import(
+  '../modules/feed-trending/infrastructure/sources/karya.source'
+);
 
 export async function syncFeedTrending() {
   const startedAt = Date.now();
   const uc = new SyncFeedTrendingUseCase(
     // Registry sumber: tipe baru = satu baris di sini (docs/api/82-api-feed-trending.md).
-    [new WordTrendingSource(db), new PlaceTrendingSource(db)],
+    [
+      new WordTrendingSource(db),
+      new PlaceTrendingSource(db),
+      new CuisineTrendingSource(db),
+      new KaryaTrendingSource(db),
+    ],
     new FeedTrendingRepositoryImpl(db),
   );
   const result = await uc.execute();

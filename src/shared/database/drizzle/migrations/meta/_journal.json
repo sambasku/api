@@ -1905,6 +1905,13 @@
       "when": 1801893200000,
       "tag": "0271_feed_trending",
       "breakpoints": true
+    },
+    {
+      "idx": 272,
+      "version": "6",
+      "when": 1801979600000,
+      "tag": "0272_word_search_daily",
+      "breakpoints": true
     }
   ]
 }

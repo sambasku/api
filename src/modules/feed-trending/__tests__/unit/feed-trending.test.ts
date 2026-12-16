@@ -121,3 +121,29 @@ describe('SyncFeedTrendingUseCase', () => {
     expect(repo.replaceGeneration).not.toHaveBeenCalled();
   });
 });
+
+describe('sinyal dicari (#472 Phase 3)', () => {
+  const cand = (entityId: string, searchers: number, baseline = 0) => ({
+    entityId,
+    recentViewers: 0,
+    baselineViewers: 0,
+    recentCommenters: 0,
+    recentSearchers: searchers,
+    baselineSearchers: baseline,
+  });
+
+  it('di bawah ambang pencari tidak masuk; di atas ambang reason=searched', () => {
+    const out = scoreCandidates([cand('a', 2), cand('b', 3), cand('c', 9)]);
+    expect(out.map((o) => `${o.entityId}:${o.reason}`)).toEqual(['c:searched', 'b:searched']);
+  });
+
+  it('lonjakan mengalahkan yang selalu ramai', () => {
+    const out = scoreCandidates([cand('steady', 6, 60), cand('spike', 6, 0)]);
+    expect(out[0]!.entityId).toBe('spike');
+  });
+
+  it('mergeSignals membawa sinyal pencarian', () => {
+    const [c] = mergeSignals([], [], [{ entityId: 'x', recent: 4, baseline: 2 }]);
+    expect(c).toMatchObject({ entityId: 'x', recentSearchers: 4, baselineSearchers: 2 });
+  });
+});

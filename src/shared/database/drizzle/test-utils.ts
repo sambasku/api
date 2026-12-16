@@ -142,6 +142,7 @@ discussions,
   meanings,
   hotViewedSlots,
   feedTrending,
+  wordSearchDaily,
   wordViews,
   usahaViews,
   karyaViews,
@@ -600,6 +601,7 @@ export async function truncateAll(db: AppDatabase): Promise<void> {
     // hot_viewed_slots & word_views FK words - sebelum words.
     hotViewedSlots,
     feedTrending,
+    wordSearchDaily,
     wordViews,
     // Detail impor web FK words + web_imports - sebelum keduanya.
     webImportDetails,

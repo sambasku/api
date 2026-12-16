@@ -13,6 +13,10 @@ const WORD_HOT = '01FT_WORD0000000000000001';
 const WORD_DRAFT = '01FT_WORD0000000000000002';
 const WORD_QUIET = '01FT_WORD0000000000000003';
 const PLACE_HOT = '01FT_PLACE000000000000001';
+const CUISINE_HOT = '01FT_CUISINE00000000000001';
+const KARYA_HOT = '01FT_KARYA000000000000001';
+const KARYA_DRAFT = '01FT_KARYA000000000000002';
+const WORD_SEARCHED = '01FT_WORD0000000000000004';
 
 describe.skipIf(!hasTestDb)('FeedTrending sync (#472)', () => {
   beforeEach(async () => {
@@ -46,6 +50,7 @@ describe.skipIf(!hasTestDb)('FeedTrending sync (#472)', () => {
       word(WORD_HOT, 'makatn', 'published'),
       word(WORD_DRAFT, 'rahsia', 'draft'),
       word(WORD_QUIET, 'sunyi', 'published'),
+      word(WORD_SEARCHED, 'dicari', 'published'),
     ]);
     await db.insert(schema.places).values({
       id: PLACE_HOT,
@@ -55,6 +60,17 @@ describe.skipIf(!hasTestDb)('FeedTrending sync (#472)', () => {
       shortDescription: 'tes',
       status: 'published',
     });
+
+    await db.insert(schema.cuisines).values({
+      id: CUISINE_HOT,
+      slug: 'pulut-ft',
+      name: 'Pulut Test',
+      publishStatus: 'published',
+    });
+    await db.insert(schema.karyas).values([
+      { id: KARYA_HOT, slug: 'lagu-ft', title: 'Lagu Test', kind: 'music', publishStatus: 'published' },
+      { id: KARYA_DRAFT, slug: 'draf-ft', title: 'Draf Test', kind: 'music', publishStatus: 'draft' },
+    ]);
 
     const day = searchDayWib(NOW);
     const views = (entity: 'wordId' | 'placeId', id: string, n: number) =>
@@ -66,6 +82,17 @@ describe.skipIf(!hasTestDb)('FeedTrending sync (#472)', () => {
     ] as (typeof schema.wordViews.$inferInsert)[]);
     await db.insert(schema.placeViews).values(
       views('placeId', PLACE_HOT, 6) as (typeof schema.placeViews.$inferInsert)[],
+    );
+    await db.insert(schema.cuisineViews).values(
+      views('cuisineId' as never, CUISINE_HOT, 6) as (typeof schema.cuisineViews.$inferInsert)[],
+    );
+    await db.insert(schema.karyaViews).values([
+      ...views('karyaId' as never, KARYA_HOT, 6),
+      ...views('karyaId' as never, KARYA_DRAFT, 6),
+    ] as (typeof schema.karyaViews.$inferInsert)[]);
+    // 3 pencari unik (tap hasil pencarian) hari ini: lolos MIN_UNIQUE_SEARCHERS
+    await db.insert(schema.wordSearchDaily).values(
+      [1, 2, 3].map((n) => ({ wordId: WORD_SEARCHED, day, viewerKey: `u:s${n}` })),
     );
     // 2 penulis berbeda (bukan pembuat) komentar di kata QUIET 1 jam lalu
     await db.insert(schema.comments).values(
@@ -87,9 +114,16 @@ describe.skipIf(!hasTestDb)('FeedTrending sync (#472)', () => {
     );
     const { WordTrendingSource } = await import('../../infrastructure/sources/word.source');
     const { PlaceTrendingSource } = await import('../../infrastructure/sources/place.source');
+    const { CuisineTrendingSource } = await import('../../infrastructure/sources/cuisine.source');
+    const { KaryaTrendingSource } = await import('../../infrastructure/sources/karya.source');
     const db = getTestDb();
     const uc = new SyncFeedTrendingUseCase(
-      [new WordTrendingSource(db), new PlaceTrendingSource(db)],
+      [
+        new WordTrendingSource(db),
+        new PlaceTrendingSource(db),
+        new CuisineTrendingSource(db),
+        new KaryaTrendingSource(db),
+      ],
       new FeedTrendingRepositoryImpl(db),
     );
     return { db, result: await uc.execute(at) };
@@ -104,10 +138,34 @@ describe.skipIf(!hasTestDb)('FeedTrending sync (#472)', () => {
     expect(
       rows.map((r) => `${r.entityType}:${r.entityId}:${r.reason}`).sort(),
     ).toEqual([
+      `cuisine:${CUISINE_HOT}:viewed`,
+      `karya:${KARYA_HOT}:viewed`,
       `place:${PLACE_HOT}:viewed`,
       `word:${WORD_HOT}:viewed`,
       `word:${WORD_QUIET}:commented`,
+      `word:${WORD_SEARCHED}:searched`,
     ]);
+  });
+
+  it('penalti: kata dengan downvote > upvote (>= 3) tidak ikut trending', async () => {
+    const { db } = await import('@/shared/database/drizzle/test-client').then((m) => ({
+      db: m.getTestDb(),
+    }));
+    const { votes } = await import('@/shared/database/drizzle/schema');
+    await db.insert(votes).values(
+      [1, 2, 3].map((n) => ({
+        userId: `01FT_USER00000000000000V${n}`,
+        entityType: 'word',
+        entityId: WORD_HOT,
+        value: -1,
+      })),
+    );
+    const { result } = await runSync(NOW);
+    expect(result.generation).not.toBeNull();
+    const { feedTrending } = await import('@/shared/database/drizzle/schema');
+    const rows = await db.select().from(feedTrending);
+    expect(rows.map((r) => r.entityId)).not.toContain(WORD_HOT);
+    expect(rows.map((r) => r.entityId)).toContain(WORD_QUIET);
   });
 
   it('menyimpan 2 generation terakhir, generation tertua dibuang', async () => {
@@ -125,14 +183,17 @@ describe.skipIf(!hasTestDb)('FeedTrending sync (#472)', () => {
 
   it('tanpa kandidat: tidak menulis, snapshot lama tetap', async () => {
     const { db } = await runSync(NOW);
-    const { feedTrending, wordViews, placeViews, comments } = await import(
+    const { feedTrending, wordViews, wordSearchDaily, placeViews, cuisineViews, karyaViews, comments } = await import(
       '@/shared/database/drizzle/schema'
     );
     await db.delete(wordViews);
+    await db.delete(wordSearchDaily);
     await db.delete(placeViews);
+    await db.delete(cuisineViews);
+    await db.delete(karyaViews);
     await db.delete(comments);
     const { result } = await runSync(new Date(NOW.getTime() + 60_000));
     expect(result.generation).toBeNull();
-    expect((await db.select().from(feedTrending)).length).toBe(3);
+    expect((await db.select().from(feedTrending)).length).toBe(6);
   });
 });

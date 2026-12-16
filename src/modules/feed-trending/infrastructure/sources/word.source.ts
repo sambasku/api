@@ -1,9 +1,9 @@
 import { and, countDistinct, desc, eq, gte, isNull, ne, or, sql } from 'drizzle-orm';
-import { comments, wordViews, words } from '@/shared/database/drizzle/schema';
+import { comments, votes, wordSearchDaily, wordViews, words } from '@/shared/database/drizzle/schema';
 import { searchDayWib } from '@/shared/database/drizzle/schema/search-daily.schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { feedExcludedUsageLabelClauses } from '@/shared/database/drizzle/usage-label-filters';
-import { mergeSignals, type TrendingCandidate } from '../../domain/feed-trending-score';
+import { MIN_DOWNVOTES_PENALTY, mergeSignals, type TrendingCandidate } from '../../domain/feed-trending-score';
 import { CANDIDATE_LIMIT, MS_DAY, type FeedTrendingSource } from '../../domain/feed-trending-source';
 
 /** Kata (kamus): `word_views` + komentar kata published. */
@@ -55,6 +55,30 @@ export class WordTrendingSource implements FeedTrendingSource {
       .orderBy(desc(countDistinct(comments.userId)))
       .limit(CANDIDATE_LIMIT);
 
-    return mergeSignals(views, commenters);
+    // Sinyal "dicari": tap hasil pencarian (word_search_daily), pola sama views.
+    const searchRecent = sql<number>`sum(case when ${wordSearchDaily.day} >= ${yesterday} then 1 else 0 end)`.mapWith(Number);
+    const searchBaseline = sql<number>`sum(case when ${wordSearchDaily.day} < ${yesterday} then 1 else 0 end)`.mapWith(Number);
+    const searches = await this.db
+      .select({ entityId: wordSearchDaily.wordId, recent: searchRecent, baseline: searchBaseline })
+      .from(wordSearchDaily)
+      .innerJoin(words, eq(words.id, wordSearchDaily.wordId))
+      .where(and(gte(wordSearchDaily.day, from), publishedWord))
+      .groupBy(wordSearchDaily.wordId)
+      .orderBy(desc(searchRecent))
+      .limit(CANDIDATE_LIMIT);
+
+    // Penalti kualitas: kata yang divote "perlu dicek ulang" lebih banyak dari "sudah pas"
+    // tidak dipromosikan. Satu query agregat (votes_target_idx), difilter di memori.
+    const down = sql<number>`sum(case when ${votes.value} = -1 then 1 else 0 end)`.mapWith(Number);
+    const up = sql<number>`sum(case when ${votes.value} = 1 then 1 else 0 end)`.mapWith(Number);
+    const flagged = await this.db
+      .select({ entityId: votes.entityId })
+      .from(votes)
+      .where(eq(votes.entityType, 'word'))
+      .groupBy(votes.entityId)
+      .having(sql`${down} >= ${MIN_DOWNVOTES_PENALTY} and ${down} > ${up}`);
+    const flaggedIds = new Set(flagged.map((f) => f.entityId));
+
+    return mergeSignals(views, commenters, searches).filter((c) => !flaggedIds.has(c.entityId));
   }
 }

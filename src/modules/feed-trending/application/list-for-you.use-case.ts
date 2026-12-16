@@ -12,8 +12,13 @@ import type {
 /** Batas total satu sesi scroll Rekomendasi (H16): habis = selesai, bukan infinite. */
 export const FYP_MAX_ITEMS = 100;
 export const FYP_DEFAULT_LIMIT = 20;
-/** Kind "baru ditambahkan" yang ikut dicampur (Fase 1: kata + wisata). */
-export const FYP_NEW_KINDS: ActivityEventKind[] = ['word_created', 'place_published'];
+/** Kind "baru ditambahkan" yang ikut dicampur (kata, wisata, kuliner, karya). */
+export const FYP_NEW_KINDS: ActivityEventKind[] = [
+  'word_created',
+  'place_published',
+  'cuisine_published',
+  'karya_published',
+];
 const NEW_FETCH = 30;
 /** Bobot bucket "Baru" relatif ke tiap bucket trending (1). */
 const NEW_WEIGHT = 0.6;
@@ -62,12 +67,19 @@ function toItem(row: TrendingFeedRow): ActivityItem {
       target: { type: 'word', id: row.entityId },
     };
   }
+  // Non-kata: body = label alasan, nama entitas di subtitle (mobile menampilkan nama).
+  const named = {
+    place: ['place_listing', 'place'],
+    cuisine: ['culinary', 'culinary'],
+    karya: ['karya', 'karya'],
+  } as const;
+  const [kind, targetType] = named[row.entityType];
   return {
     ...base,
-    kind: 'place_listing',
+    kind,
     body: label,
     subtitle: row.title,
-    target: { type: 'place', id: row.slug ?? row.entityId },
+    target: { type: targetType, id: row.slug ?? row.entityId },
   };
 }
 
@@ -115,13 +127,14 @@ export class ListForYouUseCase {
     const trendRows = stale ? [] : allTrendRows;
     const generation = allTrendRows[0]?.generation ?? cursorGen ?? 0;
 
-    const trendingItems = trendRows
+    const sorted = trendRows
       .map((r) => ({
         r,
         s: jitteredScore(r.score, `${generation}:${r.entityType}:${r.entityId}`),
       }))
       .sort((a, b) => b.s - a.s)
-      .map(({ r }) => toItem(r));
+      .map(({ r }) => r);
+    const trendingItems = sorted.map(toItem);
 
     // Entitas yang sudah trending menang atas baris "Baru" (H6).
     const seen = new Set(trendingItems.map(targetKey));
@@ -129,9 +142,13 @@ export class ListForYouUseCase {
       .filter((i) => !seen.has(targetKey(i)))
       .map((i) => ({ ...i, reason: 'new' }));
 
+    // Satu bucket per tipe entitas supaya tipe tak saling menenggelamkan.
+    const byType = new Map<string, ActivityItem[]>();
+    sorted.forEach((r, i) => {
+      byType.set(r.entityType, [...(byType.get(r.entityType) ?? []), trendingItems[i]!]);
+    });
     const ordered = interleave<ActivityItem>([
-      { key: 'trending:word', items: trendingItems.filter((i) => i.kind === 'word') },
-      { key: 'trending:place', items: trendingItems.filter((i) => i.kind !== 'word') },
+      ...[...byType].map(([type, items]) => ({ key: `trending:${type}`, items })),
       { key: 'new', weight: NEW_WEIGHT, items: newItems },
     ]).slice(0, FYP_MAX_ITEMS);
 

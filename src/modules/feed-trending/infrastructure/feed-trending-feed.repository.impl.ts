@@ -1,5 +1,5 @@
 import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
-import { feedTrending, places, words } from '@/shared/database/drizzle/schema';
+import { cuisines, feedTrending, karyas, places, words } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { feedExcludedUsageLabelClauses } from '@/shared/database/drizzle/usage-label-filters';
 import type {
@@ -34,6 +34,8 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
       ? and(
           or(isNull(words.createdBy), sql`${words.createdBy} <> ${excludeUserId}`),
           or(isNull(places.authorId), sql`${places.authorId} <> ${excludeUserId}`),
+          or(isNull(cuisines.authorId), sql`${cuisines.authorId} <> ${excludeUserId}`),
+          or(isNull(karyas.authorId), sql`${karyas.authorId} <> ${excludeUserId}`),
         )
       : undefined;
 
@@ -50,6 +52,14 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
         placeName: places.name,
         placeSlug: places.slug,
         placeCreatedAt: places.createdAt,
+        cuisineName: cuisines.name,
+        cuisineSlug: cuisines.slug,
+        cuisineCreatedAt: cuisines.createdAt,
+        cuisineImage: sql<string | null>`json_extract(${cuisines.imagesJson}, '$[0].url')`,
+        karyaTitle: karyas.title,
+        karyaSlug: karyas.slug,
+        karyaCreatedAt: karyas.createdAt,
+        karyaCover: karyas.coverUrl,
         placeImage: sql<string | null>`(
           select pi.url from place_images pi
           where pi.place_id = ${places.id} and pi.hidden_at is null
@@ -75,6 +85,24 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
           isNull(places.deletedAt),
         ),
       )
+      .leftJoin(
+        cuisines,
+        and(
+          eq(feedTrending.entityType, 'cuisine'),
+          eq(cuisines.id, feedTrending.entityId),
+          eq(cuisines.publishStatus, 'published'),
+          isNull(cuisines.deletedAt),
+        ),
+      )
+      .leftJoin(
+        karyas,
+        and(
+          eq(feedTrending.entityType, 'karya'),
+          eq(karyas.id, feedTrending.entityId),
+          eq(karyas.publishStatus, 'published'),
+          isNull(karyas.deletedAt),
+        ),
+      )
       .where(
         and(
           generationMatch,
@@ -82,6 +110,8 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
           or(
             and(eq(feedTrending.entityType, 'word'), sql`${words.id} is not null`),
             and(eq(feedTrending.entityType, 'place'), sql`${places.id} is not null`),
+            and(eq(feedTrending.entityType, 'cuisine'), sql`${cuisines.id} is not null`),
+            and(eq(feedTrending.entityType, 'karya'), sql`${karyas.id} is not null`),
           ),
           notSelf,
         ),
@@ -115,6 +145,24 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
           slug: r.placeSlug,
           createdAt: r.placeCreatedAt ?? new Date(0),
           previewImageUrl: r.placeImage ?? null,
+        });
+      } else if (r.entityType === 'cuisine' && r.cuisineName && r.cuisineSlug) {
+        out.push({
+          ...common,
+          entityType: 'cuisine',
+          title: r.cuisineName,
+          slug: r.cuisineSlug,
+          createdAt: r.cuisineCreatedAt ?? new Date(0),
+          previewImageUrl: r.cuisineImage ?? null,
+        });
+      } else if (r.entityType === 'karya' && r.karyaTitle && r.karyaSlug) {
+        out.push({
+          ...common,
+          entityType: 'karya',
+          title: r.karyaTitle,
+          slug: r.karyaSlug,
+          createdAt: r.karyaCreatedAt ?? new Date(0),
+          previewImageUrl: r.karyaCover ?? null,
         });
       }
     }

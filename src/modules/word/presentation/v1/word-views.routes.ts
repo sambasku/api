@@ -47,6 +47,8 @@ export function createPublicWordViewsRoutes(deps: PublicWordViewsRoutesDeps) {
     summary: 'Catat view detail kata by id (unik per pembaca per hari WIB)',
     request: {
       params: z.object({ id: z.string().length(26) }),
+      // `src=search`: tap dari hasil pencarian (sinyal "ramai dicari" FYP #472).
+      query: z.object({ src: z.enum(['search']).optional() }),
     },
     responses: {
       200: {
@@ -75,7 +77,11 @@ export function createPublicWordViewsRoutes(deps: PublicWordViewsRoutesDeps) {
   });
 
   routes.openapi(byIdRoute, (c) =>
-    deps.controller.recordViewById(c, c.req.valid('param').id) as never,
+    deps.controller.recordViewById(
+      c,
+      c.req.valid('param').id,
+      c.req.valid('query').src === 'search',
+    ) as never,
   );
   routes.openapi(byLemmaRoute, (c) =>
     deps.controller.recordViewByLemma(c, c.req.valid('param').lemma) as never,

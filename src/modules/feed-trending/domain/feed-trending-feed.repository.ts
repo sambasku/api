@@ -1,13 +1,13 @@
 /** Baris trending yang lolos visibilitas (dibaca saat request, bukan snapshot). */
 export interface TrendingFeedRow {
   generation: number;
-  entityType: 'word' | 'place';
+  entityType: 'word' | 'place' | 'cuisine' | 'karya';
   entityId: string;
   reason: 'viewed' | 'commented' | 'searched';
   score: number;
-  /** Judul tampil: lemma kata / nama wisata. */
+  /** Judul tampil: lemma kata / nama wisata / kuliner / judul karya. */
   title: string;
-  /** Slug wisata (target route); null untuk kata. */
+  /** Slug (target route) wisata/kuliner/karya; null untuk kata. */
   slug: string | null;
   createdAt: Date;
   /** Waktu snapshot dihitung (basi bila Dagu mati). */

@@ -9,6 +9,10 @@ export interface TrendingCandidate {
   baselineViewers: number;
   /** Penulis komentar unik 24 jam terakhir (tanpa pemilik entitas). */
   recentCommenters: number;
+  /** Pencari unik (tap hasil pencarian) hari ini + kemarin; sumber yang tak punya sinyal ini mengosongkan. */
+  recentSearchers?: number;
+  /** Pencari unik 6 hari sebelum kemarin (baseline). */
+  baselineSearchers?: number;
 }
 
 export interface ScoredEntity {
@@ -21,6 +25,10 @@ export interface ScoredEntity {
 /** H7: ambang minimum supaya 1-2 view palsu tidak bisa memicu trending. */
 export const MIN_UNIQUE_VIEWERS = 5;
 export const MIN_UNIQUE_COMMENTERS = 2;
+/** Kata dengan >= ini downvote DAN downvote > upvote dianggap bermasalah (pola tab "perlu dicek") dan tidak ikut trending. */
+export const MIN_DOWNVOTES_PENALTY = 3;
+/** Tap pencarian lebih jarang dari view, ambang lebih rendah. */
+export const MIN_UNIQUE_SEARCHERS = 3;
 /** H8: smoothing velocity, entitas baru dengan baseline 0 tidak jadi tak terhingga. */
 export const VELOCITY_SMOOTHING = 3;
 /** Jendela recent = 2 hari, baseline = 6 hari: skala baseline ke 2 hari. */
@@ -51,12 +59,16 @@ export function scoreCandidates(candidates: TrendingCandidate[]): ScoredEntity[]
   const viewed = candidates.filter((c) => c.recentViewers >= MIN_UNIQUE_VIEWERS);
   const commented = candidates.filter((c) => c.recentCommenters >= MIN_UNIQUE_COMMENTERS);
 
-  const viewedRaw = viewed.map((c) => {
-    const baseline = c.baselineViewers * BASELINE_SCALE;
-    const velocity = (c.recentViewers + VELOCITY_SMOOTHING) / (baseline + VELOCITY_SMOOTHING);
-    return velocity * Math.log1p(c.recentViewers);
-  });
-  const viewedPct = percentiles(viewedRaw);
+  const searched = candidates.filter((c) => (c.recentSearchers ?? 0) >= MIN_UNIQUE_SEARCHERS);
+
+  const velocityRaw = (recent: number, baselineCount: number) => {
+    const baseline = baselineCount * BASELINE_SCALE;
+    return ((recent + VELOCITY_SMOOTHING) / (baseline + VELOCITY_SMOOTHING)) * Math.log1p(recent);
+  };
+  const viewedPct = percentiles(viewed.map((c) => velocityRaw(c.recentViewers, c.baselineViewers)));
+  const searchedPct = percentiles(
+    searched.map((c) => velocityRaw(c.recentSearchers ?? 0, c.baselineSearchers ?? 0)),
+  );
   const commentedPct = percentiles(commented.map((c) => c.recentCommenters));
 
   const best = new Map<string, ScoredEntity>();
@@ -66,6 +78,7 @@ export function scoreCandidates(candidates: TrendingCandidate[]): ScoredEntity[]
   };
   viewed.forEach((c, i) => offer(c.entityId, 'viewed', viewedPct[i]));
   commented.forEach((c, i) => offer(c.entityId, 'commented', commentedPct[i]));
+  searched.forEach((c, i) => offer(c.entityId, 'searched', searchedPct[i]));
 
   return [...best.values()].sort((a, b) => b.score - a.score).slice(0, TOP_PER_TYPE);
 }
@@ -74,6 +87,7 @@ export function scoreCandidates(candidates: TrendingCandidate[]): ScoredEntity[]
 export function mergeSignals(
   views: { entityId: string; recent: number; baseline: number }[],
   commenters: { entityId: string; commenters: number }[],
+  searches: { entityId: string; recent: number; baseline: number }[] = [],
 ): TrendingCandidate[] {
   const map = new Map<string, TrendingCandidate>();
   const get = (entityId: string) => {
@@ -90,5 +104,10 @@ export function mergeSignals(
     c.baselineViewers = v.baseline;
   }
   for (const m of commenters) get(m.entityId).recentCommenters = m.commenters;
+  for (const s of searches) {
+    const c = get(s.entityId);
+    c.recentSearchers = s.recent;
+    c.baselineSearchers = s.baseline;
+  }
   return [...map.values()];
 }

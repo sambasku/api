@@ -15,6 +15,7 @@ export * from "./words.schema";
 export * from "./word-views.schema";
 export * from "./hot-viewed-slots.schema";
 export * from "./feed-trending.schema";
+export * from "./word-search-daily.schema";
 export * from "./meanings.schema";
 export * from "./meaning-translations.schema";
 export * from "./examples.schema";

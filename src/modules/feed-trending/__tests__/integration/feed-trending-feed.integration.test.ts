@@ -12,6 +12,10 @@ const W_OK = '01FF_WORD0000000000000001';
 const W_DRAFT = '01FF_WORD0000000000000002';
 const W_OWN = '01FF_WORD0000000000000003';
 const P_OK = '01FF_PLACE000000000000001';
+const C_OK = '01FF_CUISINE00000000000001';
+const C_OWN = '01FF_CUISINE00000000000002';
+const K_OK = '01FF_KARYA000000000000001';
+const K_DRAFT = '01FF_KARYA000000000000002';
 const GEN = 1_800_000_000;
 
 describe.skipIf(!hasTestDb)('Chip Rekomendasi: baca trending (#472)', () => {
@@ -55,6 +59,15 @@ describe.skipIf(!hasTestDb)('Chip Rekomendasi: baca trending (#472)', () => {
       shortDescription: 'tes',
       status: 'published',
     });
+    await db.insert(schema.cuisines).values([
+      { id: C_OK, slug: 'pulut-ff', name: 'Pulut FF', publishStatus: 'published', authorId: OTHER,
+        imagesJson: JSON.stringify([{ url: 'https://cdn.example/pulut.jpg' }]) },
+      { id: C_OWN, slug: 'milik-ff', name: 'Milik FF', publishStatus: 'published', authorId: OWNER },
+    ]);
+    await db.insert(schema.karyas).values([
+      { id: K_OK, slug: 'lagu-ff', title: 'Lagu FF', kind: 'music', publishStatus: 'published', coverUrl: 'https://cdn.example/c.jpg' },
+      { id: K_DRAFT, slug: 'draf-ff', title: 'Draf FF', kind: 'music', publishStatus: 'draft' },
+    ]);
     const t = (type: string, id: string, score: number) => ({
       generation: GEN,
       entityType: type,
@@ -68,6 +81,10 @@ describe.skipIf(!hasTestDb)('Chip Rekomendasi: baca trending (#472)', () => {
       t('word', W_DRAFT, 0.8),
       t('word', W_OWN, 0.7),
       t('place', P_OK, 0.6),
+      t('cuisine', C_OK, 0.5),
+      t('cuisine', C_OWN, 0.4),
+      t('karya', K_OK, 0.3),
+      t('karya', K_DRAFT, 0.2),
     ]);
   });
 
@@ -96,11 +113,15 @@ describe.skipIf(!hasTestDb)('Chip Rekomendasi: baca trending (#472)', () => {
 
   it('draft tersaring, exclude-self bekerja, 1 query', async () => {
     const rows = await (await repo()).listVisible({ excludeUserId: OWNER });
-    expect(rows.map((r) => r.entityId).sort()).toEqual([P_OK, W_OK].sort());
+    expect(rows.map((r) => r.entityId).sort()).toEqual([P_OK, W_OK, C_OK, K_OK].sort());
+    expect(rows.find((r) => r.entityId === C_OK)?.previewImageUrl).toBe('https://cdn.example/pulut.jpg');
+    expect(rows.find((r) => r.entityId === K_OK)?.slug).toBe('lagu-ff');
     expect(queryCount).toBe(1);
 
     const guest = await (await repo()).listVisible({});
     expect(guest.map((r) => r.entityId)).toContain(W_OWN);
+    expect(guest.map((r) => r.entityId)).toContain(C_OWN);
+    expect(guest.map((r) => r.entityId)).not.toContain(K_DRAFT);
   });
 
   it('cursor generation yang sudah di-prune jatuh ke terbaru', async () => {

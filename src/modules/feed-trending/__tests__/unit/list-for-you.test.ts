@@ -41,14 +41,14 @@ describe('interleave', () => {
   });
 });
 
-const row = (type: 'word' | 'place', id: string, score: number): TrendingFeedRow => ({
+const row = (type: 'word' | 'place' | 'cuisine' | 'karya', id: string, score: number): TrendingFeedRow => ({
   generation: 100,
   entityType: type,
   entityId: id,
   reason: 'viewed',
   score,
   title: id,
-  slug: type === 'place' ? id : null,
+  slug: type === 'word' ? null : id,
   createdAt: new Date(0),
   computedAt: new Date(),
   previewImageUrl: null,
@@ -90,6 +90,18 @@ describe('ListForYouUseCase', () => {
     // w0 trending menang: baris "Baru" w0 dibuang, n1 tetap ada.
     expect(ids).toContain('word_created:n1');
     expect(ids).not.toContain('word_created:w0');
+  });
+
+  it('kuliner dan karya: kind + target slug sesuai wire feed', async () => {
+    const uc = new ListForYouUseCase(
+      { listVisible: async () => [row('cuisine', 'pulut', 0.9), row('karya', 'lagu', 0.8)] },
+      { listFeed: async () => [] },
+    );
+    const { items } = await uc.execute({});
+    const by = Object.fromEntries(items.map((i) => [i.kind, i]));
+    expect(by.culinary?.target).toEqual({ type: 'culinary', id: 'pulut' });
+    expect(by.karya?.target).toEqual({ type: 'karya', id: 'lagu' });
+    expect(by.culinary?.subtitle).toBe('pulut');
   });
 
   it('reason tiap item terisi', async () => {
