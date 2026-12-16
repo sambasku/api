@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+
+vi.mock('@/shared/logging/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn() } }));
 import {
   interleave,
   jitteredScore,
@@ -48,6 +50,7 @@ const row = (type: 'word' | 'place', id: string, score: number): TrendingFeedRow
   title: id,
   slug: type === 'place' ? id : null,
   createdAt: new Date(0),
+  computedAt: new Date(),
   previewImageUrl: null,
 });
 
@@ -93,6 +96,29 @@ describe('ListForYouUseCase', () => {
     const page = await make().execute({ limit: 50 });
     expect(page.items.every((i) => !!i.reason)).toBe(true);
     expect(page.items.some((i) => i.reason === 'new')).toBe(true);
+  });
+
+  it('snapshot basi (> 2 jam) = trending dilewati, hanya Baru', async () => {
+    const page = await make().execute({
+      limit: 50,
+      now: new Date(Date.now() + 2 * 3600_000 + 5000),
+    });
+    expect(page.items.length).toBeGreaterThan(0);
+    expect(page.items.every((i) => i.reason === 'new')).toBe(true);
+  });
+
+  it('snapshot segar tetap dipakai', async () => {
+    const page = await make().execute({
+      limit: 50,
+      now: new Date(Date.now() + 3600_000),
+    });
+    expect(page.items.some((i) => i.reason === 'trending_viewed')).toBe(true);
+  });
+
+  it('cursor di luar rentang = halaman kosong, tanpa error', async () => {
+    const page = await make().execute({ cursor: 'fyp:100:9999' });
+    expect(page.items).toEqual([]);
+    expect(page.hasMore).toBe(false);
   });
 
   it('snapshot kosong = hanya Baru, tanpa error', async () => {

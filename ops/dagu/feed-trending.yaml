@@ -10,10 +10,15 @@
 # di api/compose.yaml; cek: `docker ps --format '{{.Names}}'`). Produksi:
 # ubah nilainya di salinan DAG di server.
 #
-# Step `docker exec` ke container API yang sedang jalan: script
-# sudah ada di image, DATABASE_URL dan secret ikut env container itu. User
-# Dagu harus anggota grup `docker`. Syarat: image yang jalan sudah memuat
+# Step memakai action bawaan `docker.run` ke container API yang sedang jalan
+# (exec lewat Docker API, tanpa binary `docker` di container Dagu): script
+# sudah ada di image, DATABASE_URL dan secret ikut env container itu.
+# Container Dagu wajib: mount `/var/run/docker.sock` + `group_add` GID socket
+# (`stat -c %g /var/run/docker.sock`). Syarat: image yang jalan sudah memuat
 # `src/scripts/sync-feed-trending.ts` (deploy API dulu).
+
+# docker ps -a --format 'table {{.Names}}\t{{.Status}}' | grep -i sambasku
+
 name: feed-trending
 group: sambasku-api
 description: Hitung snapshot trending (kata + wisata) untuk chip Rekomendasi.
@@ -30,7 +35,10 @@ hist_retention_days: 14
 
 steps:
   - name: sync-feed-trending
-    run: docker exec ${API_CONTAINER} pnpm sync:feed-trending
+    action: docker.run
+    with:
+      container_name: ${API_CONTAINER}
+      command: pnpm sync:feed-trending
     retry_policy:
       limit: 2
       interval_sec: 30

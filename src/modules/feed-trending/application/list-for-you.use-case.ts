@@ -1,4 +1,5 @@
 import { ValidationError } from '@/shared/errors/app-error';
+import { logger } from '@/shared/logging/logger';
 import type { ActivityItem } from '@/modules/activity/domain/entities/activity-item.entity';
 import type { ActivityEventKind } from '@/modules/activity/domain/entities/activity-event.entity';
 import type { ActivityEventFeedRepositoryImpl } from '@/modules/activity/infrastructure/activity-event-feed.repository.impl';
@@ -17,6 +18,9 @@ const NEW_FETCH = 30;
 /** Bobot bucket "Baru" relatif ke tiap bucket trending (1). */
 const NEW_WEIGHT = 0.6;
 
+/** Snapshot lebih tua dari ini dianggap basi (Dagu tiap 15 menit; lewat 2 jam = macet). */
+export const FYP_MAX_SNAPSHOT_AGE_MS = 2 * 60 * 60 * 1000;
+
 const CURSOR_RE = /^fyp:(\d+):(\d+)$/;
 
 export type ListForYouInput = {
@@ -24,6 +28,8 @@ export type ListForYouInput = {
   cursor?: string;
   excludeUserId?: string;
   viewerId?: string | null;
+  /** Untuk test; default `new Date()`. */
+  now?: Date;
 };
 
 export type ListForYouPage = {
@@ -79,7 +85,7 @@ export class ListForYouUseCase {
   ) {}
 
   async execute(input: ListForYouInput): Promise<ListForYouPage> {
-    const { limit = FYP_DEFAULT_LIMIT, cursor, excludeUserId, viewerId } = input;
+    const { limit = FYP_DEFAULT_LIMIT, cursor, excludeUserId, viewerId, now = new Date() } = input;
 
     let cursorGen: number | undefined;
     let pos = 0;
@@ -92,11 +98,22 @@ export class ListForYouUseCase {
       pos = Number(m[2]);
     }
 
-    const [trendRows, fresh] = await Promise.all([
+    const [allTrendRows, fresh] = await Promise.all([
       this.trendingRepo.listVisible({ generation: cursorGen, excludeUserId }),
       this.eventFeedRepo.listFeed(NEW_FETCH, undefined, excludeUserId, FYP_NEW_KINDS, viewerId),
     ]);
-    const generation = trendRows[0]?.generation ?? cursorGen ?? 0;
+    // Snapshot basi (Dagu mati) tidak disajikan sebagai "ramai": jatuh ke "Baru".
+    const snapshotAt = allTrendRows[0]?.computedAt;
+    const stale =
+      snapshotAt !== undefined && now.getTime() - snapshotAt.getTime() > FYP_MAX_SNAPSHOT_AGE_MS;
+    if (stale) {
+      logger.warn(
+        { generation: allTrendRows[0]!.generation, computedAt: snapshotAt!.toISOString() },
+        'snapshot feed trending basi, bagian trending dilewati',
+      );
+    }
+    const trendRows = stale ? [] : allTrendRows;
+    const generation = allTrendRows[0]?.generation ?? cursorGen ?? 0;
 
     const trendingItems = trendRows
       .map((r) => ({

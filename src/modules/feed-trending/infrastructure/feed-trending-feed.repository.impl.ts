@@ -44,6 +44,7 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
         entityId: feedTrending.entityId,
         reason: feedTrending.reason,
         score: feedTrending.score,
+        computedAt: feedTrending.computedAt,
         lemma: words.lemma,
         wordCreatedAt: words.createdAt,
         placeName: places.name,
@@ -95,6 +96,7 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
         entityId: r.entityId,
         reason: r.reason,
         score: r.score,
+        computedAt: r.computedAt,
       };
       if (r.entityType === 'word' && r.lemma) {
         out.push({

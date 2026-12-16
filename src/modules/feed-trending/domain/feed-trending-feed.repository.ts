@@ -10,6 +10,8 @@ export interface TrendingFeedRow {
   /** Slug wisata (target route); null untuk kata. */
   slug: string | null;
   createdAt: Date;
+  /** Waktu snapshot dihitung (basi bila Dagu mati). */
+  computedAt: Date;
   previewImageUrl: string | null;
 }
 
