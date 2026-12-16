@@ -6,6 +6,10 @@ export const EXPLORE_PHOTO_GROUP_EVENT_KEY = 'explore_photo_added';
 export const CHAT_PING_GROUP_EVENT_KEY = 'chat_ping';
 export const BUG_REPORT_GROUP_EVENT_KEY = 'bug_report_submitted';
 export const UGC_REPORT_GROUP_EVENT_KEY = 'ugc_report_submitted';
+export const USAHA_CLAIM_GROUP_EVENT_KEY = 'usaha_claim_submitted';
+export const KREATOR_CLAIM_GROUP_EVENT_KEY = 'kreator_claim_submitted';
+export const WORD_SUGGESTION_GROUP_EVENT_KEY = 'word_suggestion_submitted';
+export const COMMUNITY_PROPOSAL_GROUP_EVENT_KEY = 'community_proposal_submitted';
 
 export interface ExplorationGroupNotice {
   /** Label jenis di pesan grup, mis. "Usaha" atau "Wisata (perbaikan)". */
@@ -36,6 +40,8 @@ export function appendGroupEnvTag(body: string, envTag?: string | null): string 
   return tag ? `${body}\n\n_Dikirim dari ${tag}._` : body;
 }
 
+const NAME_MAX = 80;
+
 export function formatExplorationGroupMessage(input: {
   jenis: string;
   name: string;
@@ -48,7 +54,11 @@ export function formatExplorationGroupMessage(input: {
   const head =
     input.heading?.trim() ||
     (input.resubmit ? "Usulan dikirim ulang." : "Usulan baru masuk.");
-  const name = input.name.trim() || "tanpa nama";
+  // Teks bebas dari user: potong supaya pesan grup tetap ringkas.
+  const trimmed = input.name.trim();
+  const name =
+    (trimmed.length > NAME_MAX ? `${trimmed.slice(0, NAME_MAX)}...` : trimmed) ||
+    "tanpa nama";
   const body = `${head}\nJenis: ${input.jenis}\nNama: ${name}\nDari: ${input.from}`;
   return appendGroupEnvTag(body, input.envTag);
 }

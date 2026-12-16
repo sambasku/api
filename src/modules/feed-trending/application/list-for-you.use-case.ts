@@ -18,6 +18,9 @@ export const FYP_NEW_KINDS: ActivityEventKind[] = [
   'place_published',
   'cuisine_published',
   'karya_published',
+  'usaha_published',
+  'article_published',
+  'event_published',
 ];
 const NEW_FETCH = 30;
 /** Bobot bucket "Baru" relatif ke tiap bucket trending (1). */
@@ -47,6 +50,7 @@ const REASON_BODY = {
   viewed: ['trending_viewed', 'Sedang ramai dilihat'],
   commented: ['trending_commented', 'Sedang ramai dikomentari'],
   searched: ['trending_searched', 'Sedang ramai dicari'],
+  going: ['trending_going', 'Banyak yang berencana hadir'],
 } as const;
 
 function toItem(row: TrendingFeedRow): ActivityItem {
@@ -72,6 +76,9 @@ function toItem(row: TrendingFeedRow): ActivityItem {
     place: ['place_listing', 'place'],
     cuisine: ['culinary', 'culinary'],
     karya: ['karya', 'karya'],
+    usaha: ['usaha', 'usaha'],
+    article: ['article', 'article'],
+    event: ['event', 'event'],
   } as const;
   const [kind, targetType] = named[row.entityType];
   return {
@@ -111,7 +118,7 @@ export class ListForYouUseCase {
     }
 
     const [allTrendRows, fresh] = await Promise.all([
-      this.trendingRepo.listVisible({ generation: cursorGen, excludeUserId }),
+      this.trendingRepo.listVisible({ generation: cursorGen, excludeUserId, now }),
       this.eventFeedRepo.listFeed(NEW_FETCH, undefined, excludeUserId, FYP_NEW_KINDS, viewerId),
     ]);
     // Snapshot basi (Dagu mati) tidak disajikan sebagai "ramai": jatuh ke "Baru".

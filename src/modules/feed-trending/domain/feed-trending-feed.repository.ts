@@ -1,9 +1,9 @@
 /** Baris trending yang lolos visibilitas (dibaca saat request, bukan snapshot). */
 export interface TrendingFeedRow {
   generation: number;
-  entityType: 'word' | 'place' | 'cuisine' | 'karya';
+  entityType: 'word' | 'place' | 'cuisine' | 'karya' | 'usaha' | 'article' | 'event';
   entityId: string;
-  reason: 'viewed' | 'commented' | 'searched';
+  reason: 'viewed' | 'commented' | 'searched' | 'going';
   score: number;
   /** Judul tampil: lemma kata / nama wisata / kuliner / judul karya. */
   title: string;
@@ -22,6 +22,8 @@ export interface FeedTrendingFeedRepository {
    * Kill switch mati / snapshot kosong = `[]`.
    */
   listVisible(opts: {
+    /** Waktu acuan membuang acara yang sudah lewat. Default: sekarang. */
+    now?: Date;
     generation?: number;
     excludeUserId?: string;
   }): Promise<TrendingFeedRow[]>;

@@ -676,6 +676,7 @@ import { ActivityEventFeedRepositoryImpl } from "@/modules/activity/infrastructu
 import { RecordActivityEventUseCase } from "@/modules/activity/application/use-cases/record-activity-event.use-case";
 import { WaMessageLogRepositoryImpl } from "@/modules/wa/infrastructure/wa-message.repository.impl";
 import { OpenWaExplorationGroupNotifier } from "@/modules/wa/infrastructure/openwa-exploration-group.notifier";
+import { CooldownGroupNotifier } from "@/modules/wa/application/cooldown-group-notifier";
 import { WaGroupNotifyCooldownRepository } from "@/modules/wa/infrastructure/wa-group-notify-cooldown.repository";
 import {
   WA_REPORT_GROUP_DEDUPE_TTL_MS,
@@ -1341,6 +1342,11 @@ export const explorationGroupNotifier = new OpenWaExplorationGroupNotifier(
   appSettingsRepo,
 );
 const waGroupNotifyCooldownRepo = new WaGroupNotifyCooldownRepository(db);
+/** Notifier usulan/klaim dengan cooldown per user per jenis (anti-banjir grup). */
+export const proposalGroupNotifier = new CooldownGroupNotifier(
+  explorationGroupNotifier,
+  waGroupNotifyCooldownRepo,
+);
 /** Dedupe kabar WA laporan UGC per target (TTL 15 menit). */
 export const reportGroupCooldown: ReportGroupCooldown = {
   get: (key) => waGroupNotifyCooldownRepo.get(key),
@@ -1652,6 +1658,7 @@ export const communityUseCases = new CommunityUseCases(
   communityRepo,
   activityEvents,
   recordEntityChange,
+  proposalGroupNotifier,
 );
 export const communityController = new CommunityController(communityUseCases);
 export const karyaLemmaLinkController = new KaryaLemmaLinkController({
@@ -1706,7 +1713,11 @@ export const karyaCommentController = new KaryaCommentController({
   ugcLemmaLinks: ugcCommentLemmaRepo,
 });
 export const kreatorController = new KreatorController(
-  new KreatorUseCases(new KreatorRepositoryImpl(db), activityEvents),
+  new KreatorUseCases(
+    new KreatorRepositoryImpl(db),
+    activityEvents,
+    proposalGroupNotifier,
+  ),
   listRelatedContent,
   replaceContentLinks,
 );
@@ -1742,6 +1753,7 @@ export const usahaClaimUseCases = new UsahaClaimUseCases(
   recordInbox,
   notifyUser,
   activityEventRepo,
+  proposalGroupNotifier,
 );
 export const usahaClaimController = new UsahaClaimController(usahaClaimUseCases);
 export const usahaReportController = new UsahaReportController(
@@ -2372,6 +2384,7 @@ export const suggestionController = new WordSuggestionController({
   repository: suggestionRepo,
   inbox: recordInbox,
   blocklist: commentBlocklistRepo,
+  groupNotifier: proposalGroupNotifier,
 });
 export const myContributionController = new MyContributionController({
   listMine: new ListMyContributionsUseCase(contributionRepo, suggestionRepo),

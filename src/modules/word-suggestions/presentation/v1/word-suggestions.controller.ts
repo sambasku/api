@@ -18,6 +18,10 @@ import { assertCanContribute } from '@/modules/word/application/utils/assert-can
 import { ValidationError } from '@/shared/errors/app-error';
 import { hasFeedExcludedUsageLabels } from '@/shared/constants/usage-labels';
 import type { CommentBlocklistRepository } from '@/modules/comment-blocklist/domain/repositories/comment-blocklist.repository';
+import {
+  WORD_SUGGESTION_GROUP_EVENT_KEY,
+  type ExplorationGroupNotifier,
+} from '@/modules/wa/application/ports/exploration-group-notifier.port';
 import { composeReasonDisplay } from '../../domain/entities/word-suggestion.entity';
 import { checkSuggestionCategoryShape } from '../../application/utils/suggestion-category-shape';
 import { censorSuggestionText } from '../../application/utils/suggestion-blocklist';
@@ -97,6 +101,7 @@ export interface WordSuggestionControllerDeps {
   repository: WordSuggestionRepositoryImpl;
   inbox?: RecordInboxNotificationUseCase;
   blocklist?: Pick<CommentBlocklistRepository, 'listAllActiveWords'>;
+  groupNotifier?: ExplorationGroupNotifier;
 }
 
 export class WordSuggestionController {
@@ -134,6 +139,19 @@ export class WordSuggestionController {
       actorRole,
     );
     const approved = suggestion.status === 'approved';
+    // Self-apply verifikator (approved) tidak masuk antrean: tidak perlu kabar grup.
+    if (!approved) {
+      try {
+        await this.deps.groupNotifier?.notify({
+          jenis: 'Usul edit kata',
+          name: suggestion.wordLemma ?? '',
+          userId,
+          eventKey: WORD_SUGGESTION_GROUP_EVENT_KEY,
+        });
+      } catch {
+        // Gagal kirim grup tidak membatalkan usulan.
+      }
+    }
     return c.json(
       createSuggestionResponseSchema.parse({
         success: true,

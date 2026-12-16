@@ -147,3 +147,33 @@ describe('sinyal dicari (#472 Phase 3)', () => {
     expect(c).toMatchObject({ entityId: 'x', recentSearchers: 4, baselineSearchers: 2 });
   });
 });
+
+describe('acara: going + boost (#472 phase 4)', () => {
+  const cand = (entityId: string, goers: number, boost = 1) => ({
+    entityId,
+    recentViewers: 0,
+    baselineViewers: 0,
+    recentCommenters: 0,
+    recentGoers: goers,
+    boost,
+  });
+
+  it('di bawah ambang tidak masuk; di atas ambang reason=going', () => {
+    const out = scoreCandidates([cand('a', 2), cand('b', 3)]);
+    expect(out.map((o) => `${o.entityId}:${o.reason}`)).toEqual(['b:going']);
+  });
+
+  it('boost mengangkat acara yang lebih dekat walau goers lebih sedikit', () => {
+    const out = scoreCandidates([cand('far', 6, 1), cand('near', 4, 2)]);
+    expect(out[0]!.entityId).toBe('near');
+  });
+
+  it('eventBoost: berlangsung = 2, 14 hari lagi = 1, antara = linear', async () => {
+    const { eventBoost } = await import('../../infrastructure/sources/event.source');
+    const now = new Date('2026-12-16T00:00:00Z');
+    const at = (days: number) => new Date(now.getTime() + days * 86_400_000);
+    expect(eventBoost(at(-1), now)).toBe(2);
+    expect(eventBoost(at(14), now)).toBe(1);
+    expect(eventBoost(at(7), now)).toBeCloseTo(1.5);
+  });
+});

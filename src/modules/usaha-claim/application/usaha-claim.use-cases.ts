@@ -17,6 +17,10 @@ import {
   type UsahaClaimEvidenceImage,
 } from '../domain/usaha-claim.entity';
 import type { UsahaClaimRepository } from '../domain/usaha-claim.repository';
+import {
+  USAHA_CLAIM_GROUP_EVENT_KEY,
+  type ExplorationGroupNotifier,
+} from '@/modules/wa/application/ports/exploration-group-notifier.port';
 
 export class UsahaClaimUseCases {
   constructor(
@@ -26,6 +30,7 @@ export class UsahaClaimUseCases {
     private readonly inbox?: RecordInboxNotificationUseCase,
     private readonly notifyUser?: NotifyUserUseCase,
     private readonly activityEvents?: Pick<ActivityEventRepository, 'append'>,
+    private readonly groupNotifier?: ExplorationGroupNotifier,
   ) {}
 
   /** Ajukan klaim. Bukti gambar disimpan privat, tidak pernah ke publik. */
@@ -74,13 +79,25 @@ export class UsahaClaimUseCases {
         'Klaim kamu untuk usaha ini masih menunggu tinjauan',
       );
     }
-    return this.claims.create({
+    const created = await this.claims.create({
       usahaId: usaha.id,
       userId,
       contactEvidence: input.contactEvidence?.trim() || '',
       evidenceImages: images,
       note: input.note ?? null,
     });
+    try {
+      await this.groupNotifier?.notify({
+        jenis: 'Klaim usaha',
+        name: usaha.name,
+        userId,
+        heading: 'Klaim baru masuk.',
+        eventKey: USAHA_CLAIM_GROUP_EVENT_KEY,
+      });
+    } catch {
+      // Gagal kirim grup tidak membatalkan klaim.
+    }
+    return created;
   }
 
   mine(userId: string) {

@@ -21,7 +21,7 @@
 
 name: feed-trending
 group: sambasku-api
-description: Hitung snapshot trending (kata + wisata) untuk chip Rekomendasi.
+description: Hitung snapshot trending semua tipe (daftar di sync-feed-trending.ts) untuk chip Rekomendasi.
 tags:
   - sambasku
   - fyp
