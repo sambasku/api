@@ -154,3 +154,4 @@ export * from "./tujuman.schema";
 export * from "./app-engagement.schema";
 export * from "./bejelujor.schema";
 export * from "./data-statistics.schema";
+export * from "./statistic-views.schema";

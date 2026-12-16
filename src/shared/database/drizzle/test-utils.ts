@@ -207,6 +207,7 @@ discussions,
   voteResetArchives,
   dataProviders,
   dataStatistics,
+  statisticViews,
 } from "./schema";
 import { FIRST_PARTY_SCOPE_STRING } from "@/modules/developer-oauth/domain/entities/api-client.entity";
 
@@ -676,6 +677,7 @@ culinaryCategories,
       eventPlaces,
       events,
       eventCategories,
+      statisticViews,
       dataStatistics,
       dataProviders,
       regions,

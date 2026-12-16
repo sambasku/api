@@ -1884,6 +1884,13 @@
       "when": 1801806600000,
       "tag": "0268_notifications_user_type_target_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 269,
+      "version": "6",
+      "when": 1801806700000,
+      "tag": "0269_statistic_views",
+      "breakpoints": true
     }
   ]
 }

@@ -482,6 +482,12 @@ import {
   ListEnabledStatisticsUseCase,
 } from "@/modules/statistics/application/use-cases/get-statistic.use-case";
 import { StatisticsController } from "@/modules/statistics/presentation/v1/statistics.controller";
+import { StatisticViewsRepositoryImpl } from "@/modules/statistics/infrastructure/statistic-views.repository.impl";
+import {
+  GetStatisticViewReportUseCase,
+  RecordStatisticViewBySlugUseCase,
+} from "@/modules/statistics/application/use-cases/statistic-views.use-cases";
+import { StatisticViewsController } from "@/modules/statistics/presentation/v1/statistic-views.controller";
 import { LanguageRepositoryImpl } from "@/modules/language/infrastructure/language.repository.impl";
 import { ListLanguagesUseCase } from "@/modules/language/application/use-cases/list-languages.use-case";
 import { ListDialectsUseCase } from "@/modules/language/application/use-cases/list-dialects.use-case";
@@ -1435,6 +1441,11 @@ export const statisticsController = new StatisticsController(
   new UpdateDataStatisticUseCase(statisticRepo),
   new ListAllStatisticsUseCase(statisticRepo),
   new SetStatisticEnabledUseCase(statisticRepo),
+);
+export const statisticViewsRepo = new StatisticViewsRepositoryImpl(db);
+export const statisticViewsController = new StatisticViewsController(
+  new RecordStatisticViewBySlugUseCase(statisticViewsRepo),
+  new GetStatisticViewReportUseCase(statisticViewsRepo),
 );
 
 // ---- Modul event/acara (PRD event) ----

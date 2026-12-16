@@ -166,6 +166,10 @@ import {
   createPublicStatisticsRoutes,
 } from "@/modules/statistics/presentation/v1/statistics.routes";
 import {
+  createAdminStatisticViewsRoutes,
+  createPublicStatisticViewsRoutes,
+} from "@/modules/statistics/presentation/v1/statistic-views.routes";
+import {
   createDialectRoutes,
   createLanguageRoutes,
 } from "@/modules/language/presentation/v1/language.routes";
@@ -849,7 +853,21 @@ app.route(
   );
   app.route(
     "/api/v1/statistics",
+    createPublicStatisticViewsRoutes({
+      controller: di.statisticViewsController,
+      softAuthenticate: di.softAuthenticate,
+    }),
+  );
+  app.route(
+    "/api/v1/statistics",
     createPublicStatisticsRoutes({ controller: di.statisticsController }),
+  );
+  app.route(
+    "/api/v1/admin/statistics",
+    createAdminStatisticViewsRoutes({
+      controller: di.statisticViewsController,
+      authenticate: di.authenticate,
+    }),
   );
   app.route(
     "/api/v1/admin/statistics",
