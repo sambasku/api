@@ -177,3 +177,23 @@ describe('acara: going + boost (#472 phase 4)', () => {
     expect(eventBoost(at(7), now)).toBeCloseTo(1.5);
   });
 });
+
+describe('pantun: reacted (#472 phase 5)', () => {
+  const cand = (entityId: string, reactors: number) => ({
+    entityId,
+    recentViewers: 0,
+    baselineViewers: 0,
+    recentCommenters: 0,
+    recentReactors: reactors,
+  });
+
+  it('di bawah ambang tidak masuk; di atas ambang reason=reacted', () => {
+    const out = scoreCandidates([cand('a', 2), cand('b', 3)]);
+    expect(out.map((o) => `${o.entityId}:${o.reason}`)).toEqual(['b:reacted']);
+  });
+
+  it('mergeSignals membawa pemberi reaksi', () => {
+    const [c] = mergeSignals([], [], [], [], [{ entityId: 'x', reactors: 5 }]);
+    expect(c).toMatchObject({ entityId: 'x', recentReactors: 5 });
+  });
+});

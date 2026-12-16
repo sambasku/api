@@ -1,9 +1,9 @@
 /** Baris trending yang lolos visibilitas (dibaca saat request, bukan snapshot). */
 export interface TrendingFeedRow {
   generation: number;
-  entityType: 'word' | 'place' | 'cuisine' | 'karya' | 'usaha' | 'article' | 'event';
+  entityType: 'word' | 'place' | 'cuisine' | 'karya' | 'usaha' | 'article' | 'event' | 'pantun' | 'tutur_adat';
   entityId: string;
-  reason: 'viewed' | 'commented' | 'searched' | 'going';
+  reason: 'viewed' | 'commented' | 'searched' | 'going' | 'reacted';
   score: number;
   /** Judul tampil: lemma kata / nama wisata / kuliner / judul karya. */
   title: string;

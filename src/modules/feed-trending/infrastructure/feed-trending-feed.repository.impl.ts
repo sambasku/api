@@ -1,5 +1,5 @@
 import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
-import { articles, cuisines, events, feedTrending, karyas, places, usahas, words } from '@/shared/database/drizzle/schema';
+import { articles, cuisines, events, feedTrending, karyas, pantuns, places, tuturAdatEntries, usahas, words } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { feedExcludedUsageLabelClauses } from '@/shared/database/drizzle/usage-label-filters';
 import type {
@@ -41,6 +41,8 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
           or(isNull(usahas.authorId), sql`${usahas.authorId} <> ${excludeUserId}`),
           or(isNull(articles.authorUserId), sql`${articles.authorUserId} <> ${excludeUserId}`),
           or(isNull(events.authorId), sql`${events.authorId} <> ${excludeUserId}`),
+          or(isNull(pantuns.userId), sql`${pantuns.userId} <> ${excludeUserId}`),
+          or(isNull(tuturAdatEntries.createdBy), sql`${tuturAdatEntries.createdBy} <> ${excludeUserId}`),
         )
       : undefined;
 
@@ -76,6 +78,12 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
         eventName: events.name,
         eventSlug: events.slug,
         eventCreatedAt: events.publishedAt,
+        pantunLine: sql<string | null>`json_extract(${pantuns.lines}, '$[0]')`,
+        pantunId: pantuns.id,
+        pantunCreatedAt: pantuns.createdAt,
+        tuturTitle: tuturAdatEntries.title,
+        tuturSlug: tuturAdatEntries.slug,
+        tuturCreatedAt: tuturAdatEntries.publishedAt,
         eventPoster: sql<string | null>`json_extract(${events.posterUrls}, '$[0]')`,
         placeImage: sql<string | null>`(
           select pi.url from place_images pi
@@ -150,6 +158,23 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
           sql`coalesce(${events.endsAt}, ${events.startsAt}) >= ${nowSec}`,
         ),
       )
+      .leftJoin(
+        pantuns,
+        and(
+          eq(feedTrending.entityType, 'pantun'),
+          eq(pantuns.id, feedTrending.entityId),
+          eq(pantuns.status, 'published'),
+        ),
+      )
+      .leftJoin(
+        tuturAdatEntries,
+        and(
+          eq(feedTrending.entityType, 'tutur_adat'),
+          eq(tuturAdatEntries.id, feedTrending.entityId),
+          eq(tuturAdatEntries.status, 'published'),
+          isNull(tuturAdatEntries.deletedAt),
+        ),
+      )
       .where(
         and(
           generationMatch,
@@ -162,6 +187,8 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
             and(eq(feedTrending.entityType, 'usaha'), sql`${usahas.id} is not null`),
             and(eq(feedTrending.entityType, 'article'), sql`${articles.id} is not null`),
             and(eq(feedTrending.entityType, 'event'), sql`${events.id} is not null`),
+            and(eq(feedTrending.entityType, 'pantun'), sql`${pantuns.id} is not null`),
+            and(eq(feedTrending.entityType, 'tutur_adat'), sql`${tuturAdatEntries.id} is not null`),
           ),
           notSelf,
         ),
@@ -231,6 +258,24 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
           slug: r.eventSlug,
           createdAt: r.eventCreatedAt ?? new Date(0),
           previewImageUrl: r.eventPoster ?? null,
+        });
+      } else if (r.entityType === 'pantun' && r.pantunId && r.pantunLine) {
+        out.push({
+          ...common,
+          entityType: 'pantun',
+          title: r.pantunLine,
+          slug: r.pantunId, // pantun dirujuk lewat id, bukan slug
+          createdAt: r.pantunCreatedAt ?? new Date(0),
+          previewImageUrl: null,
+        });
+      } else if (r.entityType === 'tutur_adat' && r.tuturTitle && r.tuturSlug) {
+        out.push({
+          ...common,
+          entityType: 'tutur_adat',
+          title: r.tuturTitle,
+          slug: r.tuturSlug,
+          createdAt: r.tuturCreatedAt ?? new Date(0),
+          previewImageUrl: null,
         });
       } else if (r.entityType === 'karya' && r.karyaTitle && r.karyaSlug) {
         out.push({

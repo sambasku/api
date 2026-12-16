@@ -31,6 +31,8 @@ export const MAX_CONSECUTIVE = 2;
  */
 export function interleave<T>(
   buckets: { key: string; weight?: number; items: T[] }[],
+  /** Slot minimum: tiap `every` item ada >= 1 dari bucket `key` (selama bucket itu masih punya item). */
+  guarantee?: { key: string; every: number },
 ): T[] {
   const queues = buckets
     .filter((b) => b.items.length > 0)
@@ -44,6 +46,7 @@ export function interleave<T>(
   const out: T[] = [];
   let lastKey: string | null = null;
   let run = 0;
+  let sinceGuaranteed = 0;
 
   for (;;) {
     const open = queues.filter((q) => q.next < q.items.length);
@@ -57,10 +60,17 @@ export function interleave<T>(
     for (const q of pool) {
       if (q.placed / q.weight < pick.placed / pick.weight) pick = q;
     }
+    // Slot minimum menang atas bobot (tapi tetap hormati batas beruntun).
+    const forced =
+      guarantee && sinceGuaranteed >= guarantee.every - 1
+        ? pool.find((q) => q.key === guarantee.key)
+        : undefined;
+    if (forced) pick = forced;
     out.push(pick.items[pick.next++]!);
     pick.placed++;
     run = pick.key === lastKey ? run + 1 : 1;
     lastKey = pick.key;
+    sinceGuaranteed = guarantee && pick.key === guarantee.key ? 0 : sinceGuaranteed + 1;
   }
   return out;
 }

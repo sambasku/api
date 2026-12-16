@@ -21,10 +21,14 @@ export const FYP_NEW_KINDS: ActivityEventKind[] = [
   'usaha_published',
   'article_published',
   'event_published',
+  'layanan_published',
+  'tutur_adat_published',
 ];
 const NEW_FETCH = 30;
 /** Bobot bucket "Baru" relatif ke tiap bucket trending (1). */
 const NEW_WEIGHT = 0.6;
+/** Slot minimum "Baru": tiap 4 item ada >= 1 (campuran 8+ tipe trending tidak menenggelamkannya). */
+const NEW_MIN_EVERY = 4;
 
 /** Snapshot lebih tua dari ini dianggap basi (Dagu tiap 15 menit; lewat 2 jam = macet). */
 export const FYP_MAX_SNAPSHOT_AGE_MS = 2 * 60 * 60 * 1000;
@@ -51,6 +55,7 @@ const REASON_BODY = {
   commented: ['trending_commented', 'Sedang ramai dikomentari'],
   searched: ['trending_searched', 'Sedang ramai dicari'],
   going: ['trending_going', 'Banyak yang berencana hadir'],
+  reacted: ['trending_reacted', 'Banyak yang bereaksi'],
 } as const;
 
 function toItem(row: TrendingFeedRow): ActivityItem {
@@ -79,6 +84,8 @@ function toItem(row: TrendingFeedRow): ActivityItem {
     usaha: ['usaha', 'usaha'],
     article: ['article', 'article'],
     event: ['event', 'event'],
+    pantun: ['pantun', 'pantun'],
+    tutur_adat: ['tutur_adat', 'tutur_adat'],
   } as const;
   const [kind, targetType] = named[row.entityType];
   return {
@@ -157,7 +164,7 @@ export class ListForYouUseCase {
     const ordered = interleave<ActivityItem>([
       ...[...byType].map(([type, items]) => ({ key: `trending:${type}`, items })),
       { key: 'new', weight: NEW_WEIGHT, items: newItems },
-    ]).slice(0, FYP_MAX_ITEMS);
+    ], { key: 'new', every: NEW_MIN_EVERY }).slice(0, FYP_MAX_ITEMS);
 
     const items = ordered.slice(pos, pos + limit);
     const hasMore = pos + limit < ordered.length;

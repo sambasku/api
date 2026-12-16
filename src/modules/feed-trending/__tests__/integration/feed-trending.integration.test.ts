@@ -17,6 +17,8 @@ const CUISINE_HOT = '01FT_CUISINE00000000000001';
 const KARYA_HOT = '01FT_KARYA000000000000001';
 const KARYA_DRAFT = '01FT_KARYA000000000000002';
 const WORD_SEARCHED = '01FT_WORD0000000000000004';
+const WORD_REPORTED = '01FT_WORD0000000000000005';
+const WORD_RESOLVED = '01FT_WORD0000000000000006';
 
 describe.skipIf(!hasTestDb)('FeedTrending sync (#472)', () => {
   beforeEach(async () => {
@@ -166,6 +168,42 @@ describe.skipIf(!hasTestDb)('FeedTrending sync (#472)', () => {
     const rows = await db.select().from(feedTrending);
     expect(rows.map((r) => r.entityId)).not.toContain(WORD_HOT);
     expect(rows.map((r) => r.entityId)).toContain(WORD_QUIET);
+  });
+
+  it('H10: kata dengan laporan terbuka ditahan; laporan selesai tidak menahan', async () => {
+    const { db } = await import('@/shared/database/drizzle/test-client').then((m) => ({
+      db: m.getTestDb(),
+    }));
+    const { wordReports, feedTrending, words, wordViews } = await import(
+      '@/shared/database/drizzle/schema'
+    );
+    const day = searchDayWib(NOW);
+    await db.insert(words).values(
+      [
+        [WORD_REPORTED, 'dilapor'],
+        [WORD_RESOLVED, 'selesai'],
+      ].map(([wid, lemma]) => ({
+        id: wid!,
+        lemma: lemma!,
+        languageId: LANG,
+        status: 'published',
+        createdBy: OWNER,
+        wordType: 'word',
+      })),
+    );
+    await db.insert(wordViews).values(
+      [WORD_REPORTED, WORD_RESOLVED].flatMap((wid) =>
+        Array.from({ length: 8 }, (_, i) => ({ wordId: wid, day, viewerKey: `d:r${i}` })),
+      ),
+    );
+    await db.insert(wordReports).values([
+      { wordId: WORD_REPORTED, userId: '01FT_USER00000000000000V1', reasonCode: 'wrong_meaning', status: 'open' },
+      { wordId: WORD_RESOLVED, userId: '01FT_USER00000000000000V1', reasonCode: 'wrong_meaning', status: 'resolved' },
+    ]);
+    await runSync(NOW);
+    const ids = (await db.select().from(feedTrending)).map((r) => r.entityId);
+    expect(ids).not.toContain(WORD_REPORTED);
+    expect(ids).toContain(WORD_RESOLVED);
   });
 
   it('menyimpan 2 generation terakhir, generation tertua dibuang', async () => {

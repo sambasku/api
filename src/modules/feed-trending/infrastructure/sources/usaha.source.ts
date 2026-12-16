@@ -1,5 +1,5 @@
-import { and, countDistinct, desc, eq, gte, isNull, ne, or, sql } from 'drizzle-orm';
-import { usahaComments, usahaViews, usahas } from '@/shared/database/drizzle/schema';
+import { and, countDistinct, desc, eq, gte, isNull, ne, notExists, or, sql } from 'drizzle-orm';
+import { usahaComments, usahaReports, usahaViews, usahas } from '@/shared/database/drizzle/schema';
 import { searchDayWib } from '@/shared/database/drizzle/schema/search-daily.schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { mergeSignals, type TrendingCandidate } from '../../domain/feed-trending-score';
@@ -15,7 +15,17 @@ export class UsahaTrendingSource implements FeedTrendingSource {
     const yesterday = searchDayWib(new Date(now.getTime() - MS_DAY));
     const from = searchDayWib(new Date(now.getTime() - 7 * MS_DAY));
     const since = new Date(now.getTime() - MS_DAY);
-    const publishedUsaha = and(eq(usahas.publishStatus, 'published'), isNull(usahas.deletedAt));
+    const publishedUsaha = and(
+      eq(usahas.publishStatus, 'published'),
+      isNull(usahas.deletedAt),
+      // H10: laporan terbuka menahan promosi sampai moderator memutuskan.
+      notExists(
+        this.db
+          .select({ one: sql`1` })
+          .from(usahaReports)
+          .where(and(eq(usahaReports.usahaId, usahas.id), eq(usahaReports.status, 'open'))),
+      ),
+    );
 
     const recent = sql<number>`sum(case when ${usahaViews.day} >= ${yesterday} then 1 else 0 end)`.mapWith(Number);
     const baseline = sql<number>`sum(case when ${usahaViews.day} < ${yesterday} then 1 else 0 end)`.mapWith(Number);

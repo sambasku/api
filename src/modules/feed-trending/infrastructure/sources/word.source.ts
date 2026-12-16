@@ -1,5 +1,5 @@
-import { and, countDistinct, desc, eq, gte, isNull, ne, or, sql } from 'drizzle-orm';
-import { comments, votes, wordSearchDaily, wordViews, words } from '@/shared/database/drizzle/schema';
+import { and, countDistinct, desc, eq, gte, isNull, ne, notExists, or, sql } from 'drizzle-orm';
+import { comments, votes, wordReports, wordSearchDaily, wordViews, words } from '@/shared/database/drizzle/schema';
 import { searchDayWib } from '@/shared/database/drizzle/schema/search-daily.schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { feedExcludedUsageLabelClauses } from '@/shared/database/drizzle/usage-label-filters';
@@ -20,6 +20,13 @@ export class WordTrendingSource implements FeedTrendingSource {
       eq(words.status, 'published'),
       isNull(words.deletedAt),
       ...feedExcludedUsageLabelClauses(),
+      // H10: laporan terbuka (kata/gambar/makna) menahan promosi sampai moderator memutuskan.
+      notExists(
+        this.db
+          .select({ one: sql`1` })
+          .from(wordReports)
+          .where(and(eq(wordReports.wordId, words.id), eq(wordReports.status, 'open'))),
+      ),
     );
 
     const recent = sql<number>`sum(case when ${wordViews.day} >= ${yesterday} then 1 else 0 end)`.mapWith(Number);

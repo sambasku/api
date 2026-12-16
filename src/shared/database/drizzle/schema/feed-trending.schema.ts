@@ -7,7 +7,7 @@ import {
   text,
 } from 'drizzle-orm/sqlite-core';
 
-export const FEED_TRENDING_REASONS = ['viewed', 'commented', 'searched', 'going'] as const;
+export const FEED_TRENDING_REASONS = ['viewed', 'commented', 'searched', 'going', 'reacted'] as const;
 export type FeedTrendingReason = (typeof FEED_TRENDING_REASONS)[number];
 
 /**

@@ -15,6 +15,8 @@ export interface TrendingCandidate {
   baselineSearchers?: number;
   /** Penulis "berencana hadir" unik 7 hari terakhir (acara). */
   recentGoers?: number;
+  /** Pemberi reaksi unik 2 hari terakhir (pantun). */
+  recentReactors?: number;
   /** Pengali skor mentah (acara: makin dekat tanggal makin besar); default 1. */
   boost?: number;
 }
@@ -34,6 +36,7 @@ export const MIN_DOWNVOTES_PENALTY = 3;
 /** Tap pencarian lebih jarang dari view, ambang lebih rendah. */
 export const MIN_UNIQUE_SEARCHERS = 3;
 export const MIN_UNIQUE_GOERS = 3;
+export const MIN_UNIQUE_REACTORS = 3;
 /** H8: smoothing velocity, entitas baru dengan baseline 0 tidak jadi tak terhingga. */
 export const VELOCITY_SMOOTHING = 3;
 /** Jendela recent = 2 hari, baseline = 6 hari: skala baseline ke 2 hari. */
@@ -66,6 +69,7 @@ export function scoreCandidates(candidates: TrendingCandidate[]): ScoredEntity[]
 
   const searched = candidates.filter((c) => (c.recentSearchers ?? 0) >= MIN_UNIQUE_SEARCHERS);
   const going = candidates.filter((c) => (c.recentGoers ?? 0) >= MIN_UNIQUE_GOERS);
+  const reacted = candidates.filter((c) => (c.recentReactors ?? 0) >= MIN_UNIQUE_REACTORS);
   const boost = (c: TrendingCandidate) => c.boost ?? 1;
 
   const velocityRaw = (recent: number, baselineCount: number) => {
@@ -79,6 +83,7 @@ export function scoreCandidates(candidates: TrendingCandidate[]): ScoredEntity[]
     searched.map((c) => velocityRaw(c.recentSearchers ?? 0, c.baselineSearchers ?? 0) * boost(c)),
   );
   const goingPct = percentiles(going.map((c) => (c.recentGoers ?? 0) * boost(c)));
+  const reactedPct = percentiles(reacted.map((c) => (c.recentReactors ?? 0) * boost(c)));
   const commentedPct = percentiles(commented.map((c) => c.recentCommenters * boost(c)));
 
   const best = new Map<string, ScoredEntity>();
@@ -90,6 +95,7 @@ export function scoreCandidates(candidates: TrendingCandidate[]): ScoredEntity[]
   commented.forEach((c, i) => offer(c.entityId, 'commented', commentedPct[i]));
   searched.forEach((c, i) => offer(c.entityId, 'searched', searchedPct[i]));
   going.forEach((c, i) => offer(c.entityId, 'going', goingPct[i]));
+  reacted.forEach((c, i) => offer(c.entityId, 'reacted', reactedPct[i]));
 
   return [...best.values()].sort((a, b) => b.score - a.score).slice(0, TOP_PER_TYPE);
 }
@@ -100,6 +106,7 @@ export function mergeSignals(
   commenters: { entityId: string; commenters: number }[],
   searches: { entityId: string; recent: number; baseline: number }[] = [],
   goers: { entityId: string; goers: number }[] = [],
+  reactors: { entityId: string; reactors: number }[] = [],
 ): TrendingCandidate[] {
   const map = new Map<string, TrendingCandidate>();
   const get = (entityId: string) => {
@@ -117,6 +124,7 @@ export function mergeSignals(
   }
   for (const m of commenters) get(m.entityId).recentCommenters = m.commenters;
   for (const g of goers) get(g.entityId).recentGoers = g.goers;
+  for (const r of reactors) get(r.entityId).recentReactors = r.reactors;
   for (const s of searches) {
     const c = get(s.entityId);
     c.recentSearchers = s.recent;
