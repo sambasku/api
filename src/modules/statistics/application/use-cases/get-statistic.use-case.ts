@@ -2,7 +2,10 @@ import { NotFoundError } from '@/shared/errors/app-error';
 import type { AstDocumentV1, StatisticChartType } from '../../domain/ast';
 import { parseAstDocumentV1, probeAstAgainstRows } from '../../domain/ast';
 import type { DataProvider } from '../../domain/entities/statistic.entity';
-import type { StatisticRepository } from '../../domain/repositories/statistic.repository';
+import type {
+  ListEnabledStatisticsPageInput,
+  StatisticRepository,
+} from '../../domain/repositories/statistic.repository';
 import {
   fetchOpendataSambasJsonV1,
   type FetchFn,
@@ -116,9 +119,9 @@ export class GetStatisticUseCase {
 export class ListEnabledStatisticsUseCase {
   constructor(private readonly repo: StatisticRepository) {}
 
-  async execute() {
-    const items = await this.repo.listEnabledStatistics();
-    return items.map((s) => ({
+  async execute(input: ListEnabledStatisticsPageInput) {
+    const { items: rows, nextCursor } = await this.repo.listEnabledStatisticsPage(input);
+    const items = rows.map((s) => ({
       slug: s.slug,
       chartType: s.chartType,
       mapVersion: s.mapVersion,
@@ -131,5 +134,6 @@ export class ListEnabledStatisticsUseCase {
         description: s.provider.description,
       },
     }));
+    return { items, nextCursor };
   }
 }

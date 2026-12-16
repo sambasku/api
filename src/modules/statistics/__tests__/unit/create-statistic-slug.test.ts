@@ -52,7 +52,7 @@ function makeRepo(taken: Set<string>): StatisticRepository {
     updateStatistic: vi.fn(),
     findStatisticById: vi.fn(),
     findStatisticBySlug: vi.fn(),
-    listEnabledStatistics: vi.fn(),
+    listEnabledStatisticsPage: vi.fn(),
     listAllStatistics: vi.fn(),
   };
 }

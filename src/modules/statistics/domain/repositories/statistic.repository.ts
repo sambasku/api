@@ -43,6 +43,19 @@ export interface UpdateDataStatisticInput {
   astJson?: string;
 }
 
+export interface ListEnabledStatisticsPageInput {
+  /** Cari di judul metadata, template judul (tanpa {name}), atau nama provider; judul didahulukan. */
+  q?: string;
+  /** Cursor opaque dari `nextCursor` halaman sebelumnya. */
+  before?: string;
+  limit: number;
+}
+
+export interface ListEnabledStatisticsPageResult {
+  items: DataStatisticWithProvider[];
+  nextCursor: string | null;
+}
+
 export interface StatisticRepository {
   createProvider(input: CreateDataProviderInput): Promise<DataProvider>;
   updateProvider(input: UpdateDataProviderInput): Promise<DataProvider | null>;
@@ -55,6 +68,8 @@ export interface StatisticRepository {
   updateStatistic(input: UpdateDataStatisticInput): Promise<DataStatistic | null>;
   findStatisticById(id: string): Promise<DataStatistic | null>;
   findStatisticBySlug(slug: string): Promise<DataStatisticWithProvider | null>;
-  listEnabledStatistics(): Promise<DataStatisticWithProvider[]>;
+  listEnabledStatisticsPage(
+    input: ListEnabledStatisticsPageInput,
+  ): Promise<ListEnabledStatisticsPageResult>;
   listAllStatistics(): Promise<DataStatisticWithProvider[]>;
 }

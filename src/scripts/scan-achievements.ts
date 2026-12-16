@@ -1,10 +1,12 @@
 /**
- * Scan achievement dari CLI (dipakai GitHub Actions manual trigger).
+ * Scan achievement dari CLI (Dagu `api/ops/dagu/achievement-scan.yaml`, 6 jam,
+ * dan GitHub Actions manual trigger).
  *
- * Sama persis dengan cron `runDueAchievementScan()` minus due-check 6 jam:
- * scan SEMUA katalog aktif yang punya source komputabel, berikan award
- * ke user yang cocok, kirim notifikasi inbox. Idempoten - award yang sudah
- * ada tidak dobel.
+ * Tanpa argumen: `RunDueAchievementScanUseCase` yang sama dengan cron Worker
+ * minus due-check 6 jam (force): scan SEMUA katalog aktif yang punya source
+ * komputabel, award ke user yang cocok, notifikasi inbox, tulis
+ * `achievements_last_scan_at` + audit. Idempoten - award yang sudah ada tidak
+ * dobel. Exit 0 = sukses, 1 = gagal (Dagu menandai run gagal).
  *
  * Pakai:
  *   pnpm scan:achievements            # semua katalog aktif
@@ -25,6 +27,12 @@ const { AchievementRepositoryImpl } = await import(
 const { ScanAchievementUseCase } = await import(
   '../modules/achievement/application/use-cases/scan-achievement.use-case'
 );
+const { RunDueAchievementScanUseCase } = await import(
+  '../modules/achievement/application/use-cases/run-due-achievement-scan.use-case'
+);
+const { AppSettingsRepositoryImpl } = await import(
+  '../modules/legal/infrastructure/app-settings.repository.impl'
+);
 const { RecordInboxNotificationUseCase } = await import(
   '../modules/notification/application/use-cases/record-inbox-notification.use-case'
 );
@@ -43,6 +51,20 @@ export async function scanAchievements(codes: string[] = []) {
   const inbox = new RecordInboxNotificationUseCase(new NotificationRepositoryImpl(db));
   const auditRepo = new AuditLogRepositoryImpl(db);
   const scan = new ScanAchievementUseCase(repo, inbox, auditRepo);
+
+  // Tanpa kode = use case yang sama dengan cron Worker (katalog penuh, tulis
+  // last_scan_at + audit). force: jadwal ditentukan Dagu, bukan due-check.
+  if (codes.length === 0) {
+    const startedAt = Date.now();
+    const result = await new RunDueAchievementScanUseCase(
+      repo,
+      scan,
+      new AppSettingsRepositoryImpl(db),
+      auditRepo,
+    ).execute(new Date(), { force: true });
+    logger.info({ ...result, durationMs: Date.now() - startedAt }, 'achievement scan selesai');
+    return result;
+  }
 
   const catalog = await repo.listAdmin({ limit: 100, onlyActive: true });
   let targets = catalog.items.filter((a) => a.criteria.source !== 'manual');

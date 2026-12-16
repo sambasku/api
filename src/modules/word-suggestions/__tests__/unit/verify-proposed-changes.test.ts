@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { verifyProposedChanges } from '@/modules/word-suggestions/application/utils/verify-proposed-changes';
+import { mapProposedChanges } from '@/modules/word-suggestions/presentation/v1/validators/suggestion.validator';
 
 describe('verifyProposedChanges', () => {
   it('menerima hanya lemma', () => {
@@ -157,5 +158,25 @@ describe('verifyProposedChanges', () => {
       ],
     });
     expect(r.valid).toBe(true);
+  });
+  describe('add makna tanpa definisi (#491)', () => {
+    const tr = [{ language_id: '01ARZ3NDEKTSV4RRFFQ69G5FAV', translation_text: 'makan' }];
+
+    it('definisi kosong + padanan -> "-" dan valid', () => {
+      const mapped = mapProposedChanges({ meanings: [{ action: 'add', translations: tr }] });
+      expect(mapped.meanings?.[0]?.definition).toBe('-');
+      expect(verifyProposedChanges(mapped).valid).toBe(true);
+    });
+
+    it('definisi kosong tanpa padanan tetap ditolak', () => {
+      const mapped = mapProposedChanges({ meanings: [{ action: 'add', definition: '  ' }] });
+      expect(mapped.meanings?.[0]?.definition).toBe('-');
+      expect(verifyProposedChanges(mapped).valid).toBe(false);
+    });
+
+    it('definisi nyata tidak diubah', () => {
+      const mapped = mapProposedChanges({ meanings: [{ action: 'add', definition: ' arti ', translations: tr }] });
+      expect(mapped.meanings?.[0]?.definition).toBe('arti');
+    });
   });
 });

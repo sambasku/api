@@ -9,6 +9,7 @@ export const PHOTO_COMMENT_KINDS = [
   'usaha',
   'cuisine',
   'event',
+  'tujuman',
 ] as const;
 export type PhotoCommentKind = (typeof PHOTO_COMMENT_KINDS)[number];
 

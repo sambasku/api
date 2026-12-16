@@ -5,6 +5,8 @@ import { BadRequestError } from '@/shared/errors/app-error';
 import type { z } from 'zod';
 import type { TujumanUseCases } from '../../application/tujuman.use-cases';
 import type { ShareTujumanWinUseCase } from '../../application/share-tujuman-win.use-case';
+import type { TujumanShareReader } from '../../domain/repositories/tujuman-share.reader';
+import { NotFoundError } from '@/shared/errors/app-error';
 import type { tujumanGuessBodySchema } from './validators/tujuman.validator';
 
 type GuessBody = z.infer<typeof tujumanGuessBodySchema>;
@@ -15,6 +17,7 @@ export class TujumanController {
   constructor(
     private readonly uc: TujumanUseCases,
     private readonly shareWinUc: ShareTujumanWinUseCase,
+    private readonly shareReader: TujumanShareReader,
   ) {}
 
   async getToday(c: Context<{ Variables: AppVariables }>) {
@@ -72,6 +75,29 @@ export class TujumanController {
     return c.json({
       success: true as const,
       data: { mode: data.mode, tries: data.tries, image_url: data.imageUrl },
+    });
+  }
+
+  /** #488: detail share kemenangan (publik). Satu query. */
+  async getShare(c: Context<{ Variables: AppVariables }>, id: string) {
+    const share = await this.shareReader.findById(id);
+    if (!share) {
+      throw new NotFoundError('TUJUMAN_SHARE_NOT_FOUND', 'Share Tujuman ini sudah tidak tersedia.');
+    }
+    return c.json({
+      success: true as const,
+      data: {
+        id: share.id,
+        mode: share.mode,
+        copy: share.copy,
+        image_url: share.imageUrl,
+        occurred_at: share.occurredAt.toISOString(),
+        actor: {
+          username: share.actor.username,
+          display_name: share.actor.displayName,
+          avatar_url: share.actor.avatarUrl,
+        },
+      },
     });
   }
 }

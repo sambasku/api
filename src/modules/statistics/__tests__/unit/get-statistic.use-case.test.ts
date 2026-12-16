@@ -58,7 +58,7 @@ function makeRepo(row: DataStatisticWithProvider | null): StatisticRepository {
     updateStatistic: vi.fn(),
     findStatisticById: vi.fn(),
     findStatisticBySlug: vi.fn().mockResolvedValue(row),
-    listEnabledStatistics: vi.fn(),
+    listEnabledStatisticsPage: vi.fn(),
     listAllStatistics: vi.fn(),
   };
 }

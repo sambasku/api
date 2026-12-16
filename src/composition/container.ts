@@ -389,6 +389,7 @@ import { BalehoController } from "@/modules/baleho/presentation/v1/baleho.contro
 import { TujumanRepositoryImpl } from "@/modules/tujuman/infrastructure/tujuman.repository.impl";
 import { TujumanUseCases } from "@/modules/tujuman/application/tujuman.use-cases";
 import { ShareTujumanWinUseCase } from "@/modules/tujuman/application/share-tujuman-win.use-case";
+import { TujumanShareReaderImpl } from "@/modules/tujuman/infrastructure/tujuman-share.reader.impl";
 import { UploadPublicImageUseCase } from "@/modules/public-image/application/use-cases/upload-public-image.use-case";
 import { TujumanController } from "@/modules/tujuman/presentation/v1/tujuman.controller";
 import { UsahaClaimRepositoryImpl } from "@/modules/usaha-claim/infrastructure/usaha-claim.repository.impl";
@@ -1745,6 +1746,7 @@ export const tujumanController = new TujumanController(
     activityEventRepo,
     new UploadPublicImageUseCase(publicImageStorage),
   ),
+  new TujumanShareReaderImpl(db),
 );
 export const usahaClaimUseCases = new UsahaClaimUseCases(
   usahaClaimRepo,

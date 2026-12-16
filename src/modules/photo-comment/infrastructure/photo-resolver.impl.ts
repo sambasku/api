@@ -1,4 +1,6 @@
 import { and, eq, isNull } from 'drizzle-orm';
+import { activityEvents } from '@/shared/database/drizzle/schema/activity-events.schema';
+import { users } from '@/shared/database/drizzle/schema/users.schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { cuisines } from '@/shared/database/drizzle/schema/cuisines.schema';
 import { eventImages } from '@/shared/database/drizzle/schema/event-images.schema';
@@ -54,6 +56,8 @@ export class PhotoResolverImpl implements PhotoResolver {
         return this.resolveEvent(ref);
       case 'cuisine':
         return this.resolveCuisine(ref);
+      case 'tujuman':
+        return this.resolveTujuman(ref);
       default: {
         const _exhaustive: never = kind;
         throw new Error(`jenis foto tidak dikenal: ${_exhaustive}`);
@@ -225,5 +229,32 @@ export class PhotoResolverImpl implements PhotoResolver {
       };
     }
     return null;
+  }
+
+  /** #488: ref = id event `tujuman_shared` (gambar grid kemenangan). Satu query. */
+  private async resolveTujuman(ref: string): Promise<ResolvedPhoto | null> {
+    const [row] = await this.db
+      .select({ id: activityEvents.id, actorId: activityEvents.actorId })
+      .from(activityEvents)
+      .innerJoin(users, eq(users.id, activityEvents.actorId))
+      .where(
+        and(
+          eq(activityEvents.id, ref),
+          eq(activityEvents.kind, 'tujuman_shared'),
+          eq(activityEvents.visibility, 'public'),
+          isNull(activityEvents.hiddenAt),
+          isNull(users.deletedAt),
+        ),
+      )
+      .limit(1);
+    if (!row) return null;
+    return {
+      kind: 'tujuman',
+      ref,
+      hostId: row.id,
+      hostKey: row.id,
+      hostLabel: 'Tujuman',
+      uploaderId: row.actorId ?? null,
+    };
   }
 }

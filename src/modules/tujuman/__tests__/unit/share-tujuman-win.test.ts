@@ -1,8 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ConflictError, NotFoundError } from '@/shared/errors/app-error';
+import { BadRequestError, ConflictError, NotFoundError } from '@/shared/errors/app-error';
 import { ShareTujumanWinUseCase } from '../../application/share-tujuman-win.use-case';
 import { parseTujumanSharePayload } from '../../domain/tujuman-share-payload';
 import type { TujumanPlayRecord } from '../../domain/repositories/tujuman.repository';
+
+/** PNG minimal valid untuk validator: signature + IHDR (w x h). */
+function png(width = 400, height = 300): Uint8Array {
+  const b = new Uint8Array(33);
+  b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+  b.set([0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52], 8);
+  new DataView(b.buffer).setUint32(16, width);
+  new DataView(b.buffer).setUint32(20, height);
+  return b;
+}
 
 function wonPlay(over: Partial<TujumanPlayRecord> = {}): TujumanPlayRecord {
   return {
@@ -41,7 +51,7 @@ describe('ShareTujumanWinUseCase', () => {
     const out = await uc.execute({
       userId: 'user1',
       puzzleId: 'puzzle1',
-      bytes: new Uint8Array([1, 2, 3]),
+      bytes: png(),
       mimeType: 'image/png',
       filename: 'grid.png',
     });
@@ -70,7 +80,7 @@ describe('ShareTujumanWinUseCase', () => {
       uc.execute({
         userId: 'user1',
         puzzleId: 'puzzle1',
-        bytes: new Uint8Array([1]),
+        bytes: png(),
         mimeType: 'image/png',
         filename: null,
       }),
@@ -87,10 +97,27 @@ describe('ShareTujumanWinUseCase', () => {
       uc.execute({
         userId: 'user1',
         puzzleId: 'puzzle1',
-        bytes: new Uint8Array([1]),
+        bytes: png(),
         mimeType: 'image/png',
         filename: null,
       }),
     ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it.each([
+    ['bukan PNG', new Uint8Array(40).fill(1)],
+    ['terlalu lebar', png(5000, 300)],
+    ['terlalu besar (bytes)', (() => { const b = new Uint8Array(400 * 1024); b.set(png(), 0); return b; })()],
+  ])('gambar tidak valid ditolak sebelum upload: %s', async (_name, bytes) => {
+    const upload = vi.fn();
+    const uc = new ShareTujumanWinUseCase(
+      { findPlay: vi.fn(async () => wonPlay()) },
+      { append: vi.fn() },
+      { execute: upload },
+    );
+    await expect(
+      uc.execute({ userId: 'user1', puzzleId: 'puzzle1', bytes, mimeType: 'image/png', filename: null }),
+    ).rejects.toBeInstanceOf(BadRequestError);
+    expect(upload).not.toHaveBeenCalled();
   });
 });

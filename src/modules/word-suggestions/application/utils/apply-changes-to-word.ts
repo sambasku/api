@@ -373,6 +373,8 @@ export async function applyChangesToWord(
             wordId: word.id,
             wordClassId: mc.wordClassId ?? null,
             definition: mc.definition ?? '',
+            // #491: "-" = placeholder, sama seperti create-word is_have_definition=false.
+            isHaveDefinition: (mc.definition ?? '').trim() !== '-',
             orderIndex: existingMeanings.length,
             status: 'published',
             isVerified: true,

@@ -67,11 +67,15 @@ export class StatisticsController {
     private readonly setEnabledUc: SetStatisticEnabledUseCase,
   ) {}
 
-  listPublic(c: Context<{ Variables: AppVariables }>) {
-    return this.listEnabledUc.execute().then((items) =>
+  listPublic(
+    c: Context<{ Variables: AppVariables }>,
+    query: { q?: string; before?: string; limit: number },
+  ) {
+    return this.listEnabledUc.execute(query).then(({ items, nextCursor }) =>
       c.json({
         success: true as const,
         data: {
+          next_cursor: nextCursor,
           items: items.map((s) => ({
             slug: s.slug,
             chart_type: s.chartType,
