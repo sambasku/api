@@ -29,6 +29,29 @@ describe('SyncHotViewedSlotsUseCase (#372)', () => {
     expect(repo.recordViewedSlotEntries).not.toHaveBeenCalled();
   });
 
+  it('force (Dagu) melewati due-check dan tetap menulis last_sync_at', async () => {
+    const now = new Date('2026-11-27T08:00:00.000Z');
+    const settingsRepo = {
+      getValue: vi.fn().mockResolvedValue('2026-11-27T07:59:00.000Z'),
+      upsertMany: vi.fn().mockResolvedValue(undefined),
+    } as unknown as AppSettingsRepository;
+    const repo = {
+      pruneExpiredViewedSlots: vi.fn().mockResolvedValue(0),
+      listActiveViewedCandidates: vi.fn().mockResolvedValue({
+        items: [],
+        meta: { inWindow: 0, backfilled: 0, backfillUsed: false, windowDays: 1 },
+      }),
+      recordViewedSlotEntries: vi.fn().mockResolvedValue(0),
+    } as unknown as HotTopicsRepository;
+
+    const uc = new SyncHotViewedSlotsUseCase(repo, undefined, settingsRepo);
+    const res = await uc.execute(now, { force: true });
+
+    expect(res).toEqual({ ran: true, pruned: 0, recorded: 0 });
+    expect(settingsRepo.getValue).not.toHaveBeenCalled();
+    expect(settingsRepo.upsertMany).toHaveBeenCalledTimes(1);
+  });
+
   it('prune cooldown selesai, saring blocklist, lalu catat Top 10 dengan durasi 24j + cooldown 24j', async () => {
     const now = new Date('2026-11-27T08:00:00.000Z');
     const settingsRepo = {

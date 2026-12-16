@@ -1,0 +1,47 @@
+# Dagu DAG: sinkron slot Top 10 HITS tab viewed (#132, roadmap #2 ADR).
+# Runbook: docs/api/ADR-dagu-scheduler.md. Spesifikasi: docs/api/58-api-hot-topics.md.
+#
+# Pasang: salin file ini (scp) ke folder dags Dagu di homelab
+# (default `~/.config/dagu/dags/`). Server tidak punya checkout repo, jadi
+# tidak ada symlink dan tidak ada `working_dir`.
+# Uji manual: `dagu start hot-viewed-slots` atau tombol Start di UI.
+#
+# Nama container ada di `env.API_CONTAINER` (samakan dengan `container_name`
+# di api/compose.yaml; cek: `docker ps --format '{{.Names}}'`). Produksi:
+# ubah nilainya di salinan DAG di server.
+#
+# Step memakai action bawaan `docker.run` ke container API yang sedang jalan
+# (script sudah ada di image, DATABASE_URL dan secret ikut env container itu).
+# Container Dagu wajib: mount `/var/run/docker.sock` + `group_add` GID socket.
+# Syarat: image yang jalan memuat `src/scripts/sync-hot-viewed-slots.ts`
+# (deploy API dulu).
+#
+# Dagu mati: slot Top 10 viewed berhenti diperbarui, data lama tetap
+# dilayani. Kata tidak diganti saat masa tayang 24 jam habis dan baris
+# kedaluwarsa tidak dipangkas. Tidak ada data hilang: tick pertama setelah
+# hidup memangkas dan mencatat ulang.
+
+name: hot-viewed-slots
+group: sambasku-api
+description: Sinkron slot Top 10 HITS tab viewed (prune cooldown habis, catat kata baru masuk).
+tags:
+  - sambasku
+  - hits
+
+# Tiap 5 menit. Satu run biasanya < 5 detik; timeout melindungi dari macet.
+schedule: "*/5 * * * *"
+env:
+  - API_CONTAINER: sambasku-api-staging
+timeout_sec: 120
+hist_retention_days: 14
+
+steps:
+  - name: sync-hot-viewed-slots
+    action: docker.run
+    with:
+      container_name: ${API_CONTAINER}
+      command: pnpm sync:hot-viewed-slots
+    retry_policy:
+      limit: 2
+      interval_sec: 30
+      backoff: true
