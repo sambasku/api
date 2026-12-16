@@ -9,7 +9,15 @@ export const listActivityQuerySchema = z.object({
    * tidak berubah perilaku.
    */
   category: z
-    .enum(['all', 'correction', 'explore', 'announcement', 'joined', 'jinye'])
+    .enum([
+      'all',
+      'foryou',
+      'correction',
+      'explore',
+      'announcement',
+      'joined',
+      'jinye',
+    ])
     .default('all'),
   /**
    * #167: deprecated, no-op. Bearer sah → server selalu membuang baris milik
@@ -80,6 +88,8 @@ export const activityItemSchema = z.object({
   body: z.string(),
   subtitle: z.string().nullable(),
   target: activityTargetSchema,
+  /** Chip Rekomendasi saja: trending_viewed | trending_commented | trending_searched | new. */
+  reason: z.string().nullable().optional(),
 });
 
 export const updateActivityVisibilityBodySchema = z.object({

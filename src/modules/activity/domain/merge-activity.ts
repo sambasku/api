@@ -18,7 +18,9 @@ export type FeedCategory =
   | 'explore'
   | 'announcement'
   | 'joined'
-  | 'jinye';
+  | 'jinye'
+  /** Chip Rekomendasi: ditangani ListForYouUseCase (feed-trending), bukan filter kind. */
+  | 'foryou';
 
 /**
  * Kind yang tidak tayang di feed beranda (kategori Semua).
@@ -64,6 +66,8 @@ export const FEED_CATEGORY_KINDS: Record<
   ActivityEventKind[] | null
 > = {
   all: null,
+  // Fallback bila use case foryou tidak terpasang: perilaku = Semua.
+  foryou: null,
   correction: [
     'contribution_image',
     'contribution_audio',

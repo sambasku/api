@@ -1,0 +1,129 @@
+import { ValidationError } from '@/shared/errors/app-error';
+import type { ActivityItem } from '@/modules/activity/domain/entities/activity-item.entity';
+import type { ActivityEventKind } from '@/modules/activity/domain/entities/activity-event.entity';
+import type { ActivityEventFeedRepositoryImpl } from '@/modules/activity/infrastructure/activity-event-feed.repository.impl';
+import { interleave, jitteredScore } from '../domain/feed-trending-interleave';
+import type {
+  FeedTrendingFeedRepository,
+  TrendingFeedRow,
+} from '../domain/feed-trending-feed.repository';
+
+/** Batas total satu sesi scroll Rekomendasi (H16): habis = selesai, bukan infinite. */
+export const FYP_MAX_ITEMS = 100;
+export const FYP_DEFAULT_LIMIT = 20;
+/** Kind "baru ditambahkan" yang ikut dicampur (Fase 1: kata + wisata). */
+export const FYP_NEW_KINDS: ActivityEventKind[] = ['word_created', 'place_published'];
+const NEW_FETCH = 30;
+/** Bobot bucket "Baru" relatif ke tiap bucket trending (1). */
+const NEW_WEIGHT = 0.6;
+
+const CURSOR_RE = /^fyp:(\d+):(\d+)$/;
+
+export type ListForYouInput = {
+  limit?: number;
+  cursor?: string;
+  excludeUserId?: string;
+  viewerId?: string | null;
+};
+
+export type ListForYouPage = {
+  items: ActivityItem[];
+  nextCursor: string | null;
+  hasMore: boolean;
+};
+
+const REASON_BODY = {
+  viewed: ['trending_viewed', 'Sedang ramai dilihat'],
+  commented: ['trending_commented', 'Sedang ramai dikomentari'],
+  searched: ['trending_searched', 'Sedang ramai dicari'],
+} as const;
+
+function toItem(row: TrendingFeedRow): ActivityItem {
+  const [reason, label] = REASON_BODY[row.reason];
+  const base = {
+    id: `fyp_${row.entityType}:${row.entityId}`,
+    createdAt: row.createdAt,
+    actor: null,
+    reason,
+    previewImageUrl: row.previewImageUrl,
+  };
+  if (row.entityType === 'word') {
+    return {
+      ...base,
+      kind: 'word',
+      body: `"${row.title}"`,
+      subtitle: null,
+      target: { type: 'word', id: row.entityId },
+    };
+  }
+  return {
+    ...base,
+    kind: 'place_listing',
+    body: label,
+    subtitle: row.title,
+    target: { type: 'place', id: row.slug ?? row.entityId },
+  };
+}
+
+const targetKey = (i: ActivityItem) => (i.target ? `${i.target.type}:${i.target.id}` : i.id);
+
+/**
+ * Chip Rekomendasi (82-api-feed-trending): trending snapshot + "Baru"
+ * dari activity_events, dicampur deterministik per generation.
+ * Budget query: 1 (trending JOIN) + listFeed.
+ */
+export class ListForYouUseCase {
+  constructor(
+    private readonly trendingRepo: FeedTrendingFeedRepository,
+    private readonly eventFeedRepo: Pick<ActivityEventFeedRepositoryImpl, 'listFeed'>,
+  ) {}
+
+  async execute(input: ListForYouInput): Promise<ListForYouPage> {
+    const { limit = FYP_DEFAULT_LIMIT, cursor, excludeUserId, viewerId } = input;
+
+    let cursorGen: number | undefined;
+    let pos = 0;
+    if (cursor) {
+      const m = CURSOR_RE.exec(cursor);
+      if (!m) {
+        throw new ValidationError([{ field: 'cursor', message: 'Format cursor tidak valid' }]);
+      }
+      cursorGen = Number(m[1]);
+      pos = Number(m[2]);
+    }
+
+    const [trendRows, fresh] = await Promise.all([
+      this.trendingRepo.listVisible({ generation: cursorGen, excludeUserId }),
+      this.eventFeedRepo.listFeed(NEW_FETCH, undefined, excludeUserId, FYP_NEW_KINDS, viewerId),
+    ]);
+    const generation = trendRows[0]?.generation ?? cursorGen ?? 0;
+
+    const trendingItems = trendRows
+      .map((r) => ({
+        r,
+        s: jitteredScore(r.score, `${generation}:${r.entityType}:${r.entityId}`),
+      }))
+      .sort((a, b) => b.s - a.s)
+      .map(({ r }) => toItem(r));
+
+    // Entitas yang sudah trending menang atas baris "Baru" (H6).
+    const seen = new Set(trendingItems.map(targetKey));
+    const newItems = fresh
+      .filter((i) => !seen.has(targetKey(i)))
+      .map((i) => ({ ...i, reason: 'new' }));
+
+    const ordered = interleave<ActivityItem>([
+      { key: 'trending:word', items: trendingItems.filter((i) => i.kind === 'word') },
+      { key: 'trending:place', items: trendingItems.filter((i) => i.kind !== 'word') },
+      { key: 'new', weight: NEW_WEIGHT, items: newItems },
+    ]).slice(0, FYP_MAX_ITEMS);
+
+    const items = ordered.slice(pos, pos + limit);
+    const hasMore = pos + limit < ordered.length;
+    return {
+      items,
+      hasMore,
+      nextCursor: hasMore ? `fyp:${generation}:${pos + limit}` : null,
+    };
+  }
+}

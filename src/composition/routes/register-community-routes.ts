@@ -25,6 +25,8 @@ import { createAdminWordReportRoutes } from "@/modules/word-report/presentation/
 import { ResolveMapsUrlUseCase } from "@/modules/geo/application/resolve-maps-url.use-case";
 import { GeoController } from "@/modules/geo/presentation/v1/geo.controller";
 import { createGeoRoutes } from "@/modules/geo/presentation/v1/geo.routes";
+import { ListForYouUseCase } from "@/modules/feed-trending/application/list-for-you.use-case";
+import { FeedTrendingFeedRepositoryImpl } from "@/modules/feed-trending/infrastructure/feed-trending-feed.repository.impl";
 import { EncyclopediaRepositoryImpl } from "@/modules/encyclopedia/infrastructure/encyclopedia.repository.impl";
 import {
   CreateArticleUseCase,
@@ -611,6 +613,10 @@ export function registerCommunityRoutes(app: OpenAPIHono<{ Variables: AppVariabl
   const activityRepo = new ActivityRepositoryImpl(db);
   const activityController = new ActivityController({
     list: new ListActivityUseCase(di.activityEventFeedRepo),
+    forYou: new ListForYouUseCase(
+      new FeedTrendingFeedRepositoryImpl(db),
+      di.activityEventFeedRepo,
+    ),
     recordCardShare: new RecordCardShareUseCase(activityRepo, di.activityEventRepo),
     updateVisibility: new UpdateActivityEventVisibilityUseCase(di.activityEventRepo),
   });

@@ -20,6 +20,8 @@ export const APP_SETTING_KEYS = [
   'baleho.price_per_cell_per_day',
   /** Experimental LiveKit voice room. false = strip mobile disembunyikan. */
   'voice.room_enabled',
+  /** Kill switch bagian trending chip Rekomendasi (82-api-feed-trending). Absen = aktif. */
+  'fyp_enabled',
   /**
    * Trust makna / Hot loop (docs/produk/trust-makna-hot-loop.md).
    * Default false sampai gelombang terkait live; admin boleh nyalakan per env.
@@ -130,6 +132,7 @@ export const APP_SETTING_KEY_TYPES: Record<AppSettingKey, AppSettingType> = {
   streak_reminder_enabled: 'boolean',
   'baleho.price_per_cell_per_day': 'number',
   'voice.room_enabled': 'boolean',
+  fyp_enabled: 'boolean',
   auto_verify_by_vote_enabled: 'boolean',
   search_miss_auto_visible_enabled: 'boolean',
   vote_reset_on_edit_enabled: 'boolean',
