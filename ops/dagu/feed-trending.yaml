@@ -1,0 +1,29 @@
+# Dagu DAG: snapshot chip Rekomendasi / FYP (#472).
+# Runbook: docs/api/ADR-dagu-scheduler.md. Spesifikasi: docs/api/82-api-feed-trending.md.
+#
+# Pasang: salin/symlink file ini ke folder dags Dagu di homelab
+# (default `~/.config/dagu/dags/`), sesuaikan `working_dir` ke checkout `api/`
+# di host. Uji manual: `dagu start feed-trending` atau tombol Start di UI.
+#
+# Step memakai image app yang sama dengan staging (compose.yaml): tidak perlu
+# Node/pnpm di host, DATABASE_URL dan secret datang dari `.env` app.
+name: feed-trending
+group: sambasku-api
+description: Hitung snapshot trending (kata + wisata) untuk chip Rekomendasi.
+tags:
+  - sambasku
+  - fyp
+
+# Tiap 15 menit. Satu run biasanya < 10 detik; timeout melindungi dari macet.
+schedule: "*/15 * * * *"
+working_dir: /srv/sambasku/api
+timeout_sec: 600
+hist_retention_days: 14
+
+steps:
+  - name: sync-feed-trending
+    run: docker compose run --rm --no-deps app pnpm sync:feed-trending
+    retry_policy:
+      limit: 2
+      interval_sec: 30
+      backoff: true

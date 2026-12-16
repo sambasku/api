@@ -21,6 +21,7 @@
     "seed:reference": "tsx src/scripts/seed-reference.ts",
     "seed:achievements": "tsx src/scripts/seed-achievements.ts",
     "scan:achievements": "tsx src/scripts/scan-achievements.ts",
+    "sync:feed-trending": "tsx src/scripts/sync-feed-trending.ts",
     "seed:places": "tsx src/scripts/seed-places.ts",
     "seed:cuisines": "tsx src/scripts/seed-cuisines.ts",
     "cleanup-tokens": "tsx src/scripts/cleanup-tokens.ts",
