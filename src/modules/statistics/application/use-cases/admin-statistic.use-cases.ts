@@ -1,4 +1,4 @@
-import { BadRequestError, NotFoundError } from '@/shared/errors/app-error';
+import { BadRequestError, ConflictError, NotFoundError } from '@/shared/errors/app-error';
 import { parseAstDocumentV1, type StatisticChartType } from '../../domain/ast';
 import type {
   CreateDataProviderInput,
@@ -7,6 +7,27 @@ import type {
   UpdateDataProviderInput,
   UpdateDataStatisticInput,
 } from '../../domain/repositories/statistic.repository';
+
+/** Slug dari judul metadata. Huruf kecil, hyphen, max 100. */
+export function slugifyStatistic(title: string): string {
+  const base = title
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 100);
+  return base || 'statistik';
+}
+
+/** Kandidat base, base-2..20 dicek satu query. Sisa bentrok: suffix waktu. */
+async function uniqueSlug(repo: StatisticRepository, title: string): Promise<string> {
+  const base = slugifyStatistic(title);
+  const candidates = [base];
+  for (let i = 2; i <= 20; i++) candidates.push(`${base}-${i}`);
+  const taken = await repo.findExistingSlugs(candidates);
+  return candidates.find((slug) => !taken.has(slug)) ?? `${base}-${Date.now()}`;
+}
 
 function assertAstJson(astJson: string): void {
   if (!parseAstDocumentV1(astJson)) {
@@ -61,7 +82,18 @@ export class CreateDataStatisticUseCase {
         { field: 'source_adapter', message: 'Pakai opendata_sambas_json_v1' },
       ]);
     }
-    return this.repo.createStatistic(input);
+    const slug = await uniqueSlug(this.repo, input.metadataTitle);
+    try {
+      return await this.repo.createStatistic({ ...input, slug });
+    } catch (e) {
+      if (e instanceof ConflictError && e.errorCode === 'STATISTIC_SLUG_TAKEN') {
+        return this.repo.createStatistic({
+          ...input,
+          slug: `${slugifyStatistic(input.metadataTitle)}-${Date.now()}`,
+        });
+      }
+      throw e;
+    }
   }
 }
 
