@@ -102,9 +102,8 @@ enabled = true
 [placement]
 mode = "smart"
 
-# Lanjutkan campaign chunk + kirim yang terjadwal.
-[triggers]
-crons = ["* * * * *"]
+# Tanpa [triggers] crons: semua job terjadwal dijalankan Dagu
+# (api/ops/dagu, docs/api/ADR-dagu-scheduler.md).
 
 # Custom domain API produksi (pola sama staging: host penuh, bukan path).
 # api.sambasku.com punya DNS records eksternal (error 100117) - Worker pakai
@@ -167,16 +166,12 @@ GITHUB_CLIENT_ID = "Ov23liEGNkEDuPNAhiTj"
 # Cashflow: provider default r2 bila bucket ada. Max file Workers = 25.
 CASHFLOW_R2_BUCKET = "sambasku-bucket-staging"
 CASHFLOW_MAX_FILE_MB = "25"
-
 # [env.staging.limits] DIHAPUS - lihat catatan [limits] di atas (Free plan).
 [env.staging.observability]
 enabled = true
 
 [env.staging.placement]
 mode = "smart"
-
-[env.staging.triggers]
-crons = ["* * * * *"]
 
 # Secrets staging:
 #   npx wrangler secret put DATABASE_URL --env staging

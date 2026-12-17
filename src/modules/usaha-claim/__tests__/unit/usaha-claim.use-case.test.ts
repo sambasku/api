@@ -113,6 +113,30 @@ describe("UsahaClaimUseCases - pengajuan klaim", () => {
   });
 });
 
+describe("UsahaClaimUseCases - kabar grup WA", () => {
+  it("submit sukses kirim kabar grup; gagal kirim tidak membatalkan klaim", async () => {
+    const notify = vi.fn().mockRejectedValue(new Error("wa down"));
+    const uc = new UsahaClaimUseCases(
+      makeClaims() as never,
+      makeUsaha() as never,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { notify },
+    );
+    const res = await uc.submit("USER1", "warung-kopi", { evidenceImages: evidenceOk });
+    expect(res).toMatchObject({ id: "CLAIM1" });
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        jenis: "Klaim usaha",
+        name: "Warung Kopi",
+        eventKey: "usaha_claim_submitted",
+      }),
+    );
+  });
+});
+
 describe("UsahaClaimUseCases - moderasi klaim", () => {
   const pending = {
     id: "CLAIM1",

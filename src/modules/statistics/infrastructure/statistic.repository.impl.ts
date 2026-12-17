@@ -1,4 +1,4 @@
-import { desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import {
   dataProviders,
@@ -15,6 +15,8 @@ import type {
 import type {
   CreateDataProviderInput,
   CreateDataStatisticInput,
+  ListEnabledStatisticsPageInput,
+  ListEnabledStatisticsPageResult,
   StatisticRepository,
   UpdateDataProviderInput,
   UpdateDataStatisticInput,
@@ -187,17 +189,71 @@ export class StatisticRepositoryImpl implements StatisticRepository {
     return { ...mapStatistic(row.statistic), provider: mapProvider(row.provider) };
   }
 
-  async listEnabledStatistics(): Promise<DataStatisticWithProvider[]> {
+  async listEnabledStatisticsPage(
+    input: ListEnabledStatisticsPageInput,
+  ): Promise<ListEnabledStatisticsPageResult> {
+    const conds: SQL[] = [eq(dataStatistics.enabled, 1)];
+    const rawQ = input.q?.trim();
+    // Relevansi: kecocokan di judul (0) di atas kecocokan hanya di provider (1).
+    // Tanpa q semua rank 0 = urut terbaru saja.
+    let rank: SQL = sql`0`;
+    if (rawQ) {
+      const pattern = `%${rawQ.replace(/[\\%_]/g, (m) => `\\${m}`).toLowerCase()}%`;
+      const like = (col: SQLWrapper) => sql`${col} like ${pattern} escape '\\'`;
+      // Placeholder {name} bukan teks judul yang bisa dicari.
+      const titleHit = or(
+        like(sql`lower(${dataStatistics.metadataTitle})`),
+        like(sql`lower(replace(${dataStatistics.titleTemplate}, '{name}', ''))`),
+      )!;
+      conds.push(or(titleHit, like(sql`lower(${dataProviders.name})`))!);
+      rank = sql`case when ${titleHit} then 0 else 1 end`;
+    }
+    // Cursor opaque `rank.createdAtMs.id` dibawa balik dari baris terakhir
+    // (tanpa query tambahan). Rusak = halaman kosong, bukan halaman 1.
+    if (input.before) {
+      const m = /^([01])\.(\d{1,15})\.([^.]{1,64})$/.exec(input.before);
+      if (!m) return { items: [], nextCursor: null };
+      const cRank = Number(m[1]);
+      const cAt = new Date(Number(m[2]));
+      const cId = m[3]!;
+      conds.push(
+        or(
+          sql`${rank} > ${cRank}`,
+          and(
+            sql`${rank} = ${cRank}`,
+            or(
+              lt(dataStatistics.createdAt, cAt),
+              and(eq(dataStatistics.createdAt, cAt), lt(dataStatistics.id, cId)),
+            ),
+          ),
+        )!,
+      );
+    }
     const rows = await this.db
       .select({
         statistic: dataStatistics,
         provider: dataProviders,
+        rank: sql<number>`${rank}`.as('rel'),
       })
       .from(dataStatistics)
       .innerJoin(dataProviders, eq(dataStatistics.providerId, dataProviders.id))
-      .where(eq(dataStatistics.enabled, 1))
-      .orderBy(desc(dataStatistics.createdAt));
-    return rows.map((r) => ({ ...mapStatistic(r.statistic), provider: mapProvider(r.provider) }));
+      .where(and(...conds))
+      .orderBy(sql`rel asc`, desc(dataStatistics.createdAt), desc(dataStatistics.id))
+      .limit(input.limit + 1);
+    const hasMore = rows.length > input.limit;
+    const page = hasMore ? rows.slice(0, input.limit) : rows;
+    const items = page.map((r) => ({
+      ...mapStatistic(r.statistic),
+      provider: mapProvider(r.provider),
+    }));
+    const last = page[page.length - 1];
+    return {
+      items,
+      nextCursor:
+        hasMore && last
+          ? `${Number(last.rank)}.${last.statistic.createdAt.getTime()}.${last.statistic.id}`
+          : null,
+    };
   }
 
   async listAllStatistics(): Promise<DataStatisticWithProvider[]> {

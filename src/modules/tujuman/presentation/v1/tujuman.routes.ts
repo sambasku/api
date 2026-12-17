@@ -86,6 +86,21 @@ export function createPublicTujumanRoutes(deps: {
     (c) => deps.controller.getPractice(c) as never,
   );
 
+  routes.openapi(
+    createRoute({
+      method: 'get',
+      path: '/shares/{id}',
+      tags: ['Tujuman'],
+      summary: 'Detail share kemenangan Tujuman (linimasa)',
+      request: { params: z.object({ id: z.string().min(1).max(80) }) },
+      responses: {
+        200: { description: 'Detail share', content: json(okUnknown) },
+        404: { description: 'Tidak ada / disembunyikan', content: json(errorResponseSchema) },
+      },
+    }),
+    (c) => deps.controller.getShare(c, c.req.valid('param').id) as never,
+  );
+
   routes.openapi(guessRoute, (c) =>
     deps.controller.submitGuess(c, c.req.valid('json')) as never,
   );

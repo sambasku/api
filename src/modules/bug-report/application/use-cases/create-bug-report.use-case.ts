@@ -86,7 +86,7 @@ export class CreateBugReportUseCase {
 
   private async notifyGroup(cmd: CreateBugReportCommand): Promise<void> {
     await notifyReportToGroup(this.groupNotifier, {
-      subtitle: 'Masalah',
+      subtitle: 'Kritik, Masukan atau Saran',
       userId: cmd.userId ?? ANONIM_USER_ID,
       eventKey: BUG_REPORT_GROUP_EVENT_KEY,
     });

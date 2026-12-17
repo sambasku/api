@@ -78,6 +78,11 @@ export interface ActivityItem {
   target: ActivityTarget | null;
   /** Thumbnail gambar pertama untuk tile feed (null = tanpa media gambar). */
   previewImageUrl?: string | null;
+  /**
+   * Chip Rekomendasi: alasan tampil (`trending_viewed|trending_commented|
+   * trending_searched|new`). Null/absen untuk kategori lain.
+   */
+  reason?: string | null;
   /** Jumlah gambar jika > 1 (batch / galeri). */
   previewImageCount?: number | null;
   /** URL publik rekaman audio untuk pratinjau tile (null = tanpa audio). */

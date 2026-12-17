@@ -25,6 +25,8 @@ export interface KaryaSummaryForKreator {
   title: string;
   kind: KaryaKind;
   year: number | null;
+  /** Judul album (musik); null = tanpa album. */
+  musicAlbumTitle: string | null;
   role: string;
 }
 

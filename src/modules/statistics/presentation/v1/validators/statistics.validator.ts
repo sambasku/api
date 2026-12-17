@@ -74,10 +74,17 @@ export const statisticListItemSchema = z.object({
   provider: providerWireSchema,
 });
 
+export const statisticListQuerySchema = z.object({
+  q: z.string().max(120).optional(),
+  before: z.string().min(1).max(64).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
 export const statisticListResponseSchema = z.object({
   success: z.literal(true),
   data: z.object({
     items: z.array(statisticListItemSchema),
+    next_cursor: z.string().nullable(),
   }),
 });
 

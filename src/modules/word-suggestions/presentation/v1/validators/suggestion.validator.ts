@@ -304,7 +304,8 @@ export function mapProposedChanges(
       meaningId: m.meaning_id,
       action: m.action,
       wordClassId: m.word_class_id,
-      definition: m.definition,
+      // #491: add makna tanpa definisi = placeholder "-" (bukan error).
+      definition: m.action === 'add' ? m.definition?.trim() || '-' : m.definition,
       translations: m.translations?.map((t) => ({
         languageId: t.language_id,
         translationText: t.translation_text,

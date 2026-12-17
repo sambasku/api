@@ -7,8 +7,8 @@ import type {
 export class RecordWordViewByIdUseCase {
   constructor(private readonly repo: WordViewsRepository) {}
 
-  execute(wordId: string, viewerKey: string): Promise<void> {
-    return this.repo.recordViewById(wordId, viewerKey);
+  execute(wordId: string, viewerKey: string, fromSearch = false): Promise<void> {
+    return this.repo.recordViewById(wordId, viewerKey, fromSearch);
   }
 }
 

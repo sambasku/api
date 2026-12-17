@@ -17,8 +17,12 @@ export interface WordViewSeries {
 }
 
 export interface WordViewsRepository {
-  /** Catat 1 view by word id. Id tidak valid / bukan published = no-op. */
-  recordViewById(wordId: string, viewerKey: string): Promise<void>;
+  /**
+   * Catat 1 view by word id. Id tidak valid / bukan published = no-op.
+   * `fromSearch`: tap dari hasil pencarian, ikut dicatat di `word_search_daily`
+   * (sinyal "ramai dicari" FYP #472).
+   */
+  recordViewById(wordId: string, viewerKey: string, fromSearch?: boolean): Promise<void>;
   /** Catat 1 view by lemma (URL web). Lemma tidak ketemu / draft = no-op. */
   recordViewByLemma(lemma: string, viewerKey: string): Promise<void>;
   viewTotals(days: number | null): Promise<Map<string, number>>;

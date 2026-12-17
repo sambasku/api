@@ -18,6 +18,7 @@ import {
   setEnabledBodySchema,
   statisticDetailResponseSchema,
   statisticIdParamSchema,
+  statisticListQuerySchema,
   statisticListResponseSchema,
   statisticSlugParamSchema,
   updateProviderBodySchema,
@@ -36,7 +37,8 @@ export function createPublicStatisticsRoutes(deps: { controller: StatisticsContr
     method: 'get',
     path: '/',
     tags: ['Statistics'],
-    summary: 'Daftar statistik enabled (publik, tanpa rows)',
+    summary: 'Daftar statistik enabled (publik, tanpa rows, berhalaman + cari)',
+    request: { query: statisticListQuerySchema },
     responses: {
       200: { description: 'Daftar master', content: json(statisticListResponseSchema) },
     },
@@ -57,7 +59,7 @@ export function createPublicStatisticsRoutes(deps: { controller: StatisticsContr
     },
   });
 
-  routes.openapi(listRoute, (c) => deps.controller.listPublic(c) as never);
+  routes.openapi(listRoute, (c) => deps.controller.listPublic(c, c.req.valid('query')) as never);
   routes.openapi(getRoute, (c) =>
     deps.controller.getBySlug(c, c.req.valid('param').slug) as never,
   );

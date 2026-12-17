@@ -1,5 +1,5 @@
 import { attachCommentRepliesTwoLevel } from '@/shared/comment/comment-threading';
-import { and, asc, desc, eq, inArray, isNull, like, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, like, lt, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { authorNotBlockedByViewer } from '@/shared/database/drizzle/user-block-filter';
@@ -142,6 +142,7 @@ function toKaryaBase(row: KaryaRow, credits: KaryaCredit[], excerpts?: KaryaExce
     accessLinks: parseAccessLinksJson(row.accessLinksJson),
     credits,
     musicReleaseType: row.musicReleaseType,
+    musicAlbumTitle: row.musicAlbumTitle,
     musicDurationMs: row.musicDurationMs,
     musicIsCover: row.musicIsCover,
     filmType: row.filmType,
@@ -168,6 +169,8 @@ function serializeFields(fields: KaryaFields) {
     sambasConnectionsJson: JSON.stringify(fields.sambasConnections),
     accessLinksJson: JSON.stringify(fields.accessLinks),
     musicReleaseType: fields.musicReleaseType,
+    // undefined = pertahankan nilai lama (drizzle skip); non-musik selalu null.
+    musicAlbumTitle: fields.kind === 'music' ? fields.musicAlbumTitle : null,
     musicDurationMs: fields.musicDurationMs,
     musicIsCover: fields.musicIsCover,
     filmType: fields.filmType,
@@ -243,7 +246,8 @@ export class KaryaRepositoryImpl implements KaryaCommentRepository {
     if (input.year) conds.push(eq(karyas.year, input.year));
     if (input.language) conds.push(eq(karyas.language, input.language));
     if (input.q && input.q.trim()) {
-      conds.push(like(karyas.title, `%${input.q.trim()}%`));
+      const pat = `%${input.q.trim()}%`;
+      conds.push(or(like(karyas.title, pat), like(karyas.musicAlbumTitle, pat))!);
     }
     const rows = await this.db
       .select()

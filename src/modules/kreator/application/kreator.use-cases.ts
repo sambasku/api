@@ -8,11 +8,16 @@ import {
 import { ANONIM_USER_ID } from '@/shared/constants/anonim';
 import type { KreatorLink } from '../domain/kreator';
 import type { KreatorRepositoryImpl } from '../infrastructure/kreator.repository.impl';
+import {
+  KREATOR_CLAIM_GROUP_EVENT_KEY,
+  type ExplorationGroupNotifier,
+} from '@/modules/wa/application/ports/exploration-group-notifier.port';
 
 export class KreatorUseCases {
   constructor(
     private readonly repo: KreatorRepositoryImpl,
     private readonly activity: RecordActivityEventUseCase,
+    private readonly groupNotifier?: ExplorationGroupNotifier,
   ) {}
 
   listPublic(input: { q?: string }) {
@@ -91,11 +96,23 @@ export class KreatorUseCases {
     if (pending) {
       throw new ConflictError('CLAIM_PENDING', 'Klaim kamu masih menunggu tinjauan');
     }
-    return this.repo.insertClaim({
+    const created = await this.repo.insertClaim({
       kreatorId: kreator.id,
       userId,
       proofNote,
     });
+    try {
+      await this.groupNotifier?.notify({
+        jenis: 'Klaim profil kreator',
+        name: kreator.displayName,
+        userId,
+        heading: 'Klaim baru masuk.',
+        eventKey: KREATOR_CLAIM_GROUP_EVENT_KEY,
+      });
+    } catch {
+      // Gagal kirim grup tidak membatalkan klaim.
+    }
+    return created;
   }
 
   mineClaims(userId: string) {

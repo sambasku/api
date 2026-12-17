@@ -27,6 +27,10 @@ import {
   type CommunityProposalStatus,
 } from '../domain/community';
 import type { CommunityRepository } from '../domain/community.repository';
+import {
+  COMMUNITY_PROPOSAL_GROUP_EVENT_KEY,
+  type ExplorationGroupNotifier,
+} from '@/modules/wa/application/ports/exploration-group-notifier.port';
 
 function assertHttpsUrl(field: string, raw: string | null | undefined): string | null {
   const trimmed = raw?.trim() || null;
@@ -50,6 +54,7 @@ export class CommunityUseCases {
     private readonly repo: CommunityRepository,
     private readonly activity: RecordActivityEventUseCase,
     private readonly changes?: RecordEntityChange,
+    private readonly groupNotifier?: ExplorationGroupNotifier,
   ) {}
 
   listCategories() {
@@ -199,6 +204,18 @@ export class CommunityUseCases {
     });
     if (actorRoles && isVerifierRole(actorRoles)) {
       await this.approveProposal(id, userId);
+    } else {
+      // Verifikator auto-approve: tidak ada antrean, tidak perlu kabar grup.
+      try {
+        await this.groupNotifier?.notify({
+          jenis: 'Komunitas',
+          name,
+          userId,
+          eventKey: COMMUNITY_PROPOSAL_GROUP_EVENT_KEY,
+        });
+      } catch {
+        // Gagal kirim grup tidak membatalkan usulan.
+      }
     }
     return (await this.repo.findProposal(id))!;
   }

@@ -1288,14 +1288,15 @@ export class JinyeRepositoryImpl implements JinyeRepository {
    */
   async purgeExpiredViews(input: { cutoff: Date }): Promise<number> {
     void input.cutoff;
-    const target = alias(jinye, 'jinye_view_target');
+    // Tanpa alias(): di sql`` Drizzle hanya emit nama alias, bukan
+    // `jinye as alias` -> "no such table: jinye_view_target".
     const deleted = await this.db
       .delete(jinyeViews)
       .where(
         sql`exists (
-          select 1 from ${target}
-          where ${target.id} = ${jinyeViews.jinyeId}
-            and ${target.status} <> 'published'
+          select 1 from ${jinye}
+          where ${jinye.id} = ${jinyeViews.jinyeId}
+            and ${jinye.status} <> 'published'
         )`,
       )
       .returning({ id: jinyeViews.id });

@@ -212,16 +212,31 @@ function refineTrailerFilmOnly(
   }
 }
 
+/** Album hanya untuk karya musik. */
+function refineAlbumMusicOnly(
+  data: { kind: (typeof KARYA_KINDS)[number]; music_album_title?: string | null },
+  ctx: z.RefinementCtx,
+): void {
+  if (data.kind === 'music' || !data.music_album_title?.trim()) return;
+  ctx.addIssue({
+    code: z.ZodIssueCode.custom,
+    path: ['music_album_title'],
+    message: 'Album hanya untuk karya musik',
+  });
+}
+
 function refineKaryaPayload(
   data: {
     kind: (typeof KARYA_KINDS)[number];
     credits: { role: string }[];
     access_links?: { kind: string }[];
+    music_album_title?: string | null;
   },
   ctx: z.RefinementCtx,
 ): void {
   refineKaryaCredits(data, ctx);
   refineTrailerFilmOnly(data, ctx);
+  refineAlbumMusicOnly(data, ctx);
 }
 
 /** Field bersama; year + sambas opsional di usulan, edit, admin, dan publish. */
@@ -240,6 +255,7 @@ const karyaPayloadShared = {
   access_links: z.array(accessLinkSchema).max(20).optional().default([]),
   credits: z.array(karyaCreditInputSchema).min(1).max(50),
   music_release_type: z.enum(KARYA_MUSIC_RELEASE_TYPES).optional().nullable(),
+  music_album_title: z.string().trim().max(200).optional().nullable(),
   music_duration_ms: z.number().int().min(0).max(86_400_000).optional().nullable(),
   music_is_cover: z.boolean().optional(),
   film_type: z.enum(KARYA_FILM_TYPES).optional().nullable(),

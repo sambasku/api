@@ -1884,6 +1884,34 @@
       "when": 1801806600000,
       "tag": "0268_notifications_user_type_target_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 269,
+      "version": "6",
+      "when": 1801806700000,
+      "tag": "0269_statistic_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 270,
+      "version": "6",
+      "when": 1801806800000,
+      "tag": "0270_karya_music_album",
+      "breakpoints": true
+    },
+    {
+      "idx": 271,
+      "version": "6",
+      "when": 1801893200000,
+      "tag": "0271_feed_trending",
+      "breakpoints": true
+    },
+    {
+      "idx": 272,
+      "version": "6",
+      "when": 1801979600000,
+      "tag": "0272_word_search_daily",
+      "breakpoints": true
     }
   ]
 }

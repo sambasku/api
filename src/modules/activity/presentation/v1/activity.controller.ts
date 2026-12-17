@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import type { AuthUser } from '@/shared/types';
 import type { ActivityItem } from '../../domain/entities/activity-item.entity';
 import type { ListActivityUseCase } from '../../application/use-cases/list-activity.use-case';
+import type { ListForYouUseCase } from '@/modules/feed-trending/application/list-for-you.use-case';
 import type { RecordCardShareUseCase } from '../../application/use-cases/record-card-share.use-case';
 import type { UpdateActivityEventVisibilityUseCase } from '../../application/use-cases/update-activity-event-visibility.use-case';
 import type {
@@ -28,6 +29,7 @@ function toWire(item: ActivityItem) {
     body: item.body,
     subtitle: item.subtitle,
     target: item.target,
+    reason: item.reason ?? null,
     preview_image_url: item.previewImageUrl ?? null,
     preview_image_count: item.previewImageCount ?? null,
     preview_audio_url: item.previewAudioUrl ?? null,
@@ -55,6 +57,8 @@ export class ActivityController {
   constructor(
     private readonly deps: {
       list: ListActivityUseCase;
+      /** Chip Rekomendasi; absen = `category=foryou` jatuh ke perilaku Semua. */
+      forYou?: ListForYouUseCase;
       recordCardShare: RecordCardShareUseCase;
       updateVisibility?: UpdateActivityEventVisibilityUseCase;
     },
@@ -68,14 +72,22 @@ export class ActivityController {
     const viewerId = c.get('user')?.user_id;
     const excludeUserId = viewerId;
 
-    const page = await this.deps.list.execute({
-      limit: query.limit,
-      cursor: query.cursor,
-      excludeUserId,
-      // #193: filter kategori chips feed (default 'all' = tanpa filter).
-      category: query.category,
-      viewerId: viewerId ?? null,
-    });
+    const page =
+      query.category === 'foryou' && this.deps.forYou
+        ? await this.deps.forYou.execute({
+            limit: query.limit,
+            cursor: query.cursor,
+            excludeUserId,
+            viewerId: viewerId ?? null,
+          })
+        : await this.deps.list.execute({
+            limit: query.limit,
+            cursor: query.cursor,
+            excludeUserId,
+            // #193: filter kategori chips feed (default 'all' = tanpa filter).
+            category: query.category,
+            viewerId: viewerId ?? null,
+          });
 
     // Response berbeda per identitas (Bearer sah = exclude self), jadi cache
     // per URL saja tidak boleh dipakai. Belum ada cache di API untuk route
@@ -88,6 +100,10 @@ export class ActivityController {
         limit: query.limit,
         next_cursor: page.nextCursor,
         has_more: page.hasMore,
+        // #497: true = Bearer sah, karya sendiri sudah disaring. false = tamu
+        // atau token basi ditelan soft-auth (feed penuh). Klien login yang
+        // minta exclude tapi dapat false wajib refresh token + ulang, jangan cache.
+        self_excluded: Boolean(viewerId),
       },
     });
   }

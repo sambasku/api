@@ -119,6 +119,7 @@ export const ENTITY_FIELDS: Record<ExploreEntityType, Record<string, FieldSpec>>
     year: { label: 'Tahun', kind: 'text' },
     kind: { label: 'Jenis', kind: 'text', values: { music: 'Musik', film: 'Film' } },
     language: { label: 'Bahasa', kind: 'text' },
+    music_album_title: { label: 'Album', kind: 'text' },
     description: { label: 'Deskripsi', kind: 'text' },
     credits: { label: 'Kredit', kind: 'text' },
     access_links: { label: 'Tautan akses', kind: 'text' },
@@ -352,11 +353,13 @@ export function karyaSnapshot(k: {
   credits: ReadonlyArray<{ role: string; nameText: string }>;
   accessLinks: ReadonlyArray<{ label: string }>;
   publishStatus: string;
+  musicAlbumTitle?: string | null;
 }): Snapshot {
   return {
     title: norm(k.title),
     year: norm(k.year),
     kind: norm(k.kind),
+    music_album_title: norm(k.musicAlbumTitle ?? null),
     language: norm(k.language),
     description: norm(k.description),
     credits: k.credits.length ? k.credits.map((c) => `${c.role}: ${c.nameText}`).join(', ') : null,

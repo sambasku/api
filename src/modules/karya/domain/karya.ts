@@ -127,6 +127,8 @@ export interface KaryaFields {
   accessLinks: AccessLink[];
   credits: KaryaCredit[];
   musicReleaseType: KaryaMusicReleaseType | null;
+  /** Musik: judul album. `undefined` (key absen) = pertahankan nilai lama saat update. */
+  musicAlbumTitle?: string | null;
   musicDurationMs: number | null;
   musicIsCover: boolean;
   filmType: KaryaFilmType | null;
@@ -186,6 +188,18 @@ export interface KaryaContribution {
   rejectReasonText: string | null;
   createdAt: Date;
   updatedAt: Date | null;
+}
+
+/** Body wire -> field domain: absen = undefined (pertahankan), kosong = null (hapus). */
+export function albumFromBody(raw: string | null | undefined): string | null | undefined {
+  if (raw === undefined) return undefined;
+  const t = (raw ?? '').replace(/\s+/g, ' ').trim();
+  return t || null;
+}
+
+/** Kunci cocok album: huruf kecil + spasi dirapikan. */
+export function albumKey(title: string): string {
+  return title.replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
 export function slugifyKarya(title: string): string {

@@ -318,7 +318,7 @@ describe.skipIf(!hasTestDb)('Baleho P4 ops - race / kuota / fingerprint / releas
       balehoFrames,
     } = await import('@/shared/database/drizzle/schema/baleho.schema');
     const { generateId } = await import('@/shared/utils/ulid');
-    const { runDueBalehoRelease } = await import('@/app');
+    const { runBalehoRelease } = await import('@/scripts/run-baleho-release');
 
     const now = new Date();
     const timeoutCreative = generateId();
@@ -408,7 +408,7 @@ describe.skipIf(!hasTestDb)('Baleho P4 ops - race / kuota / fingerprint / releas
       { slide: 1, col: 2, row: 4, placementId: expirePlacement },
     ]);
 
-    const result = await runDueBalehoRelease();
+    const result = await runBalehoRelease();
     expect(result.cancelled).toBeGreaterThanOrEqual(1);
     expect(result.expired).toBeGreaterThanOrEqual(1);
 

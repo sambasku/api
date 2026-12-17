@@ -1,0 +1,45 @@
+# Dagu DAG: scan achievement (#134, roadmap #4 ADR).
+# Runbook: docs/api/ADR-dagu-scheduler.md.
+#
+# Pasang: salin file ini (scp) ke folder dags Dagu di homelab
+# (default `~/.config/dagu/dags/`). Server tidak punya checkout repo, jadi
+# tidak ada symlink dan tidak ada `working_dir`.
+# Uji manual: `dagu start achievement-scan` atau tombol Start di UI.
+#
+# Nama container ada di `env.API_CONTAINER` (samakan dengan `container_name`
+# di api/compose.yaml; cek: `docker ps --format '{{.Names}}'`). Produksi:
+# ubah nilainya di salinan DAG di server.
+#
+# Step memakai action bawaan `docker.run` ke container API yang sedang jalan
+# (script sudah ada di image, DATABASE_URL dan secret ikut env container itu).
+# Container Dagu wajib: mount `/var/run/docker.sock` + `group_add` GID socket.
+# Syarat: image yang jalan memuat `src/scripts/scan-achievements.ts` versi
+# yang memanggil RunDueAchievementScanUseCase (deploy API dulu).
+#
+# Dagu mati: award baru tertunda sampai Dagu hidup (idempoten, tick
+# berikutnya mengejar backfill bertahap).
+
+name: achievement-scan
+group: sambasku-api
+description: Scan semua katalog achievement aktif, award ke user yang cocok + notifikasi inbox.
+tags:
+  - sambasku
+  - achievement
+
+# Tiap 6 jam (sama dengan interval Worker lama). Timeout melindungi dari macet.
+schedule: "0 */6 * * *"
+env:
+  - API_CONTAINER: sambasku-api-staging
+timeout_sec: 900
+hist_retention_days: 14
+
+steps:
+  - name: scan-achievements
+    action: docker.run
+    with:
+      container_name: ${API_CONTAINER}
+      command: pnpm scan:achievements
+    retry_policy:
+      limit: 2
+      interval_sec: 30
+      backoff: true

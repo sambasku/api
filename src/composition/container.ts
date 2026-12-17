@@ -389,6 +389,7 @@ import { BalehoController } from "@/modules/baleho/presentation/v1/baleho.contro
 import { TujumanRepositoryImpl } from "@/modules/tujuman/infrastructure/tujuman.repository.impl";
 import { TujumanUseCases } from "@/modules/tujuman/application/tujuman.use-cases";
 import { ShareTujumanWinUseCase } from "@/modules/tujuman/application/share-tujuman-win.use-case";
+import { TujumanShareReaderImpl } from "@/modules/tujuman/infrastructure/tujuman-share.reader.impl";
 import { UploadPublicImageUseCase } from "@/modules/public-image/application/use-cases/upload-public-image.use-case";
 import { TujumanController } from "@/modules/tujuman/presentation/v1/tujuman.controller";
 import { UsahaClaimRepositoryImpl } from "@/modules/usaha-claim/infrastructure/usaha-claim.repository.impl";
@@ -482,6 +483,12 @@ import {
   ListEnabledStatisticsUseCase,
 } from "@/modules/statistics/application/use-cases/get-statistic.use-case";
 import { StatisticsController } from "@/modules/statistics/presentation/v1/statistics.controller";
+import { StatisticViewsRepositoryImpl } from "@/modules/statistics/infrastructure/statistic-views.repository.impl";
+import {
+  GetStatisticViewReportUseCase,
+  RecordStatisticViewBySlugUseCase,
+} from "@/modules/statistics/application/use-cases/statistic-views.use-cases";
+import { StatisticViewsController } from "@/modules/statistics/presentation/v1/statistic-views.controller";
 import { LanguageRepositoryImpl } from "@/modules/language/infrastructure/language.repository.impl";
 import { ListLanguagesUseCase } from "@/modules/language/application/use-cases/list-languages.use-case";
 import { ListDialectsUseCase } from "@/modules/language/application/use-cases/list-dialects.use-case";
@@ -670,6 +677,7 @@ import { ActivityEventFeedRepositoryImpl } from "@/modules/activity/infrastructu
 import { RecordActivityEventUseCase } from "@/modules/activity/application/use-cases/record-activity-event.use-case";
 import { WaMessageLogRepositoryImpl } from "@/modules/wa/infrastructure/wa-message.repository.impl";
 import { OpenWaExplorationGroupNotifier } from "@/modules/wa/infrastructure/openwa-exploration-group.notifier";
+import { CooldownGroupNotifier } from "@/modules/wa/application/cooldown-group-notifier";
 import { WaGroupNotifyCooldownRepository } from "@/modules/wa/infrastructure/wa-group-notify-cooldown.repository";
 import {
   WA_REPORT_GROUP_DEDUPE_TTL_MS,
@@ -1335,6 +1343,11 @@ export const explorationGroupNotifier = new OpenWaExplorationGroupNotifier(
   appSettingsRepo,
 );
 const waGroupNotifyCooldownRepo = new WaGroupNotifyCooldownRepository(db);
+/** Notifier usulan/klaim dengan cooldown per user per jenis (anti-banjir grup). */
+export const proposalGroupNotifier = new CooldownGroupNotifier(
+  explorationGroupNotifier,
+  waGroupNotifyCooldownRepo,
+);
 /** Dedupe kabar WA laporan UGC per target (TTL 15 menit). */
 export const reportGroupCooldown: ReportGroupCooldown = {
   get: (key) => waGroupNotifyCooldownRepo.get(key),
@@ -1435,6 +1448,11 @@ export const statisticsController = new StatisticsController(
   new UpdateDataStatisticUseCase(statisticRepo),
   new ListAllStatisticsUseCase(statisticRepo),
   new SetStatisticEnabledUseCase(statisticRepo),
+);
+export const statisticViewsRepo = new StatisticViewsRepositoryImpl(db);
+export const statisticViewsController = new StatisticViewsController(
+  new RecordStatisticViewBySlugUseCase(statisticViewsRepo),
+  new GetStatisticViewReportUseCase(statisticViewsRepo),
 );
 
 // ---- Modul event/acara (PRD event) ----
@@ -1641,6 +1659,7 @@ export const communityUseCases = new CommunityUseCases(
   communityRepo,
   activityEvents,
   recordEntityChange,
+  proposalGroupNotifier,
 );
 export const communityController = new CommunityController(communityUseCases);
 export const karyaLemmaLinkController = new KaryaLemmaLinkController({
@@ -1695,7 +1714,11 @@ export const karyaCommentController = new KaryaCommentController({
   ugcLemmaLinks: ugcCommentLemmaRepo,
 });
 export const kreatorController = new KreatorController(
-  new KreatorUseCases(new KreatorRepositoryImpl(db), activityEvents),
+  new KreatorUseCases(
+    new KreatorRepositoryImpl(db),
+    activityEvents,
+    proposalGroupNotifier,
+  ),
   listRelatedContent,
   replaceContentLinks,
 );
@@ -1723,6 +1746,7 @@ export const tujumanController = new TujumanController(
     activityEventRepo,
     new UploadPublicImageUseCase(publicImageStorage),
   ),
+  new TujumanShareReaderImpl(db),
 );
 export const usahaClaimUseCases = new UsahaClaimUseCases(
   usahaClaimRepo,
@@ -1731,6 +1755,7 @@ export const usahaClaimUseCases = new UsahaClaimUseCases(
   recordInbox,
   notifyUser,
   activityEventRepo,
+  proposalGroupNotifier,
 );
 export const usahaClaimController = new UsahaClaimController(usahaClaimUseCases);
 export const usahaReportController = new UsahaReportController(
@@ -2361,6 +2386,7 @@ export const suggestionController = new WordSuggestionController({
   repository: suggestionRepo,
   inbox: recordInbox,
   blocklist: commentBlocklistRepo,
+  groupNotifier: proposalGroupNotifier,
 });
 export const myContributionController = new MyContributionController({
   listMine: new ListMyContributionsUseCase(contributionRepo, suggestionRepo),

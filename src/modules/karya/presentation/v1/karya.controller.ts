@@ -15,7 +15,7 @@ import type {
 } from '../../domain/karya';
 import type { ResolvedKaryaRelatedWire } from '../../application/resolve-karya-related';
 import { toKaryaLemmaLinkWire } from './karya-lemma-link.controller';
-import { isExcerptContributionPayload } from '../../domain/karya';
+import { albumFromBody, isExcerptContributionPayload } from '../../domain/karya';
 import type { KaryaUseCases } from '../../application/karya.use-cases';
 import type {
   contributionListQuerySchema,
@@ -57,6 +57,7 @@ function fieldsFrom(body: z.infer<typeof karyaFieldsSchema>): KaryaFields {
       sortOrder: c.sort_order ?? i,
     })),
     musicReleaseType: body.music_release_type ?? null,
+    musicAlbumTitle: albumFromBody(body.music_album_title),
     musicDurationMs: body.music_duration_ms ?? null,
     musicIsCover: body.music_is_cover === true,
     filmType: body.film_type ?? null,
@@ -146,6 +147,7 @@ function toKaryaWire(
     access_links: accessWire(row.accessLinks),
     credits: creditWire(row.credits),
     music_release_type: row.musicReleaseType,
+    music_album_title: row.musicAlbumTitle ?? null,
     music_duration_ms: row.musicDurationMs,
     music_is_cover: row.musicIsCover,
     film_type: row.filmType,
@@ -207,6 +209,7 @@ function toContributionWire(row: KaryaContribution) {
       access_links: accessWire(row.payload.accessLinks),
       credits: creditWire(row.payload.credits),
       music_release_type: row.payload.musicReleaseType,
+      music_album_title: row.payload.musicAlbumTitle ?? null,
       music_is_cover: row.payload.musicIsCover,
       film_type: row.payload.filmType,
       film_runtime_min: row.payload.filmRuntimeMin,

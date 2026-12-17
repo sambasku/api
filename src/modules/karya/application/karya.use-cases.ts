@@ -19,7 +19,7 @@ import type {
   KaryaExcerptFields,
   KaryaFields,
 } from '../domain/karya';
-import { isExcerptContributionPayload, slugifyKarya } from '../domain/karya';
+import { albumFromBody, isExcerptContributionPayload, slugifyKarya } from '../domain/karya';
 import type { KaryaRepositoryImpl } from '../infrastructure/karya.repository.impl';
 import { ResolveKaryaRelated } from './resolve-karya-related';
 import type { SambasConnectionType } from '../domain/karya';
@@ -372,6 +372,7 @@ private readonly replaceLinks?: ReplaceContentLinksUseCase,
         sortOrder: c.sort_order ?? i,
       })),
       musicReleaseType: body.music_release_type ?? null,
+      musicAlbumTitle: albumFromBody(body.music_album_title),
       musicDurationMs: body.music_duration_ms ?? null,
       musicIsCover: body.music_is_cover === true,
       filmType: body.film_type ?? null,

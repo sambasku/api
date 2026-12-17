@@ -242,6 +242,52 @@ describe.skipIf(!hasTestDb)('Komentar foto E2E (#387)', () => {
     expect(counts[PLACE_PHOTO_ID]).toBe(2);
     expect(counts[STOCK_PHOTO_ID]).toBe(1);
   });
+
+  it('share Tujuman (#488): komentar lewat kind tujuman, detail share publik, hidden = 404', async () => {
+    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
+    const { activityEvents, users } = await import('@/shared/database/drizzle/schema');
+    const db = getTestDb();
+    const EVENT_ID = ulid26('01T2EPHOTOTUJUMAN1');
+    await db.insert(activityEvents).values({
+      id: EVENT_ID,
+      kind: 'tujuman_shared',
+      actorId: uploaderId,
+      targetId: 'daily',
+      occurredAt: new Date(),
+      dedupeKey: 'tujuman_share:test:puzzle',
+      payload: JSON.stringify({
+        copy: 'Menyelesaikan Tujuman harian dalam 3 tebakan',
+        image_url: 'https://cdn.jsdelivr.net/gh/sambasku/images@main/assets/tujuman/uji.png',
+        mode: 'daily',
+      }),
+    });
+
+    const rDetail = await send('GET', `/api/v1/tujuman/shares/${EVENT_ID}`);
+    expect(rDetail.status).toBe(200);
+    const detail = (await rDetail.json()).data;
+    expect(detail.mode).toBe('daily');
+    expect(detail.actor.username).toBe('photoup');
+
+    const base = `/api/v1/photos/tujuman/${EVENT_ID}/comments`;
+    const rPost = await send('POST', base, { body: 'Hebat, cepat banget!' }, commenterToken);
+    expect(rPost.status).toBe(201);
+    expect((await rPost.json()).data.photo_kind).toBe('tujuman');
+
+    const rBad = await send('POST', `/api/v1/photos/tujuman/${ulid26('01NOPE')}/comments`, { body: 'x' }, commenterToken);
+    expect(rBad.status).toBe(404);
+
+    // Akun pembagi dihapus: detail + komentar baru tertutup (read-time).
+    await db.update(users).set({ deletedAt: new Date() }).where(eq(users.id, uploaderId));
+    expect((await send('GET', `/api/v1/tujuman/shares/${EVENT_ID}`)).status).toBe(404);
+    expect((await send('POST', base, { body: 'masih bisa?' }, commenterToken)).status).toBe(404);
+    await db.update(users).set({ deletedAt: null }).where(eq(users.id, uploaderId));
+
+    await db
+      .update(activityEvents)
+      .set({ hiddenAt: new Date() })
+      .where(eq(activityEvents.id, EVENT_ID));
+    expect((await send('GET', `/api/v1/tujuman/shares/${EVENT_ID}`)).status).toBe(404);
+  });
 });
 
 describe.skipIf(!hasTestDb)('Komentar foto - budget query (#103)', () => {

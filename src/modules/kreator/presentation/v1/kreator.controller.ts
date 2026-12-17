@@ -105,6 +105,7 @@ export class KreatorController {
           title: k.title,
           kind: k.kind,
           year: k.year,
+          music_album_title: k.musicAlbumTitle,
           role: k.role,
         })),
         related: toContentRelatedWire(relatedRows as ResolvedContentLink[]),

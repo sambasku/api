@@ -562,6 +562,26 @@ describe.skipIf(!hasTestDb)("Place E2E - CRUD admin + list publik", () => {
     expect((await get("/api/v1/places/danau-kembar-2")).status).toBe(200);
   });
 
+  it("#492: usulan hanya nama (tanpa deskripsi) diterima dan bisa di-approve", async () => {
+    const res = await post(
+      "/api/v1/place-contributions",
+      { slug: "hanya-nama-e2e", name: "Hanya Nama", category: "wisata" },
+      userToken,
+    );
+    expect(res.status).toBe(200);
+    const row = (await res.json()).data;
+    expect(row.payload.short_description).toBe("");
+    const ok = await post(
+      `/api/v1/admin/place-contributions/${row.id}/approve`,
+      {},
+      adminToken,
+    );
+    expect(ok.status).toBe(200);
+    const detail = await get("/api/v1/places/hanya-nama");
+    expect(detail.status).toBe(200);
+    expect((await detail.json()).data.short_description).toBe("");
+  });
+
   it("suntingan tanpa place_id: bind slug → update, bukan baris duplikat", async () => {
     const createRes = await post(
       "/api/v1/admin/places",

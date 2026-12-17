@@ -31,11 +31,8 @@ export type ReportGroupCooldown = WaGroupNotifyCooldownStore & {
   ttlMs: number;
 };
 
-/** Teks grup WA: heading + subtitle, tanpa detail isi. */
-export function formatUgcReportGroupText(subtitle: string): string {
-  const line = subtitle.trim() || 'UGC';
-  return `Ada laporan baru.\n${line}`;
-}
+/** Heading pesan grup WA; Kategori + Dari diisi format usulan (tanpa isi laporan). */
+export const UGC_REPORT_GROUP_HEADING = 'Ada laporan baru.';
 
 export function contentReportSubtitle(targetType: ContentReportTarget): string {
   return CONTENT_REPORT_SUBTITLES[targetType] ?? 'UGC';
@@ -80,7 +77,8 @@ export async function notifyReportToGroup(
       jenis: subtitle,
       name: '-',
       userId: input.userId?.trim() || ANONIM_USER_ID,
-      text: formatUgcReportGroupText(subtitle),
+      heading: UGC_REPORT_GROUP_HEADING,
+      jenisLabel: 'Kategori',
       eventKey: input.eventKey ?? UGC_REPORT_GROUP_EVENT_KEY,
     });
   } catch {
