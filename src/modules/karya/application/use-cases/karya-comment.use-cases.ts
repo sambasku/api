@@ -5,6 +5,11 @@ import {
   NotFoundError,
 } from '@/shared/errors/app-error';
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
+import {
+  clearSocialHashtags,
+  indexCommentHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 import type { CommentBlocklistRepository } from '@/modules/comment-blocklist/domain/repositories/comment-blocklist.repository';
 import { applyBlocklistFilter } from '@/modules/comment-blocklist/application/utils/apply-blocklist-filter';
 import type { StickerRepository } from '@/modules/sticker/domain/repositories/sticker.repository';
@@ -59,6 +64,7 @@ export class CreateKaryaCommentUseCase {
     private readonly abuse?: RecordAbuseSignalUseCase,
     private readonly activityEvents?: RecordActivityEventUseCase,
     private readonly stickerRepo?: StickerRepository,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(input: {
@@ -129,6 +135,7 @@ export class CreateKaryaCommentUseCase {
         hasImage: Boolean(prepared.image),
       }),
     });
+    await indexCommentHashtags(this.hashtags, created, created.createdAt);
     return created;
   }
 }
@@ -139,6 +146,7 @@ export class UpdateKaryaCommentUseCase {
     private readonly auditRepo: AuditLogRepository,
     private readonly blocklistRepo: CommentBlocklistRepository,
     private readonly abuse?: RecordAbuseSignalUseCase,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(input: {
@@ -184,17 +192,44 @@ export class UpdateKaryaCommentUseCase {
       entityId: input.commentId,
       requestId: input.requestId ?? null,
     });
+    await indexCommentHashtags(
+      this.hashtags,
+      updated,
+      updated.createdAt,
+    );
     return updated;
   }
 }
 
 export class DeleteKaryaCommentUseCase {
-  constructor(private readonly repo: KaryaCommentRepository) {}
+  constructor(
+    private readonly repo: KaryaCommentRepository,
+    private readonly hashtags?: SocialHashtagIndex,
+  ) {}
   async execute(commentId: string, userId: string): Promise<void> {
+    const existing = await this.repo.findCommentById(commentId);
+    if (
+      existing &&
+      existing.userId === userId &&
+      existing.status === 'deleted_by_author'
+    ) {
+      await clearSocialHashtags(this.hashtags, 'comment', commentId);
+      return;
+    }
     const ok = await this.repo.markCommentDeletedByAuthor(commentId, userId);
     if (!ok) {
+      const current = await this.repo.findCommentById(commentId);
+      if (
+        current &&
+        current.userId === userId &&
+        current.status === 'deleted_by_author'
+      ) {
+        await clearSocialHashtags(this.hashtags, 'comment', commentId);
+        return;
+      }
       throw new NotFoundError('COMMENT_NOT_FOUND', 'Komentar tidak ditemukan');
     }
+    await clearSocialHashtags(this.hashtags, 'comment', commentId);
   }
 }
 
@@ -202,10 +237,21 @@ export class TakedownKaryaCommentUseCase {
   constructor(
     private readonly repo: KaryaCommentRepository,
     private readonly auditRepo: AuditLogRepository,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
   async execute(commentId: string, actorId: string): Promise<void> {
+    const existing = await this.repo.findCommentById(commentId);
+    if (existing?.status === 'taken_down') {
+      await clearSocialHashtags(this.hashtags, 'comment', commentId);
+      return;
+    }
     const ok = await this.repo.takedownComment(commentId, actorId);
     if (!ok) {
+      const current = await this.repo.findCommentById(commentId);
+      if (current?.status === 'taken_down') {
+        await clearSocialHashtags(this.hashtags, 'comment', commentId);
+        return;
+      }
       throw new NotFoundError('COMMENT_NOT_FOUND', 'Komentar tidak ditemukan');
     }
     await this.auditRepo.record({
@@ -214,5 +260,6 @@ export class TakedownKaryaCommentUseCase {
       entityType: 'karya_comment',
       entityId: commentId,
     });
+    await clearSocialHashtags(this.hashtags, 'comment', commentId);
   }
 }

@@ -2,6 +2,10 @@ import { ForbiddenError, NotFoundError } from '@/shared/errors/app-error';
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
 import type { PronunciationStoragePort } from '@/modules/word/application/ports/pronunciation-storage.port';
 import type { PantunRepository } from '../../domain/repositories/pantun.repository';
+import {
+  clearSocialHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 
 /**
  * Hapus pantun sendiri (soft: status deleted_by_author).
@@ -13,6 +17,7 @@ export class DeletePantunUseCase {
     private readonly repo: PantunRepository,
     private readonly auditRepo: AuditLogRepository,
     private readonly audioStorage?: PronunciationStoragePort,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: {
@@ -21,7 +26,17 @@ export class DeletePantunUseCase {
     requestId?: string | null;
   }): Promise<void> {
     const pantun = await this.repo.findById(cmd.id);
-    if (!pantun || pantun.status !== 'published') {
+    if (!pantun) {
+      throw new NotFoundError('PANTUN_NOT_FOUND', 'Pantun tidak ditemukan');
+    }
+    if (pantun.status === 'deleted_by_author') {
+      if (pantun.userId !== cmd.actorId) {
+        throw new NotFoundError('PANTUN_NOT_FOUND', 'Pantun tidak ditemukan');
+      }
+      await clearSocialHashtags(this.hashtags, 'pantun', cmd.id);
+      return;
+    }
+    if (pantun.status !== 'published') {
       throw new NotFoundError('PANTUN_NOT_FOUND', 'Pantun tidak ditemukan');
     }
 
@@ -34,6 +49,15 @@ export class DeletePantunUseCase {
 
     const ok = await this.repo.markDeletedByAuthor(cmd.id, cmd.actorId);
     if (!ok) {
+      const current = await this.repo.findById(cmd.id);
+      if (
+        current &&
+        current.userId === cmd.actorId &&
+        current.status === 'deleted_by_author'
+      ) {
+        await clearSocialHashtags(this.hashtags, 'pantun', cmd.id);
+        return;
+      }
       throw new NotFoundError('PANTUN_NOT_FOUND', 'Pantun tidak ditemukan');
     }
 
@@ -48,6 +72,7 @@ export class DeletePantunUseCase {
       newData: { status: 'deleted_by_author' },
       requestId: cmd.requestId ?? null,
     });
+    await clearSocialHashtags(this.hashtags, 'pantun', cmd.id);
   }
 
   private async bestEffortDeleteAudio(

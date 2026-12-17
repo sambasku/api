@@ -593,3 +593,97 @@ describe('ChatSupabaseMirror payload', () => {
     expect(payload).not.toHaveProperty('audio_sha');
   });
 });
+
+describe('chat hashtags', () => {
+  it('pesan teks publik mengindeks tag di body', async () => {
+    const hashtags = {
+      indexHashtags: vi.fn().mockResolvedValue(undefined),
+      clearHashtagsForSource: vi.fn().mockResolvedValue(undefined),
+    };
+    const uc = new CreateChatMessageUseCase(
+      emptyRepo({
+        create: vi.fn(async (input) => makeMessage({ body: input.body ?? null })),
+      }),
+      userRepo,
+      blocklistRepo,
+      emptyMirror(),
+      stickerRepo,
+      undefined,
+      undefined,
+      undefined,
+      hashtags,
+    );
+    await uc.execute({
+      userId: ACTOR,
+      kind: 'text',
+      body: 'lihat #Gawai malam ini',
+    });
+    expect(hashtags.indexHashtags).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceKind: 'chat',
+        sourceId: MSG_ID,
+        authorId: ACTOR,
+        body: 'lihat #Gawai malam ini',
+      }),
+    );
+  });
+
+  it('edit mengindeks dengan createdAt asli', async () => {
+    const createdAt = new Date('2026-11-17T14:02:00.000Z');
+    const updatedAt = new Date('2026-12-18T06:00:00.000Z');
+    const hashtags = {
+      indexHashtags: vi.fn().mockResolvedValue(undefined),
+      clearHashtagsForSource: vi.fn().mockResolvedValue(undefined),
+    };
+    const uc = new EditChatMessageUseCase(
+      emptyRepo({
+        findById: vi.fn(async () => makeMessage({ body: 'lama #gawai', createdAt })),
+        editText: vi.fn(async () =>
+          makeMessage({
+            body: 'baru #gawai',
+            createdAt,
+            updatedAt,
+            editedAt: updatedAt,
+          }),
+        ),
+      }),
+      blocklistRepo,
+      emptyMirror(),
+      undefined,
+      undefined,
+      hashtags,
+    );
+    await uc.execute({
+      messageId: MSG_ID,
+      actorId: ACTOR,
+      body: 'baru #gawai',
+    });
+    expect(hashtags.indexHashtags).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceKind: 'chat',
+        sourceId: MSG_ID,
+        createdAt,
+        body: 'baru #gawai',
+      }),
+    );
+  });
+
+  it('hapus pesan membersihkan index chat', async () => {
+    const hashtags = {
+      indexHashtags: vi.fn().mockResolvedValue(undefined),
+      clearHashtagsForSource: vi.fn().mockResolvedValue(undefined),
+    };
+    const uc = new DeleteChatMessageUseCase(
+      emptyRepo(),
+      emptyMirror(),
+      undefined,
+      undefined,
+      hashtags,
+    );
+    await uc.execute({ messageId: MSG_ID, actorId: ACTOR });
+    expect(hashtags.clearHashtagsForSource).toHaveBeenCalledWith({
+      sourceKind: 'chat',
+      sourceId: MSG_ID,
+    });
+  });
+});

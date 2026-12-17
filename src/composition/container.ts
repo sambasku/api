@@ -2,6 +2,8 @@
 import { SuggestMentionUsersUseCase } from "@/modules/user/application/use-cases/suggest-mention-users.use-case";
 import { env } from "@/shared/config/env";
 import { client, db } from "@/shared/database/drizzle/client";
+import { IndexHashtagsService } from "@/modules/hashtag/application/index-hashtags.service";
+import { HashtagIndexRepositoryImpl } from "@/modules/hashtag/infrastructure/hashtag-index.repository.impl";
 import { bindCanContributeLookup } from "@/modules/word/application/utils/assert-can-contribute";
 import { lookupCanContribute } from "@/modules/word/application/utils/can-contribute-lookup";
 import {
@@ -704,6 +706,9 @@ import { ChangeHistoryRepositoryImpl } from '@/modules/change-history/infrastruc
 // ---- Composition root: rakit semua dependency (manual DI, api-base-stack.md Section 2) ----
 bindCanContributeLookup(lookupCanContribute);
 export const userRepo = new UserRepositoryImpl(db);
+export const indexHashtags = new IndexHashtagsService(
+  new HashtagIndexRepositoryImpl(db),
+);
 export const refreshTokenRepo = new RefreshTokenRepositoryImpl(db);
 export const otpRepo = new EmailVerificationOtpRepositoryImpl(db);
 export const resetTokenRepo = new PasswordResetTokenRepositoryImpl(db);
@@ -1384,6 +1389,7 @@ export const placeController = new PlaceController(
       recordAbuseSignal,
       activityEvents,
       stickerRepo,
+      indexHashtags,
     ),
     createCommentAudio: new CreatePlaceCommentAudioUseCase(
       placeRepo,
@@ -1392,15 +1398,17 @@ export const placeController = new PlaceController(
       commentBlocklistRepo,
       recordAbuseSignal,
       activityEvents,
+      indexHashtags,
     ),
     updateComment: new UpdatePlaceCommentUseCase(
       placeRepo,
       auditRepo,
       commentBlocklistRepo,
       recordAbuseSignal,
+      indexHashtags,
     ),
-    deleteComment: new DeletePlaceCommentUseCase(placeRepo),
-    takedownComment: new TakedownPlaceCommentUseCase(placeRepo, auditRepo),
+    deleteComment: new DeletePlaceCommentUseCase(placeRepo, indexHashtags),
+    takedownComment: new TakedownPlaceCommentUseCase(placeRepo, auditRepo, indexHashtags),
     ugcLemmaLinks: ugcCommentLemmaRepo,
   },
 );
@@ -1480,6 +1488,7 @@ export const eventController = new EventController(
       recordAbuseSignal,
       activityEvents,
       stickerRepo,
+      indexHashtags,
     ),
     createCommentAudio: new CreateEventCommentAudioUseCase(
       eventRepo,
@@ -1488,15 +1497,17 @@ export const eventController = new EventController(
       commentBlocklistRepo,
       recordAbuseSignal,
       activityEvents,
+      indexHashtags,
     ),
     updateComment: new UpdateEventCommentUseCase(
       eventRepo,
       auditRepo,
       commentBlocklistRepo,
       recordAbuseSignal,
+      indexHashtags,
     ),
-    deleteComment: new DeleteEventCommentUseCase(eventRepo),
-    takedownComment: new TakedownEventCommentUseCase(eventRepo, auditRepo),
+    deleteComment: new DeleteEventCommentUseCase(eventRepo, indexHashtags),
+    takedownComment: new TakedownEventCommentUseCase(eventRepo, auditRepo, indexHashtags),
     ugcLemmaLinks: ugcCommentLemmaRepo,
   },
   {
@@ -1575,6 +1586,7 @@ export const usahaController = new UsahaController(
       recordAbuseSignal,
       activityEvents,
       stickerRepo,
+      indexHashtags,
     ),
     createCommentAudio: new CreateUsahaCommentAudioUseCase(
       usahaRepo,
@@ -1583,15 +1595,17 @@ export const usahaController = new UsahaController(
       commentBlocklistRepo,
       recordAbuseSignal,
       activityEvents,
+      indexHashtags,
     ),
     updateComment: new UpdateUsahaCommentUseCase(
       usahaRepo,
       auditRepo,
       commentBlocklistRepo,
       recordAbuseSignal,
+      indexHashtags,
     ),
-    deleteComment: new DeleteUsahaCommentUseCase(usahaRepo),
-    takedownComment: new TakedownUsahaCommentUseCase(usahaRepo, auditRepo),
+    deleteComment: new DeleteUsahaCommentUseCase(usahaRepo, indexHashtags),
+    takedownComment: new TakedownUsahaCommentUseCase(usahaRepo, auditRepo, indexHashtags),
     ugcLemmaLinks: ugcCommentLemmaRepo,
   },
 );
@@ -1694,7 +1708,8 @@ export const karyaCommentController = new KaryaCommentController({
     recordAbuseSignal,
     activityEvents,
     stickerRepo,
-  ),
+      indexHashtags,
+    ),
   createCommentAudio: new CreateKaryaCommentAudioUseCase(
     karyaRepo,
     pronunciationStorage,
@@ -1702,15 +1717,17 @@ export const karyaCommentController = new KaryaCommentController({
     commentBlocklistRepo,
     recordAbuseSignal,
     activityEvents,
-  ),
+      indexHashtags,
+    ),
   updateComment: new UpdateKaryaCommentUseCase(
     karyaRepo,
     auditRepo,
     commentBlocklistRepo,
     recordAbuseSignal,
-  ),
-  deleteComment: new DeleteKaryaCommentUseCase(karyaRepo),
-  takedownComment: new TakedownKaryaCommentUseCase(karyaRepo, auditRepo),
+      indexHashtags,
+    ),
+  deleteComment: new DeleteKaryaCommentUseCase(karyaRepo, indexHashtags),
+  takedownComment: new TakedownKaryaCommentUseCase(karyaRepo, auditRepo, indexHashtags),
   ugcLemmaLinks: ugcCommentLemmaRepo,
 });
 export const kreatorController = new KreatorController(
@@ -1810,6 +1827,7 @@ export const culinaryController = new CulinaryController(
       recordAbuseSignal,
       activityEvents,
       stickerRepo,
+      indexHashtags,
     ),
     createCommentAudio: new CreateCuisineCommentAudioUseCase(
       culinaryRepo,
@@ -1818,15 +1836,17 @@ export const culinaryController = new CulinaryController(
       commentBlocklistRepo,
       recordAbuseSignal,
       activityEvents,
+      indexHashtags,
     ),
     updateComment: new UpdateCuisineCommentUseCase(
       culinaryRepo,
       auditRepo,
       commentBlocklistRepo,
       recordAbuseSignal,
+      indexHashtags,
     ),
-    deleteComment: new DeleteCuisineCommentUseCase(culinaryRepo),
-    takedownComment: new TakedownCuisineCommentUseCase(culinaryRepo, auditRepo),
+    deleteComment: new DeleteCuisineCommentUseCase(culinaryRepo, indexHashtags),
+    takedownComment: new TakedownCuisineCommentUseCase(culinaryRepo, auditRepo, indexHashtags),
     ugcLemmaLinks: ugcCommentLemmaRepo,
   },
   recordEntityChange,
@@ -2081,15 +2101,17 @@ export const photoCommentController = new PhotoCommentController({
       notifyUser,
       pushCooldown: photoCommentPushCooldown,
     },
-  ),
+      indexHashtags,
+    ),
   updateComment: new UpdatePhotoCommentUseCase(
     photoCommentRepo,
     auditRepo,
     commentBlocklistRepo,
     recordAbuseSignal,
-  ),
-  deleteComment: new DeletePhotoCommentUseCase(photoCommentRepo),
-  takedownComment: new TakedownPhotoCommentUseCase(photoCommentRepo, auditRepo),
+      indexHashtags,
+    ),
+  deleteComment: new DeletePhotoCommentUseCase(photoCommentRepo, indexHashtags),
+  takedownComment: new TakedownPhotoCommentUseCase(photoCommentRepo, auditRepo, indexHashtags),
   ugcLemmaLinks: ugcCommentLemmaRepo,
 });
 export const welcomeCommentRepo = new WelcomeCommentRepositoryImpl(db);
@@ -2107,15 +2129,17 @@ export const welcomeCommentController = new WelcomeCommentController({
     notifyUser,
     welcomeCommentPushCooldown,
     userBlockRepo,
-  ),
+      indexHashtags,
+    ),
   update: new UpdateWelcomeCommentUseCase(
     welcomeCommentRepo,
     auditRepo,
     commentBlocklistRepo,
     recordAbuseSignal,
-  ),
-  delete: new DeleteWelcomeCommentUseCase(welcomeCommentRepo),
-  takedown: new TakedownWelcomeCommentUseCase(welcomeCommentRepo, auditRepo),
+      indexHashtags,
+    ),
+  delete: new DeleteWelcomeCommentUseCase(welcomeCommentRepo, indexHashtags),
+  takedown: new TakedownWelcomeCommentUseCase(welcomeCommentRepo, auditRepo, indexHashtags),
   users: userRepo,
 });
 export const discussionReplyPushCooldown = new DiscussionReplyPushCooldownGate(
@@ -2159,7 +2183,8 @@ export const commentController = new CommentController({
     activityEvents,
     stickerRepo,
     explorationGroupNotifier,
-  ),
+      indexHashtags,
+    ),
   createAudio: new CreateCommentAudioUseCase(
     commentRepo,
     wordRepo,
@@ -2173,7 +2198,8 @@ export const commentController = new CommentController({
     recordAbuseSignal,
     activityEvents,
     explorationGroupNotifier,
-  ),
+      indexHashtags,
+    ),
   attachImage: new AttachCommentImageUseCase(
     commentRepo,
     auditRepo,
@@ -2197,7 +2223,7 @@ export const commentController = new CommentController({
     recordAbuseSignal,
   ),
   listByWord: new ListWordCommentsUseCase(commentRepo),
-  delete: new DeleteCommentUseCase(commentRepo, auditRepo),
+  delete: new DeleteCommentUseCase(commentRepo, auditRepo, indexHashtags),
   update: new UpdateCommentUseCase(
     commentRepo,
     wordRepo,
@@ -2205,7 +2231,8 @@ export const commentController = new CommentController({
     commentBlocklistRepo,
     recordAbuseSignal,
     ugcCommentLemmaRepo,
-  ),
+      indexHashtags,
+    ),
   editHistory: new GetCommentEditHistoryUseCase(commentRepo),
   listAdmin: new ListAdminCommentsUseCase(commentRepo),
   listMine: new ListMyCommentsUseCase(commentRepo),
@@ -2213,7 +2240,8 @@ export const commentController = new CommentController({
     commentRepo,
     auditRepo,
     recordAbuseSignal,
-  ),
+      indexHashtags,
+    ),
   uncensor: new UncensorCommentUseCase(commentRepo, auditRepo),
   createUploadCredentials: commentUploadCredentials,
 });

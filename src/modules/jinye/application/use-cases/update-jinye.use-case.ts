@@ -12,6 +12,10 @@ import {
 } from '@/shared/errors/app-error';
 import type { Jinye } from '../../domain/entities/jinye.entity';
 import type { JinyeRepository } from '../../domain/repositories/jinye.repository';
+import {
+  indexJinyeHashtags,
+  type JinyeHashtagIndex,
+} from '../utils/index-jinye-hashtags';
 
 const MAX_BODY = 500;
 
@@ -34,6 +38,7 @@ export class UpdateJinyeUseCase {
         payload?: string | null;
       }) => Promise<void>;
     },
+    private readonly hashtags?: JinyeHashtagIndex,
   ) {}
 
   async execute(input: {
@@ -129,6 +134,12 @@ export class UpdateJinyeUseCase {
       newData: { body_len: body.length, lemma_links_stale: bodyChanged },
       requestId: input.requestId ?? null,
     });
+
+    await indexJinyeHashtags(
+      this.hashtags,
+      updated,
+      updated.createdAt,
+    );
 
     return updated;
   }

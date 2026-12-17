@@ -206,6 +206,7 @@ import {
 } from "@/modules/content-report/presentation/v1/content-report.routes";
 
 export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables }>): void {
+  const indexHashtags = di.indexHashtags;
   // Audit log - hanya admin & root (Section 21)
   const auditController = new AuditController({
     listAuditLogs: new ListAuditLogsUseCase(di.auditRepo),
@@ -285,6 +286,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.activityEvents,
       di.recordAbuseSignal,
       di.commentBlocklistRepo,
+      indexHashtags,
     ),
     listPublished: new ListPublishedDiscussionsUseCase(discussionRepo, di.voteRepo),
     listMine: new ListMyDiscussionsUseCase(discussionRepo),
@@ -314,6 +316,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.auditRepo,
       di.recordInbox,
       di.pronunciationStorage,
+      indexHashtags,
     ),
     createReply: new CreateDiscussionReplyUseCase(
       discussionRepo,
@@ -326,6 +329,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.recordAbuseSignal,
       di.stickerRepo,
       di.userBlockRepo,
+      indexHashtags,
     ),
     createReplyAudio: new CreateDiscussionReplyAudioUseCase(
       discussionRepo,
@@ -338,6 +342,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.discussionReplyPushCooldown,
       di.recordAbuseSignal,
       di.userBlockRepo,
+      indexHashtags,
     ),
     attachAudio: new AttachDiscussionAudioUseCase(
       discussionRepo,
@@ -348,12 +353,14 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       discussionRepo,
       di.auditRepo,
       di.pronunciationStorage,
+      indexHashtags,
     ),
     updateReply: new UpdateDiscussionReplyUseCase(
       discussionRepo,
       di.auditRepo,
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
+      indexHashtags,
     ),
     replyEditHistory: new GetDiscussionReplyEditHistoryUseCase(discussionRepo),
     update: new UpdateDiscussionUseCase(
@@ -362,15 +369,21 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
       di.activityEvents,
+      indexHashtags,
     ),
     delete: new DeleteDiscussionUseCase(
       discussionRepo,
       di.auditRepo,
       di.pronunciationStorage,
+      indexHashtags,
     ),
     editHistory: new GetDiscussionEditHistoryUseCase(discussionRepo),
     pinReply: new PinDiscussionReplyUseCase(discussionRepo, di.auditRepo),
-    takedownReply: new TakedownDiscussionReplyUseCase(discussionRepo, di.auditRepo),
+    takedownReply: new TakedownDiscussionReplyUseCase(
+      discussionRepo,
+      di.auditRepo,
+      indexHashtags,
+    ),
     createLemmaLink: new CreateDiscussionLemmaLinkUseCase(
       discussionRepo,
       di.wordRepo,
@@ -435,6 +448,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.recordAbuseSignal,
       chatMentions,
       di.userBlockRepo,
+      indexHashtags,
     ),
     new CreateChatVoiceNoteUseCase(
       chatRepo,
@@ -449,12 +463,14 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       chatMirror,
       di.recordAbuseSignal,
       chatMentions,
+      indexHashtags,
     ),
     new DeleteChatMessageUseCase(
       chatRepo,
       chatMirror,
       di.pronunciationStorage,
       chatMentions,
+      indexHashtags,
     ),
     new ListChatRevisionsUseCase(chatRepo),
     new GetChatPingStatusUseCase(chatRepo),
@@ -548,6 +564,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     di.notifyUser,
     di.pantunReplyPushCooldown,
     di.userBlockRepo,
+    indexHashtags,
   );
   const pantunController = new PantunController({
     create: new CreatePantunUseCase(
@@ -556,6 +573,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
       di.activityEvents,
+      indexHashtags,
     ),
     createWithAudio: new CreatePantunWithAudioUseCase(
       pantunRepo,
@@ -564,6 +582,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
       di.activityEvents,
+      indexHashtags,
     ),
     createReply: createPantunReply,
     createReplyWithAudio: new CreatePantunReplyWithAudioUseCase(
@@ -605,28 +624,33 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       pantunRepo,
       di.auditRepo,
       di.pronunciationStorage,
+      indexHashtags,
     ),
     takedownReply: new TakedownPantunReplyUseCase(
       pantunRepo,
       di.auditRepo,
       di.pronunciationStorage,
+      indexHashtags,
     ),
     deleteReply: new DeletePantunReplyUseCase(
       pantunRepo,
       di.auditRepo,
       di.pronunciationStorage,
+      indexHashtags,
     ),
     updateReply: new UpdatePantunReplyUseCase(
       pantunRepo,
       di.auditRepo,
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
+      indexHashtags,
     ),
     getReplyEditHistory: new GetPantunReplyEditHistoryUseCase(pantunRepo),
     deletePantun: new DeletePantunUseCase(
       pantunRepo,
       di.auditRepo,
       di.pronunciationStorage,
+      indexHashtags,
     ),
     listAdmin: new ListAdminPantunsUseCase(pantunRepo),
     search: new SearchPantunsUseCase(pantunRepo),
@@ -643,11 +667,17 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     list: new ListPantunReportsUseCase(pantunReportRepo),
     resolve: new ResolvePantunReportUseCase(
       pantunReportRepo,
-      new TakedownPantunUseCase(pantunRepo, di.auditRepo, di.pronunciationStorage),
+      new TakedownPantunUseCase(
+        pantunRepo,
+        di.auditRepo,
+        di.pronunciationStorage,
+        indexHashtags,
+      ),
       new TakedownPantunReplyUseCase(
         pantunRepo,
         di.auditRepo,
         di.pronunciationStorage,
+        indexHashtags,
       ),
       di.auditRepo,
     ),
@@ -753,10 +783,12 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     di.auditRepo,
     di.wordRepo,
     di.publicImageStorage,
+    indexHashtags,
   );
   const takedownJinyeComment = new TakedownJinyeCommentUseCase(
     jinyeRepo,
     di.auditRepo,
+    indexHashtags,
   );
   const jinyeReportRepo = new JinyeReportRepositoryImpl(db);
   const jinyeReportController = new JinyeReportController({
@@ -820,6 +852,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.recordInbox,
       di.notifyUser,
       di.userBlockRepo,
+      indexHashtags,
     ),
     getCreateQuota: new GetJinyeCreateQuotaUseCase(jinyeRepo),
     listPublished: new ListPublishedJinyeUseCase(jinyeRepo, di.userRepo),
@@ -840,6 +873,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.wordRepo,
       di.translationRepo,
       di.publicImageStorage,
+      indexHashtags,
     ),
     attachAudio: new AttachJinyeAudioUseCase(
       jinyeRepo,
@@ -860,6 +894,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       env.IMAGEKIT_URL_ENDPOINT,
       di.userBlockRepo,
       answerJinyeAsk,
+      indexHashtags,
     ),
     createCommentAudio: new CreateJinyeCommentAudioUseCase(
       jinyeRepo,
@@ -869,14 +904,20 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.recordAbuseSignal,
       di.activityEvents,
       di.userBlockRepo,
+      indexHashtags,
     ),
     listComments: new ListJinyeCommentsUseCase(jinyeRepo),
-    deleteComment: new DeleteJinyeCommentUseCase(jinyeRepo, di.auditRepo),
+    deleteComment: new DeleteJinyeCommentUseCase(
+      jinyeRepo,
+      di.auditRepo,
+      indexHashtags,
+    ),
     updateComment: new UpdateJinyeCommentUseCase(
       jinyeRepo,
       di.auditRepo,
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
+      indexHashtags,
     ),
     commentEditHistory: new GetJinyeCommentEditHistoryUseCase(jinyeRepo),
     archive: new ArchiveJinyeUseCase(
@@ -885,8 +926,9 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.wordRepo,
       di.translationRepo,
       di.publicImageStorage,
+      indexHashtags,
     ),
-    unarchive: new UnarchiveJinyeUseCase(jinyeRepo, di.auditRepo),
+    unarchive: new UnarchiveJinyeUseCase(jinyeRepo, di.auditRepo, indexHashtags),
     pin: new PinJinyeUseCase(jinyeRepo, di.auditRepo),
     unpin: new UnpinJinyeUseCase(jinyeRepo, di.auditRepo),
     listArchived: new ListArchivedJinyeUseCase(jinyeRepo),
@@ -924,6 +966,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
       di.activityEvents,
+      indexHashtags,
     ),
     editHistory: new GetJinyeEditHistoryUseCase(jinyeRepo),
     repost: new RepostJinyeUseCase(
@@ -931,6 +974,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.auditRepo,
       di.activityEvents,
       di.userBlockRepo,
+      indexHashtags,
     ),
     unrepost: new UnrepostJinyeUseCase(jinyeRepo, di.auditRepo, di.activityEvents),
     quote: new QuoteJinyeUseCase(
@@ -940,6 +984,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.recordAbuseSignal,
       di.activityEvents,
       di.userBlockRepo,
+      indexHashtags,
     ),
     listAdmin: new ListAdminJinyeUseCase(jinyeRepo, di.userRepo),
     takedown: takedownJinye,

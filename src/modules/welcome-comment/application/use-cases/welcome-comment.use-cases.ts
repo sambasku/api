@@ -10,6 +10,11 @@ import {
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
 import type { CommentBlocklistRepository } from '@/modules/comment-blocklist/domain/repositories/comment-blocklist.repository';
 import { applyBlocklistFilter } from '@/modules/comment-blocklist/application/utils/apply-blocklist-filter';
+import {
+  clearSocialHashtags,
+  indexCommentHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 import type { StickerRepository } from '@/modules/sticker/domain/repositories/sticker.repository';
 import { assertCanContribute } from '@/modules/word/application/utils/assert-can-contribute';
 import { assertUgcTextQualityWithStrike } from '@/shared/moderation/assert-ugc-text-quality-with-strike';
@@ -77,6 +82,7 @@ export class CreateWelcomeCommentUseCase {
     private readonly notifyUser?: NotifyUserUseCase,
     private readonly pushCooldown?: WordCommentPushCooldownGate,
     private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(input: {
@@ -174,6 +180,7 @@ export class CreateWelcomeCommentUseCase {
         created.body || (prepared.stickerId ? 'mengirim stiker' : ''),
     });
 
+    await indexCommentHashtags(this.hashtags, created, created.createdAt);
     return created;
   }
 
@@ -262,6 +269,7 @@ export class UpdateWelcomeCommentUseCase {
     private readonly auditRepo: AuditLogRepository,
     private readonly blocklistRepo: CommentBlocklistRepository,
     private readonly abuse?: RecordAbuseSignalUseCase,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(input: {
@@ -310,17 +318,44 @@ export class UpdateWelcomeCommentUseCase {
       entityId: input.commentId,
       requestId: input.requestId ?? null,
     });
+    await indexCommentHashtags(
+      this.hashtags,
+      updated,
+      updated.createdAt,
+    );
     return updated;
   }
 }
 
 export class DeleteWelcomeCommentUseCase {
-  constructor(private readonly repo: WelcomeCommentRepository) {}
+  constructor(
+    private readonly repo: WelcomeCommentRepository,
+    private readonly hashtags?: SocialHashtagIndex,
+  ) {}
   async execute(commentId: string, userId: string): Promise<void> {
+    const existing = await this.repo.findCommentById(commentId);
+    if (
+      existing &&
+      existing.userId === userId &&
+      existing.status === 'deleted_by_author'
+    ) {
+      await clearSocialHashtags(this.hashtags, 'comment', commentId);
+      return;
+    }
     const ok = await this.repo.markCommentDeletedByAuthor(commentId, userId);
     if (!ok) {
+      const current = await this.repo.findCommentById(commentId);
+      if (
+        current &&
+        current.userId === userId &&
+        current.status === 'deleted_by_author'
+      ) {
+        await clearSocialHashtags(this.hashtags, 'comment', commentId);
+        return;
+      }
       throw new NotFoundError('COMMENT_NOT_FOUND', 'Sapaan tidak ditemukan');
     }
+    await clearSocialHashtags(this.hashtags, 'comment', commentId);
   }
 }
 
@@ -328,10 +363,21 @@ export class TakedownWelcomeCommentUseCase {
   constructor(
     private readonly repo: WelcomeCommentRepository,
     private readonly auditRepo: AuditLogRepository,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
   async execute(commentId: string, actorId: string): Promise<void> {
+    const existing = await this.repo.findCommentById(commentId);
+    if (existing?.status === 'taken_down') {
+      await clearSocialHashtags(this.hashtags, 'comment', commentId);
+      return;
+    }
     const ok = await this.repo.takedownComment(commentId, actorId);
     if (!ok) {
+      const current = await this.repo.findCommentById(commentId);
+      if (current?.status === 'taken_down') {
+        await clearSocialHashtags(this.hashtags, 'comment', commentId);
+        return;
+      }
       throw new NotFoundError('COMMENT_NOT_FOUND', 'Sapaan tidak ditemukan');
     }
     await this.auditRepo.record({
@@ -340,5 +386,6 @@ export class TakedownWelcomeCommentUseCase {
       entityType: 'welcome_comment',
       entityId: commentId,
     });
+    await clearSocialHashtags(this.hashtags, 'comment', commentId);
   }
 }

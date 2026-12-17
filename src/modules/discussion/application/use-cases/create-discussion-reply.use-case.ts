@@ -21,6 +21,10 @@ import type { DiscussionReply } from '../../domain/entities/discussion.entity';
 import type { DiscussionRepository } from '../../domain/repositories/discussion.repository';
 import { assertNotBlockedInteraction } from '@/modules/user-block/application/assert-not-blocked-interaction';
 import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
+import {
+  indexSocialHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 
 export interface CreateDiscussionReplyCommand {
   discussionId: string;
@@ -63,6 +67,7 @@ export class CreateDiscussionReplyUseCase {
     private readonly abuse?: RecordAbuseSignalUseCase,
     private readonly stickerRepo?: StickerRepository,
     private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: CreateDiscussionReplyCommand): Promise<DiscussionReply> {
@@ -183,7 +188,15 @@ export class CreateDiscussionReplyUseCase {
       excludeUserIds: new Set(notifiedRecipientIds),
     });
 
-    return (await this.repo.findReplyById(reply.id)) ?? reply;
+    const stored = (await this.repo.findReplyById(reply.id)) ?? reply;
+    await indexSocialHashtags(this.hashtags, {
+      sourceKind: 'discussion_reply',
+      sourceId: stored.id,
+      authorId: stored.userId,
+      body: stored.body,
+      createdAt: stored.createdAt,
+    });
+    return stored;
   }
 
   /**

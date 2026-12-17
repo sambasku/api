@@ -1,6 +1,10 @@
 import { ForbiddenError, NotFoundError } from '@/shared/errors/app-error';
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
 import type { CommentRepository } from '../../domain/repositories/comment.repository';
+import {
+  clearSocialHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 
 export interface DeleteCommentCommand {
   commentId: string;
@@ -15,6 +19,7 @@ export class DeleteCommentUseCase {
   constructor(
     private readonly commentRepo: CommentRepository,
     private readonly auditRepo: AuditLogRepository,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: DeleteCommentCommand): Promise<void> {
@@ -30,12 +35,29 @@ export class DeleteCommentUseCase {
       );
     }
 
+    if (comment.status === 'deleted_by_author') {
+      if (comment.userId !== cmd.actorId) {
+        throw new NotFoundError('COMMENT_NOT_FOUND', 'Komentar tidak ditemukan');
+      }
+      await clearSocialHashtags(this.hashtags, 'comment', cmd.commentId);
+      return;
+    }
+
     if (comment.status !== 'published') {
       throw new NotFoundError('COMMENT_NOT_FOUND', 'Komentar tidak ditemukan');
     }
 
     const ok = await this.commentRepo.markDeletedByAuthor(cmd.commentId, cmd.actorId);
     if (!ok) {
+      const current = await this.commentRepo.findById(cmd.commentId);
+      if (
+        current &&
+        current.userId === cmd.actorId &&
+        current.status === 'deleted_by_author'
+      ) {
+        await clearSocialHashtags(this.hashtags, 'comment', cmd.commentId);
+        return;
+      }
       throw new NotFoundError('COMMENT_NOT_FOUND', 'Komentar tidak ditemukan');
     }
 
@@ -48,5 +70,6 @@ export class DeleteCommentUseCase {
       newData: { status: 'deleted_by_author' },
       requestId: cmd.requestId ?? null,
     });
+    await clearSocialHashtags(this.hashtags, 'comment', comment.id);
   }
 }

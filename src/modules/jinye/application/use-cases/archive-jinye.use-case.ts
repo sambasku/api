@@ -6,6 +6,10 @@ import type { PublicImageStoragePort } from '@/modules/public-image/application/
 import { removeJinyeSourcedWordImages } from '../utils/remove-jinye-sourced-word-images';
 import type { Jinye } from '../../domain/entities/jinye.entity';
 import type { JinyeRepository } from '../../domain/repositories/jinye.repository';
+import {
+  clearJinyeHashtags,
+  type JinyeHashtagIndex,
+} from '../utils/index-jinye-hashtags';
 
 export class ArchiveJinyeUseCase {
   constructor(
@@ -21,6 +25,7 @@ export class ArchiveJinyeUseCase {
       'rejectPending'
     >,
     private readonly publicImageStorage?: PublicImageStoragePort,
+    private readonly hashtags?: JinyeHashtagIndex,
   ) {}
 
   async execute(input: {
@@ -32,7 +37,10 @@ export class ArchiveJinyeUseCase {
     if (!row || row.userId !== input.userId) {
       throw new NotFoundError('JINYE_NOT_FOUND', 'Jinye tidak ditemukan');
     }
-    if (row.status === 'archived') return row;
+    if (row.status === 'archived') {
+      await clearJinyeHashtags(this.hashtags, input.id);
+      return row;
+    }
     if (row.status !== 'published') {
       throw new NotFoundError('JINYE_NOT_FOUND', 'Jinye tidak ditemukan');
     }
@@ -65,6 +73,8 @@ export class ArchiveJinyeUseCase {
       newData: { status: 'archived' },
       requestId: input.requestId ?? null,
     });
+
+    await clearJinyeHashtags(this.hashtags, input.id);
 
     return updated;
   }

@@ -28,6 +28,10 @@ import { resolveCommentParentId } from '@/shared/comment/comment-threading';
 import type { Comment } from '../../domain/entities/comment.entity';
 import type { CommentRepository } from '../../domain/repositories/comment.repository';
 import { resolveDiscussionNotifyRecipients } from '../utils/resolve-discussion-notify-recipients';
+import {
+  indexCommentHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 
 export interface CreateCommentCommand {
   wordId: string;
@@ -73,6 +77,7 @@ export class CreateCommentUseCase {
     private readonly activityEvents?: RecordActivityEventUseCase,
     private readonly stickerRepo?: StickerRepository,
     private readonly groupNotifier?: ExplorationGroupNotifier,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: CreateCommentCommand): Promise<Comment> {
@@ -228,7 +233,9 @@ export class CreateCommentUseCase {
       });
     }
 
-    return (await this.commentRepo.findById(comment.id)) ?? comment;
+    const stored = (await this.commentRepo.findById(comment.id)) ?? comment;
+    await indexCommentHashtags(this.hashtags, stored, stored.createdAt);
+    return stored;
   }
 
   private async notifyImageGroup(input: {

@@ -24,6 +24,10 @@ import type { DiscussionRepository } from '../../domain/repositories/discussion.
 import { buildDiscussionReplyAudioPath } from '../utils/discussion-reply-audio-path';
 import { assertNotBlockedInteraction } from '@/modules/user-block/application/assert-not-blocked-interaction';
 import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
+import {
+  indexSocialHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 
 export interface CreateDiscussionReplyAudioCommand {
   discussionId: string;
@@ -66,6 +70,7 @@ export class CreateDiscussionReplyAudioUseCase {
     private readonly pushCooldown?: DiscussionReplyPushCooldownGate,
     private readonly abuse?: RecordAbuseSignalUseCase,
     private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: CreateDiscussionReplyAudioCommand): Promise<DiscussionReply> {
@@ -180,7 +185,15 @@ export class CreateDiscussionReplyAudioUseCase {
       replyBody: reply.body,
     });
 
-    return (await this.repo.findReplyById(reply.id)) ?? reply;
+    const stored = (await this.repo.findReplyById(reply.id)) ?? reply;
+    await indexSocialHashtags(this.hashtags, {
+      sourceKind: 'discussion_reply',
+      sourceId: stored.id,
+      authorId: stored.userId,
+      body: stored.body,
+      createdAt: stored.createdAt,
+    });
+    return stored;
   }
 
   private async notifyThreadParticipants(input: {

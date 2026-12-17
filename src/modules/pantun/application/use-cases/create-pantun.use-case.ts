@@ -6,6 +6,10 @@ import { type RhymeScheme } from '../../application/utils/rhyme-check';
 import { preparePantunLines } from '../../application/utils/prepare-pantun-lines';
 import type { NewPantun, Pantun } from '../../domain/entities/pantun.entity';
 import type { PantunRepository } from '../../domain/repositories/pantun.repository';
+import {
+  indexSocialHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 
 export interface CreatePantunCommand {
   userId: string;
@@ -36,6 +40,7 @@ export class CreatePantunUseCase {
         dedupeKey: string;
       }) => Promise<void>;
     },
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: CreatePantunCommand): Promise<Pantun> {
@@ -73,6 +78,13 @@ export class CreatePantunUseCase {
       actorId: cmd.userId,
       targetId: created.id,
       dedupeKey: `pantun:${created.id}`,
+    });
+    await indexSocialHashtags(this.hashtags, {
+      sourceKind: 'pantun',
+      sourceId: created.id,
+      authorId: created.userId,
+      body: created.lines.join('\n'),
+      createdAt: created.createdAt,
     });
     return created;
   }

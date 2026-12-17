@@ -18,6 +18,10 @@ import { resolveDiscussionNotifyRecipients } from '@/modules/comment/application
 import { assertNotBlockedInteraction } from '@/modules/user-block/application/assert-not-blocked-interaction';
 import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
 import type { AnswerJinyeAskUseCase } from './answer-jinye-ask.use-case';
+import {
+  indexCommentHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 
 const MAX_BODY = 500;
 const MAX_IMAGES = 4;
@@ -61,6 +65,7 @@ export class CreateJinyeCommentUseCase {
     private readonly imageKitEndpoint?: string,
     private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
     private readonly answerAsk?: AnswerJinyeAskUseCase,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(
@@ -276,6 +281,7 @@ export class CreateJinyeCommentUseCase {
             : ''),
     });
 
+    await indexCommentHashtags(this.hashtags, created, created.createdAt);
     return answerVerified == null ? created : { ...created, answerVerified };
   }
 

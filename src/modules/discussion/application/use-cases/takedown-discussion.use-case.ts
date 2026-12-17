@@ -4,6 +4,10 @@ import type { PronunciationStoragePort } from '@/modules/word/application/ports/
 import type { RecordInboxNotificationUseCase } from '@/modules/notification/application/use-cases/record-inbox-notification.use-case';
 import type { Discussion } from '../../domain/entities/discussion.entity';
 import type { DiscussionRepository } from '../../domain/repositories/discussion.repository';
+import {
+  clearSocialHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 
 export interface TakedownDiscussionCommand {
   id: string;
@@ -17,11 +21,19 @@ export class TakedownDiscussionUseCase {
     private readonly auditRepo: AuditLogRepository,
     private readonly inbox?: RecordInboxNotificationUseCase,
     private readonly audioStorage?: PronunciationStoragePort,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: TakedownDiscussionCommand): Promise<Discussion> {
     const existing = await this.repo.findById(cmd.id);
-    if (!existing || existing.status !== 'published') {
+    if (!existing) {
+      throw new NotFoundError('DISCUSSION_NOT_FOUND', 'Diskusi tidak ditemukan');
+    }
+    if (existing.status === 'taken_down') {
+      await clearSocialHashtags(this.hashtags, 'discussion', cmd.id);
+      return existing;
+    }
+    if (existing.status !== 'published') {
       throw new NotFoundError('DISCUSSION_NOT_FOUND', 'Diskusi tidak ditemukan');
     }
 
@@ -43,6 +55,11 @@ export class TakedownDiscussionUseCase {
       actorId: cmd.actorId,
     });
     if (!updated) {
+      const current = await this.repo.findById(cmd.id);
+      if (current?.status === 'taken_down') {
+        await clearSocialHashtags(this.hashtags, 'discussion', cmd.id);
+        return current;
+      }
       throw new NotFoundError('DISCUSSION_NOT_FOUND', 'Diskusi tidak ditemukan');
     }
 
@@ -64,6 +81,7 @@ export class TakedownDiscussionUseCase {
       actorId: cmd.actorId,
     });
 
+    await clearSocialHashtags(this.hashtags, 'discussion', updated.id);
     return updated;
   }
 }

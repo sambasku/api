@@ -17,6 +17,10 @@ import type {
 } from '../../domain/entities/discussion.entity';
 import type { DiscussionRepository } from '../../domain/repositories/discussion.repository';
 import { promoteDiscussionImages } from '../utils/promote-discussion-images';
+import {
+  indexSocialHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 
 export interface CreateDiscussionCommand {
   userId: string;
@@ -55,6 +59,7 @@ export class CreateDiscussionUseCase {
     private readonly activityEvents?: Pick<RecordActivityEventUseCase, 'safe'>,
     private readonly abuse?: RecordAbuseSignalUseCase,
     private readonly blocklist?: Pick<CommentBlocklistRepository, 'listAllActiveWords'>,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: CreateDiscussionCommand): Promise<Discussion> {
@@ -149,6 +154,13 @@ export class CreateDiscussionUseCase {
       requestId: cmd.requestId ?? null,
     });
 
+    await indexSocialHashtags(this.hashtags, {
+      sourceKind: 'discussion',
+      sourceId: row.id,
+      authorId: row.userId,
+      body: row.body ?? '',
+      createdAt: row.createdAt,
+    });
     return row;
   }
 }

@@ -204,6 +204,7 @@ export function registerCommunityRoutes(app: OpenAPIHono<{ Variables: AppVariabl
       di.recordAbuseSignal,
       di.activityEvents,
       di.stickerRepo,
+      di.indexHashtags,
     ),
     createCommentAudio: new CreateArticleCommentAudioUseCase(
       encyclopediaRepo,
@@ -212,15 +213,21 @@ export function registerCommunityRoutes(app: OpenAPIHono<{ Variables: AppVariabl
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
       di.activityEvents,
+      di.indexHashtags,
     ),
     updateComment: new UpdateArticleCommentUseCase(
       encyclopediaRepo,
       di.auditRepo,
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
+      di.indexHashtags,
     ),
-    deleteComment: new DeleteArticleCommentUseCase(encyclopediaRepo),
-    takedownComment: new TakedownArticleCommentUseCase(encyclopediaRepo, di.auditRepo),
+    deleteComment: new DeleteArticleCommentUseCase(encyclopediaRepo, di.indexHashtags),
+    takedownComment: new TakedownArticleCommentUseCase(
+      encyclopediaRepo,
+      di.auditRepo,
+      di.indexHashtags,
+    ),
     ugcLemmaLinks: di.ugcCommentLemmaRepo,
     toggleBookmark: new ToggleArticleBookmarkUseCase(encyclopediaRepo),
     setClapCount: new SetArticleClapCountUseCase(

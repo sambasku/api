@@ -8,6 +8,10 @@ import { type RhymeScheme } from '../../application/utils/rhyme-check';
 import { resolveRhymeScheme } from '../../application/utils/resolve-rhyme';
 import type { PantunReply } from '../../domain/entities/pantun.entity';
 import type { PantunRepository } from '../../domain/repositories/pantun.repository';
+import {
+  indexSocialHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 
 export interface UpdatePantunReplyCommand {
   replyId: string;
@@ -28,6 +32,7 @@ export class UpdatePantunReplyUseCase {
     private readonly auditRepo: AuditLogRepository,
     private readonly blocklistRepo: CommentBlocklistRepository,
     private readonly abuse?: RecordAbuseSignalUseCase,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: UpdatePantunReplyCommand): Promise<PantunReply> {
@@ -106,6 +111,13 @@ export class UpdatePantunReplyUseCase {
       requestId: cmd.requestId ?? null,
     });
 
+    await indexSocialHashtags(this.hashtags, {
+      sourceKind: 'pantun_reply',
+      sourceId: updated.id,
+      authorId: updated.userId,
+      body: updated.lines.join('\n'),
+      createdAt: updated.createdAt,
+    });
     return updated;
   }
 }

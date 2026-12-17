@@ -109,6 +109,36 @@ describe('CreatePantunUseCase', () => {
     });
   });
 
+  it('baris bertag tetap terindeks sebagai pantun', async () => {
+    const lines = [
+      'Pergi #gawai berjalan ke Sambas',
+      'Membeli ikan di pasar',
+      'Pulang bawa rumbas',
+      'Hatiku girang bersinar',
+    ];
+    const hashtags = {
+      indexHashtags: vi.fn().mockResolvedValue(undefined),
+      clearHashtagsForSource: vi.fn().mockResolvedValue(undefined),
+    };
+    const uc = new CreatePantunUseCase(
+      makeRepo(),
+      audit,
+      blocklist as never,
+      undefined,
+      undefined,
+      hashtags,
+    );
+    const row = await uc.execute({ userId: ACTOR, lines, rhymeScheme: 'ABAB' });
+    expect(hashtags.indexHashtags).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceKind: 'pantun',
+        sourceId: row.id,
+        authorId: ACTOR,
+        body: lines.join('\n'),
+      }),
+    );
+  });
+
   it('emisi event pantun_created', async () => {
     const safe = vi.fn().mockResolvedValue(undefined);
     const uc = new CreatePantunUseCase(makeRepo(), audit, blocklist as never, undefined, {

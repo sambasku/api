@@ -31,6 +31,10 @@ import type { Comment } from '../../domain/entities/comment.entity';
 import type { CommentRepository } from '../../domain/repositories/comment.repository';
 import { resolveDiscussionNotifyRecipients } from '../utils/resolve-discussion-notify-recipients';
 import { buildCommentAudioPath } from '../utils/comment-audio-path';
+import {
+  indexCommentHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 
 export interface CreateCommentAudioCommand {
   wordId: string;
@@ -77,6 +81,7 @@ export class CreateCommentAudioUseCase {
     private readonly abuse?: RecordAbuseSignalUseCase,
     private readonly activityEvents?: RecordActivityEventUseCase,
     private readonly groupNotifier?: ExplorationGroupNotifier,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: CreateCommentAudioCommand): Promise<Comment> {
@@ -223,7 +228,9 @@ export class CreateCommentAudioUseCase {
       }
     }
 
-    return (await this.commentRepo.findById(comment.id)) ?? comment;
+    const stored = (await this.commentRepo.findById(comment.id)) ?? comment;
+    await indexCommentHashtags(this.hashtags, stored, stored.createdAt);
+    return stored;
   }
 
   private async notifyDiscussionParticipants(input: {

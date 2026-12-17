@@ -2,6 +2,10 @@ import { ConflictError, NotFoundError } from '@/shared/errors/app-error';
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
 import type { DiscussionReply } from '../../domain/entities/discussion.entity';
 import type { DiscussionRepository } from '../../domain/repositories/discussion.repository';
+import {
+  clearSocialHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 
 export interface TakedownDiscussionReplyCommand {
   replyId: string;
@@ -13,6 +17,7 @@ export class TakedownDiscussionReplyUseCase {
   constructor(
     private readonly repo: DiscussionRepository,
     private readonly auditRepo: AuditLogRepository,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: TakedownDiscussionReplyCommand): Promise<DiscussionReply> {
@@ -23,9 +28,18 @@ export class TakedownDiscussionReplyUseCase {
         'Balasan tidak ditemukan',
       );
     }
+    if (reply.status === 'taken_down') {
+      await clearSocialHashtags(this.hashtags, 'discussion_reply', cmd.replyId);
+      return reply;
+    }
 
     const ok = await this.repo.takedownReply(cmd.replyId, cmd.reviewerId);
     if (!ok) {
+      const current = await this.repo.findReplyById(cmd.replyId);
+      if (current?.status === 'taken_down') {
+        await clearSocialHashtags(this.hashtags, 'discussion_reply', cmd.replyId);
+        return current;
+      }
       throw new ConflictError(
         'DISCUSSION_REPLY_NOT_FOUND',
         'Balasan sudah di-takedown atau tidak lagi diterbitkan',
@@ -51,6 +65,8 @@ export class TakedownDiscussionReplyUseCase {
       requestId: cmd.requestId ?? null,
     });
 
-    return (await this.repo.findReplyById(cmd.replyId)) ?? reply;
+    const stored = (await this.repo.findReplyById(cmd.replyId)) ?? reply;
+    await clearSocialHashtags(this.hashtags, 'discussion_reply', cmd.replyId);
+    return stored;
   }
 }

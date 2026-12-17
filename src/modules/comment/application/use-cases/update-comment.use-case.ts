@@ -20,6 +20,10 @@ import {
 import type { Comment } from '../../domain/entities/comment.entity';
 import type { CommentRepository } from '../../domain/repositories/comment.repository';
 import type { UgcCommentLemmaRepository } from '@/modules/ugc-comment-lemma/domain/repositories/ugc-comment-lemma.repository';
+import {
+  indexCommentHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 
 export interface UpdateCommentCommand {
   commentId: string;
@@ -37,6 +41,7 @@ export class UpdateCommentUseCase {
     private readonly blocklistRepo: CommentBlocklistRepository,
     private readonly abuse?: RecordAbuseSignalUseCase,
     private readonly ugcLemmaLinks?: UgcCommentLemmaRepository,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: UpdateCommentCommand): Promise<Comment> {
@@ -153,6 +158,11 @@ export class UpdateCommentUseCase {
       }
     }
 
+    await indexCommentHashtags(
+      this.hashtags,
+      updated,
+      updated.createdAt,
+    );
     return updated;
   }
 }

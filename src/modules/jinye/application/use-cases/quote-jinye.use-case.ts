@@ -19,6 +19,10 @@ import {
 } from '../utils/jinye-quota';
 import { assertNotBlockedInteraction } from '@/modules/user-block/application/assert-not-blocked-interaction';
 import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
+import {
+  indexJinyeHashtags,
+  type JinyeHashtagIndex,
+} from '../utils/index-jinye-hashtags';
 
 const MAX_BODY = 500;
 
@@ -42,6 +46,7 @@ export class QuoteJinyeUseCase {
       }) => Promise<void>;
     },
     private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
+    private readonly hashtags?: JinyeHashtagIndex,
   ) {}
 
   async execute(input: {
@@ -135,6 +140,8 @@ export class QuoteJinyeUseCase {
       dedupeKey: `jinye_quote:${created.id}`,
       payload: jinyeFeedPayload({ quoteBody: created.quoteBody ?? quoteBody }),
     });
+
+    await indexJinyeHashtags(this.hashtags, created, created.createdAt);
 
     return created;
   }

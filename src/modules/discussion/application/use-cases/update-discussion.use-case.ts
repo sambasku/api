@@ -17,6 +17,10 @@ import {
 } from '@/shared/moderation/record-abuse-signal.use-case';
 import type { Discussion } from '../../domain/entities/discussion.entity';
 import type { DiscussionRepository } from '../../domain/repositories/discussion.repository';
+import {
+  indexSocialHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 
 export interface UpdateDiscussionCommand {
   discussionId: string;
@@ -59,6 +63,7 @@ export class UpdateDiscussionUseCase {
     private readonly blocklistRepo: CommentBlocklistRepository,
     private readonly abuse?: RecordAbuseSignalUseCase,
     private readonly activityEvents?: Pick<RecordActivityEventUseCase, 'safe'>,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: UpdateDiscussionCommand): Promise<Discussion> {
@@ -162,6 +167,13 @@ export class UpdateDiscussionUseCase {
       });
     }
 
+    await indexSocialHashtags(this.hashtags, {
+      sourceKind: 'discussion',
+      sourceId: updated.id,
+      authorId: updated.userId,
+      body: updated.body ?? '',
+      createdAt: updated.createdAt,
+    });
     return updated;
   }
 }
