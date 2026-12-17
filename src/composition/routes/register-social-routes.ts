@@ -204,6 +204,10 @@ import {
   createAdminContentReportRoutes,
   createContentReportRoutes,
 } from "@/modules/content-report/presentation/v1/content-report.routes";
+import { ListHashtagTimelineUseCase } from "@/modules/hashtag/application/list-hashtag-timeline.use-case";
+import { HashtagTimelineRepositoryImpl } from "@/modules/hashtag/infrastructure/hashtag-timeline.repository.impl";
+import { HashtagController } from "@/modules/hashtag/presentation/v1/hashtag.controller";
+import { createHashtagRoutes } from "@/modules/hashtag/presentation/v1/hashtag.routes";
 
 export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables }>): void {
   const indexHashtags = di.indexHashtags;
@@ -1063,6 +1067,19 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     createAdminContentReportRoutes({
       controller: contentReportController,
       authenticate: di.authenticate,
+    }),
+  );
+
+  const hashtagController = new HashtagController({
+    listTimeline: new ListHashtagTimelineUseCase(
+      new HashtagTimelineRepositoryImpl(db),
+    ),
+  });
+  app.route(
+    "/api/v1/hashtags",
+    createHashtagRoutes({
+      controller: hashtagController,
+      softAuth: di.softAuthenticate,
     }),
   );
 }
