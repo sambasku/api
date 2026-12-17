@@ -527,8 +527,8 @@ bodyType: 'plain',
     };
   case 'streak_reminder':
     return {
-      title: 'Sudah lama tidak mampir',
-      body: 'Kalau sempat, isi jejak kecil hari ini ya - usul, tinjau, atau diskusi.',
+      title: 'SambasKu menunggumu!',
+      body: 'Yuk, ramaikan lagi. Satu usulan, satu tinjauan, atau satu obrolan kecil juga berarti.',
       bodyType: 'plain',
     };
   case 'level_up':
