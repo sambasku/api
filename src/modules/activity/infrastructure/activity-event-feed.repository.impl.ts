@@ -24,7 +24,10 @@ import {
   stripJinyeFeedPrefix,
 } from '../application/utils/activity-body-snippet';
 import { resolveFeedPreview } from '../application/utils/feed-preview';
-import { parseTujumanSharePayload } from '@/modules/tujuman/domain/tujuman-share-payload';
+import {
+  parseTujumanSharePayload,
+  tujumanShareFeedText,
+} from '@/modules/tujuman/domain/tujuman-share-payload';
 import {
   FEED_CATEGORY_KINDS,
   PUBLIC_FEED_HIDDEN_EVENT_KINDS,
@@ -619,7 +622,7 @@ export class ActivityEventFeedRepositoryImpl {
               : 'daily'
             : null,
         summary: tujumanShare
-          ? tujumanShare.copy
+          ? tujumanShareFeedText(tujumanShare)
           : goingBody
           ? goingBody
           : jinyeCopy
@@ -1560,7 +1563,7 @@ sql`(${activityEvents.kind} <> 'search_miss' or not exists (
       kind === 'tujuman_shared' ? parseTujumanSharePayload(frozen) : null;
     const body =
       tujumanShare
-        ? tujumanShare.copy
+        ? tujumanShareFeedText(tujumanShare)
         : isAnnouncement
         ? ''
         : goingBody

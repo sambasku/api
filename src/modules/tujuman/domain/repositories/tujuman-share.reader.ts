@@ -4,6 +4,7 @@ export type TujumanShareDetail = {
   id: string;
   mode: TujumanShareMode;
   copy: string;
+  caption?: string;
   imageUrl: string | null;
   occurredAt: Date;
   actor: {

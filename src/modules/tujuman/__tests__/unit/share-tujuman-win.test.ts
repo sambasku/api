@@ -120,4 +120,77 @@ describe('ShareTujumanWinUseCase', () => {
     ).rejects.toBeInstanceOf(BadRequestError);
     expect(upload).not.toHaveBeenCalled();
   });
+
+  it('caption non-empty masuk payload; kosong di-omit', async () => {
+    const append = vi.fn(async () => 'appended' as const);
+    const uc = new ShareTujumanWinUseCase(
+      { findPlay: vi.fn(async () => wonPlay()) },
+      { append },
+      {
+        execute: vi.fn(async () => ({
+          url: 'https://cdn.example/grid.png',
+          provider: 'github',
+          providerFileId: 'assets/tujuman/x.png',
+          sha: 'abc',
+        })),
+      },
+    );
+
+    await uc.execute({
+      userId: 'user1',
+      puzzleId: 'puzzle1',
+      bytes: png(),
+      mimeType: 'image/png',
+      filename: 'grid.png',
+      caption: '  Hebat!  ',
+    });
+    const stored = (
+      append.mock.calls[0] as unknown as [{ payload: string }]
+    )[0];
+    expect(parseTujumanSharePayload(stored.payload)).toEqual({
+      copy: 'Menyelesaikan Tujuman harian dalam 2 tebakan',
+      imageUrl: 'https://cdn.example/grid.png',
+      mode: 'daily',
+      caption: 'Hebat!',
+    });
+
+    append.mockClear();
+    await uc.execute({
+      userId: 'user1',
+      puzzleId: 'puzzle1',
+      bytes: png(),
+      mimeType: 'image/png',
+      filename: 'grid.png',
+      caption: '   ',
+    });
+    const stored2 = (
+      append.mock.calls[0] as unknown as [{ payload: string }]
+    )[0];
+    expect(parseTujumanSharePayload(stored2.payload)).toEqual({
+      copy: 'Menyelesaikan Tujuman harian dalam 2 tebakan',
+      imageUrl: 'https://cdn.example/grid.png',
+      mode: 'daily',
+    });
+    expect('caption' in JSON.parse(stored2.payload)).toBe(false);
+  });
+
+  it('caption >140 ditolak sebelum upload', async () => {
+    const upload = vi.fn();
+    const uc = new ShareTujumanWinUseCase(
+      { findPlay: vi.fn(async () => wonPlay()) },
+      { append: vi.fn() },
+      { execute: upload },
+    );
+    await expect(
+      uc.execute({
+        userId: 'user1',
+        puzzleId: 'puzzle1',
+        bytes: png(),
+        mimeType: 'image/png',
+        filename: null,
+        caption: 'x'.repeat(141),
+      }),
+    ).rejects.toBeInstanceOf(BadRequestError);
+    expect(upload).not.toHaveBeenCalled();
+  });
 });

@@ -45,6 +45,7 @@ export class TujumanShareReaderImpl implements TujumanShareReader {
       id: row.id,
       mode: payload.mode,
       copy: payload.copy,
+      caption: payload.caption,
       imageUrl: payload.imageUrl,
       occurredAt: row.occurredAt,
       actor: {
