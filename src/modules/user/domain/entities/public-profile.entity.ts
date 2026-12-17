@@ -102,6 +102,8 @@ export interface PublicActivityItem {
   visibility?: 'public' | 'owner_only';
   /** Gambar grid Tujuman. Null untuk kind lain. */
   previewImageUrl?: string | null;
+  /** #512: mode Tujuman (`daily` | `practice`). Null untuk kind lain. */
+  mode?: 'daily' | 'practice' | null;
 }
 
 /** Halaman aktivitas (mode cursor): items + meta keyset. */

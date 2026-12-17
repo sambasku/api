@@ -451,4 +451,137 @@ describe('CreateJinyeUseCase', () => {
       created.id,
     );
   });
+
+  it('mention warga → inbox + push jinye_mention (#513)', async () => {
+    const MENTIONED = '01MENTIONUSER0000000000001';
+    const body = 'Halo @budi di Sambas';
+    const created = makeJinye({ body });
+    const repo = {
+      create: vi.fn(async () => created),
+      findLatestCreatedAtByUser: vi.fn(async () => null),
+      findLatestQuotaConsumingCreatedAtByUser: vi.fn(async () => null),
+      purgeViewsForAuthorExcept: vi.fn(async () => 0),
+    } as unknown as JinyeRepository;
+    const inbox = { execute: vi.fn(async () => undefined) };
+    const notifyUser = { execute: vi.fn(async () => undefined) };
+    const userRepo = {
+      findById: vi.fn(async () => ({
+        id: ACTOR,
+        username: 'aji',
+        displayName: 'Aji',
+      })),
+      findMentionableByUsernames: vi.fn(async () => [
+        { id: MENTIONED, username: 'budi', displayName: 'Budi' },
+      ]),
+    };
+    const userBlocks = {
+      isBlockedEitherWay: vi.fn(async () => false),
+    };
+    const uc = new CreateJinyeUseCase(
+      repo,
+      { record: vi.fn(async () => undefined) } as never,
+      { listAllActiveWords: vi.fn(async () => []) },
+      undefined,
+      undefined,
+      undefined,
+      userRepo as never,
+      inbox as never,
+      notifyUser as never,
+      userBlocks,
+    );
+
+    await uc.execute({ userId: ACTOR, body });
+
+    expect(inbox.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: MENTIONED,
+        type: 'jinye_mention',
+        targetKind: 'jinye',
+        targetId: created.id,
+        actionKind: 'jinye',
+        actionValue: created.id,
+      }),
+    );
+    expect(notifyUser.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: MENTIONED,
+        data: expect.objectContaining({ type: 'jinye_mention' }),
+      }),
+    );
+  });
+
+  it('mention skip self dan either-way block (#513)', async () => {
+    const BLOCKED = '01BLOCKEDUSER0000000000001';
+    const body = 'Hai @aji dan @blocked';
+    const created = makeJinye({ body });
+    const repo = {
+      create: vi.fn(async () => created),
+      findLatestCreatedAtByUser: vi.fn(async () => null),
+      findLatestQuotaConsumingCreatedAtByUser: vi.fn(async () => null),
+      purgeViewsForAuthorExcept: vi.fn(async () => 0),
+    } as unknown as JinyeRepository;
+    const inbox = { execute: vi.fn(async () => undefined) };
+    const notifyUser = { execute: vi.fn(async () => undefined) };
+    const userRepo = {
+      findById: vi.fn(async () => ({
+        id: ACTOR,
+        username: 'aji',
+        displayName: 'Aji',
+      })),
+      findMentionableByUsernames: vi.fn(async () => [
+        { id: ACTOR, username: 'aji', displayName: 'Aji' },
+        { id: BLOCKED, username: 'blocked', displayName: 'Blocked' },
+      ]),
+    };
+    const userBlocks = {
+      isBlockedEitherWay: vi.fn(async (_a: string, b: string) => b === BLOCKED),
+    };
+    const uc = new CreateJinyeUseCase(
+      repo,
+      { record: vi.fn(async () => undefined) } as never,
+      { listAllActiveWords: vi.fn(async () => []) },
+      undefined,
+      undefined,
+      undefined,
+      userRepo as never,
+      inbox as never,
+      notifyUser as never,
+      userBlocks,
+    );
+
+    await uc.execute({ userId: ACTOR, body });
+
+    expect(inbox.execute).not.toHaveBeenCalled();
+    expect(notifyUser.execute).not.toHaveBeenCalled();
+    expect(userBlocks.isBlockedEitherWay).toHaveBeenCalledWith(ACTOR, BLOCKED);
+  });
+
+  it('ask_lemma tidak kirim mention notify', async () => {
+    const created = makeJinye({ body: 'batang', askLemma: 'batang' });
+    const repo = {
+      create: vi.fn(async () => created),
+      findLatestCreatedAtByUser: vi.fn(async () => null),
+      findLatestQuotaConsumingCreatedAtByUser: vi.fn(async () => null),
+      purgeViewsForAuthorExcept: vi.fn(async () => 0),
+    } as unknown as JinyeRepository;
+    const inbox = { execute: vi.fn(async () => undefined) };
+    const userRepo = {
+      findById: vi.fn(),
+      findMentionableByUsernames: vi.fn(),
+    };
+    const uc = new CreateJinyeUseCase(
+      repo,
+      { record: vi.fn(async () => undefined) } as never,
+      { listAllActiveWords: vi.fn(async () => []) },
+      undefined,
+      undefined,
+      undefined,
+      userRepo as never,
+      inbox as never,
+    );
+
+    await uc.execute({ userId: ACTOR, askLemma: 'batang' });
+    expect(inbox.execute).not.toHaveBeenCalled();
+    expect(userRepo.findMentionableByUsernames).not.toHaveBeenCalled();
+  });
 });

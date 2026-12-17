@@ -65,6 +65,11 @@ export interface ActivityTarget {
    * antrean). Null/`published` = kata tayang normal.
    */
   status?: 'published' | 'pending_review' | null;
+  /**
+   * #512: mode mainan Tujuman (`daily` | `practice`). Hanya kind `tujuman`.
+   * `id` = ULID event share; mode dipakai fallback buka game tanpa gambar.
+   */
+  mode?: 'daily' | 'practice' | null;
 }
 
 export interface ActivityItem {

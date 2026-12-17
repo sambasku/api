@@ -610,6 +610,14 @@ export class ActivityEventFeedRepositoryImpl {
         targetType: navTarget?.type ?? null,
         visibility: row.visibility === 'owner_only' ? 'owner_only' : 'public',
         previewImageUrl: tujumanShare?.imageUrl ?? null,
+        // #512: mode mainan untuk fallback nav game (tanpa gambar).
+        mode: tujumanShare
+          ? tujumanShare.mode
+          : kind === 'tujuman_shared'
+            ? row.targetId === 'practice'
+              ? 'practice'
+              : 'daily'
+            : null,
         summary: tujumanShare
           ? tujumanShare.copy
           : goingBody
@@ -1809,6 +1817,7 @@ return KIND_BODY[kind];
   private targetFor(
     kind: ActivityEventKind,
     row: {
+      id: string;
       targetId: string | null;
       targetWordId: string | null;
       missDirection: string | null;
@@ -1818,13 +1827,13 @@ return KIND_BODY[kind];
       karyaSlug?: string | null;
       kreatorSlug?: string | null;
       eventSlug?: string | null;
-cuisineSlug?: string | null;
-replyParentId?: string | null;
-welcomeJoinedUsername?: string | null;
-jinyeCommentParentId?: string | null;
-articleSlug?: string | null;
-tuturAdatSlug?: string | null;
-},
+      cuisineSlug?: string | null;
+      replyParentId?: string | null;
+      welcomeJoinedUsername?: string | null;
+      jinyeCommentParentId?: string | null;
+      articleSlug?: string | null;
+      tuturAdatSlug?: string | null;
+    },
     word: { id: string; lemma: string } | null,
   ): ActivityItem['target'] {
     switch (kind) {
@@ -1857,8 +1866,13 @@ tuturAdatSlug?: string | null;
         return { type: 'chat', id: 'public' };
       case 'leaderboard_rank_shared':
         return row.targetId ? { type: 'leaderboard', id: row.targetId! } : null;
-      case 'tujuman_shared':
-        return row.targetId ? { type: 'tujuman', id: row.targetId! } : null;
+      case 'tujuman_shared': {
+        // #512: id = ULID event (bukan mode). Mode dari kolom targetId
+        // (`daily`|`practice`) untuk fallback buka game tanpa gambar.
+        const mode =
+          row.targetId === 'practice' ? ('practice' as const) : ('daily' as const);
+        return { type: 'tujuman', id: row.id, mode };
+      }
       case 'search_miss':
         return row.targetId
           ? {

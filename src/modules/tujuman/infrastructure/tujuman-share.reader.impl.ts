@@ -1,6 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { activityEvents, users } from '@/shared/database/drizzle/schema';
+import { normalizeTujumanShareId } from '../domain/normalize-tujuman-share-id';
 import { parseTujumanSharePayload } from '../domain/tujuman-share-payload';
 import type {
   TujumanShareDetail,
@@ -12,6 +13,9 @@ export class TujumanShareReaderImpl implements TujumanShareReader {
   constructor(private readonly db: AppDatabase) {}
 
   async findById(id: string): Promise<TujumanShareDetail | null> {
+    // #512: feed beranda kirim `tujuman:<ulid>`; tolak mode daily/practice.
+    const eventId = normalizeTujumanShareId(id);
+    if (!eventId) return null;
     const [row] = await this.db
       .select({
         id: activityEvents.id,
@@ -25,7 +29,7 @@ export class TujumanShareReaderImpl implements TujumanShareReader {
       .innerJoin(users, eq(users.id, activityEvents.actorId))
       .where(
         and(
-          eq(activityEvents.id, id),
+          eq(activityEvents.id, eventId),
           eq(activityEvents.kind, 'tujuman_shared'),
           eq(activityEvents.visibility, 'public'),
           isNull(activityEvents.hiddenAt),

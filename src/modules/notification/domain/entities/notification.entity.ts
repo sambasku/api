@@ -17,6 +17,8 @@ export type InboxNotificationType =
   | 'pantun_reply'
   | 'pantun_mention'
   | 'jinye_comment'
+  /** #513: @username di body Jinye OP. */
+  | 'jinye_mention'
   /** Reaksi (love/haha/…) pada OP Jinye. */
   | 'jinye_react'
   | 'pantun_react'
@@ -262,6 +264,12 @@ export function inboxCopyFor(type: InboxNotificationType): { title: string; body
       return {
         title: 'Balasan Jinye baru',
         body: 'Ada balasan baru di Jinye kamu.',
+        bodyType: 'plain',
+      };
+    case 'jinye_mention':
+      return {
+        title: 'Kamu disebut di Jinye',
+        body: 'Seseorang menyebutmu di Jinye.',
         bodyType: 'plain',
       };
     case 'welcome_comment':

@@ -124,6 +124,7 @@ export class UserController {
           ...(item.previewImageUrl
             ? { preview_image_url: item.previewImageUrl }
             : {}),
+          ...(item.mode ? { mode: item.mode } : {}),
         })),
       },
       // Mode merge (tanpa filter kind) tidak punya cursor - meta diabaikan.
@@ -187,8 +188,11 @@ export class UserController {
   }
 
   /** Internal method untuk routes cache - return raw items. */
-  async suggestMentionInternal(q: string): Promise<MentionUserRow[]> {
-    return this.deps.suggestMention.execute(q);
+  async suggestMentionInternal(
+    q: string,
+    viewerId?: string | null,
+  ): Promise<MentionUserRow[]> {
+    return this.deps.suggestMention.execute(q, viewerId);
   }
 
   async checkUsernameAvailability(c: Context, username: string) {
