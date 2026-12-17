@@ -9,6 +9,15 @@ export function tujumanViewerCanHoldDaily(viewerKey: string): boolean {
   return viewerKey.startsWith('u:') || viewerKey.startsWith('d:');
 }
 
+async function shouldKeepUnplayableSnapshot(
+  repo: TujumanRepository,
+  viewerKey: string,
+  snapshot: TujumanPuzzleSnapshot,
+): Promise<boolean> {
+  const play = await repo.findPlay(snapshot.puzzle_id, viewerKey);
+  return play?.status === 'won' || play?.status === 'lost';
+}
+
 export async function resolveDailyTujumanPuzzle(
   repo: TujumanRepository,
   viewerKey: string,
@@ -20,12 +29,18 @@ export async function resolveDailyTujumanPuzzle(
   const existing = await repo.getDailyAssignment(viewerKey, date);
   if (existing) {
     if (isTujumanSnapshotPlayable(existing)) return existing;
+    if (await shouldKeepUnplayableSnapshot(repo, viewerKey, existing)) {
+      return existing;
+    }
     await repo.discardInvalidDailyAssignment(viewerKey, date);
   }
 
   const prior = await repo.findViewerDailyPlay(viewerKey, date);
   if (prior) {
     if (!isTujumanSnapshotPlayable(prior)) {
+      if (await shouldKeepUnplayableSnapshot(repo, viewerKey, prior)) {
+        return prior;
+      }
       await repo.discardInvalidDailyAssignment(viewerKey, date);
     } else {
       const round = await repo.getHistoryRound();
@@ -44,6 +59,9 @@ export async function resolveDailyTujumanPuzzle(
     const again = await repo.getDailyAssignment(viewerKey, date);
     if (again) {
       if (isTujumanSnapshotPlayable(again)) return again;
+      if (await shouldKeepUnplayableSnapshot(repo, viewerKey, again)) {
+        return again;
+      }
       await repo.discardInvalidDailyAssignment(viewerKey, date);
       continue;
     }
@@ -86,8 +104,12 @@ export async function resolveDailyTujumanPuzzle(
     if (claim === 'word_taken') continue;
     if (claim === 'viewer_taken') {
       const taken = await repo.getDailyAssignment(viewerKey, date);
-      if (taken && isTujumanSnapshotPlayable(taken)) return taken;
-      if (taken) await repo.discardInvalidDailyAssignment(viewerKey, date);
+      if (!taken) continue;
+      if (isTujumanSnapshotPlayable(taken)) return taken;
+      if (await shouldKeepUnplayableSnapshot(repo, viewerKey, taken)) {
+        return taken;
+      }
+      await repo.discardInvalidDailyAssignment(viewerKey, date);
       continue;
     }
     await repo.savePuzzleSnapshot(snapshot);
@@ -95,6 +117,8 @@ export async function resolveDailyTujumanPuzzle(
   }
 
   const last = await repo.getDailyAssignment(viewerKey, date);
-  if (last && isTujumanSnapshotPlayable(last)) return last;
+  if (!last) return null;
+  if (isTujumanSnapshotPlayable(last)) return last;
+  if (await shouldKeepUnplayableSnapshot(repo, viewerKey, last)) return last;
   return null;
 }

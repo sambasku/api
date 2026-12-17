@@ -25,9 +25,13 @@ const TRANS_SEMI = ulid26('01TUJUMANTRNSEMI');
 const TRANS_SIANGE = ulid26('01TUJUMANTRNSIAN');
 const PUZZLE_ID = ulid26('01TUJUMANPUZZLE01');
 const PUZZLE_BAD = ulid26('01TUJUMANPUZZLEBAD');
+const PUZZLE_BAD_GONE = ulid26('01TUJUMANPUZGONE1');
+const PUZZLE_BAD_KEEP = ulid26('01TUJUMANPUZKEEP1');
 const GUESS_WIN = ulid26('01TUJUMANGUESSWIN1');
 const GUESS_BAD = ulid26('01TUJUMANGUESSBAD1');
 const GUESS_IDEM = ulid26('01TUJUMANGUESSID1');
+const GUESS_GONE = ulid26('01TUJUMANGUESSGONE1');
+const PLAY_BAD_KEEP = ulid26('01TUJUMANPLAYKEEP1');
 const DEVICE_INVALID = 'tujuman-e2e-invalid-dv';
 const DEVICE_IDEM = 'tujuman-e2e-idem-dev01';
 const DEVICE_WIN = 'tujuman-e2e-win-dev-001';
@@ -368,6 +372,123 @@ describe.skipIf(!hasTestDb)('Tujuman API', () => {
     expect(snap.lemma).toBeDefined();
     expect(snap.lemma).not.toBe("siange'");
     expect(/^[A-Za-z]+$/.test(snap.lemma!)).toBe(true);
+  });
+
+  it('POST guess pada snapshot non-huruf mengembalikan PUZZLE_GONE', async () => {
+    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
+    const { appSettings } = await import('@/shared/database/drizzle/schema');
+    const { wibDateString } = await import(
+      '@/modules/word/application/use-cases/get-word-of-day.use-case'
+    );
+    const { tujumanPuzzleSettingKey } = await import(
+      '@/modules/tujuman/domain/tujuman-puzzle'
+    );
+
+    const date = wibDateString(new Date());
+    const device = 'tujuman-e2e-guess-gone';
+    const badSnap = {
+      puzzle_id: PUZZLE_BAD_GONE,
+      word_id: WORD_SIANGE,
+      lemma: "siange'",
+      letter_count: 7,
+      clue: 'waktu siang',
+      clue_kind: 'translation' as const,
+      date,
+      mode: 'daily' as const,
+    };
+    await getTestDb().insert(appSettings).values({
+      key: tujumanPuzzleSettingKey(PUZZLE_BAD_GONE),
+      value: JSON.stringify(badSnap),
+      type: 'string',
+      updatedAt: new Date(),
+    });
+
+    const res = await app.request('/api/v1/tujuman/guess', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Device-Id': device,
+      },
+      body: JSON.stringify({
+        puzzle_id: PUZZLE_BAD_GONE,
+        guess: 'SIANGEX',
+        guess_id: GUESS_GONE,
+      }),
+    });
+    expect(res.status).toBe(410);
+    const body = (await res.json()) as { error_code: string };
+    expect(body.error_code).toBe('PUZZLE_GONE');
+  });
+
+  it('GET today tidak heal assignment jelek yang sudah lost', async () => {
+    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
+    const { tujumanDailyAssignments, appSettings, tujumanPlays } = await import(
+      '@/shared/database/drizzle/schema'
+    );
+    const { wibDateString } = await import(
+      '@/modules/word/application/use-cases/get-word-of-day.use-case'
+    );
+    const { tujumanPuzzleSettingKey } = await import(
+      '@/modules/tujuman/domain/tujuman-puzzle'
+    );
+
+    const date = wibDateString(new Date());
+    const device = 'tujuman-e2e-keep-lost';
+    const viewerKey = `d:${device}`;
+    const badSnap = {
+      puzzle_id: PUZZLE_BAD_KEEP,
+      word_id: WORD_SIANGE,
+      lemma: "siange'",
+      letter_count: 7,
+      clue: 'waktu siang',
+      clue_kind: 'translation' as const,
+      date,
+      mode: 'daily' as const,
+    };
+    const badBody = JSON.stringify(badSnap);
+    const db = getTestDb();
+    await db.insert(appSettings).values({
+      key: tujumanPuzzleSettingKey(PUZZLE_BAD_KEEP),
+      value: badBody,
+      type: 'string',
+      updatedAt: new Date(),
+    });
+    await db.insert(tujumanDailyAssignments).values({
+      viewerKey,
+      dailyDate: date,
+      puzzleId: PUZZLE_BAD_KEEP,
+      wordId: WORD_SIANGE,
+      round: 1,
+      snapshotJson: badBody,
+    });
+    await db.insert(tujumanPlays).values({
+      id: PLAY_BAD_KEEP,
+      puzzleId: PUZZLE_BAD_KEEP,
+      viewerKey,
+      mode: 'daily',
+      dailyDate: date,
+      remaining: 0,
+      status: 'lost',
+      guessesJson: [],
+      solutionLemma: "siange'",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const res = await app.request('/api/v1/tujuman/today', {
+      headers: { 'X-Device-Id': device },
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      data: {
+        puzzle_id: string;
+        play: { status: string; solution?: string };
+      } | null;
+    };
+    expect(body.data).not.toBeNull();
+    expect(body.data!.puzzle_id).toBe(PUZZLE_BAD_KEEP);
+    expect(body.data!.play.status).toBe('lost');
+    expect(body.data!.play.solution).toBe("siange'");
   });
 
   it('GET practice tidak memilih lemma berpemisah dan tidak membuat harian', async () => {
