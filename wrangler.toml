@@ -102,8 +102,11 @@ enabled = true
 [placement]
 mode = "smart"
 
-# Tanpa [triggers] crons: semua job terjadwal dijalankan Dagu
-# (api/ops/dagu, docs/api/ADR-dagu-scheduler.md).
+# Cron kosong WAJIB eksplisit: omit [triggers]/crons biarkan trigger
+# lama di Cloudflare (error tiap menit: Handler does not export scheduled()).
+# Semua job terjadwal = Dagu (api/ops/dagu, docs/api/ADR-dagu-scheduler.md).
+[triggers]
+crons = []
 
 # Custom domain API produksi (pola sama staging: host penuh, bukan path).
 # api.sambasku.com punya DNS records eksternal (error 100117) - Worker pakai
@@ -172,6 +175,10 @@ enabled = true
 
 [env.staging.placement]
 mode = "smart"
+
+# Sama prod: kosongkan cron supaya deploy menghapus trigger lama.
+[env.staging.triggers]
+crons = []
 
 # Secrets staging:
 #   npx wrangler secret put DATABASE_URL --env staging
