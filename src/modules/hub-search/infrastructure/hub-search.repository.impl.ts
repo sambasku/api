@@ -1,0 +1,107 @@
+import { and, asc, isNull, like, sql } from 'drizzle-orm';
+import type { AppDatabase } from '@/shared/database/drizzle/client';
+import { hashtags } from '@/shared/database/drizzle/schema/hashtags.schema';
+import { escapeLikePattern } from '../domain/normalize-hub-query';
+import type {
+  HubContentHit,
+  HubHashtagHit,
+  HubSearchRepository,
+} from '../domain/hub-search.repository';
+
+type ContentRow = {
+  source_kind: string;
+  id: string;
+  preview: string | null;
+  created_at: number | Date | null;
+};
+
+const CONTENT_KINDS = new Set(['jinye', 'chat', 'pantun', 'discussion']);
+
+function toCreatedAt(raw: number | Date | null | undefined): Date {
+  if (raw instanceof Date) return raw;
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    // Drizzle timestamp mode may already be ms; libsql raw often seconds.
+    return new Date(raw > 1e12 ? raw : raw * 1000);
+  }
+  return new Date(0);
+}
+
+export class HubSearchRepositoryImpl implements HubSearchRepository {
+  constructor(private readonly db: AppDatabase) {}
+
+  async searchHashtags(prefix: string, limit: number): Promise<HubHashtagHit[]> {
+    if (!prefix || limit <= 0) return [];
+    const rows = await this.db
+      .select({ id: hashtags.id, tag: hashtags.tag })
+      .from(hashtags)
+      .where(and(isNull(hashtags.blockedAt), like(hashtags.tag, `${prefix}%`)))
+      .orderBy(asc(hashtags.tag))
+      .limit(limit);
+    return rows.map((r) => ({ id: r.id, tag: r.tag }));
+  }
+
+  /**
+   * Satu execute: UNION ALL 4 sumber (subquery LIMIT per kind).
+   * LIKE ESCAPE supaya `%`/`_` di query user tidak jadi wildcard.
+   */
+  async searchContent(needle: string, limit: number): Promise<HubContentHit[]> {
+    if (!needle.trim() || limit <= 0) return [];
+    const pattern = `%${escapeLikePattern(needle.trim())}%`;
+    const perKind = Math.max(1, Math.min(limit, 20));
+
+    const rows = await this.db.all<ContentRow>(sql`
+      SELECT source_kind, id, preview, created_at FROM (
+        SELECT 'jinye' AS source_kind, id,
+          substr(body, 1, 120) AS preview, created_at
+        FROM jinye
+        WHERE status = 'published' AND body LIKE ${pattern} ESCAPE '\\'
+        ORDER BY created_at DESC, id DESC
+        LIMIT ${perKind}
+      )
+      UNION ALL
+      SELECT source_kind, id, preview, created_at FROM (
+        SELECT 'chat' AS source_kind, id,
+          substr(COALESCE(body, ''), 1, 120) AS preview, created_at
+        FROM chat_messages
+        WHERE deleted_at IS NULL AND kind = 'text'
+          AND body LIKE ${pattern} ESCAPE '\\'
+        ORDER BY created_at DESC, id DESC
+        LIMIT ${perKind}
+      )
+      UNION ALL
+      SELECT source_kind, id, preview, created_at FROM (
+        SELECT 'pantun' AS source_kind, id,
+          substr(CAST(lines AS TEXT), 1, 120) AS preview, created_at
+        FROM pantuns
+        WHERE status = 'published'
+          AND CAST(lines AS TEXT) LIKE ${pattern} ESCAPE '\\'
+        ORDER BY created_at DESC, id DESC
+        LIMIT ${perKind}
+      )
+      UNION ALL
+      SELECT source_kind, id, preview, created_at FROM (
+        SELECT 'discussion' AS source_kind, id,
+          substr(COALESCE(body, ''), 1, 120) AS preview, created_at
+        FROM discussions
+        WHERE status = 'published'
+          AND body LIKE ${pattern} ESCAPE '\\'
+        ORDER BY created_at DESC, id DESC
+        LIMIT ${perKind}
+      )
+      ORDER BY created_at DESC
+      LIMIT ${limit}
+    `);
+
+    const out: HubContentHit[] = [];
+    for (const r of rows) {
+      if (!CONTENT_KINDS.has(r.source_kind)) continue;
+      out.push({
+        sourceKind: r.source_kind as HubContentHit['sourceKind'],
+        id: r.id,
+        preview: (r.preview ?? '').slice(0, 120),
+        createdAt: toCreatedAt(r.created_at),
+      });
+    }
+    return out;
+  }
+}

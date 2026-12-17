@@ -208,6 +208,12 @@ import { ListHashtagTimelineUseCase } from "@/modules/hashtag/application/list-h
 import { HashtagTimelineRepositoryImpl } from "@/modules/hashtag/infrastructure/hashtag-timeline.repository.impl";
 import { HashtagController } from "@/modules/hashtag/presentation/v1/hashtag.controller";
 import { createHashtagRoutes } from "@/modules/hashtag/presentation/v1/hashtag.routes";
+import { HubSearchUseCase } from "@/modules/hub-search/application/hub-search.use-case";
+import { HubSearchRepositoryImpl } from "@/modules/hub-search/infrastructure/hub-search.repository.impl";
+import { HubSearchController } from "@/modules/hub-search/presentation/v1/hub-search.controller";
+import { createHubSearchRoutes } from "@/modules/hub-search/presentation/v1/hub-search.routes";
+import { SuggestMentionUsersUseCase } from "@/modules/user/application/use-cases/suggest-mention-users.use-case";
+import { SearchWordsUseCase } from "@/modules/word/application/use-cases/search-words.use-case";
 
 export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables }>): void {
   const indexHashtags = di.indexHashtags;
@@ -1079,6 +1085,26 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     "/api/v1/hashtags",
     createHashtagRoutes({
       controller: hashtagController,
+      softAuth: di.softAuthenticate,
+    }),
+  );
+
+  const hubSearchController = new HubSearchController({
+    search: new HubSearchUseCase(
+      new HubSearchRepositoryImpl(db),
+      new SuggestMentionUsersUseCase(di.publicUserRepo),
+      new SearchWordsUseCase(
+        di.wordRepo,
+        di.searchMissRepo,
+        di.commentBlocklistRepo,
+        di.activityEvents,
+      ),
+    ),
+  });
+  app.route(
+    "/api/v1/search",
+    createHubSearchRoutes({
+      controller: hubSearchController,
       softAuth: di.softAuthenticate,
     }),
   );
