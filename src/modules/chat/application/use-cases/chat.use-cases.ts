@@ -36,6 +36,10 @@ import type {
   ChatRepository,
   ListChatMessagesResult,
 } from '../../domain/repositories/chat.repository';
+import {
+  decodeChatSearchCursor,
+  encodeChatSearchCursor,
+} from '../utils/chat-search-helpers';
 import type { StickerRepository } from '@/modules/sticker/domain/repositories/sticker.repository';
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
 import { assertNotBlockedInteraction } from '@/modules/user-block/application/assert-not-blocked-interaction';
@@ -105,6 +109,8 @@ export interface ListChatMessagesCommand {
   beforeId?: string;
   afterCreatedAt?: Date;
   afterId?: string;
+  /** Mutex dengan before_/after_ - jendela di sekitar pesan. */
+  aroundId?: string;
   viewerId?: string | null;
 }
 
@@ -114,6 +120,7 @@ export class ListChatMessagesUseCase {
   async execute(cmd: ListChatMessagesCommand): Promise<ListChatMessagesResult> {
     const hasBefore = Boolean(cmd.beforeCreatedAt && cmd.beforeId);
     const hasAfter = Boolean(cmd.afterCreatedAt && cmd.afterId);
+    const hasAround = Boolean(cmd.aroundId);
     if (
       (cmd.beforeCreatedAt && !cmd.beforeId) ||
       (cmd.beforeId && !cmd.beforeCreatedAt)
@@ -144,6 +151,30 @@ export class ListChatMessagesUseCase {
         },
       ]);
     }
+    if (hasAround && (hasBefore || hasAfter)) {
+      throw new ValidationError([
+        {
+          field: 'around_id',
+          message: 'around_id tidak bisa digabung dengan before_* atau after_*',
+        },
+      ]);
+    }
+
+    if (hasAround && cmd.aroundId) {
+      const around = await this.repo.listAround({
+        channel: CHAT_CHANNEL_PUBLIC,
+        aroundId: cmd.aroundId,
+        limit: cmd.limit ?? 50,
+        viewerId: cmd.viewerId,
+      });
+      if (!around) {
+        throw new NotFoundError(
+          'CHAT_MESSAGE_NOT_FOUND',
+          'Pesan tidak ditemukan',
+        );
+      }
+      return around;
+    }
 
     return this.repo.list({
       channel: CHAT_CHANNEL_PUBLIC,
@@ -154,6 +185,65 @@ export class ListChatMessagesUseCase {
       afterId: cmd.afterId,
       viewerId: cmd.viewerId,
     });
+  }
+}
+
+export interface SearchChatMessagesCommand {
+  q: string;
+  limit?: number;
+  cursor?: string;
+  viewerId?: string | null;
+}
+
+export class SearchChatMessagesUseCase {
+  constructor(private readonly repo: ChatRepository) {}
+
+  async execute(cmd: SearchChatMessagesCommand) {
+    const q = cmd.q.trim();
+    if (q.length < 2) {
+      throw new ValidationError([
+        { field: 'q', message: 'Kata kunci minimal 2 karakter' },
+      ]);
+    }
+    if (q.length > 64) {
+      throw new ValidationError([
+        { field: 'q', message: 'Kata kunci maksimal 64 karakter' },
+      ]);
+    }
+
+    let beforeCreatedAt: Date | undefined;
+    let beforeId: string | undefined;
+    if (cmd.cursor) {
+      const decoded = decodeChatSearchCursor(cmd.cursor);
+      if (!decoded) {
+        throw new ValidationError([
+          { field: 'cursor', message: 'Cursor tidak valid' },
+        ]);
+      }
+      beforeCreatedAt = decoded.createdAt;
+      beforeId = decoded.id;
+    }
+
+    const page = await this.repo.search({
+      channel: CHAT_CHANNEL_PUBLIC,
+      q,
+      limit: cmd.limit ?? 20,
+      beforeCreatedAt,
+      beforeId,
+      viewerId: cmd.viewerId,
+    });
+
+    const last = page.items[page.items.length - 1];
+    const nextCursor =
+      page.hasMore && last
+        ? encodeChatSearchCursor(last.createdAt, last.id)
+        : null;
+
+    return {
+      items: page.items,
+      hasMore: page.hasMore,
+      nextCursor,
+    };
   }
 }
 
