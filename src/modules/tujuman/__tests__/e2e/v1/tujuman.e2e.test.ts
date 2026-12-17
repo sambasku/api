@@ -12,15 +12,19 @@ const WORD_BUKU = ulid26('01TUJUMANWORDBUKU');
 const WORD_JATI = ulid26('01TUJUMANWORDJATI');
 const WORD_KATA1 = ulid26('01TUJUMANWORDKAT1');
 const WORD_SEMI = ulid26('01TUJUMANWORDSEMI');
+const WORD_SIANGE = ulid26('01TUJUMANWORDSIAN');
 const MEANING_BUKU = ulid26('01TUJUMANMEANBUKU');
 const MEANING_JATI = ulid26('01TUJUMANMANJATI');
 const MEANING_KATA1 = ulid26('01TUJUMANMEANKAT1');
 const MEANING_SEMI = ulid26('01TUJUMANMEANSEMI');
+const MEANING_SIANGE = ulid26('01TUJUMANMEANSIAN');
 const TRANS_BUKU = ulid26('01TUJUMANTRANBUKU');
 const TRANS_JATI = ulid26('01TUJUMANTRANJATI');
 const TRANS_KATA1 = ulid26('01TUJUMANTRNKAT1');
 const TRANS_SEMI = ulid26('01TUJUMANTRNSEMI');
+const TRANS_SIANGE = ulid26('01TUJUMANTRNSIAN');
 const PUZZLE_ID = ulid26('01TUJUMANPUZZLE01');
+const PUZZLE_BAD = ulid26('01TUJUMANPUZZLEBAD');
 const GUESS_WIN = ulid26('01TUJUMANGUESSWIN1');
 const GUESS_BAD = ulid26('01TUJUMANGUESSBAD1');
 const GUESS_IDEM = ulid26('01TUJUMANGUESSID1');
@@ -150,6 +154,16 @@ describe.skipIf(!hasTestDb)('Tujuman API', () => {
         wordType: 'word',
         lemmaAllowsComma: false,
       },
+      {
+        id: WORD_SIANGE,
+        languageId: LANG,
+        lemma: "siange'",
+        status: 'published',
+        isVerified: true,
+        verifiedAt: new Date(),
+        wordType: 'word',
+        lemmaAllowsComma: false,
+      },
     ]);
     await db.insert(meanings).values([
       {
@@ -188,6 +202,15 @@ describe.skipIf(!hasTestDb)('Tujuman API', () => {
         isHaveDefinition: true,
         isHaveTranslation: true,
       },
+      {
+        id: MEANING_SIANGE,
+        wordId: WORD_SIANGE,
+        definition: 'siang hari',
+        status: 'published',
+        isVerified: true,
+        isHaveDefinition: true,
+        isHaveTranslation: true,
+      },
     ]);
     await db.insert(meaningTranslations).values([
       {
@@ -213,6 +236,12 @@ describe.skipIf(!hasTestDb)('Tujuman API', () => {
         meaningId: MEANING_SEMI,
         languageId: IDN,
         translationText: 'tidak sepenuhnya ada',
+      },
+      {
+        id: TRANS_SIANGE,
+        meaningId: MEANING_SIANGE,
+        languageId: IDN,
+        translationText: 'waktu siang',
       },
     ]);
 
@@ -254,7 +283,7 @@ describe.skipIf(!hasTestDb)('Tujuman API', () => {
     app = appModule.app;
   });
 
-  it('pool mengecualikan lemma berpemisah', async () => {
+  it('pool mengecualikan lemma berpemisah dan non-huruf', async () => {
     const { getTestDb } = await import('@/shared/database/drizzle/test-client');
     const { appSettingsRepo, commentBlocklistRepo } = await import(
       '@/composition/container'
@@ -271,8 +300,74 @@ describe.skipIf(!hasTestDb)('Tujuman API', () => {
     const ids = new Set(candidates.map((c) => c.wordId));
     expect(ids.has(WORD_KATA1)).toBe(false);
     expect(ids.has(WORD_SEMI)).toBe(false);
+    expect(ids.has(WORD_SIANGE)).toBe(false);
     expect(ids.has(WORD_BUKU)).toBe(true);
     expect(ids.has(WORD_JATI)).toBe(true);
+  });
+
+  it('GET today heal assignment lemma non-huruf seperti siange', async () => {
+    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
+    const { tujumanDailyAssignments, appSettings } = await import(
+      '@/shared/database/drizzle/schema'
+    );
+    const { wibDateString } = await import(
+      '@/modules/word/application/use-cases/get-word-of-day.use-case'
+    );
+    const { tujumanPuzzleSettingKey } = await import(
+      '@/modules/tujuman/domain/tujuman-puzzle'
+    );
+    const { eq } = await import('drizzle-orm');
+
+    const date = wibDateString(new Date());
+    const device = 'tujuman-e2e-heal-siange';
+    const viewerKey = `d:${device}`;
+    const badSnap = {
+      puzzle_id: PUZZLE_BAD,
+      word_id: WORD_SIANGE,
+      lemma: "siange'",
+      letter_count: 7,
+      clue: 'waktu siang',
+      clue_kind: 'translation' as const,
+      date,
+      mode: 'daily' as const,
+    };
+    const badBody = JSON.stringify(badSnap);
+    const db = getTestDb();
+    await db.insert(appSettings).values({
+      key: tujumanPuzzleSettingKey(PUZZLE_BAD),
+      value: badBody,
+      type: 'string',
+      updatedAt: new Date(),
+    });
+    await db.insert(tujumanDailyAssignments).values({
+      viewerKey,
+      dailyDate: date,
+      puzzleId: PUZZLE_BAD,
+      wordId: WORD_SIANGE,
+      round: 1,
+      snapshotJson: badBody,
+    });
+
+    const res = await app.request('/api/v1/tujuman/today', {
+      headers: { 'X-Device-Id': device },
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      data: { puzzle_id: string; letter_count: number; clue: string } | null;
+    };
+    expect(body.data).not.toBeNull();
+    expect(body.data!.puzzle_id).not.toBe(PUZZLE_BAD);
+    expect(body.data!.letter_count).toBeGreaterThanOrEqual(4);
+    expect(body.data!.letter_count).toBeLessThanOrEqual(8);
+
+    const [row] = await db
+      .select({ snapshotJson: tujumanDailyAssignments.snapshotJson })
+      .from(tujumanDailyAssignments)
+      .where(eq(tujumanDailyAssignments.viewerKey, viewerKey));
+    const snap = JSON.parse(row?.snapshotJson ?? '{}') as { lemma?: string };
+    expect(snap.lemma).toBeDefined();
+    expect(snap.lemma).not.toBe("siange'");
+    expect(/^[A-Za-z]+$/.test(snap.lemma!)).toBe(true);
   });
 
   it('GET practice tidak memilih lemma berpemisah dan tidak membuat harian', async () => {

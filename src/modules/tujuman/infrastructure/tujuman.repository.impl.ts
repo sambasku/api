@@ -179,6 +179,39 @@ export class TujumanRepositoryImpl implements TujumanRepository {
     return this.getPuzzleSnapshot(play.puzzleId);
   }
 
+  async discardInvalidDailyAssignment(
+    viewerKey: string,
+    date: string,
+  ): Promise<void> {
+    const plays = await this.db
+      .select({ id: tujumanPlays.id })
+      .from(tujumanPlays)
+      .where(
+        and(
+          eq(tujumanPlays.viewerKey, viewerKey),
+          eq(tujumanPlays.mode, 'daily'),
+          eq(tujumanPlays.dailyDate, date),
+        ),
+      );
+    const playIds = plays.map((p) => p.id);
+    if (playIds.length > 0) {
+      await this.db
+        .delete(tujumanGuesses)
+        .where(inArray(tujumanGuesses.playId, playIds));
+      await this.db
+        .delete(tujumanPlays)
+        .where(inArray(tujumanPlays.id, playIds));
+    }
+    await this.db
+      .delete(tujumanDailyAssignments)
+      .where(
+        and(
+          eq(tujumanDailyAssignments.viewerKey, viewerKey),
+          eq(tujumanDailyAssignments.dailyDate, date),
+        ),
+      );
+  }
+
   async backfillDailyAssignment(input: {
     viewerKey: string;
     date: string;
@@ -311,6 +344,8 @@ export class TujumanRepositoryImpl implements TujumanRepository {
       sql`instr(${words.lemma}, ' ') = 0`,
       sql`instr(${words.lemma}, ',') = 0`,
       sql`instr(${words.lemma}, '-') = 0`,
+      // Letter pad A-Z: tolak apostrophe, digit, tanda lain (mis. siange').
+      sql`lower(${words.lemma}) not glob '*[^a-z]*'`,
     ];
   }
 

@@ -1,5 +1,6 @@
 import { wibDateString } from '@/modules/word/application/use-cases/get-word-of-day.use-case';
 import { generateId } from '@/shared/utils/ulid';
+import { isTujumanSnapshotPlayable } from '../domain/is-tujuman-lemma-playable';
 import type { TujumanPuzzleSnapshot } from '../domain/tujuman-puzzle';
 import type { TujumanRepository } from '../domain/repositories/tujuman.repository';
 
@@ -17,24 +18,35 @@ export async function resolveDailyTujumanPuzzle(
 
   const date = wibDateString(now);
   const existing = await repo.getDailyAssignment(viewerKey, date);
-  if (existing) return existing;
+  if (existing) {
+    if (isTujumanSnapshotPlayable(existing)) return existing;
+    await repo.discardInvalidDailyAssignment(viewerKey, date);
+  }
 
   const prior = await repo.findViewerDailyPlay(viewerKey, date);
   if (prior) {
-    const round = await repo.getHistoryRound();
-    await repo.backfillDailyAssignment({
-      viewerKey,
-      date,
-      round,
-      snapshot: prior,
-    });
-    return (await repo.getDailyAssignment(viewerKey, date)) ?? prior;
+    if (!isTujumanSnapshotPlayable(prior)) {
+      await repo.discardInvalidDailyAssignment(viewerKey, date);
+    } else {
+      const round = await repo.getHistoryRound();
+      await repo.backfillDailyAssignment({
+        viewerKey,
+        date,
+        round,
+        snapshot: prior,
+      });
+      return (await repo.getDailyAssignment(viewerKey, date)) ?? prior;
+    }
   }
 
   let reset = false;
   for (let attempt = 0; attempt < 8; attempt++) {
     const again = await repo.getDailyAssignment(viewerKey, date);
-    if (again) return again;
+    if (again) {
+      if (isTujumanSnapshotPlayable(again)) return again;
+      await repo.discardInvalidDailyAssignment(viewerKey, date);
+      continue;
+    }
 
     let round = await repo.getHistoryRound();
     const picked = await repo.pickDailyCandidate(round, date);
@@ -44,6 +56,14 @@ export async function resolveDailyTujumanPuzzle(
       round += 1;
       await repo.setHistoryRound(round);
       reset = true;
+      continue;
+    }
+    if (
+      !isTujumanSnapshotPlayable({
+        lemma: picked.lemma,
+        letter_count: picked.letterCount,
+      })
+    ) {
       continue;
     }
 
@@ -65,11 +85,16 @@ export async function resolveDailyTujumanPuzzle(
     });
     if (claim === 'word_taken') continue;
     if (claim === 'viewer_taken') {
-      return repo.getDailyAssignment(viewerKey, date);
+      const taken = await repo.getDailyAssignment(viewerKey, date);
+      if (taken && isTujumanSnapshotPlayable(taken)) return taken;
+      if (taken) await repo.discardInvalidDailyAssignment(viewerKey, date);
+      continue;
     }
     await repo.savePuzzleSnapshot(snapshot);
     return snapshot;
   }
 
-  return repo.getDailyAssignment(viewerKey, date);
+  const last = await repo.getDailyAssignment(viewerKey, date);
+  if (last && isTujumanSnapshotPlayable(last)) return last;
+  return null;
 }
