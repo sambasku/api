@@ -10,6 +10,7 @@ import { errorHandler } from "@/shared/middlewares/error-handler.middleware";
 import { requestIdMiddleware } from "@/shared/middlewares/request-id.middleware";
 import { requestDb } from "@/shared/middlewares/request-db.middleware";
 import { createOpenApiApp } from "@/shared/openapi/openapi-app";
+import { toPublicDictionaryOpenApi } from "@/shared/openapi/public-dictionary-spec";
 import { registerRoutes } from './composition/register-routes';
 // ---- HTTP app ----
 export const app = createOpenApiApp();
@@ -141,11 +142,28 @@ app.openapi(pingRoute, (c) =>
 
 registerRoutes(app);
 
-app.doc("/openapi.json", {
+const openApiInfo = {
   openapi: "3.0.0",
   info: {
     title: "Kamus Digital Sambas-Indonesia API",
     version: "1.0.0",
   },
-});
+} as const;
+
+app.doc("/openapi.json", openApiInfo);
 app.get("/docs", apiReference({ spec: { url: "/openapi.json" } }));
+
+// Subset baca kamus untuk halaman web /api-publik. CORS hanya di path ini:
+// /openapi.json tetap tanpa header CORS (bukan untuk fetch lintas origin).
+app.use(
+  "/openapi-public.json",
+  cors({
+    origin: "*",
+    credentials: false,
+  }),
+);
+app.get("/openapi-public.json", (c) => {
+  const document = app.getOpenAPIDocument(openApiInfo);
+  const serverUrl = new URL(c.req.url).origin;
+  return c.json(toPublicDictionaryOpenApi(document, serverUrl));
+});

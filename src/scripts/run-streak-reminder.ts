@@ -1,5 +1,5 @@
 /**
- * Pengingat streak dari CLI (Dagu `api/ops/dagu/streak-reminder.yaml`, tiap 10 menit).
+ * Pengingat streak dari CLI (Dagu `dagu-sync/streak-reminder.yaml`, tiap 10 menit).
  *
  * Memanggil `RunStreakReminderUseCase` yang sama dengan cron Worker: kirim
  * pengingat (inbox + FCM) ke user opt-in yang belum dapat reminder di hari WIB

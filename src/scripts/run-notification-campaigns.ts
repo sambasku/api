@@ -1,5 +1,5 @@
 /**
- * Kampanye notifikasi dari CLI (Dagu `api/ops/dagu/notification-campaigns.yaml`, tiap menit).
+ * Kampanye notifikasi dari CLI (Dagu `dagu-sync/notification-campaigns.yaml`, tiap menit).
  *
  * Memanggil `runDueNotificationCampaigns`: reset kuota WA bulanan (lazy,
  * jaring pengaman) lalu `processDueCampaigns.execute(5)` - jalankan kampanye

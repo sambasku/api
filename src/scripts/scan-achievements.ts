@@ -1,5 +1,5 @@
 /**
- * Scan achievement dari CLI (Dagu `api/ops/dagu/achievement-scan.yaml`, 6 jam,
+ * Scan achievement dari CLI (Dagu `dagu-sync/achievement-scan.yaml`, 6 jam,
  * dan GitHub Actions manual trigger).
  *
  * Tanpa argumen: `RunDueAchievementScanUseCase` yang sama dengan cron Worker

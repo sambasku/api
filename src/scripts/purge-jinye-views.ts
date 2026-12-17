@@ -1,5 +1,5 @@
 /**
- * Purge view Jinye yatim dari CLI (Dagu `api/ops/dagu/jinye-circle-purge.yaml`,
+ * Purge view Jinye yatim dari CLI (Dagu `dagu-sync/jinye-circle-purge.yaml`,
  * tiap jam).
  *
  * Memanggil use case yang sama dengan cron Worker (`runDueJinyeCirclePurge`):

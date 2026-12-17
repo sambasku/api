@@ -1,5 +1,5 @@
 /**
- * Release baleho dari CLI (Dagu `api/ops/dagu/baleho-release.yaml`, tiap 5 menit).
+ * Release baleho dari CLI (Dagu `dagu-sync/baleho-release.yaml`, tiap 5 menit).
  *
  * Memanggil use case yang sama dengan cron Worker (`runDueBalehoRelease`):
  * `notifyEndingSoon()` (H-1, 1x) lalu `releaseDue()` (batal karena timeout
