@@ -1,5 +1,5 @@
 /**
- * Job leaderboard dari CLI (Dagu `api/ops/dagu/leaderboard.yaml`, tiap 15 menit).
+ * Job leaderboard dari CLI (Dagu `dagu-sync/leaderboard.yaml`, tiap 15 menit).
  *
  * Memanggil `RunDueLeaderboardJobsUseCase` yang sama dengan cron Worker:
  * finalize minggu due, refresh current.json (due-check 6 jam), chunk snapshot

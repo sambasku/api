@@ -1,7 +1,7 @@
 /**
  * Sinkron snapshot chip Rekomendasi / FYP (#472) dari CLI.
  *
- * Dipicu Dagu (`api/ops/dagu/feed-trending.yaml`, tiap 15 menit) di host yang
+ * Dipicu Dagu (`dagu-sync/feed-trending.yaml`, tiap 15 menit) di host yang
  * sama dengan sqld. Tidak lewat Worker: batas subrequest/CPU Cloudflare tidak
  * berlaku. Idempoten - tiap run menulis generation baru, 2 generation
  * terakhir disimpan.

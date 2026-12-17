@@ -886,25 +886,29 @@ export function createJinyeRoutes(deps: JinyeRoutesDeps) {
     if (c.req.method !== 'POST') return next();
     return writeLimit(c, next);
   });
+  // POST ikut: komentar audio (`/:id/comments/audio`) bukan DELETE/PATCH.
+  // Tanpa ini token tidak dibaca dan requireUser membalas "Kamu belum login".
+  const commentItemWrite = (method: string) =>
+    method === 'POST' || method === 'DELETE' || method === 'PATCH';
   routes.use('/:id/comments/*', async (c, next) => {
     if (c.req.method === 'GET' && deps.softAuth) {
       return deps.softAuth(c, next);
     }
-    if (c.req.method !== 'DELETE' && c.req.method !== 'PATCH') return next();
+    if (!commentItemWrite(c.req.method)) return next();
     return deps.authenticate(c, next);
   });
   routes.use('/:id/comments/*', async (c, next) => {
-    if (c.req.method !== 'DELETE' && c.req.method !== 'PATCH') return next();
+    if (!commentItemWrite(c.req.method)) return next();
     if (deps.requireApprovedClient) return deps.requireApprovedClient(c, next);
     return next();
   });
   routes.use('/:id/comments/*', async (c, next) => {
-    if (c.req.method !== 'DELETE' && c.req.method !== 'PATCH') return next();
+    if (!commentItemWrite(c.req.method)) return next();
     if (deps.requireLegalConsent) return deps.requireLegalConsent(c, next);
     return next();
   });
   routes.use('/:id/comments/*', async (c, next) => {
-    if (c.req.method !== 'DELETE' && c.req.method !== 'PATCH') return next();
+    if (!commentItemWrite(c.req.method)) return next();
     return writeLimit(c, next);
   });
   routes.use('/:id/audio', async (c, next) => {

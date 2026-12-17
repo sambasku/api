@@ -1,6 +1,6 @@
 /**
  * Sinkron slot Top 10 HITS tab viewed (#372) dari CLI (Dagu
- * `api/ops/dagu/hot-viewed-slots.yaml`, tiap 5 menit).
+ * `dagu-sync/hot-viewed-slots.yaml`, tiap 5 menit).
  *
  * Memanggil `SyncHotViewedSlotsUseCase` yang sama dengan cron Worker, dengan
  * `force: true`: jadwal ditentukan Dagu, bukan due-check 5 menit. Tetap
