@@ -16,11 +16,13 @@ import {
   chatReactionSummaryResponseSchema,
   chatReactorsResponseSchema,
   chatRevisionsResponseSchema,
+  chatSearchMessagesResponseSchema,
   createChatMessageBodySchema,
   editChatMessageBodySchema,
   listChatMessagesQuerySchema,
   listChatReactorsQuerySchema,
   putChatReactionBodySchema,
+  searchChatMessagesQuerySchema,
 } from './validators/chat.validator';
 
 const json = <T extends z.ZodType>(schema: T) => ({
@@ -126,8 +128,30 @@ export function createChatRoutes(deps: ChatRoutesDeps) {
     request: { query: listChatMessagesQuerySchema },
     responses: {
       200: {
-        description: 'Daftar pesan (ASC)',
+        description: 'Daftar pesan (ASC); around_id = jendela sekitar pesan',
         content: json(chatMessageListResponseSchema),
+      },
+      400: {
+        description: 'Query tidak valid',
+        content: json(errorResponseSchema),
+      },
+      404: {
+        description: 'around_id tidak ditemukan',
+        content: json(errorResponseSchema),
+      },
+    },
+  });
+
+  const searchRoute = createRoute({
+    method: 'get',
+    path: '/messages/search',
+    tags: ['Chat'],
+    summary: 'Cari pesan teks chat public (LIKE keyset)',
+    request: { query: searchChatMessagesQuerySchema },
+    responses: {
+      200: {
+        description: 'Hasil pencarian (terbaru dulu)',
+        content: json(chatSearchMessagesResponseSchema),
       },
       400: {
         description: 'Query tidak valid',
@@ -400,10 +424,14 @@ export function createChatRoutes(deps: ChatRoutesDeps) {
     },
   });
 
-  // GET list: optional auth. POST create (+ voice): auth + client + consent + rate limit.
+  // GET list/search: optional auth. POST create (+ voice): auth + client + consent + rate limit.
   routes.use('/messages', async (c, next) => {
     if (c.req.method === 'GET') return deps.optionalAuthenticate(c, next);
     if (c.req.method === 'POST') return deps.authenticate(c, next);
+    return next();
+  });
+  routes.use('/messages/search', async (c, next) => {
+    if (c.req.method === 'GET') return deps.optionalAuthenticate(c, next);
     return next();
   });
   routes.use('/messages', async (c, next) => {
@@ -524,6 +552,9 @@ export function createChatRoutes(deps: ChatRoutesDeps) {
   );
   routes.openapi(listRoute, (c) =>
     deps.controller.list(c, c.req.valid('query')) as never,
+  );
+  routes.openapi(searchRoute, (c) =>
+    deps.controller.search(c, c.req.valid('query')) as never,
   );
   routes.openapi(createRouteDef, (c) =>
     deps.controller.create(c, c.req.valid('json')) as never,

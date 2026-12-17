@@ -13,12 +13,14 @@ export const listChatMessagesQuerySchema = z
     before_id: opaqueId.optional(),
     after_created_at: z.string().datetime({ offset: true }).optional(),
     after_id: opaqueId.optional(),
+    around_id: opaqueId.optional(),
   })
   .superRefine((v, ctx) => {
     const hasBeforeAt = v.before_created_at != null;
     const hasBeforeId = v.before_id != null;
     const hasAfterAt = v.after_created_at != null;
     const hasAfterId = v.after_id != null;
+    const hasAround = v.around_id != null;
     if (hasBeforeAt !== hasBeforeId) {
       ctx.addIssue({
         code: 'custom',
@@ -40,7 +42,24 @@ export const listChatMessagesQuerySchema = z
         message: 'Pakai before_* atau after_*, jangan keduanya',
       });
     }
+    if (hasAround && (hasBeforeAt || hasAfterAt)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['around_id'],
+        message: 'around_id tidak bisa digabung dengan before_* atau after_*',
+      });
+    }
   });
+
+export const searchChatMessagesQuerySchema = z.object({
+  q: z
+    .string({ error: 'Kata kunci wajib diisi' })
+    .trim()
+    .min(2, 'Kata kunci minimal 2 karakter')
+    .max(64, 'Kata kunci maksimal 64 karakter'),
+  limit: z.coerce.number().int().min(1).max(20).default(20),
+  cursor: z.string().trim().min(1).max(256).optional(),
+});
 
 export const createChatMessageBodySchema = z
   .object({
@@ -161,6 +180,26 @@ export const chatMessageListResponseSchema = z.object({
   success: z.literal(true),
   data: z.object({
     items: z.array(chatMessageWireSchema),
+    has_more: z.boolean(),
+    has_more_newer: z.boolean().optional(),
+  }),
+});
+
+export const chatSearchHitWireSchema = z.object({
+  id: z.string(),
+  created_at: z.string().datetime({ offset: true }),
+  body_snippet: z.string(),
+  user_id: z.string(),
+  username: z.string().nullable(),
+  display_name: z.string().nullable(),
+  avatar_url: z.string().nullable(),
+});
+
+export const chatSearchMessagesResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({
+    items: z.array(chatSearchHitWireSchema),
+    next_cursor: z.string().nullable(),
     has_more: z.boolean(),
   }),
 });

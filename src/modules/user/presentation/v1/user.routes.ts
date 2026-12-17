@@ -58,6 +58,7 @@ export function createPublicUserRoutes(deps: {
   routes.use('*', rateLimit({ points: 100, duration: 60 }));
   if (deps.softAuthenticate) {
     routes.use('/:username/activity', deps.softAuthenticate);
+    routes.use('/suggest', deps.softAuthenticate);
   }
 
   const activityRoute = createRoute({
@@ -93,7 +94,8 @@ export function createPublicUserRoutes(deps: {
     method: 'get',
     path: '/suggest',
     tags: ['Users'],
-    summary: 'Saran username untuk mention (tanpa auth, tanpa PII)',
+    summary:
+      'Saran username untuk mention (auth opsional; filter blok either-way bila login)',
     request: {
       query: mentionSuggestQuerySchema,
     },
@@ -107,7 +109,9 @@ export function createPublicUserRoutes(deps: {
 
   routes.openapi(suggestRoute, async (c) => {
     const q = c.req.valid('query').q;
-    const cacheKey = `suggest:${q.toLowerCase()}`;
+    const viewerId = c.get('user')?.user_id ?? null;
+    // Cache per viewer supaya hasil filter blok tidak bocor antar user.
+    const cacheKey = `suggest:${viewerId ?? 'anon'}:${q.toLowerCase()}`;
 
     const cached = getCachedSuggest(cacheKey);
     if (cached) {
@@ -118,7 +122,7 @@ export function createPublicUserRoutes(deps: {
     }
 
     try {
-      const items = await deps.controller.suggestMentionInternal(q);
+      const items = await deps.controller.suggestMentionInternal(q, viewerId);
       const serialized = items.map((item) => ({
         id: item.id,
         username: item.username,

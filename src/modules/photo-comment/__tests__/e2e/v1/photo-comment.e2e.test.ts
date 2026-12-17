@@ -264,9 +264,15 @@ describe.skipIf(!hasTestDb)('Komentar foto E2E (#387)', () => {
 
     const rDetail = await send('GET', `/api/v1/tujuman/shares/${EVENT_ID}`);
     expect(rDetail.status).toBe(200);
-    const detail = (await rDetail.json()).data;
+    const detail = (await rDetail.json() as { data: { mode: string; actor: { username: string } } }).data;
     expect(detail.mode).toBe('daily');
     expect(detail.actor.username).toBe('photoup');
+
+    // #512: id wire beranda `tujuman:<ulid>` harus diterima sama.
+    const rPrefixed = await send('GET', `/api/v1/tujuman/shares/tujuman:${EVENT_ID}`);
+    expect(rPrefixed.status).toBe(200);
+    expect((await send('GET', `/api/v1/tujuman/shares/daily`)).status).toBe(404);
+    expect((await send('GET', `/api/v1/tujuman/shares/practice`)).status).toBe(404);
 
     const base = `/api/v1/photos/tujuman/${EVENT_ID}/comments`;
     const rPost = await send('POST', base, { body: 'Hebat, cepat banget!' }, commenterToken);

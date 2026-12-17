@@ -1,9 +1,10 @@
-import { and, asc, desc, eq, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, lt, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { isVerifierRole } from '@/modules/word/application/utils/resolve-publication';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { activeSponsorTierSql } from '@/shared/database/active-sponsor-sql';
 import { highestUserRoleSql } from '@/shared/database/highest-user-role-sql';
+import { ilikeCompat } from '@/shared/database/drizzle/ilike-compat';
 import { authorNotBlockedByViewer } from '@/shared/database/drizzle/user-block-filter';
 import {
   chatMessageDeletions,
@@ -12,6 +13,10 @@ import {
   chatMessages,
 } from '@/shared/database/drizzle/schema/chat.schema';
 import { users } from '@/shared/database/drizzle/schema/users.schema';
+import {
+  chatBodySnippet,
+  escapeChatLike,
+} from '../application/utils/chat-search-helpers';
 import {
   CHAT_PING_BODY,
   CHAT_TOMBSTONE_SNIPPET,
@@ -24,10 +29,13 @@ import type {
   ChatRepository,
   CreateChatMessageInput,
   EditChatMessageInput,
+  ListAroundChatMessagesFilter,
   ListChatMessagesFilter,
   ListChatMessagesResult,
   ListChatModerationSnapshotsFilter,
   ListChatModerationSnapshotsResult,
+  SearchChatMessagesFilter,
+  SearchChatMessagesResult,
   TombstoneChatMessageInput,
 } from '../domain/repositories/chat.repository';
 
@@ -212,6 +220,106 @@ export class ChatRepositoryImpl implements ChatRepository {
     const slice = hasMore ? rows.slice(0, limit) : rows;
     const ordered = orderNewestFirst ? [...slice].reverse() : slice;
     const items = ordered.map(mapJoinedRow);
+    return { items, hasMore };
+  }
+
+  async listAround(
+    filter: ListAroundChatMessagesFilter,
+  ): Promise<ListChatMessagesResult | null> {
+    const limit = Math.min(Math.max(filter.limit || 50, 1), 100);
+    const pivot = await this.findById(filter.aroundId);
+    if (!pivot || pivot.channel !== filter.channel) return null;
+
+    const olderLimit = Math.max(Math.floor((limit - 1) / 2), 0);
+    const newerLimit = Math.max(limit - 1 - olderLimit, 0);
+
+    const blockFilter = authorNotBlockedByViewer(
+      filter.viewerId,
+      chatMessages.userId,
+    );
+    let centerVisible = true;
+    if (blockFilter) {
+      const [row] = await this.selectWithAuthor()
+        .where(and(eq(chatMessages.id, pivot.id), blockFilter))
+        .limit(1);
+      centerVisible = Boolean(row);
+    }
+
+    const [older, newer] = await Promise.all([
+      olderLimit > 0
+        ? this.list({
+            channel: filter.channel,
+            limit: olderLimit,
+            beforeCreatedAt: pivot.createdAt,
+            beforeId: pivot.id,
+            viewerId: filter.viewerId,
+          })
+        : Promise.resolve({ items: [] as ChatMessage[], hasMore: false }),
+      newerLimit > 0
+        ? this.list({
+            channel: filter.channel,
+            limit: newerLimit,
+            afterCreatedAt: pivot.createdAt,
+            afterId: pivot.id,
+            viewerId: filter.viewerId,
+          })
+        : Promise.resolve({ items: [] as ChatMessage[], hasMore: false }),
+    ]);
+
+    return {
+      items: [
+        ...older.items,
+        ...(centerVisible ? [pivot] : []),
+        ...newer.items,
+      ],
+      hasMore: older.hasMore,
+      hasMoreNewer: newer.hasMore,
+    };
+  }
+
+  async search(
+    filter: SearchChatMessagesFilter,
+  ): Promise<SearchChatMessagesResult> {
+    const limit = Math.min(Math.max(filter.limit || 20, 1), 20);
+    const q = filter.q.trim();
+    const pat = `%${escapeChatLike(q)}%`;
+    const conds = [
+      eq(chatMessages.channel, filter.channel),
+      eq(chatMessages.kind, 'text'),
+      isNull(chatMessages.deletedAt),
+      ilikeCompat(chatMessages.body, pat),
+    ];
+    const blockFilter = authorNotBlockedByViewer(
+      filter.viewerId,
+      chatMessages.userId,
+    );
+    if (blockFilter) conds.push(blockFilter);
+
+    if (filter.beforeCreatedAt && filter.beforeId) {
+      conds.push(
+        sql`(${chatMessages.createdAt} < ${filter.beforeCreatedAt} or (${chatMessages.createdAt} = ${filter.beforeCreatedAt} and ${chatMessages.id} < ${filter.beforeId}))`,
+      );
+    }
+
+    const rows = await this.selectWithAuthor()
+      .where(and(...conds))
+      .orderBy(desc(chatMessages.createdAt), desc(chatMessages.id))
+      .limit(limit + 1);
+
+    const hasMore = rows.length > limit;
+    const slice = hasMore ? rows.slice(0, limit) : rows;
+    const items = slice.map((r) => {
+      const m = mapJoinedRow(r);
+      return {
+        id: m.id,
+        createdAt: m.createdAt,
+        bodySnippet: chatBodySnippet(m.body ?? '', q),
+        userId: m.userId,
+        username: m.username,
+        displayName: m.displayName,
+        avatarUrl: m.avatarUrl,
+      };
+    });
     return { items, hasMore };
   }
 

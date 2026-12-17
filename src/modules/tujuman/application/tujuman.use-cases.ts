@@ -9,6 +9,7 @@ import {
 } from '@/shared/errors/app-error';
 import { generateId } from '@/shared/utils/ulid';
 import { computeTujumanTiles } from '../domain/tiles';
+import { isTujumanSnapshotPlayable } from '../domain/is-tujuman-lemma-playable';
 import {
   normalizeTujumanGuess,
   normalizeTujumanLemma,
@@ -177,6 +178,12 @@ export class TujumanUseCases {
     }
     if (snapshot.mode === 'daily' && snapshot.date && snapshot.date !== today) {
       throw new GoneError('PUZZLE_GONE', 'Puzzle harian ini sudah lewat');
+    }
+    if (!isTujumanSnapshotPlayable(snapshot)) {
+      throw new GoneError(
+        'PUZZLE_GONE',
+        'Puzzle ini tidak bisa dilanjutkan. Buka ulang Tujuman ya',
+      );
     }
 
     const mode = snapshot.mode === 'practice' ? 'practice' : 'daily';

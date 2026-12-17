@@ -15,6 +15,7 @@ import type {
   GetChatCapabilitiesUseCase,
   ListChatMessagesUseCase,
   ListChatRevisionsUseCase,
+  SearchChatMessagesUseCase,
 } from '../../application/use-cases/chat.use-cases';
 import type {
   DeleteChatReactionUseCase,
@@ -77,6 +78,7 @@ export class ChatController {
   constructor(
     private readonly capabilities: GetChatCapabilitiesUseCase,
     private readonly listMessages: ListChatMessagesUseCase,
+    private readonly searchMessages: SearchChatMessagesUseCase,
     private readonly createMessage: CreateChatMessageUseCase,
     private readonly createVoiceNote: CreateChatVoiceNoteUseCase,
     private readonly editMessage: EditChatMessageUseCase,
@@ -104,6 +106,7 @@ export class ChatController {
       before_id?: string;
       after_created_at?: string;
       after_id?: string;
+      around_id?: string;
     },
   ) {
     const viewerId = c.get('user')?.user_id ?? null;
@@ -118,6 +121,7 @@ export class ChatController {
           ? new Date(query.after_created_at)
           : undefined,
         afterId: query.after_id,
+        aroundId: query.around_id,
         viewerId,
       })
       .then(async (r) => {
@@ -133,11 +137,49 @@ export class ChatController {
                 serializeMessage(m, summaries.get(m.id) ?? null),
               ),
               has_more: r.hasMore,
+              ...(r.hasMoreNewer != null
+                ? { has_more_newer: r.hasMoreNewer }
+                : {}),
             },
           },
           200,
         );
       });
+  }
+
+  search(
+    c: Context<{ Variables: AppVariables }>,
+    query: { q: string; limit: number; cursor?: string },
+  ) {
+    const viewerId = c.get('user')?.user_id ?? null;
+    return this.searchMessages
+      .execute({
+        q: query.q,
+        limit: query.limit,
+        cursor: query.cursor,
+        viewerId,
+      })
+      .then((r) =>
+        c.json(
+          {
+            success: true as const,
+            data: {
+              items: r.items.map((h) => ({
+                id: h.id,
+                created_at: h.createdAt.toISOString(),
+                body_snippet: h.bodySnippet,
+                user_id: h.userId,
+                username: h.username,
+                display_name: h.displayName,
+                avatar_url: h.avatarUrl,
+              })),
+              next_cursor: r.nextCursor,
+              has_more: r.hasMore,
+            },
+          },
+          200,
+        ),
+      );
   }
 
   create(

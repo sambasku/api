@@ -1,9 +1,15 @@
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
+import type { UserRepository } from '@/modules/auth/domain/repositories/user.repository';
 import type { CommentBlocklistRepository } from '@/modules/comment-blocklist/domain/repositories/comment-blocklist.repository';
 import { applyBlocklistFilter } from '@/modules/comment-blocklist/application/utils/apply-blocklist-filter';
+import { extractMentions } from '@/modules/comment/application/utils/extract-mentions';
+import type { NotifyUserUseCase } from '@/modules/device/application/use-cases/notify-user.use-case';
+import type { RecordInboxNotificationUseCase } from '@/modules/notification/application/use-cases/record-inbox-notification.use-case';
 import type { RecordAbuseSignalUseCase } from '@/shared/moderation/record-abuse-signal.use-case';
 import { assertUgcTextQualityWithStrike } from '@/shared/moderation/assert-ugc-text-quality-with-strike';
 import { assertCanContribute } from '@/modules/word/application/utils/assert-can-contribute';
+import { findMentionableUsers } from '@/modules/user/application/utils/find-mentionable-users';
+import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
 import { jinyeFeedPayload } from '@/modules/activity/application/utils/activity-body-snippet';
 import { RateLimitedError, ValidationError } from '@/shared/errors/app-error';
 import type { Jinye, JinyeImage } from '../../domain/entities/jinye.entity';
@@ -18,6 +24,14 @@ import { normalizeJinyeHexColor } from '../../domain/jinye-hex-color';
 
 const MAX_BODY = 500;
 const MAX_IMAGES = 4;
+const SNIPPET_MAX = 80;
+const JINYE_MENTION_TITLE = 'Kamu disebut di Jinye';
+
+function truncateSnippet(text: string, max = SNIPPET_MAX): string {
+  const trimmed = text.trim().replace(/\s+/g, ' ');
+  if (trimmed.length <= max) return trimmed;
+  return `${trimmed.slice(0, max - 1).trimEnd()}...`;
+}
 
 export interface CreateJinyeCommand {
   userId: string;
@@ -51,6 +65,13 @@ export class CreateJinyeUseCase {
     },
     /** IMAGEKIT_URL_ENDPOINT: host ImageKit lama yang masih diterima. */
     private readonly imageKitEndpoint?: string,
+    private readonly userRepo?: Pick<
+      UserRepository,
+      'findById' | 'findMentionableByUsernames'
+    >,
+    private readonly inbox?: RecordInboxNotificationUseCase,
+    private readonly notifyUser?: NotifyUserUseCase,
+    private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
   ) {}
 
   async execute(cmd: CreateJinyeCommand): Promise<Jinye> {
@@ -202,6 +223,96 @@ export class CreateJinyeUseCase {
       }),
     });
 
+    if (created.body && !askLemma) {
+      await this.notifyMentionedUsers({
+        jinyeId: created.id,
+        actorId: cmd.userId,
+        body: created.body,
+      });
+    }
+
     return created;
+  }
+
+  /**
+   * Mention (@username) di body Jinye OP: tipe `jinye_mention`.
+   * Push tanpa cooldown. Either-way block = skip notify (#513).
+   */
+  private async notifyMentionedUsers(input: {
+    jinyeId: string;
+    actorId: string;
+    body: string;
+  }): Promise<void> {
+    if (!this.inbox && !this.notifyUser) return;
+    if (!this.userRepo) return;
+
+    try {
+      const usernames = extractMentions(input.body);
+      if (usernames.length === 0) return;
+
+      const mentioned = await findMentionableUsers(
+        (names) => this.userRepo!.findMentionableByUsernames(names),
+        usernames,
+      );
+      if (mentioned.length === 0) return;
+
+      let actorName = 'Seseorang';
+      const actor = await this.userRepo.findById(input.actorId);
+      if (actor) actorName = actor.displayName?.trim() || actor.username;
+
+      const snippet = truncateSnippet(input.body);
+      const body = `${actorName} menyebutmu di Jinye: ${snippet}`;
+
+      for (const user of mentioned) {
+        if (user.id === input.actorId) continue;
+        if (
+          this.userBlocks &&
+          (await this.userBlocks.isBlockedEitherWay(input.actorId, user.id))
+        ) {
+          continue;
+        }
+
+        if (this.inbox) {
+          await this.inbox.execute({
+            userId: user.id,
+            type: 'jinye_mention',
+            targetKind: 'jinye',
+            targetId: input.jinyeId,
+            actorId: input.actorId,
+            title: JINYE_MENTION_TITLE,
+            body,
+            refreshOnConflict: false,
+            actionKind: 'jinye',
+            actionValue: input.jinyeId,
+          });
+        }
+        if (this.notifyUser) {
+          await this.notifyUser.execute({
+            userId: user.id,
+            title: JINYE_MENTION_TITLE,
+            body,
+            actorId: input.actorId,
+            data: {
+              type: 'jinye_mention',
+              target_kind: 'jinye',
+              target_id: input.jinyeId,
+              action_kind: 'jinye',
+              action_value: input.jinyeId,
+            },
+          });
+        }
+      }
+    } catch (err) {
+      console.error(
+        JSON.stringify({
+          level: 'error',
+          time: new Date().toISOString(),
+          msg: 'jinye mention notify failed',
+          jinye_id: input.jinyeId,
+          actor_id: input.actorId,
+          error: err instanceof Error ? err.message : String(err),
+        }),
+      );
+    }
   }
 }

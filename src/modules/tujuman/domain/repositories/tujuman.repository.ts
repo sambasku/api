@@ -39,6 +39,8 @@ export interface TujumanRepository {
 
   getDailyAssignment(viewerKey: string, date: string): Promise<TujumanPuzzleSnapshot | null>;
   findViewerDailyPlay(viewerKey: string, date: string): Promise<TujumanPuzzleSnapshot | null>;
+  /** Buang assignment + play harian jelek (lemma non-huruf) supaya resolve bisa pick ulang. */
+  discardInvalidDailyAssignment(viewerKey: string, date: string): Promise<void>;
   backfillDailyAssignment(input: {
     viewerKey: string;
     date: string;

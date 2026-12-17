@@ -65,6 +65,7 @@ import {
   ListChatMessagesUseCase,
   ListChatRevisionsUseCase,
   GetChatModerationSnapshotUseCase,
+  SearchChatMessagesUseCase,
 } from "@/modules/chat/application/use-cases/chat.use-cases";
 import {
   DeleteChatReactionUseCase,
@@ -424,6 +425,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
   const chatController = new ChatController(
     new GetChatCapabilitiesUseCase(di.appSettingsRepo),
     new ListChatMessagesUseCase(chatRepo),
+    new SearchChatMessagesUseCase(chatRepo),
     new CreateChatMessageUseCase(
       chatRepo,
       di.userRepo,
@@ -814,6 +816,10 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.recordAbuseSignal,
       di.activityEvents,
       env.IMAGEKIT_URL_ENDPOINT,
+      di.userRepo,
+      di.recordInbox,
+      di.notifyUser,
+      di.userBlockRepo,
     ),
     getCreateQuota: new GetJinyeCreateQuotaUseCase(jinyeRepo),
     listPublished: new ListPublishedJinyeUseCase(jinyeRepo, di.userRepo),

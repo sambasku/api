@@ -54,4 +54,19 @@ describe('SuggestMentionUsersUseCase', () => {
 
     expect(repo.suggestByUsernamePrefix).toHaveBeenCalledWith('test', 10, undefined);
   });
+
+  it('meneruskan viewerId untuk filter blok either-way (#513)', async () => {
+    const repo = {
+      suggestByUsernamePrefix: vi.fn().mockResolvedValue([]),
+    } as unknown as PublicUserRepository;
+
+    const uc = new SuggestMentionUsersUseCase(repo);
+    await uc.execute('budi', '01VIEWER000000000000000001');
+
+    expect(repo.suggestByUsernamePrefix).toHaveBeenCalledWith(
+      'budi',
+      MENTION_SUGGEST_LIMIT,
+      '01VIEWER000000000000000001',
+    );
+  });
 });

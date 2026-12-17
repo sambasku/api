@@ -21,6 +21,7 @@ import {
   photoUrlHash,
 } from '../domain/photo-ref';
 import type { PhotoResolver } from '../domain/repositories/photo-comment.repository';
+import { normalizeTujumanShareId } from '@/modules/tujuman/domain/normalize-tujuman-share-id';
 
 /** `attribution_json` foto wisata/usaha/acara -> authorId (null = stock). */
 function authorIdFromAttribution(raw: string | null): string | null {
@@ -233,13 +234,16 @@ export class PhotoResolverImpl implements PhotoResolver {
 
   /** #488: ref = id event `tujuman_shared` (gambar grid kemenangan). Satu query. */
   private async resolveTujuman(ref: string): Promise<ResolvedPhoto | null> {
+    // #512: terima wire feed `tujuman:<ulid>` sama seperti GET /shares/:id.
+    const eventId = normalizeTujumanShareId(ref);
+    if (!eventId) return null;
     const [row] = await this.db
       .select({ id: activityEvents.id, actorId: activityEvents.actorId })
       .from(activityEvents)
       .innerJoin(users, eq(users.id, activityEvents.actorId))
       .where(
         and(
-          eq(activityEvents.id, ref),
+          eq(activityEvents.id, eventId),
           eq(activityEvents.kind, 'tujuman_shared'),
           eq(activityEvents.visibility, 'public'),
           isNull(activityEvents.hiddenAt),
@@ -250,7 +254,7 @@ export class PhotoResolverImpl implements PhotoResolver {
     if (!row) return null;
     return {
       kind: 'tujuman',
-      ref,
+      ref: eventId,
       hostId: row.id,
       hostKey: row.id,
       hostLabel: 'Tujuman',
