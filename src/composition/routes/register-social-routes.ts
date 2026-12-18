@@ -205,7 +205,9 @@ import {
   createContentReportRoutes,
 } from "@/modules/content-report/presentation/v1/content-report.routes";
 import { ListHashtagTimelineUseCase } from "@/modules/hashtag/application/list-hashtag-timeline.use-case";
+import { ListHashtagTrendingUseCase } from "@/modules/hashtag/application/list-hashtag-trending.use-case";
 import { HashtagTimelineRepositoryImpl } from "@/modules/hashtag/infrastructure/hashtag-timeline.repository.impl";
+import { HashtagTrendingRepositoryImpl } from "@/modules/hashtag/infrastructure/hashtag-trending.repository.impl";
 import { HashtagController } from "@/modules/hashtag/presentation/v1/hashtag.controller";
 import { createHashtagRoutes } from "@/modules/hashtag/presentation/v1/hashtag.routes";
 import { HubSearchUseCase } from "@/modules/hub-search/application/hub-search.use-case";
@@ -1076,10 +1078,12 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     }),
   );
 
+  const hashtagTrendingRepo = new HashtagTrendingRepositoryImpl(db);
   const hashtagController = new HashtagController({
     listTimeline: new ListHashtagTimelineUseCase(
       new HashtagTimelineRepositoryImpl(db),
     ),
+    listTrending: new ListHashtagTrendingUseCase(hashtagTrendingRepo),
   });
   app.route(
     "/api/v1/hashtags",

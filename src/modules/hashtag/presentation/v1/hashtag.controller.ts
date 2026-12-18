@@ -3,10 +3,32 @@ import {
   ListHashtagTimelineUseCase,
   normalizeTimelineTag,
 } from '../../application/list-hashtag-timeline.use-case';
-import type { HashtagTimelineQueryBody } from './validators/hashtag.validator';
+import type { ListHashtagTrendingUseCase } from '../../application/list-hashtag-trending.use-case';
+import type {
+  HashtagTimelineQueryBody,
+  HashtagTrendingQueryBody,
+} from './validators/hashtag.validator';
 
 export class HashtagController {
-  constructor(private readonly deps: { listTimeline: ListHashtagTimelineUseCase }) {}
+  constructor(
+    private readonly deps: {
+      listTimeline: ListHashtagTimelineUseCase;
+      listTrending: ListHashtagTrendingUseCase;
+    },
+  ) {}
+
+  async listTrending(c: Context, query: HashtagTrendingQueryBody) {
+    const result = await this.deps.listTrending.execute(query.limit);
+    return c.json({
+      success: true as const,
+      data: {
+        items: result.items.map((i) => ({
+          tag: i.tag,
+          recent_authors: i.recentAuthors,
+        })),
+      },
+    });
+  }
 
   async listTimeline(c: Context, tagRaw: string, query: HashtagTimelineQueryBody) {
     const viewerId = c.get('user')?.user_id ?? null;

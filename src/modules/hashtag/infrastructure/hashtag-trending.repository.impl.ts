@@ -4,6 +4,7 @@ import { hashtagTrending } from '@/shared/database/drizzle/schema/hashtag-trendi
 import type { HashtagTrendingCandidate } from '../domain/hashtag-trending-score';
 import type { HashtagTrendingWindows } from '../domain/hashtag-trending-windows';
 import type {
+  HashtagTrendingListItem,
   HashtagTrendingRepository,
   HashtagTrendingRow,
 } from '../domain/hashtag-trending.repository';
@@ -13,6 +14,11 @@ type AggRow = {
   tag: string;
   recent_authors: number;
   baseline_authors: number;
+};
+
+type ListRow = {
+  tag: string;
+  recent_authors: number;
 };
 
 export class HashtagTrendingRepositoryImpl implements HashtagTrendingRepository {
@@ -90,5 +96,22 @@ export class HashtagTrendingRepositoryImpl implements HashtagTrendingRepository 
       )
     `);
     return generation;
+  }
+
+  async listActive(limit: number): Promise<HashtagTrendingListItem[]> {
+    if (limit <= 0) return [];
+    const rows = await this.db.all<ListRow>(sql`
+      SELECT ht.tag AS tag, ht.recent_authors AS recent_authors
+      FROM hashtag_trending ht
+      INNER JOIN hashtags h ON h.id = ht.hashtag_id
+      WHERE ht.generation = (SELECT max(generation) FROM hashtag_trending)
+        AND h.blocked_at IS NULL
+      ORDER BY ht.score DESC, ht.tag ASC
+      LIMIT ${limit}
+    `);
+    return rows.map((r) => ({
+      tag: r.tag,
+      recentAuthors: Number(r.recent_authors) || 0,
+    }));
   }
 }

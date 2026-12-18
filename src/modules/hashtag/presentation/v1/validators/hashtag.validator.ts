@@ -11,6 +11,24 @@ export const hashtagTimelineQuerySchema = z.object({
 
 export type HashtagTimelineQueryBody = z.infer<typeof hashtagTimelineQuerySchema>;
 
+export const hashtagTrendingQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).optional(),
+});
+
+export type HashtagTrendingQueryBody = z.infer<typeof hashtagTrendingQuerySchema>;
+
+export const hashtagTrendingItemSchema = z.object({
+  tag: z.string(),
+  recent_authors: z.number().int(),
+});
+
+export const hashtagTrendingResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({
+    items: z.array(hashtagTrendingItemSchema),
+  }),
+});
+
 export const hashtagTimelineItemSchema = z.object({
   kind: z.string(),
   id: z.string(),

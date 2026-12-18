@@ -8,6 +8,12 @@ export interface HashtagTrendingRow {
   recentAuthors: number;
 }
 
+/** Item read-path hub (tanpa skor mentah). */
+export interface HashtagTrendingListItem {
+  tag: string;
+  recentAuthors: number;
+}
+
 export interface HashtagTrendingRepository {
   /** Agregat penulis unik per tag di jendela recent + baseline (exclude blocked). */
   loadCandidates(
@@ -23,4 +29,7 @@ export interface HashtagTrendingRepository {
     rows: HashtagTrendingRow[],
     now: Date,
   ): Promise<number | null>;
+
+  /** Snapshot generation aktif, urut skor turun. Kosong → []. */
+  listActive(limit: number): Promise<HashtagTrendingListItem[]>;
 }

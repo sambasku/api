@@ -10,6 +10,8 @@ import {
   hashtagTagParamSchema,
   hashtagTimelineQuerySchema,
   hashtagTimelineResponseSchema,
+  hashtagTrendingQuerySchema,
+  hashtagTrendingResponseSchema,
 } from './validators/hashtag.validator';
 
 const json = <T extends z.ZodType>(schema: T) => ({
@@ -21,7 +23,11 @@ export interface HashtagRoutesDeps {
   softAuth?: MiddlewareHandler<{ Variables: AppVariables }>;
 }
 
-/** GET /api/v1/hashtags/:tag/timeline - publik; soft auth untuk filter block/mute. */
+/**
+ * GET /api/v1/hashtags/trending - Sedang dibicarakan
+ * GET /api/v1/hashtags/:tag/timeline - timeline tag
+ * Soft auth untuk filter block/mute di timeline.
+ */
 export function createHashtagRoutes(deps: HashtagRoutesDeps) {
   const routes = createOpenApiApp();
 
@@ -30,6 +36,28 @@ export function createHashtagRoutes(deps: HashtagRoutesDeps) {
   if (deps.softAuth) {
     routes.use('*', deps.softAuth);
   }
+
+  // Static `/trending` sebelum `/{tag}/…` supaya tidak tertangkap sebagai tag.
+  const trendingRoute = createRoute({
+    method: 'get',
+    path: '/trending',
+    tags: ['Hashtags'],
+    summary: 'Sedang dibicarakan - snapshot hashtag trending (#508)',
+    request: {
+      query: hashtagTrendingQuerySchema,
+    },
+    responses: {
+      200: {
+        description: 'Top tag generation aktif (kosong → items [])',
+        content: json(hashtagTrendingResponseSchema),
+      },
+      400: { description: 'Query tidak valid', content: json(errorResponseSchema) },
+    },
+  });
+
+  routes.openapi(trendingRoute, (c) =>
+    deps.controller.listTrending(c, c.req.valid('query')) as never,
+  );
 
   const timelineRoute = createRoute({
     method: 'get',

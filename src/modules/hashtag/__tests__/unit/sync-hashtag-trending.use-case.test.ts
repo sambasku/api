@@ -20,6 +20,7 @@ describe('SyncHashtagTrendingUseCase', () => {
         },
       ]),
       replaceGeneration: vi.fn().mockResolvedValue(1700000000),
+      listActive: vi.fn(),
     };
     const uc = new SyncHashtagTrendingUseCase(repo);
     const now = new Date('2026-12-18T03:00:00.000Z');
@@ -46,6 +47,7 @@ describe('SyncHashtagTrendingUseCase', () => {
     const repo: HashtagTrendingRepository = {
       loadCandidates: vi.fn().mockResolvedValue([]),
       replaceGeneration: vi.fn().mockResolvedValue(null),
+      listActive: vi.fn(),
     };
     const uc = new SyncHashtagTrendingUseCase(repo);
     const res = await uc.execute();
