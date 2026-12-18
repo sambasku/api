@@ -17,3 +17,6 @@ test.db
 tmp/
 docs/
 *.bak.*
+
+# graphify index (generated lokal; jangan commit)
+graphify-out/
