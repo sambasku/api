@@ -1160,8 +1160,8 @@ export const wordController = new WordController({
   replaceRelated: replaceContentLinks,
   create: createWordUseCase,
   update: new UpdateWordUseCase(wordRepo, auditRepo, syncLiveWordContributions),
-  getById: new GetWordByIdUseCase(wordRepo, karyaRepo),
-  getByLemma: new GetWordByLemmaUseCase(wordRepo, karyaRepo),
+  getById: new GetWordByIdUseCase(wordRepo),
+  getByLemma: new GetWordByLemmaUseCase(wordRepo),
   wordOfDay: getWordOfDayUseCase,
   search: new SearchWordsUseCase(
     wordRepo,

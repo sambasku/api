@@ -1,4 +1,3 @@
-import type { KaryaRepositoryImpl } from '@/modules/karya/infrastructure/karya.repository.impl';
 import { NotFoundError } from '@/shared/errors/app-error';
 import type { WordDetail } from '../../domain/entities/word.entity';
 import type { WordRepository } from '../../domain/repositories/word.repository';
@@ -9,10 +8,7 @@ import {
 } from '../utils/resolve-publication';
 
 export class GetWordByIdUseCase {
-  constructor(
-    private readonly wordRepo: WordRepository,
-    private readonly karyaRepo?: Pick<KaryaRepositoryImpl, 'listLemmaAppearancesByWordId'>,
-  ) {}
+  constructor(private readonly wordRepo: WordRepository) {}
 
   async execute(
     id: string,
@@ -47,9 +43,6 @@ export class GetWordByIdUseCase {
         focusMeaningId: opts?.focusMeaningId,
       });
     }
-    detail.appearsInKarya = this.karyaRepo
-      ? await this.karyaRepo.listLemmaAppearancesByWordId(detail.id)
-      : [];
     return detail;
   }
 }
