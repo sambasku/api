@@ -4,8 +4,8 @@ import { ShareTujumanWinUseCase } from '../../application/share-tujuman-win.use-
 import { parseTujumanSharePayload } from '../../domain/tujuman-share-payload';
 import type { TujumanPlayRecord } from '../../domain/repositories/tujuman.repository';
 
-/** PNG minimal valid untuk validator: signature + IHDR (w x h). */
-function png(width = 400, height = 300): Uint8Array {
+/** PNG minimal valid untuk validator: signature + IHDR (w x h). Default 1:1 (#524). */
+function png(width = 400, height = 400): Uint8Array {
   const b = new Uint8Array(33);
   b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
   b.set([0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52], 8);
@@ -106,7 +106,8 @@ describe('ShareTujumanWinUseCase', () => {
 
   it.each([
     ['bukan PNG', new Uint8Array(40).fill(1)],
-    ['terlalu lebar', png(5000, 300)],
+    ['bukan 1:1', png(400, 300)],
+    ['terlalu lebar', png(5000, 5000)],
     ['terlalu besar (bytes)', (() => { const b = new Uint8Array(400 * 1024); b.set(png(), 0); return b; })()],
   ])('gambar tidak valid ditolak sebelum upload: %s', async (_name, bytes) => {
     const upload = vi.fn();

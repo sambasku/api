@@ -1,9 +1,9 @@
 import { BadRequestError } from '@/shared/errors/app-error';
 
-/** Grid asli kecil (maks 8 huruf x 2x ~ 760px, beberapa KB). Batas longgar, bukan foto bebas. */
+/** Kartu OG 1:1 (#524): ~500 logical @2x = 1000px, beberapa KB–puluhan KB. */
 export const TUJUMAN_SHARE_MAX_BYTES = 300 * 1024;
-export const TUJUMAN_SHARE_MAX_SIDE = 1000;
-export const TUJUMAN_SHARE_MIN_SIDE = 16;
+export const TUJUMAN_SHARE_MAX_SIDE = 1200;
+export const TUJUMAN_SHARE_MIN_SIDE = 200;
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
@@ -31,6 +31,10 @@ export function assertTujumanSharePng(bytes: Uint8Array): void {
   const height = view.getUint32(20);
   const ok = (n: number) => n >= TUJUMAN_SHARE_MIN_SIDE && n <= TUJUMAN_SHARE_MAX_SIDE;
   if (!ok(width) || !ok(height)) {
-    invalid('Ukuran gambar share Tujuman tidak sesuai grid');
+    invalid('Ukuran gambar share Tujuman tidak sesuai kartu');
+  }
+  // #524: kartu feed wajib 1:1.
+  if (width !== height) {
+    invalid('Gambar share Tujuman harus persegi (1:1)');
   }
 }

@@ -99,6 +99,10 @@ export class TujumanController {
           username: share.actor.username,
           display_name: share.actor.displayName,
           avatar_url: share.actor.avatarUrl,
+          is_verifier: share.actor.isVerifier,
+          is_sponsor: share.actor.isSponsor,
+          sponsor_tier: share.actor.sponsorTier,
+          displayed_role_badge: share.actor.displayedRoleBadge,
         },
       },
     });

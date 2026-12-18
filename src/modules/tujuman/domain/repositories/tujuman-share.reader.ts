@@ -11,6 +11,11 @@ export type TujumanShareDetail = {
     username: string;
     displayName: string | null;
     avatarUrl: string | null;
+    /** #525: lencana di detail share (sama wire feed). */
+    isVerifier: boolean;
+    isSponsor: boolean;
+    sponsorTier: string | null;
+    displayedRoleBadge: string | null;
   };
 };
 
