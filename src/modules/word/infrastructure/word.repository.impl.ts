@@ -1404,13 +1404,16 @@ memberLemma: string;
     }
 
     const terms = searchTerms(params.q ?? '');
+    // Trigram FTS butuh ≥3 char/term (fts-word-search-index). Term pendek
+    // tidak eligible → LIKE path (bukan "FTS kosong lalu LIKE").
+    const ftsEligible = terms.some((t) => t.length >= 3);
 
     // FTS bm25 path: cursor "o:<offset>" (page 1 = tanpa cursor). Cursor id
     // plain (lama / fallback) -> LIKE words.id DESC. Offset dipilih karena
     // rank bm25 tidak bisa jadi keyset stabil; index kamus jarang berubah
     // di tengah sesi pencarian, drift offset kecil dan bisa diterima.
-    // ponytail: index error/empty -> fallback LIKE penuh di bawah, jadi
-    // kerusakan index tidak pernah bikin search mati total.
+    // api#142 #5: FTS sukses + 0 hit = halaman kosong (jangan LIKE full-scan).
+    // Index throw → fallback LIKE. Term pendek / verifier / needs_review → LIKE.
     // FTS hanya untuk korpus published publik. Mode verifikator (ada
     // pending_review di statuses) pakai LIKE supaya pending ketemu.
     const verifierBrowse = Boolean(params.statuses?.includes('pending_review'));
@@ -1419,7 +1422,7 @@ memberLemma: string;
     let ftsOffset = -1;
     if (
       this.searchIndex &&
-      terms.length > 0 &&
+      ftsEligible &&
       params.published === true &&
       !verifierBrowse &&
       !needsReviewBrowse
@@ -1432,12 +1435,18 @@ memberLemma: string;
       try {
         const hits = await this.searchIndex!.search(terms, params.limit + 1, ftsOffset);
         orderedIds = hits.map((h) => h.wordId);
-        if (orderedIds.length === 0) orderedIds = null;
       } catch {
         orderedIds = null; // index rusak -> fallback LIKE
       }
     }
 
+    // FTS eligible + 0 hit: stop di sini. LIKE %q% atas seluruh kamus = high-read.
+    if (orderedIds !== null && orderedIds.length === 0) {
+      return { items: [], nextCursor: null, hasMore: false };
+    }
+
+    // Narrow: FTS hit → hydrate by id (tanpa LIKE ulang di WHERE).
+    const usingFtsEarly = orderedIds !== null;
     const where = and(
       isNull(words.deletedAt),
       // statuses (verifikator) mengalahkan published true/false/omit
@@ -1451,7 +1460,8 @@ memberLemma: string;
       // 11-api-variasi-penulisan.md: q cocok lemma ATAU bentuk variasi
       // (mis. cari "ketex" menemukan entri "ketek"). EXISTS - bukan JOIN -
       // supaya hasil tetap satu baris per kata (cursor words.id aman).
-      terms.length > 0
+      // FTS path: teks sudah difilter index; jangan LIKE/EXISTS lagi (api#142 #5).
+      terms.length > 0 && !usingFtsEarly
         ? or(
             ...terms.flatMap((t) => [
               ilikeCompat(words.lemma, `%${escapeLike(t)}%`),
