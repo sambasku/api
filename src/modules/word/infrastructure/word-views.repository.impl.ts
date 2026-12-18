@@ -1,5 +1,6 @@
-import { and, eq, gte, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, isNull, sql } from 'drizzle-orm';
 import { searchDayWib } from '@/shared/database/drizzle/schema/search-daily.schema';
+import { wordSearchDaily } from '@/shared/database/drizzle/schema/word-search-daily.schema';
 import { wordViews } from '@/shared/database/drizzle/schema/word-views.schema';
 import { words } from '@/shared/database/drizzle/schema/words.schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
@@ -17,16 +18,43 @@ function dayOffset(days: number): string {
 export class WordViewsRepositoryImpl implements WordViewsRepository {
   constructor(private readonly db: AppDatabase) {}
 
+  /**
+   * Sudah ada baris hari ini? Baca dulu supaya refresh pembaca sama
+   * tidak bayar INSERT ON CONFLICT (tekan single-writer).
+   */
+  private async hasViewToday(
+    table: typeof wordViews | typeof wordSearchDaily,
+    wordId: string,
+    day: string,
+    viewerKey: string,
+  ): Promise<boolean> {
+    const [row] = await this.db
+      .select({ wordId: table.wordId })
+      .from(table)
+      .where(
+        and(
+          eq(table.wordId, wordId),
+          eq(table.day, day),
+          eq(table.viewerKey, viewerKey),
+        ),
+      )
+      .limit(1);
+    return row != null;
+  }
+
   async recordViewById(wordId: string, viewerKey: string, fromSearch = false): Promise<void> {
     const day = searchDayWib(new Date());
-    await this.db.run(sql`
-      INSERT INTO word_views (word_id, day, viewer_key, count)
-      SELECT id, ${day}, ${viewerKey}, 1
-      FROM words
-      WHERE id = ${wordId} AND status = 'published' AND deleted_at IS NULL
-      ON CONFLICT (word_id, day, viewer_key) DO NOTHING
-    `);
+    if (!(await this.hasViewToday(wordViews, wordId, day, viewerKey))) {
+      await this.db.run(sql`
+        INSERT INTO word_views (word_id, day, viewer_key, count)
+        SELECT id, ${day}, ${viewerKey}, 1
+        FROM words
+        WHERE id = ${wordId} AND status = 'published' AND deleted_at IS NULL
+        ON CONFLICT (word_id, day, viewer_key) DO NOTHING
+      `);
+    }
     if (!fromSearch) return;
+    if (await this.hasViewToday(wordSearchDaily, wordId, day, viewerKey)) return;
     await this.db.run(sql`
       INSERT INTO word_search_daily (word_id, day, viewer_key, count)
       SELECT id, ${day}, ${viewerKey}, 1
@@ -38,18 +66,25 @@ export class WordViewsRepositoryImpl implements WordViewsRepository {
 
   async recordViewByLemma(lemma: string, viewerKey: string): Promise<void> {
     const normalized = lemma.trim().toLowerCase();
+    const day = searchDayWib(new Date());
+    // Resolve id dulu: bisa skip insert bila viewer sudah tercatat hari ini.
+    const [word] = await this.db
+      .select({ id: words.id })
+      .from(words)
+      .where(
+        and(
+          sql`lower(${words.lemma}) = ${normalized}`,
+          eq(words.status, 'published'),
+          isNull(words.deletedAt),
+        ),
+      )
+      .orderBy(asc(words.id))
+      .limit(1);
+    if (!word) return;
+    if (await this.hasViewToday(wordViews, word.id, day, viewerKey)) return;
     await this.db.run(sql`
       INSERT INTO word_views (word_id, day, viewer_key, count)
-      SELECT id, ${searchDayWib(new Date())}, ${viewerKey}, 1
-      FROM words
-      WHERE id = (
-        SELECT id FROM words
-        WHERE lower(lemma) = ${normalized}
-          AND status = 'published'
-          AND deleted_at IS NULL
-        ORDER BY id
-        LIMIT 1
-      )
+      VALUES (${word.id}, ${day}, ${viewerKey}, 1)
       ON CONFLICT (word_id, day, viewer_key) DO NOTHING
     `);
   }
