@@ -190,6 +190,19 @@ export class UserFollowRepositoryImpl implements UserFollowRepository {
       })),
     };
   }
+
+  async listBekesahNotifyFollowerIds(followeeId: string, limit: number): Promise<string[]> {
+    if (!followeeId || limit <= 0) return [];
+    const rows = await this.db
+      .select({ followerId: userFollows.followerId })
+      .from(userFollows)
+      .where(
+        and(eq(userFollows.followeeId, followeeId), eq(userFollows.notifyBekesah, true)),
+      )
+      .orderBy(desc(userFollows.createdAt), desc(userFollows.followerId))
+      .limit(limit);
+    return rows.map((row) => row.followerId);
+  }
 }
 
 function asCount(value: number | bigint | null | undefined): number {

@@ -1,4 +1,4 @@
-import { and, desc, eq, lt, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, or } from 'drizzle-orm';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { userBlocks, users } from '@/shared/database/drizzle/schema';
 import type { UserBlock } from '../domain/entities/user-block.entity';
@@ -63,6 +63,32 @@ export class UserBlockRepositoryImpl implements UserBlockRepository {
       )
       .limit(1);
     return !!row;
+  }
+
+  async blockedEitherWayPeerIds(userId: string, peerIds: string[]): Promise<string[]> {
+    const ids = [...new Set(peerIds)].filter((id) => id && id !== userId);
+    if (!userId || ids.length === 0) return [];
+    const blocked = new Set<string>();
+    const chunkSize = 80;
+    for (let i = 0; i < ids.length; i += chunkSize) {
+      const chunk = ids.slice(i, i + chunkSize);
+      const rows = await this.db
+        .select({
+          blockerId: userBlocks.blockerId,
+          blockedId: userBlocks.blockedId,
+        })
+        .from(userBlocks)
+        .where(
+          or(
+            and(eq(userBlocks.blockerId, userId), inArray(userBlocks.blockedId, chunk)),
+            and(eq(userBlocks.blockedId, userId), inArray(userBlocks.blockerId, chunk)),
+          ),
+        );
+      for (const row of rows) {
+        blocked.add(row.blockerId === userId ? row.blockedId : row.blockerId);
+      }
+    }
+    return [...blocked];
   }
 
   async listByBlocker(

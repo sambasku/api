@@ -1,6 +1,8 @@
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
 import { applyBlocklistFilter } from '@/modules/comment-blocklist/application/utils/apply-blocklist-filter';
 import type { CommentBlocklistRepository } from '@/modules/comment-blocklist/domain/repositories/comment-blocklist.repository';
+import type { NotifyUserUseCase } from '@/modules/device/application/use-cases/notify-user.use-case';
+import type { RecordInboxNotificationUseCase } from '@/modules/notification/application/use-cases/record-inbox-notification.use-case';
 import { assertCanContribute } from '@/modules/word/application/utils/assert-can-contribute';
 import { RateLimitedError, ValidationError } from '@/shared/errors/app-error';
 import { assertUgcTextQualityWithStrike } from '@/shared/moderation/assert-ugc-text-quality-with-strike';
@@ -9,6 +11,7 @@ import {
   BEKESAH_CREATE_QUOTA,
   BEKESAH_CREATE_QUOTA_MS,
   BEKESAH_LABEL_MAX,
+  BEKESAH_NOTIFY_FANOUT_CAP,
   type BekesahCard,
 } from '../../domain/entities/bekesah.entity';
 import type { BekesahRepository } from '../../domain/repositories/bekesah.repository';
@@ -27,6 +30,21 @@ export interface CreateBekesahCommand {
   requestId?: string | null;
 }
 
+/** Fan-out create. Block either-way di-batch sebelum inbox/push. */
+export interface BekesahCreateNotify {
+  follows: {
+    listBekesahNotifyFollowerIds(followeeId: string, limit: number): Promise<string[]>;
+  };
+  blocks: {
+    blockedEitherWayPeerIds(userId: string, peerIds: string[]): Promise<string[]>;
+  };
+  users: {
+    findById(id: string): Promise<{ displayName: string; username: string } | null>;
+  };
+  inbox?: Pick<RecordInboxNotificationUseCase, 'execute'>;
+  push?: Pick<NotifyUserUseCase, 'execute'>;
+}
+
 export class CreateBekesahUseCase {
   constructor(
     private readonly repo: BekesahRepository,
@@ -42,6 +60,7 @@ export class CreateBekesahUseCase {
         payload?: string | null;
       }) => Promise<void>;
     },
+    private readonly notify?: BekesahCreateNotify,
   ) {}
 
   async execute(cmd: CreateBekesahCommand): Promise<BekesahCard> {
@@ -169,6 +188,87 @@ export class CreateBekesahUseCase {
     });
 
     // TODO(hashtag): index parseHashtags(stripMarkdown(body)) saat Slice hashtag.
+    await this.notifyOptedInFollowers({
+      authorId: cmd.userId,
+      bekesahId: created.id,
+      plain: checked.plain,
+    });
     return created;
+  }
+
+  /**
+   * Inbox + push hanya follower `notify_bekesah`. Blok either-way diskip.
+   * Gagal kirim tidak membatalkan create. Komen dan repost tidak lewat sini.
+   */
+  private async notifyOptedInFollowers(input: {
+    authorId: string;
+    bekesahId: string;
+    plain: string;
+  }): Promise<void> {
+    const notify = this.notify;
+    if (!notify || (!notify.inbox && !notify.push)) return;
+
+    try {
+      const followerIds = await notify.follows.listBekesahNotifyFollowerIds(
+        input.authorId,
+        BEKESAH_NOTIFY_FANOUT_CAP,
+      );
+      const peers = followerIds.filter((id) => id && id !== input.authorId);
+      if (peers.length === 0) return;
+
+      const blocked = new Set(
+        await notify.blocks.blockedEitherWayPeerIds(input.authorId, peers),
+      );
+      const actor = await notify.users.findById(input.authorId);
+      const actorName = actor?.displayName?.trim() || actor?.username || 'Seseorang';
+      const snippet = input.plain.replace(/\s+/g, ' ').trim().slice(0, 80);
+      const title = 'Bekesah baru';
+      const body = snippet
+        ? `${actorName} menulis Bekesah: ${snippet}`
+        : `${actorName} menulis Bekesah.`;
+
+      for (const userId of peers) {
+        if (blocked.has(userId)) continue;
+        if (notify.inbox) {
+          await notify.inbox.execute({
+            userId,
+            type: 'bekesah_created',
+            targetKind: 'bekesah',
+            targetId: input.bekesahId,
+            actorId: input.authorId,
+            title,
+            body,
+            actionKind: 'bekesah',
+            actionValue: input.bekesahId,
+          });
+        }
+        if (notify.push) {
+          await notify.push.execute({
+            userId,
+            title,
+            body,
+            actorId: input.authorId,
+            data: {
+              type: 'bekesah_created',
+              target_kind: 'bekesah',
+              target_id: input.bekesahId,
+              action_kind: 'bekesah',
+              action_value: input.bekesahId,
+            },
+          });
+        }
+      }
+    } catch (err) {
+      console.error(
+        JSON.stringify({
+          level: 'error',
+          time: new Date().toISOString(),
+          msg: 'bekesah create notify failed',
+          bekesah_id: input.bekesahId,
+          actor_id: input.authorId,
+          error: err instanceof Error ? err.message : String(err),
+        }),
+      );
+    }
   }
 }

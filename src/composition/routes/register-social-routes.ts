@@ -1070,6 +1070,13 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
       di.activityEvents,
+      {
+        follows: di.userFollowRepo,
+        blocks: di.userBlockRepo,
+        users: di.userRepo,
+        inbox: di.recordInbox,
+        push: di.notifyUser,
+      },
     ),
     listFollowing: new ListFollowingBekesahUseCase(bekesahRepo),
     getDetail: new GetBekesahDetailUseCase(bekesahRepo),

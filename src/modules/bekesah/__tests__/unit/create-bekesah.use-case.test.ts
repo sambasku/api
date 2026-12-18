@@ -96,6 +96,59 @@ describe('CreateBekesahUseCase', () => {
     ).rejects.toBeInstanceOf(RateLimitedError);
     expect(store.create).not.toHaveBeenCalled();
   });
+
+  it('notifikasi follower notify_bekesah, skip yang diblok', async () => {
+    const store = repo();
+    const inbox = vi.fn(async () => undefined);
+    const push = vi.fn(async () => undefined);
+    const follows = {
+      listBekesahNotifyFollowerIds: vi.fn(async () => ['f-on', 'f-blocked', 'u1']),
+    };
+    const blocks = {
+      blockedEitherWayPeerIds: vi.fn(async () => ['f-blocked']),
+    };
+    const users = {
+      findById: vi.fn(async () => ({ displayName: 'Budi', username: 'budi' })),
+    };
+    const uc = new CreateBekesahUseCase(store, audit, blocklist, undefined, { safe }, {
+      follows,
+      blocks,
+      users,
+      inbox: { execute: inbox },
+      push: { execute: push },
+    });
+    await uc.execute({ userId: 'u1', bodyMarkdown: 'Pagi di pasar Sambas.' });
+    expect(follows.listBekesahNotifyFollowerIds).toHaveBeenCalledWith('u1', 20);
+    expect(blocks.blockedEitherWayPeerIds).toHaveBeenCalledWith('u1', ['f-on', 'f-blocked']);
+    expect(inbox).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledTimes(1);
+    const inboxCall = inbox.mock.calls[0] as unknown as [
+      { userId: string; type: string; targetKind: string; actionKind: string },
+    ];
+    expect(inboxCall[0].userId).toBe('f-on');
+    expect(inboxCall[0].type).toBe('bekesah_created');
+    expect(inboxCall[0].targetKind).toBe('bekesah');
+    expect(inboxCall[0].actionKind).toBe('bekesah');
+  });
+
+  it('gagal kirim notifikasi tidak membatalkan create', async () => {
+    const store = repo();
+    const uc = new CreateBekesahUseCase(store, audit, blocklist, undefined, { safe }, {
+      follows: {
+        listBekesahNotifyFollowerIds: vi.fn(async () => {
+          throw new Error('db down');
+        }),
+      },
+      blocks: { blockedEitherWayPeerIds: vi.fn(async () => []) },
+      users: { findById: vi.fn(async () => null) },
+      inbox: { execute: vi.fn() },
+      push: { execute: vi.fn() },
+    });
+    await expect(
+      uc.execute({ userId: 'u1', bodyMarkdown: 'Pagi di pasar Sambas.' }),
+    ).resolves.toMatchObject({ id: '01BEKESAH0000000000000001' });
+    expect(store.create).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('DeleteBekesahUseCase', () => {

@@ -49,6 +49,7 @@ export const inboxNotificationTypeSchema = z.enum([
   'bejelujor_access_revoked',
   'bejelujor_tree_deleted',
   'bejelujor_invite_received',
+  'bekesah_created',
 ]);
 
 export const notificationTargetKindSchema = z.enum([
@@ -68,6 +69,7 @@ export const notificationTargetKindSchema = z.enum([
   'level',
   'baleho_placement',
   'bejelujor_tree',
+  'bekesah',
 ]);
 
 export const notificationActionKindSchema = z.enum([
@@ -84,6 +86,7 @@ export const notificationActionKindSchema = z.enum([
   'url',
   'baleho_placement',
   'bejelujor_tree',
+  'bekesah',
 ]);
 
 export const listNotificationsQuerySchema = z.object({

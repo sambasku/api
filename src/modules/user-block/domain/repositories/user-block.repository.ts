@@ -7,6 +7,11 @@ export interface UserBlockRepository {
   isBlocked(blockerId: string, blockedId: string): Promise<boolean>;
   /** true bila salah satu arah (untuk mention/suggest). */
   isBlockedEitherWay(a: string, b: string): Promise<boolean>;
+  /**
+   * Peer di `peerIds` yang blok either-way dengan `userId`. Satu query IN,
+   * bukan N x isBlockedEitherWay.
+   */
+  blockedEitherWayPeerIds(userId: string, peerIds: string[]): Promise<string[]>;
   listByBlocker(
     blockerId: string,
     limit: number,

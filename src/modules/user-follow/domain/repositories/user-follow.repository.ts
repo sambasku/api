@@ -29,4 +29,9 @@ export interface UserFollowRepository {
     cursor?: FollowCursor,
   ): Promise<{ items: FollowListItem[]; hasMore: boolean }>;
   relationForViewer(viewerId: string | null, userId: string): Promise<FollowRelation>;
+  /**
+   * Pengikut followee yang `notify_bekesah = true`, terbaru dulu.
+   * Satu query; `limit` membatasi fan-out dalam satu Worker invocation.
+   */
+  listBekesahNotifyFollowerIds(followeeId: string, limit: number): Promise<string[]>;
 }

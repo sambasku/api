@@ -77,7 +77,9 @@ export type InboxNotificationType =
   | 'level_up'
   | 'bejelujor_access_revoked'
   | 'bejelujor_tree_deleted'
-  | 'bejelujor_invite_received';
+  | 'bejelujor_invite_received'
+  /** Bekesah baru dari user yang diikuti, hanya jika notify_bekesah. */
+  | 'bekesah_created';
 
 export type NotificationTargetKind =
   | 'article'
@@ -110,6 +112,7 @@ export type NotificationTargetKind =
   | 'karya'
   | 'tutur_adat'
   | 'comment'
+  | 'bekesah';
 
 /** CTA tap (#19). Null = fallback ke target_kind/target_id. */
 export type NotificationActionKind =
@@ -138,7 +141,8 @@ export type NotificationActionKind =
 | 'event'
 | 'karya'
 | 'tutur_adat'
-| 'comment';
+| 'comment'
+| 'bekesah';
 
 export interface InboxNotification {
   id: string;
@@ -553,6 +557,12 @@ bodyType: 'plain',
     return {
       title: 'Undangan silsilah',
       body: 'Kamu diundang bergabung ke silsilah keluarga. Buka untuk terima atau tolak.',
+      bodyType: 'plain',
+    };
+  case 'bekesah_created':
+    return {
+      title: 'Bekesah baru',
+      body: 'Seseorang yang kamu ikuti menulis Bekesah.',
       bodyType: 'plain',
     };
 }

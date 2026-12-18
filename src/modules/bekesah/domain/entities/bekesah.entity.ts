@@ -3,6 +3,11 @@ export const BEKESAH_LABEL_MAX = 80;
 export const BEKESAH_COMMENT_MAX = 500;
 /** 10 create asli per jam. Repost (Slice C) tidak dihitung. */
 export const BEKESAH_CREATE_QUOTA = 10;
+/**
+ * Fan-out notifikasi create dalam satu Worker invocation.
+ * Pengikut `notify_bekesah` terbaru dulu. Sisanya tidak dikirimi di request ini.
+ */
+export const BEKESAH_NOTIFY_FANOUT_CAP = 20;
 export const BEKESAH_CREATE_QUOTA_MS = 60 * 60 * 1000;
 
 export type BekesahStatus = 'published' | 'deleted_by_author' | 'taken_down';
