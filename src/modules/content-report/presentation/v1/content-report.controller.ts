@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import type { ImageController } from '@/modules/image/presentation/v1/image.controller';
 import { UnauthorizedError } from '@/shared/errors/app-error';
 import type { AppVariables, AuthUser } from '@/shared/types';
 import type { ContentReport } from '../../domain/entities/content-report.entity';
@@ -44,6 +45,10 @@ export function toContentReportItem(
     display_name: row.displayName,
     reason_code: row.reasonCode,
     note: row.note,
+    reporter_evidence: row.reporterEvidence.map((img) => ({
+      url: img.url,
+      provider_file_id: img.provider_file_id,
+    })),
     status: row.status,
     resolution: row.resolution,
     resolution_note: row.resolutionNote,
@@ -58,8 +63,16 @@ export class ContentReportController {
       submit: SubmitContentReportUseCase;
       list: ListContentReportsUseCase;
       resolve: ResolveContentReportUseCase;
+      imageController?: ImageController;
     },
   ) {}
+
+  uploadCredentials(c: Context<{ Variables: AppVariables }>, folder: string) {
+    if (!this.deps.imageController) {
+      throw new Error('imageController required for uploadCredentials');
+    }
+    return this.deps.imageController.uploadCredentials(c, folder);
+  }
 
   async submit(
     c: Context<{ Variables: AppVariables }>,
@@ -72,6 +85,10 @@ export class ContentReportController {
       userId: user.user_id,
       reasonCode: body.reason_code,
       note: body.note,
+      evidenceImages: (body.evidence_images ?? []).map((img) => ({
+        url: img.url,
+        provider_file_id: img.provider_file_id,
+      })),
       requestId: c.get('requestId') ?? null,
     });
     const row = result.report;

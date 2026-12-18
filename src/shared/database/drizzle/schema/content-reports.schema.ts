@@ -41,6 +41,11 @@ export type ContentReportReason = (typeof CONTENT_REPORT_REASONS)[number];
 export const CONTENT_REPORT_RESOLUTIONS = ['dismissed', 'taken_down'] as const;
 export type ContentReportResolution = (typeof CONTENT_REPORT_RESOLUTIONS)[number];
 
+export type ContentReportEvidenceRow = {
+  url: string;
+  provider_file_id: string;
+};
+
 /** Snapshot bukti saat laporan dikirim (JSON). */
 export interface ContentReportSnapshot {
   owner_id: string;
@@ -69,6 +74,11 @@ export const contentReports = sqliteTable(
     reasonCode: text('reason_code', { enum: CONTENT_REPORT_REASONS }).notNull(),
     note: text('note'),
     targetSnapshot: text('target_snapshot', { mode: 'json' }).$type<ContentReportSnapshot | null>(),
+  /** Bukti screenshot dari pelapor (hanya laporan profil / target user). */
+    reporterEvidence: text('reporter_evidence', { mode: 'json' })
+      .$type<ContentReportEvidenceRow[]>()
+      .notNull()
+      .default([]),
     status: text('status', {
       enum: CONTENT_REPORT_STATUSES,
     })

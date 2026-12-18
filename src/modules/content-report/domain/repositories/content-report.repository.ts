@@ -1,5 +1,6 @@
 import type { CursorPage } from '@/modules/word/domain/repositories/word.repository';
 import type {
+  ContentReportEvidenceRow,
   ContentReportSnapshot,
   ContentReportStatus,
   ContentReportTarget,
@@ -29,6 +30,7 @@ export interface ContentReportRepository {
     reasonCode: string;
     note?: string | null;
     targetSnapshot: ContentReportSnapshot;
+    reporterEvidence?: ContentReportEvidenceRow[];
   }): Promise<ContentReport>;
   findById(id: string): Promise<ContentReport | null>;
   findOpenByUser(

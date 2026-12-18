@@ -43,6 +43,7 @@ function mapRow(
     reasonCode: row.reasonCode,
     note: row.note ?? null,
     targetSnapshot: row.targetSnapshot ?? null,
+    reporterEvidence: row.reporterEvidence ?? [],
     status: row.status,
     resolution: row.resolution ?? null,
     resolutionNote: row.resolutionNote ?? null,
@@ -81,6 +82,7 @@ export class ContentReportRepositoryImpl implements ContentReportRepository {
     reasonCode: string;
     note?: string | null;
     targetSnapshot: ContentReportSnapshot;
+    reporterEvidence?: ReportRow['reporterEvidence'];
   }): Promise<ContentReport> {
     const id = generateId();
     await this.db.insert(contentReports).values({
@@ -91,6 +93,7 @@ export class ContentReportRepositoryImpl implements ContentReportRepository {
       reasonCode: input.reasonCode as ReportRow['reasonCode'],
       note: input.note ?? null,
       targetSnapshot: input.targetSnapshot,
+      reporterEvidence: input.reporterEvidence ?? [],
       status: 'open',
     });
     const [row] = await this.db

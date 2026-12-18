@@ -8,6 +8,7 @@ import {
 import type { ExplorationGroupNotifier } from '@/modules/wa/application/ports/exploration-group-notifier.port';
 import {
   CONTENT_REPORT_REASONS,
+  type ContentReportEvidenceRow,
   type ContentReportSnapshot,
   type ContentReportTarget,
 } from '@/shared/database/drizzle/schema/content-reports.schema';
@@ -27,6 +28,7 @@ export interface SubmitContentReportCommand {
   userId: string;
   reasonCode: string;
   note?: string | null;
+  evidenceImages?: ContentReportEvidenceRow[];
   requestId?: string | null;
 }
 
@@ -63,6 +65,14 @@ export class SubmitContentReportUseCase {
       throw new ValidationError([
         { field: 'note', message: 'Catatan wajib diisi untuk alasan ini' },
       ]);
+    }
+
+    const evidence = cmd.evidenceImages ?? [];
+    if (evidence.length > 0 && cmd.targetType !== 'user') {
+      throw new BadRequestError(
+        'EVIDENCE_NOT_ALLOWED',
+        'Lampiran bukti hanya untuk laporan profil',
+      );
     }
 
     const target = await this.reports.findTarget(cmd.targetType, cmd.targetId);
@@ -105,6 +115,7 @@ export class SubmitContentReportUseCase {
       reasonCode: cmd.reasonCode,
       note,
       targetSnapshot,
+      reporterEvidence: evidence,
     });
 
     await this.auditRepo.record({

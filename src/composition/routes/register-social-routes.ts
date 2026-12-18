@@ -1179,6 +1179,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     ),
     list: new ListContentReportsUseCase(contentReportRepo),
     resolve: new ResolveContentReportUseCase(contentReportRepo, di.auditRepo),
+    imageController,
   });
   app.route(
     "/api/v1/content-reports",

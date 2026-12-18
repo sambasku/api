@@ -1,0 +1,1 @@
+ALTER TABLE `content_reports` ADD COLUMN `reporter_evidence` text NOT NULL DEFAULT '[]';

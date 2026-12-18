@@ -1,4 +1,5 @@
 import type {
+  ContentReportEvidenceRow,
   ContentReportReason,
   ContentReportResolution,
   ContentReportSnapshot,
@@ -16,6 +17,7 @@ export interface ContentReport {
   reasonCode: ContentReportReason;
   note: string | null;
   targetSnapshot: ContentReportSnapshot | null;
+  reporterEvidence: ContentReportEvidenceRow[];
   status: ContentReportStatus;
   resolution: ContentReportResolution | null;
   resolutionNote: string | null;
