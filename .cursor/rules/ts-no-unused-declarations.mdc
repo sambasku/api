@@ -1,7 +1,7 @@
 ---
 description: Larangan deklarasi/import unused - noUnusedLocals CI gagal (TS6133)
-globs: src/**/*.ts
-alwaysApply: false
+globs: api/src/**/*.ts
+alwaysApply: true
 ---
 
 # TypeScript: jangan biarkan deklarasi unused
@@ -40,11 +40,24 @@ compute();
 routes.openapi(route, (_c) => { throw new NotFoundError(...); });
 ```
 
+## Setelah refactor (parameter jadi tidak terbaca)
+
+1. Hapus parameter dari signature **dan** perbarui semua call-site, **atau**
+2. Prefix `_` pada nama parameter (hanya parameter, bukan `const` lokal).
+
+```ts
+// ❌ BAD - storedGeoScope tidak dipakai lagi setelah ubah logik
+export function effectiveCatalogGeoScope(storedGeoScope: StatisticGeoEntity, astJson: string) { ... }
+
+// ✅ GOOD - kontrak publik tetap, TS6133 aman
+export function effectiveCatalogGeoScope(_storedGeoScope: StatisticGeoEntity, astJson: string) { ... }
+```
+
 ## Saat edit / sebelum anggap selesai
 
-1. Setelah hapus pemakaian simbol: hapus import/lokal terkait di file yang sama.
+1. Setelah hapus pemakaian simbol: hapus import/lokal/parameter terkait di file yang sama.
 2. Jangan sisakan import "buat nanti" atau `void x` untuk membungkam error.
-3. Cek: `pnpm exec tsc --noEmit`
+3. Wajib: `cd api && pnpm exec tsc --noEmit` (sama gate dengan CI test).
 
 ## Kasus khusus route
 

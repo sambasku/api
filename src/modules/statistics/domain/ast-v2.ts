@@ -327,7 +327,7 @@ export function joinEntityFromAstJson(astJson: string): StatisticGeoEntity | nul
  * legacy (entity kosong / geo_scope kolom kosong atau salah) = kecamatan.
  */
 export function effectiveCatalogGeoScope(
-  storedGeoScope: StatisticGeoEntity,
+  _storedGeoScope: StatisticGeoEntity,
   astJson: string,
 ): StatisticGeoEntity {
   const entity = joinEntityFromAstJson(astJson);
