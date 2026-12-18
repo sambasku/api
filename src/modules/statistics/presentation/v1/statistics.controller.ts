@@ -79,7 +79,14 @@ export class StatisticsController {
       limit: number;
     },
   ) {
-    return this.listEnabledUc.execute(query).then(({ items, nextCursor }) =>
+    return this.listEnabledUc
+      .execute({
+        geoScope: query.geo_scope,
+        q: query.q,
+        before: query.before,
+        limit: query.limit,
+      })
+      .then(({ items, nextCursor }) =>
       c.json({
         success: true as const,
         data: {
