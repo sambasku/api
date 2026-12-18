@@ -98,6 +98,12 @@ describe.skipIf(!hasTestDb)('Dashboard Stats E2E', () => {
     const create = await post('/api/v1/admin/words', wordBody('makatn'), adminToken);
     expect(create.status).toBe(201);
 
+    // TTL cache 60s - pastikan hitungan fresh setelah create.
+    const { clearDashboardStatsCache } = await import(
+      '@/modules/dashboard/infrastructure/dashboard.repository.impl'
+    );
+    clearDashboardStatsCache();
+
     const res = await request('/api/v1/admin/dashboard/stats', {
       headers: { authorization: `Bearer ${adminToken}` },
     });
