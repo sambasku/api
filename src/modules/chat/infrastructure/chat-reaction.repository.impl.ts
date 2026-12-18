@@ -117,46 +117,40 @@ export class ChatReactionRepositoryImpl implements ChatReactionRepository {
     inserted: boolean;
     previousKind: ChatReactionKind | null;
   }> {
-    const existing = await this.db
-      .select({ kind: chatReactions.kind })
-      .from(chatReactions)
-      .where(
-        and(
-          eq(chatReactions.messageId, input.messageId),
-          eq(chatReactions.userId, input.userId),
-        ),
-      )
-      .limit(1);
-
-    const previousKind =
-      (existing[0]?.kind as ChatReactionKind | undefined) ?? null;
-
-    if (previousKind === input.kind) {
-      return { inserted: false, previousKind };
-    }
-
+    // Satu statement: INSERT atau UPDATE kind. Same-kind = setWhere gagal
+    // (SQLite no-op, tanpa tulis B-tree), RETURNING kosong.
     const now = new Date();
-    if (previousKind == null) {
-      await this.db.insert(chatReactions).values({
+    const rows = await this.db
+      .insert(chatReactions)
+      .values({
         messageId: input.messageId,
         userId: input.userId,
         kind: input.kind,
         createdAt: now,
         updatedAt: null,
+      })
+      .onConflictDoUpdate({
+        target: [chatReactions.userId, chatReactions.messageId],
+        set: { kind: input.kind, updatedAt: now },
+        setWhere: sql`${chatReactions.kind} != ${input.kind}`,
+      })
+      .returning({
+        kind: chatReactions.kind,
+        updatedAt: chatReactions.updatedAt,
       });
+
+    if (rows.length === 0) {
+      return { inserted: false, previousKind: input.kind };
+    }
+    const inserted = rows[0].updatedAt == null;
+    if (inserted) {
       return { inserted: true, previousKind: null };
     }
-
-    await this.db
-      .update(chatReactions)
-      .set({ kind: input.kind, updatedAt: now })
-      .where(
-        and(
-          eq(chatReactions.messageId, input.messageId),
-          eq(chatReactions.userId, input.userId),
-        ),
-      );
-    return { inserted: false, previousKind };
+    // Kind berubah; nilai lama tidak di-RETURNING. Call-site hanya cek
+    // previousKind != null && !== kind untuk `changed`.
+    const other =
+      CHAT_REACTION_KINDS.find((k) => k !== input.kind) ?? input.kind;
+    return { inserted: false, previousKind: other };
   }
 
   async delete(input: {

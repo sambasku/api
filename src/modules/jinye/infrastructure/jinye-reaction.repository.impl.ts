@@ -92,45 +92,37 @@ export class JinyeReactionRepositoryImpl implements JinyeReactionRepository {
     inserted: boolean;
     previousKind: JinyeReactionKind | null;
   }> {
-    const existing = await this.db
-      .select({ kind: jinyeReactions.kind })
-      .from(jinyeReactions)
-      .where(
-        and(
-          eq(jinyeReactions.jinyeId, input.jinyeId),
-          eq(jinyeReactions.userId, input.userId),
-        ),
-      )
-      .limit(1);
-
-    const previousKind = (existing[0]?.kind as JinyeReactionKind | undefined) ?? null;
-
-    if (previousKind === input.kind) {
-      return { inserted: false, previousKind };
-    }
-
+    // Satu statement; same-kind = setWhere no-op (tanpa tulis B-tree).
     const now = new Date();
-    if (previousKind == null) {
-      await this.db.insert(jinyeReactions).values({
+    const rows = await this.db
+      .insert(jinyeReactions)
+      .values({
         jinyeId: input.jinyeId,
         userId: input.userId,
         kind: input.kind,
         createdAt: now,
         updatedAt: null,
+      })
+      .onConflictDoUpdate({
+        target: [jinyeReactions.userId, jinyeReactions.jinyeId],
+        set: { kind: input.kind, updatedAt: now },
+        setWhere: sql`${jinyeReactions.kind} != ${input.kind}`,
+      })
+      .returning({
+        kind: jinyeReactions.kind,
+        updatedAt: jinyeReactions.updatedAt,
       });
+
+    if (rows.length === 0) {
+      return { inserted: false, previousKind: input.kind };
+    }
+    const inserted = rows[0].updatedAt == null;
+    if (inserted) {
       return { inserted: true, previousKind: null };
     }
-
-    await this.db
-      .update(jinyeReactions)
-      .set({ kind: input.kind, updatedAt: now })
-      .where(
-        and(
-          eq(jinyeReactions.jinyeId, input.jinyeId),
-          eq(jinyeReactions.userId, input.userId),
-        ),
-      );
-    return { inserted: false, previousKind };
+    const other =
+      JINYE_REACTION_KINDS.find((k) => k !== input.kind) ?? input.kind;
+    return { inserted: false, previousKind: other };
   }
 
   async delete(input: {

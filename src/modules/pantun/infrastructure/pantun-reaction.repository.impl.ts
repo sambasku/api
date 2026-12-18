@@ -138,49 +138,42 @@ export class PantunReactionRepositoryImpl implements PantunReactionRepository {
     inserted: boolean;
     previousKind: PantunReactionKind | null;
   }> {
-    const existing = await this.db
-      .select({ kind: pantunReactions.kind })
-      .from(pantunReactions)
-      .where(
-        and(
-          eq(pantunReactions.targetType, input.target.targetType),
-          eq(pantunReactions.targetId, input.target.targetId),
-          eq(pantunReactions.userId, input.userId),
-        ),
-      )
-      .limit(1);
-
-    const previousKind =
-      (existing[0]?.kind as PantunReactionKind | undefined) ?? null;
-
-    if (previousKind === input.kind) {
-      return { inserted: false, previousKind };
-    }
-
+    // Satu statement; same-kind = setWhere no-op (tanpa tulis B-tree).
     const now = new Date();
-    if (previousKind == null) {
-      await this.db.insert(pantunReactions).values({
+    const rows = await this.db
+      .insert(pantunReactions)
+      .values({
         targetType: input.target.targetType,
         targetId: input.target.targetId,
         userId: input.userId,
         kind: input.kind,
         createdAt: now,
         updatedAt: null,
+      })
+      .onConflictDoUpdate({
+        target: [
+          pantunReactions.userId,
+          pantunReactions.targetType,
+          pantunReactions.targetId,
+        ],
+        set: { kind: input.kind, updatedAt: now },
+        setWhere: sql`${pantunReactions.kind} != ${input.kind}`,
+      })
+      .returning({
+        kind: pantunReactions.kind,
+        updatedAt: pantunReactions.updatedAt,
       });
+
+    if (rows.length === 0) {
+      return { inserted: false, previousKind: input.kind };
+    }
+    const inserted = rows[0].updatedAt == null;
+    if (inserted) {
       return { inserted: true, previousKind: null };
     }
-
-    await this.db
-      .update(pantunReactions)
-      .set({ kind: input.kind, updatedAt: now })
-      .where(
-        and(
-          eq(pantunReactions.targetType, input.target.targetType),
-          eq(pantunReactions.targetId, input.target.targetId),
-          eq(pantunReactions.userId, input.userId),
-        ),
-      );
-    return { inserted: false, previousKind };
+    const other =
+      PANTUN_REACTION_KINDS.find((k) => k !== input.kind) ?? input.kind;
+    return { inserted: false, previousKind: other };
   }
 
   async delete(input: {
