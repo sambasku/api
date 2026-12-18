@@ -21,6 +21,7 @@ import type {
   AppendResult,
   UpdateVisibilityResult,
 } from '../domain/repositories/activity-event.repository';
+import { activityDedupeNeedsUpdate } from '../domain/activity-dedupe-noop';
 
 /** EntityType kontribusi anak -> wordId induknya. */
 export async function resolveContributionWordId(
@@ -180,10 +181,30 @@ export class ActivityEventRepositoryImpl implements ActivityEventRepository {
       ...(input.payload !== undefined ? { payload: input.payload } : {}),
     };
 
-    // ponytail: JANGAN ON CONFLICT + RETURNING - Turso staging gagal keduanya
-    // (DO UPDATE RETURNING lalu DO NOTHING RETURNING). INSERT polos + catch
-    // unique + UPDATE by dedupe = efek sama, SQL paling sederhana.
+    // ponytail: JANGAN ON CONFLICT + RETURNING (Turso staging gagal).
+    // Select-dulu: flip/retry tidak bayar INSERT gagal (tekan single-writer);
+    // state sama = skip UPDATE. Race tetap catch unique → UPDATE.
     if (input.dedupeKey) {
+      const [existing] = await this.db
+        .select({
+          hiddenAt: activityEvents.hiddenAt,
+          payload: activityEvents.payload,
+        })
+        .from(activityEvents)
+        .where(eq(activityEvents.dedupeKey, input.dedupeKey))
+        .limit(1);
+
+      if (existing) {
+        if (!activityDedupeNeedsUpdate(existing, input)) {
+          return 'appended';
+        }
+        await this.db
+          .update(activityEvents)
+          .set(conflictSet)
+          .where(eq(activityEvents.dedupeKey, input.dedupeKey));
+        return 'appended';
+      }
+
       try {
         await this.db.insert(activityEvents).values(values);
       } catch (err) {
@@ -275,14 +296,24 @@ export class ActivityEventRepositoryImpl implements ActivityEventRepository {
         ),
       );
     if (events.length === 0) return;
-    for (const ev of events) {
-      const shouldHide = !vote;
-      if (shouldHide !== (ev.hiddenAt !== null)) {
-        await this.db
-          .update(activityEvents)
-          .set({ hiddenAt: shouldHide ? new Date() : null })
-          .where(eq(activityEvents.id, ev.id));
-      }
+    const shouldHide = !vote;
+    const toHide = events
+      .filter((ev) => shouldHide && ev.hiddenAt == null)
+      .map((ev) => ev.id);
+    const toShow = events
+      .filter((ev) => !shouldHide && ev.hiddenAt != null)
+      .map((ev) => ev.id);
+    if (toHide.length > 0) {
+      await this.db
+        .update(activityEvents)
+        .set({ hiddenAt: new Date() })
+        .where(inArray(activityEvents.id, toHide));
+    }
+    if (toShow.length > 0) {
+      await this.db
+        .update(activityEvents)
+        .set({ hiddenAt: null })
+        .where(inArray(activityEvents.id, toShow));
     }
   }
 
