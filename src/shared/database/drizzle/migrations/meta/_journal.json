@@ -2003,6 +2003,13 @@
       "when": 1802238810000,
       "tag": "0285_bekesah_engagement",
       "breakpoints": true
+    },
+    {
+      "idx": 286,
+      "version": "6",
+      "when": 1802238811000,
+      "tag": "0286_activity_events_occurred_hour_wib",
+      "breakpoints": true
     }
   ]
 }

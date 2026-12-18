@@ -11,6 +11,7 @@ import {
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { isUniqueViolationOn } from '@/shared/database/drizzle/sqlite-errors';
 import { generateId } from '@/shared/utils/ulid';
+import { wibHour } from '@/modules/app-engagement/domain/wib';
 import type {
   ActivityEventKind,
   ActivityEventVisibility,
@@ -104,13 +105,15 @@ export class ActivityEventRepositoryImpl implements ActivityEventRepository {
           ? `Memverifikasi usulan ${input.proposedByName}: {lemma}`
           : (input.payload ?? null);
         const eventId = generateId();
+        const occurredAt = input.occurredAt ?? new Date();
         const values = {
           id: eventId,
           kind: input.kind,
           actorId: input.actorId ?? null,
           targetWordId,
           targetId: input.targetId ?? null,
-          occurredAt: input.occurredAt ?? new Date(),
+          occurredAt,
+          occurredHourWib: wibHour(occurredAt),
           dedupeKey: input.dedupeKey ?? null,
           payload,
           hiddenAt: input.hidden ? new Date() : null,
@@ -161,13 +164,15 @@ export class ActivityEventRepositoryImpl implements ActivityEventRepository {
       });
     }
 
+    const occurredAt = input.occurredAt ?? new Date();
     const values = {
       id: generateId(),
       kind: input.kind,
       actorId: input.actorId ?? null,
       targetWordId,
       targetId: input.targetId ?? null,
-      occurredAt: input.occurredAt ?? new Date(),
+      occurredAt,
+      occurredHourWib: wibHour(occurredAt),
       dedupeKey: input.dedupeKey ?? null,
       payload: input.payload ?? null,
       hiddenAt: input.hidden ? new Date() : null,

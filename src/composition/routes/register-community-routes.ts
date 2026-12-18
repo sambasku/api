@@ -619,7 +619,7 @@ export function registerCommunityRoutes(app: OpenAPIHono<{ Variables: AppVariabl
   // Baca dari activity_events (#86); repo lama masih dipakai card-share.
   const activityRepo = new ActivityRepositoryImpl(db);
   const activityController = new ActivityController({
-    list: new ListActivityUseCase(di.activityEventFeedRepo),
+    list: new ListActivityUseCase(di.activityEventFeedRepo, db),
     forYou: new ListForYouUseCase(
       new FeedTrendingFeedRepositoryImpl(db),
       di.activityEventFeedRepo,

@@ -32,6 +32,12 @@ export const activityEvents = sqliteTable(
     targetId: text('target_id'),
     /** Nama tampilan event untuk payload feed (tanpa lemma; lemma diresolve read-time). */
     occurredAt: integer('occurred_at', { mode: 'timestamp' }).notNull(),
+    /**
+     * Jam kalender WIB (0-23) dari `occurred_at`. Feed auth `category=all`
+     * filter ke jam daftar user; materialize agar index seek, bukan
+     * `strftime` di hot path.
+     */
+    occurredHourWib: integer('occurred_hour_wib').notNull().default(0),
     /** Terisi = tidak tayang di feed (vote ditarik, dsb). Bukan delete. */
     hiddenAt: integer('hidden_at', { mode: 'timestamp' }),
     /** Idempotensi caller (mis. `card_share:{userId}:{wordId}:{yyyy-mm-dd}`). */
@@ -70,5 +76,6 @@ export const activityEvents = sqliteTable(
     // Drizzle sqliteTable - lihat migrasi
     // `0278_activity_events_public_feed_idx.sql` (feed/kind) dan
     // `0279_activity_events_public_actor_feed_idx.sql` (profil actor).
+    // Partial hour feed (0286): `activity_events_public_hour_feed_idx`.
   ],
 );

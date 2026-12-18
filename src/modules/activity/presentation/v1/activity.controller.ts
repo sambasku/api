@@ -93,6 +93,12 @@ export class ActivityController {
     // per URL saja tidak boleh dipakai. Belum ada cache di API untuk route
     // ini; ini pagar buat nanti kalau ada CDN di depan.
     c.header('Vary', 'Authorization');
+    const joinHourFiltered =
+      'joinHourFiltered' in page ? Boolean(page.joinHourFiltered) : false;
+    const joinHourWib =
+      'joinHourWib' in page && typeof page.joinHourWib === 'number'
+        ? page.joinHourWib
+        : null;
     return c.json({
       success: true as const,
       data: page.items.map(toWire),
@@ -104,6 +110,11 @@ export class ActivityController {
         // atau token basi ditelan soft-auth (feed penuh). Klien login yang
         // minta exclude tapi dapat false wajib refresh token + ulang, jangan cache.
         self_excluded: Boolean(viewerId),
+        // Join-hour: hanya category=all + auth. foryou/trending tidak set.
+        join_hour_filtered: joinHourFiltered,
+        ...(joinHourFiltered && joinHourWib != null
+          ? { join_hour_wib: joinHourWib }
+          : {}),
       },
     });
   }

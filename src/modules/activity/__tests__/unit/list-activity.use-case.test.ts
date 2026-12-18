@@ -55,8 +55,15 @@ describe('ListActivityUseCase - feed dari activity_events', () => {
         id: 'word:w1',
       }),
     );
-  expect(repo.listFeed).toHaveBeenCalledWith(3, undefined, undefined, null, undefined);
-});
+  expect(repo.listFeed).toHaveBeenCalledWith(
+      3,
+      undefined,
+      undefined,
+      null,
+      undefined,
+      null,
+    );
+  });
 
   it('halaman terakhir: hasMore false, cursor null', async () => {
     const items = [item('comment', 'c1', '2026-09-28T11:00:00.000Z')];
@@ -85,8 +92,15 @@ describe('ListActivityUseCase - feed dari activity_events', () => {
   it('excludeUserId diteruskan ke repo', async () => {
     const repo = feedRepo([[]]);
     await new ListActivityUseCase(repo).execute({ limit: 20, excludeUserId: 'u1' });
-  expect(repo.listFeed).toHaveBeenCalledWith(21, undefined, 'u1', null, undefined);
-});
+  expect(repo.listFeed).toHaveBeenCalledWith(
+      21,
+      undefined,
+      'u1',
+      null,
+      undefined,
+      null,
+    );
+  });
 
   it('cursor rusak -> ValidationError', async () => {
     await expect(
@@ -100,7 +114,14 @@ describe('ListActivityUseCase - kategori feed (#193)', () => {
   it('kategori "all" (default) TANPA filter: kinds null ke repo', async () => {
     const repo = feedRepo([[]]);
     await new ListActivityUseCase(repo).execute({});
-    expect(repo.listFeed).toHaveBeenCalledWith(21, undefined, undefined, null, undefined);
+    expect(repo.listFeed).toHaveBeenCalledWith(
+      21,
+      undefined,
+      undefined,
+      null,
+      undefined,
+      null,
+    );
   });
 
   it('kategori "joined" -> kinds [user_joined, user_avatar_updated, welcome_comment_created]', async () => {
@@ -112,6 +133,7 @@ describe('ListActivityUseCase - kategori feed (#193)', () => {
       undefined,
       ['user_joined', 'user_avatar_updated', 'welcome_comment_created'],
       undefined,
+      null,
     );
   });
 
