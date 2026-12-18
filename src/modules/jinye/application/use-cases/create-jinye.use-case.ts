@@ -23,6 +23,7 @@ import {
 import { normalizeJinyeHexColor } from '../../domain/jinye-hex-color';
 import {
   indexJinyeHashtags,
+  jinyeHashtagText,
   type JinyeHashtagIndex,
 } from '../utils/index-jinye-hashtags';
 
@@ -236,7 +237,11 @@ export class CreateJinyeUseCase {
       });
     }
 
-    await indexJinyeHashtags(this.hashtags, created, created.createdAt);
+    // Create tanpa `#`: skip index (hindari SELECT/DELETE kosong di hot path).
+    const hashtagText = jinyeHashtagText(created);
+    if (hashtagText?.includes('#')) {
+      await indexJinyeHashtags(this.hashtags, created, created.createdAt);
+    }
 
     return created;
   }

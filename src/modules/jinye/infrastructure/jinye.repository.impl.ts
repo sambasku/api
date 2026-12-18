@@ -374,6 +374,13 @@ export class JinyeRepositoryImpl implements JinyeRepository {
       if (!existing) return null;
 
       const bodyChanged = (existing.body ?? '') !== input.body;
+      const originalChanged =
+        (existing.bodyOriginal ?? null) !== input.bodyOriginal;
+      // Tidak ada perubahan teks: jangan UPDATE updatedAt / tulis revisi.
+      if (!bodyChanged && !originalChanged) {
+        return input.id;
+      }
+
       if (bodyChanged) {
         await tx.insert(jinyeRevisions).values({
           jinyeId: input.id,
@@ -386,11 +393,13 @@ export class JinyeRepositoryImpl implements JinyeRepository {
           .where(eq(jinyeRevisions.jinyeId, input.id))
           .orderBy(asc(jinyeRevisions.createdAt), asc(jinyeRevisions.id));
         if (all.length > MAX_REVISIONS) {
-          const drop = all.slice(0, all.length - MAX_REVISIONS);
-          for (const row of drop) {
+          const dropIds = all
+            .slice(0, all.length - MAX_REVISIONS)
+            .map((row) => row.id);
+          if (dropIds.length > 0) {
             await tx
               .delete(jinyeRevisions)
-              .where(eq(jinyeRevisions.id, row.id));
+              .where(inArray(jinyeRevisions.id, dropIds));
           }
         }
       }
@@ -1242,13 +1251,18 @@ export class JinyeRepositoryImpl implements JinyeRepository {
     seenAt?: Date;
     now?: Date;
     ttlHours?: number;
-  }): Promise<'recorded' | 'noop'> {
-    const row = await this.findById(input.jinyeId);
-    if (!row || row.userId === input.viewerId) return 'noop';
-    if (row.status !== 'published') return 'noop';
+  }): Promise<'recorded' | 'noop' | 'missing'> {
+    // Select tipis (bukan findById JOIN penuh) - path view sangat ramai.
+    const [row] = await this.db
+      .select({ userId: jinye.userId, status: jinye.status })
+      .from(jinye)
+      .where(eq(jinye.id, input.jinyeId))
+      .limit(1);
+    if (!row || row.status !== 'published') return 'missing';
+    if (row.userId === input.viewerId) return 'noop';
     const now = input.now ?? new Date();
 
-    await this.db
+    const inserted = await this.db
       .insert(jinyeViews)
       .values({
         viewerId: input.viewerId,
@@ -1257,8 +1271,9 @@ export class JinyeRepositoryImpl implements JinyeRepository {
       })
       .onConflictDoNothing({
         target: [jinyeViews.viewerId, jinyeViews.jinyeId],
-      });
-    return 'recorded';
+      })
+      .returning({ id: jinyeViews.id });
+    return inserted.length > 0 ? 'recorded' : 'noop';
   }
 
   async listViewers(input: {

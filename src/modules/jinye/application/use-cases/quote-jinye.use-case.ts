@@ -21,6 +21,7 @@ import { assertNotBlockedInteraction } from '@/modules/user-block/application/as
 import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
 import {
   indexJinyeHashtags,
+  jinyeHashtagText,
   type JinyeHashtagIndex,
 } from '../utils/index-jinye-hashtags';
 
@@ -141,7 +142,10 @@ export class QuoteJinyeUseCase {
       payload: jinyeFeedPayload({ quoteBody: created.quoteBody ?? quoteBody }),
     });
 
-    await indexJinyeHashtags(this.hashtags, created, created.createdAt);
+    const hashtagText = jinyeHashtagText(created);
+    if (hashtagText?.includes('#')) {
+      await indexJinyeHashtags(this.hashtags, created, created.createdAt);
+    }
 
     return created;
   }
