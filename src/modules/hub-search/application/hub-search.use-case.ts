@@ -59,62 +59,61 @@ export class HubSearchUseCase {
       return { q, kinds, items: [] };
     }
 
-    const items: HubSearchItem[] = [];
+    // Parallel per kind (domain beda). Urutan items tetap = urutan `kinds`.
+    // api#142 #4: dulu berurutan → latency = sum; high-read content di FTS.
+    const buckets = await Promise.all(
+      kinds.map((kind) => this.searchKind(kind, q, limit, query)),
+    );
 
-    for (const kind of kinds) {
-      if (kind === 'hashtag') {
-        const prefix = normalizeHashtagPrefix(q);
-        if (prefix) {
-          const hits = await this.repo.searchHashtags(prefix, limit);
-          for (const h of hits) {
-            items.push({ kind: 'hashtag', id: h.id, tag: h.tag });
-          }
-        }
-        continue;
-      }
+    return { q, kinds, items: buckets.flat() };
+  }
 
-      if (kind === 'user') {
-        const users = await this.suggestUsers.execute(q, query.viewerId);
-        for (const u of users.slice(0, limit)) {
-          items.push({
-            kind: 'user',
-            id: u.id,
-            username: u.username,
-            displayName: u.displayName,
-            avatarUrl: u.avatarUrl,
-          });
-        }
-        continue;
-      }
-
-      if (kind === 'word') {
-        const words = await this.searchWords.execute({
-          q,
-          limit,
-          viewerId: query.viewerId ?? undefined,
-          viewerRoles: query.viewerRoles,
-          recordMiss: false,
-        });
-        for (const w of words.items.slice(0, limit)) {
-          items.push({ kind: 'word', id: w.id, lemma: w.lemma });
-        }
-        continue;
-      }
-
-      if (kind === 'content') {
-        const hits = await this.repo.searchContent(q, limit);
-        for (const h of hits) {
-          items.push({
-            kind: 'content',
-            sourceKind: h.sourceKind,
-            id: h.id,
-            preview: h.preview,
-            createdAt: h.createdAt,
-          });
-        }
-      }
+  private async searchKind(
+    kind: HubSearchKind,
+    q: string,
+    limit: number,
+    query: HubSearchQuery,
+  ): Promise<HubSearchItem[]> {
+    if (kind === 'hashtag') {
+      const prefix = normalizeHashtagPrefix(q);
+      if (!prefix) return [];
+      const hits = await this.repo.searchHashtags(prefix, limit);
+      return hits.map((h) => ({ kind: 'hashtag' as const, id: h.id, tag: h.tag }));
     }
 
-    return { q, kinds, items };
+    if (kind === 'user') {
+      const users = await this.suggestUsers.execute(q, query.viewerId);
+      return users.slice(0, limit).map((u) => ({
+        kind: 'user' as const,
+        id: u.id,
+        username: u.username,
+        displayName: u.displayName,
+        avatarUrl: u.avatarUrl,
+      }));
+    }
+
+    if (kind === 'word') {
+      const words = await this.searchWords.execute({
+        q,
+        limit,
+        viewerId: query.viewerId ?? undefined,
+        viewerRoles: query.viewerRoles,
+        recordMiss: false,
+      });
+      return words.items.slice(0, limit).map((w) => ({
+        kind: 'word' as const,
+        id: w.id,
+        lemma: w.lemma,
+      }));
+    }
+
+    const hits = await this.repo.searchContent(q, limit);
+    return hits.map((h) => ({
+      kind: 'content' as const,
+      sourceKind: h.sourceKind,
+      id: h.id,
+      preview: h.preview,
+      createdAt: h.createdAt,
+    }));
   }
 }

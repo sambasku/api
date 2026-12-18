@@ -1961,6 +1961,13 @@
       "when": 1802238804000,
       "tag": "0279_activity_events_public_actor_feed_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 280,
+      "version": "6",
+      "when": 1802238805000,
+      "tag": "0280_hub_content_search_fts",
+      "breakpoints": true
     }
   ]
 }

@@ -18,6 +18,9 @@ type ContentRow = {
 
 const CONTENT_KINDS = new Set(['jinye', 'chat', 'pantun', 'discussion']);
 
+/** FTS5 trigram butuh ≥3 karakter; lebih pendek jatuh ke LIKE (pola pantun/word). */
+const FTS_MIN_LEN = 3;
+
 function toCreatedAt(raw: number | Date | null | undefined): Date {
   if (raw instanceof Date) return raw;
   if (typeof raw === 'number' && Number.isFinite(raw)) {
@@ -25,6 +28,13 @@ function toCreatedAt(raw: number | Date | null | undefined): Date {
     return new Date(raw > 1e12 ? raw : raw * 1000);
   }
   return new Date(0);
+}
+
+/** MATCH literal trigram; kutip dihapus (term user). */
+function ftsMatch(needle: string): string | null {
+  const term = needle.trim().replaceAll('"', '');
+  if (term.length < FTS_MIN_LEN) return null;
+  return `"${term}"`;
 }
 
 export class HubSearchRepositoryImpl implements HubSearchRepository {
@@ -49,14 +59,98 @@ export class HubSearchRepositoryImpl implements HubSearchRepository {
 
   /**
    * Satu execute: UNION ALL 4 sumber (subquery LIMIT per kind).
-   * LIKE ESCAPE supaya `%`/`_` di query user tidak jadi wildcard.
+   * Term ≥3: FTS trigram `hub_content_search_fts` (api#142 #4).
+   * Term pendek: LIKE ESCAPE (trigram tidak mengindeks).
    */
   async searchContent(needle: string, limit: number): Promise<HubContentHit[]> {
     if (!needle.trim() || limit <= 0) return [];
-    const pattern = `%${escapeLikePattern(needle.trim())}%`;
+    const trimmed = needle.trim();
     const perKind = Math.max(1, Math.min(limit, 20));
+    const match = ftsMatch(trimmed);
 
-    const rows = await this.db.all<ContentRow>(sql`
+    const rows = match
+      ? await this.searchContentFts(match, perKind, limit)
+      : await this.searchContentLike(trimmed, perKind, limit);
+
+    const out: HubContentHit[] = [];
+    for (const r of rows) {
+      if (!CONTENT_KINDS.has(r.source_kind)) continue;
+      out.push({
+        sourceKind: r.source_kind as HubContentHit['sourceKind'],
+        id: r.id,
+        preview: (r.preview ?? '').slice(0, 120),
+        createdAt: toCreatedAt(r.created_at),
+      });
+    }
+    return out;
+  }
+
+  private searchContentFts(match: string, perKind: number, limit: number) {
+    // FTS = filter id; urut created_at DESC sama wire LIKE lama (bukan bm25).
+    return this.db.all<ContentRow>(sql`
+      SELECT source_kind, id, preview, created_at FROM (
+        SELECT 'jinye' AS source_kind, j.id,
+          substr(j.body, 1, 120) AS preview, j.created_at
+        FROM jinye j
+        INNER JOIN (
+          SELECT owner_id FROM hub_content_search_fts
+          WHERE hub_content_search_fts MATCH ${match}
+            AND source_kind = 'jinye'
+        ) h ON h.owner_id = j.id
+        WHERE j.status = 'published'
+        ORDER BY j.created_at DESC, j.id DESC
+        LIMIT ${perKind}
+      )
+      UNION ALL
+      SELECT source_kind, id, preview, created_at FROM (
+        SELECT 'chat' AS source_kind, c.id,
+          substr(COALESCE(c.body, ''), 1, 120) AS preview, c.created_at
+        FROM chat_messages c
+        INNER JOIN (
+          SELECT owner_id FROM hub_content_search_fts
+          WHERE hub_content_search_fts MATCH ${match}
+            AND source_kind = 'chat'
+        ) h ON h.owner_id = c.id
+        WHERE c.deleted_at IS NULL AND c.kind = 'text'
+        ORDER BY c.created_at DESC, c.id DESC
+        LIMIT ${perKind}
+      )
+      UNION ALL
+      SELECT source_kind, id, preview, created_at FROM (
+        SELECT 'pantun' AS source_kind, p.id,
+          substr(CAST(p.lines AS TEXT), 1, 120) AS preview, p.created_at
+        FROM pantuns p
+        INNER JOIN (
+          SELECT owner_id FROM hub_content_search_fts
+          WHERE hub_content_search_fts MATCH ${match}
+            AND source_kind = 'pantun'
+        ) h ON h.owner_id = p.id
+        WHERE p.status = 'published'
+        ORDER BY p.created_at DESC, p.id DESC
+        LIMIT ${perKind}
+      )
+      UNION ALL
+      SELECT source_kind, id, preview, created_at FROM (
+        SELECT 'discussion' AS source_kind, d.id,
+          substr(COALESCE(d.body, ''), 1, 120) AS preview, d.created_at
+        FROM discussions d
+        INNER JOIN (
+          SELECT owner_id FROM hub_content_search_fts
+          WHERE hub_content_search_fts MATCH ${match}
+            AND source_kind = 'discussion'
+        ) h ON h.owner_id = d.id
+        WHERE d.status = 'published'
+        ORDER BY d.created_at DESC, d.id DESC
+        LIMIT ${perKind}
+      )
+      ORDER BY created_at DESC
+      LIMIT ${limit}
+    `);
+  }
+
+  private searchContentLike(needle: string, perKind: number, limit: number) {
+    const pattern = `%${escapeLikePattern(needle)}%`;
+    return this.db.all<ContentRow>(sql`
       SELECT source_kind, id, preview, created_at FROM (
         SELECT 'jinye' AS source_kind, id,
           substr(body, 1, 120) AS preview, created_at
@@ -98,17 +192,5 @@ export class HubSearchRepositoryImpl implements HubSearchRepository {
       ORDER BY created_at DESC
       LIMIT ${limit}
     `);
-
-    const out: HubContentHit[] = [];
-    for (const r of rows) {
-      if (!CONTENT_KINDS.has(r.source_kind)) continue;
-      out.push({
-        sourceKind: r.source_kind as HubContentHit['sourceKind'],
-        id: r.id,
-        preview: (r.preview ?? '').slice(0, 120),
-        createdAt: toCreatedAt(r.created_at),
-      });
-    }
-    return out;
   }
 }
