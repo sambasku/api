@@ -23,21 +23,30 @@ export interface AstAlias {
   localId: string;
 }
 
+export type AstJoinEntity = 'kecamatan' | 'kabupaten';
+
 export interface AstJoin {
-  local: { entity: 'kecamatan'; field: string };
+  local: { entity: AstJoinEntity; field: string };
   source: { field: string };
   normalize: AstNormalizeOp[];
   aliases: AstAlias[];
 }
 
+export interface AstRowFilter {
+  field: string;
+  eq: string;
+}
+
 export interface AstDocumentV1 {
   reshape: { op: 'identity' };
   join: AstJoin;
+  filter?: AstRowFilter;
   encoding: {
     x?: AstEncodingSlot;
     y: AstEncodingSlot;
     series?: AstEncodingSlot;
     slice?: AstEncodingSlot;
+    table_columns?: AstEncodingSlot[];
   };
 }
 
@@ -100,7 +109,7 @@ export function parseAstDocumentV1(rawJson: string): AstDocumentV1 | null {
   const local = joinRaw.local;
   const source = joinRaw.source;
   if (!isPlainObject(local) || !isPlainObject(source)) return null;
-  if (local.entity !== 'kecamatan') return null;
+  if (local.entity !== 'kecamatan' && local.entity !== 'kabupaten') return null;
   if (!isString(local.field) || local.field.length === 0) return null;
   if (!isString(source.field) || source.field.length === 0) return null;
   if (!Array.isArray(joinRaw.normalize)) return null;
@@ -144,15 +153,36 @@ export function parseAstDocumentV1(rawJson: string): AstDocumentV1 | null {
     if (!slice) return null;
     encoding.slice = slice;
   }
+  if (encodingRaw.table_columns !== undefined) {
+    if (!Array.isArray(encodingRaw.table_columns)) return null;
+    const table_columns: AstEncodingSlot[] = [];
+    for (const col of encodingRaw.table_columns) {
+      const slot = parseEncodingSlot(col);
+      if (!slot) return null;
+      table_columns.push(slot);
+    }
+    if (table_columns.length === 0) return null;
+    encoding.table_columns = table_columns;
+  }
+
+  let filter: AstRowFilter | undefined;
+  const filterRaw = parsed.filter;
+  if (filterRaw !== undefined) {
+    if (!isPlainObject(filterRaw)) return null;
+    if (!isString(filterRaw.field) || filterRaw.field.length === 0) return null;
+    if (!isString(filterRaw.eq) || filterRaw.eq.length === 0) return null;
+    filter = { field: filterRaw.field, eq: filterRaw.eq };
+  }
 
   return {
     reshape: { op: 'identity' },
     join: {
-      local: { entity: 'kecamatan', field: local.field },
+      local: { entity: local.entity as AstJoinEntity, field: local.field },
       source: { field: source.field },
       normalize,
       aliases,
     },
+    filter,
     encoding,
   };
 }
@@ -182,14 +212,62 @@ function probeSlotValue(slot: AstEncodingSlot, row: Record<string, unknown>): As
 }
 
 /** Probe dokumen + rows datar. */
+export function applyAstRowFilter(
+  ast: AstDocumentV1,
+  rows: Record<string, unknown>[],
+): Record<string, unknown>[] {
+  if (!ast.filter) return rows;
+  const { field, eq } = ast.filter;
+  return rows.filter((row) => {
+    const raw = cellAsString(row, field);
+    return raw !== null && raw.trim() === eq;
+  });
+}
+
+/** Nomor baris 1..n untuk kolom `no` di tabel (runtime, bukan dari Open Data). */
+export function injectTableRowNumbers(
+  ast: AstDocumentV1,
+  rows: Record<string, unknown>[],
+): Record<string, unknown>[] {
+  const cols = ast.encoding.table_columns;
+  if (!cols?.some((c) => c.field === 'no')) return rows;
+  return rows.map((row, index) => ({
+    ...row,
+    no: String(index + 1),
+  }));
+}
+
 export function probeAstAgainstRows(
   ast: AstDocumentV1,
   rows: Record<string, unknown>[],
   chartType: StatisticChartType,
+  outputKind: 'chart' | 'table' | 'image' | 'url' | 'text' = 'chart',
 ): AstProbeReason {
   if (rows.length > MAX_ROWS) return 'TOO_MANY_ROWS';
   if (ast.reshape.op !== 'identity') return 'RESHAPE_UNSUPPORTED';
-  if (ast.join.local.entity !== 'kecamatan') return 'JOIN_INVALID';
+  if (ast.join.local.entity !== 'kecamatan' && ast.join.local.entity !== 'kabupaten') {
+    return 'JOIN_INVALID';
+  }
+
+  const listTable = outputKind === 'table' && ast.encoding.table_columns != null;
+
+  if (listTable) {
+    const slots = ast.encoding.table_columns!;
+    const skipSource =
+      ast.join.source.field === '_' || ast.join.local.entity === 'kabupaten';
+    for (const row of rows) {
+      if (!isPlainObject(row)) return 'ROWS_MISSING_FIELD';
+      if (!skipSource && cellAsString(row, ast.join.source.field) === null) {
+        return 'ROWS_MISSING_FIELD';
+      }
+      for (const slot of slots) {
+        if (slot.field === 'no') continue;
+        const reason = probeSlotValue(slot, row);
+        if (reason !== 'OK') return reason;
+      }
+    }
+    return 'OK';
+  }
 
   if (chartType === 'pie') {
     if (!ast.encoding.slice) return 'ENCODING_INVALID';
@@ -202,9 +280,14 @@ export function probeAstAgainstRows(
   if (ast.encoding.series) slots.push(ast.encoding.series);
   if (ast.encoding.slice) slots.push(ast.encoding.slice);
 
+  const skipSource =
+    ast.join.source.field === '_' || ast.join.local.entity === 'kabupaten';
+
   for (const row of rows) {
     if (!isPlainObject(row)) return 'ROWS_MISSING_FIELD';
-    if (cellAsString(row, ast.join.source.field) === null) return 'ROWS_MISSING_FIELD';
+    if (!skipSource && cellAsString(row, ast.join.source.field) === null) {
+      return 'ROWS_MISSING_FIELD';
+    }
     for (const slot of slots) {
       const reason = probeSlotValue(slot, row);
       if (reason !== 'OK') return reason;

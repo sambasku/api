@@ -17,6 +17,7 @@ export type AstPayloadV2 =
 
 export interface AstDocumentV2 {
   reshape: { op: 'identity' };
+  filter?: import('./ast').AstRowFilter;
   join: {
     local: { entity: StatisticGeoEntity; field: string };
     source: { field: string };
@@ -134,6 +135,26 @@ export function parseAstDocumentV2(rawJson: string): AstDocumentV2 | null {
     if (!slice) return null;
     encoding.slice = slice;
   }
+  if (encodingRaw.table_columns !== undefined) {
+    if (!Array.isArray(encodingRaw.table_columns)) return null;
+    const table_columns: AstEncodingSlot[] = [];
+    for (const col of encodingRaw.table_columns) {
+      const slot = parseEncodingSlot(col);
+      if (!slot) return null;
+      table_columns.push(slot);
+    }
+    if (table_columns.length === 0) return null;
+    encoding.table_columns = table_columns;
+  }
+
+  let filter: import('./ast').AstRowFilter | undefined;
+  const filterRaw = parsed.filter;
+  if (filterRaw !== undefined) {
+    if (!isPlainObject(filterRaw)) return null;
+    if (!isString(filterRaw.field) || filterRaw.field.length === 0) return null;
+    if (!isString(filterRaw.eq) || filterRaw.eq.length === 0) return null;
+    filter = { field: filterRaw.field, eq: filterRaw.eq };
+  }
 
   const doc: AstDocumentV2 = {
     reshape: { op: 'identity' },
@@ -145,6 +166,7 @@ export function parseAstDocumentV2(rawJson: string): AstDocumentV2 | null {
     },
     encoding,
   };
+  if (filter) doc.filter = filter;
   if (payload) doc.payload = payload;
   return doc;
 }
@@ -204,7 +226,27 @@ function probeTabularV2(
   outputKind: StatisticOutputKind,
 ): AstProbeReason {
   if (ast.join.local.entity === 'kecamatan') {
-    return probeAstAgainstRows(ast as AstDocumentV1, rows, chartType);
+    return probeAstAgainstRows(ast as AstDocumentV1, rows, chartType, outputKind);
+  }
+
+  const listTable = outputKind === 'table' && ast.encoding.table_columns != null;
+  if (listTable) {
+    const slots = ast.encoding.table_columns!;
+    const skipSource =
+      ast.join.source.field === '_' || ast.join.local.entity === 'kabupaten';
+    for (const row of rows) {
+      if (!isPlainObject(row)) return 'ROWS_MISSING_FIELD';
+      if (!skipSource) {
+        const sv = row[ast.join.source.field];
+        if (typeof sv !== 'string' && typeof sv !== 'number') return 'ROWS_MISSING_FIELD';
+      }
+      for (const slot of slots) {
+        if (slot.field === 'no') continue;
+        const reason = probeSlotValue(slot, row);
+        if (reason !== 'OK') return reason;
+      }
+    }
+    return 'OK';
   }
 
   if (rows.length > 5000) return 'TOO_MANY_ROWS';

@@ -62,9 +62,13 @@ function assertStatisticContract(input: {
         'ast_json tidak sesuai map version 1. Lihat STATISTIC_AST_BOOK.md',
       );
     }
-    if (!geoScopeMatchesEntity(input.geoScope, 'kecamatan')) {
+    const entity = ast.join.local.entity;
+    if (!geoScopeMatchesEntity(input.geoScope, entity)) {
       throw new BadRequestError('VALIDATION_ERROR', 'geo_scope v1', [
-        { field: 'geo_scope', message: 'Map v1 hanya mendukung geo_scope kecamatan' },
+        {
+          field: 'geo_scope',
+          message: 'geo_scope harus sama dengan join.local.entity (kecamatan atau kabupaten)',
+        },
       ]);
     }
     return;

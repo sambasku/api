@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   normalizeJoinValue,
   parseAstDocumentV1,
+  applyAstRowFilter,
+  injectTableRowNumbers,
   probeAstAgainstRows,
 } from '../../domain/ast';
 
@@ -86,6 +88,47 @@ describe('probeAstAgainstRows', () => {
       'line',
     );
     expect(reason).toBe('ROWS_MISSING_FIELD');
+  });
+
+  it('OK tabel hotel kabupaten (kolom teks + filter tahun)', () => {
+    const hotelAst = parseAstDocumentV1(
+      JSON.stringify({
+        reshape: { op: 'identity' },
+        filter: { field: 'tahun', eq: '2024' },
+        join: {
+          local: { entity: 'kabupaten', field: 'name' },
+          source: { field: '_' },
+          normalize: [],
+          aliases: [],
+        },
+        encoding: {
+          y: { field: 'keterangan', type: 'string', label: 'Nama hotel' },
+          table_columns: [
+            { field: 'no', type: 'int', label: 'No' },
+            { field: 'keterangan', type: 'string', label: 'Nama hotel' },
+            { field: 'jumlah', type: 'string', label: 'Alamat' },
+          ],
+        },
+      }),
+    )!;
+    const rows = applyAstRowFilter(hotelAst, [
+      {
+        keterangan: 'HOTEL PANTURA JAYA',
+        jumlah: 'Jl. Tabrani No.62 A',
+        tahun: '2024',
+      },
+      {
+        keterangan: 'HOTEL LAMA',
+        jumlah: 'Jl. Contoh',
+        tahun: '2023',
+      },
+    ]);
+    const numbered = injectTableRowNumbers(hotelAst, rows);
+    expect(numbered).toHaveLength(1);
+    expect(numbered[0]!.no).toBe('1');
+    expect(
+      probeAstAgainstRows(hotelAst, numbered, 'line', 'table'),
+    ).toBe('OK');
   });
 });
 

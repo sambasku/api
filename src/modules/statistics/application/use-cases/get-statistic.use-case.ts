@@ -1,6 +1,11 @@
 import { NotFoundError } from '@/shared/errors/app-error';
 import type { AstDocumentV1, StatisticChartType } from '../../domain/ast';
-import { parseAstDocumentV1, probeAstAgainstRows } from '../../domain/ast';
+import {
+  applyAstRowFilter,
+  injectTableRowNumbers,
+  parseAstDocumentV1,
+  probeAstAgainstRows,
+} from '../../domain/ast';
 import type { StatisticGeoEntity, StatisticOutputKind } from '../../domain/ast-v2';
 import {
   extractInlineDataRows,
@@ -120,8 +125,10 @@ export class GetStatisticUseCase {
       return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
     }
 
-    const rows = filterEmptyYRows(ast, upstream.rows);
-    const probe = probeAstAgainstRows(ast, rows, row.chartType);
+    let rows = applyAstRowFilter(ast, upstream.rows);
+    rows = filterEmptyYRows(ast, rows);
+    rows = injectTableRowNumbers(ast, rows);
+    const probe = probeAstAgainstRows(ast, rows, row.chartType, row.outputKind);
     if (probe !== 'OK') {
       return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
     }
@@ -189,7 +196,9 @@ export class GetStatisticUseCase {
       return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
     }
 
-    const rows = filterEmptyYRows(ast as AstDocumentV1, inlineRows);
+    let rows = applyAstRowFilter(ast as AstDocumentV1, inlineRows);
+    rows = filterEmptyYRows(ast as AstDocumentV1, rows);
+    rows = injectTableRowNumbers(ast as AstDocumentV1, rows);
     const probe = probeAstV2(ast, rows, row.chartType, row.outputKind);
     if (probe !== 'OK') {
       return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
