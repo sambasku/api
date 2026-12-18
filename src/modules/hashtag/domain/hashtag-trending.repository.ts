@@ -1,0 +1,26 @@
+import type { HashtagTrendingCandidate } from './hashtag-trending-score';
+import type { HashtagTrendingWindows } from './hashtag-trending-windows';
+
+export interface HashtagTrendingRow {
+  hashtagId: string;
+  tag: string;
+  score: number;
+  recentAuthors: number;
+}
+
+export interface HashtagTrendingRepository {
+  /** Agregat penulis unik per tag di jendela recent + baseline (exclude blocked). */
+  loadCandidates(
+    windows: HashtagTrendingWindows,
+    now: Date,
+  ): Promise<HashtagTrendingCandidate[]>;
+
+  /**
+   * Tulis generation baru lalu buang kecuali 2 terbaru.
+   * Rows kosong → tidak menulis (snapshot lama tetap), return null.
+   */
+  replaceGeneration(
+    rows: HashtagTrendingRow[],
+    now: Date,
+  ): Promise<number | null>;
+}
