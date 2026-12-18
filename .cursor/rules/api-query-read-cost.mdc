@@ -1,0 +1,62 @@
+---
+description: Read-path Turso/sqld - hindari high-read scan; JOIN hemat subrequest belum tentu murah CPU/IO.
+globs: src/**/*.{ts,sql}
+alwaysApply: false
+---
+
+# Query: biaya baca (high-read), bukan cuma jumlah query
+
+Melengkapi `join-bukan-n-panggilan.mdc` (#103). Satu query JOIN/batch bisa
+tetap **lelet** kalau memindai puluhan ribu baris. sqld log:
+`libsql_server::stats: high read (N) or write (0) query: ...` - `N` = volume
+baca B-tree, bukan jumlah roundtrip.
+
+## Wajib dipikir sebelum tulis / ubah SELECT
+
+1. **Tabel tumbuh tanpa batas?** (`word_views`, `word_search_daily`,
+   `activity_events`, log harian, outbox). Jangan `GROUP BY` / agregat penuh
+   di **HTTP hot path**. Hitung di job Dagu → tulis **snapshot/rollup**;
+   HTTP hanya baca snapshot (pola `feed_trending`, `hot_viewed_slots`).
+2. **Filter + urut pakai index?** Predikat `WHERE` / `ORDER BY` / keyset
+   cursor harus bisa pakai index. Hindari `WHERE col NOT LIKE` beruntun
+   atau ekspresi yang menonaktifkan index tanpa alasan.
+3. **Keyset, bukan OFFSET.** List publik/admin besar: cursor
+   `(occurred_at, id)` / setara. `OFFSET` makin dalam makin mahal.
+4. **Batas hasil di DB.** `.limit(...)` (atau setara) sedekat mungkin ke
+   query; jangan tarik pool raksasa lalu potong di JS tanpa alasan.
+5. **`IN (...)` batch = baik** (anti N+1), tapi batasi ukuran batch
+   (jangan ratusan/ribuan id tanpa chunk). Kolom SELECT ketat.
+6. **`LIKE '%q%'` / full scan teks** = last resort di path ramai. Utamakan
+   FTS / tabel pencarian / prefix bila ada pola di modul itu.
+7. **Mega `CROSS JOIN` agregat multi-domain** (stats profil, dashboard):
+   boleh 1 SQL demi budget subrequest, tapi anggap **mahal**. Fitur baru /
+   path sering: materialize (kolom/snapshot XP/stats) + baca tipis.
+8. **Job Dagu tetap hitung biaya.** Sync berat (`sync-feed-trending`,
+   hot-topics) menekan IO sqld shared - jadwalkan/bentuk query agar tidak
+   full-scan tabel event tanpa jendela `day` / cutoff ketat.
+
+## Dilarang (kecuali ada alasan tertulis di komentar + ADR/docs fitur)
+
+- Agregat live `SUM`/`COUNT`/`GROUP BY` atas tabel event mentah di
+  endpoint yang dipanggil scroll/buka layar berulang.
+- Menambah `LEFT JOIN` “sekalian” tanpa kolom yang dipakai wire response.
+- `Promise.all` puluhan `COUNT(*)` full-table di satu request user-facing
+  tanpa cache/snapshot (admin berat boleh, tetap catat risiko).
+- Mengandalkan “sudah 1 query” sebagai bukti performa - cek bentuk SQL
+  dan pertumbuhan data.
+
+## Cek cepat saat review / sebelum anggap selesai
+
+- [ ] Path ini HTTP hot atau job berkala?
+- [ ] Data sumber bounded (limit/hari/user) atau tumbuh terus?
+- [ ] Ada snapshot/rollup yang bisa dibaca ulang?
+- [ ] Filter/order selaras index yang ada (atau migrasi index ikut PR)?
+- [ ] Staging: pantau Dozzle/sqld `high read` untuk SQL baru.
+
+## Acuan
+
+- Hemat jumlah roundtrip: `.cursor/rules/join-bukan-n-panggilan.mdc`,
+  `docs/api/api-base-stack.md` Section 24.
+- Contoh snapshot: `feed_trending`, sync Dagu `sync-feed-trending`.
+- Contoh mahal yang diwaspadai: hot-topics `listViewed` atas `word_views`;
+  `PublicUserRepositoryImpl.loadStats` (CROSS JOIN agregat).
