@@ -207,10 +207,19 @@ describe.skipIf(!hasTestDb)('FeedTrending sync (#472)', () => {
   });
 
   it('menyimpan 2 generation terakhir, generation tertua dibuang', async () => {
+    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
+    const { comments, placeViews, feedTrending } = await import(
+      '@/shared/database/drizzle/schema'
+    );
+    const db = getTestDb();
+
     await runSync(new Date(NOW.getTime()));
+    // Set entitas harus beda tiap run - skor percentile sering sama walau view naik,
+    // dan skip tulis bila fingerprint identik (#143 #7).
+    await db.delete(comments);
     await runSync(new Date(NOW.getTime() + 60_000));
-    const { db } = await runSync(new Date(NOW.getTime() + 120_000));
-    const { feedTrending } = await import('@/shared/database/drizzle/schema');
+    await db.delete(placeViews);
+    await runSync(new Date(NOW.getTime() + 120_000));
     const gens = new Set((await db.select().from(feedTrending)).map((r) => r.generation));
 
     expect([...gens].sort()).toEqual([
