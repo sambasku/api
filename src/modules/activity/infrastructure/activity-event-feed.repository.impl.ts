@@ -29,11 +29,18 @@ import {
   tujumanShareFeedText,
 } from '@/modules/tujuman/domain/tujuman-share-payload';
 import {
-  FEED_CATEGORY_KINDS,
   PUBLIC_FEED_HIDDEN_EVENT_KINDS,
   PUBLIC_PROFILE_HIDDEN_EVENT_KINDS,
   type ActivityCursor,
 } from '../domain/merge-activity';
+import {
+  MERGED_PROFILE_KINDS,
+  profileCategoryOfEvent,
+  profileKindsForFilter,
+  type ProfileExploreType,
+  type ProfileFilterCategory,
+} from '../domain/profile-activity-kinds';
+import type { PublicProfileActivityFilter } from '@/modules/user/domain/entities/public-profile.entity';
 
 const parentPantuns = alias(pantuns, 'parent_pantuns');
 const jinyeForComment = alias(jinye, 'jinye_for_comment');
@@ -225,82 +232,9 @@ function cursorFromEventId(id: string): { id: string; createdAt: Date } {
   return { id, createdAt: new Date(ms) };
 }
 
-/** Kategori timeline profil publik (19-api-profil-publik). */
-type ProfileCategory = 'contribution' | 'correction' | 'comment' | 'jinye';
-
-/**
- * Kind event -> kategori profil. Empat set lama (kontrak 19-api-profil-publik)
- * tetap utuh; `correction` ditambahkan agar chip "Perbaikan" profil = set
- * "Perbaikan" feed beranda (#193), bukan `contribution` yang masih memuat
- * `word_created`/`contribution_submitted`. `jinye` = status Jinye (+ komen/
- * repost/quote) supaya "Aktivitas terbaru" memuat karya status.
- */
-const PROFILE_KIND_SETS: Record<ProfileCategory, ActivityEventKind[]> = {
-  contribution: [
-    'word_created',
-    'contribution_image',
-    'contribution_audio',
-    'contribution_pron',
-    'contribution_example',
-    'suggestion_created',
-    'contribution_submitted',
-    'place_photo_added',
-    'usaha_photo_added',
-    'cuisine_photo_added',
-    'usaha_published',
-    'layanan_published',
-    'karya_published',
-    'kreator_claimed',
-    'cuisine_published',
-    'place_published',
-    'event_published',
-    'article_published',
-    'tutur_adat_published',
-    'community_published',
-    'community_proposal_created',
-    'leaderboard_rank_shared',
-    'tujuman_shared',
-  ],
-  correction: FEED_CATEGORY_KINDS.correction!,
-  comment: [
-    'comment_created',
-    'article_comment_created',
-    'tutur_adat_comment_created',
-    'event_comment_created',
-    'karya_comment_created',
-    'place_comment_created',
-    'photo_comment_created',
-    'usaha_comment_created',
-    'cuisine_comment_created',
-    'jinye_comment_created',
-    'welcome_comment_created',
-  ],
-  jinye: [
-    'jinye_created',
-    'jinye_reposted',
-    'jinye_quote_created',
-  ],
-};
-
-/** Mode merge profil: 1 query, gabungan kategori (#103). */
-const MERGED_PROFILE_KINDS: ActivityEventKind[] = [
-  ...PROFILE_KIND_SETS.contribution,
-  ...PROFILE_KIND_SETS.comment,
-  ...PROFILE_KIND_SETS.jinye,
-  'bekesah_created',
-  'bekesah_reposted',
-  'word_verified',
-  'suggestion_selfapply',
-  'user_avatar_updated',
-];
-
+/** Kind event -> chip tampilan (mode merge, #562). */
 function profileCategoryOf(kind: ActivityEventKind): PublicActivityItem['kind'] {
-  if (kind === 'user_avatar_updated') return 'avatar_update';
-  if (kind === 'bekesah_created' || kind === 'bekesah_reposted') return 'bekesah';
-  const hit = (Object.keys(PROFILE_KIND_SETS) as ProfileCategory[]).find(
-    (cat) => (PROFILE_KIND_SETS[cat] as readonly string[]).includes(kind),
-  );
-  return hit ?? 'contribution';
+  return profileCategoryOfEvent(kind);
 }
 
 function jinyeImageCount(images: unknown): number {
@@ -558,18 +492,20 @@ export class ActivityEventFeedRepositoryImpl {
    */
   async listPublicByActor(
     actorId: string,
-    category: ProfileCategory | 'merged',
+    category: PublicProfileActivityFilter | 'merged',
     limit: number,
     cursor?: string,
     includeOwnerOnly = false,
     viewerId?: string | null,
+    exploreType?: ProfileExploreType,
   ): Promise<{ items: PublicActivityItem[]; nextCursor: string | null; hasMore: boolean }> {
     // 'merged' = 1 query utk semua kategori (use-case profil dulu memanggil
     // method ini 4x paralel -> 4 subrequest tiap kali; #103).
+    const filterCategory = category as ProfileFilterCategory;
     const kinds =
-      category === 'merged'
+      filterCategory === 'merged'
         ? MERGED_PROFILE_KINDS
-        : PROFILE_KIND_SETS[category];
+        : profileKindsForFilter(filterCategory, exploreType) ?? [];
     const rows = await this.selectVisible(
       limit + 1,
       cursor ? cursorFromEventId(cursor) : undefined,
@@ -593,8 +529,10 @@ export class ActivityEventFeedRepositoryImpl {
       // #94: payload beku menang (satu sumber kebenaran feed+profil). Live
       // votes hanya fallback untuk event lama tanpa payload.
       const voteValue = row.voteValue;
-      const profileKind =
-        category === 'merged' ? profileCategoryOf(kind) : category;
+      const profileKind: PublicActivityItem['kind'] =
+        filterCategory === 'merged'
+          ? profileCategoryOf(kind)
+          : (filterCategory as PublicActivityItem['kind']);
       const jinyeCopy = jinyeCopyFromRow(kind, row);
       const frozen = row.payload?.trim() || null;
       const tujumanShare =

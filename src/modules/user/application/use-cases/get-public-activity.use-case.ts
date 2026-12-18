@@ -45,6 +45,7 @@ export class GetPublicActivityUseCase {
         query.cursor,
         includeOwnerOnly,
         viewerUserId,
+        query.exploreType,
       );
       return { items: page.items, nextCursor: page.nextCursor };
     }
@@ -58,6 +59,7 @@ export class GetPublicActivityUseCase {
       undefined,
       includeOwnerOnly,
       viewerUserId,
+      undefined,
     );
     return { items: page.items };
   }

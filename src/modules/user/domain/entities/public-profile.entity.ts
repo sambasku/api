@@ -81,19 +81,29 @@ export interface MentionUserRow {
   avatarUrl: string | null;
 }
 
-/** Filter query GET /users/:username/activity (selaras activity_events). */
-export type PublicProfileActivityFilter =
+/** Filter query GET /users/:username/activity (#562 chip utama). */
+export type ProfileActivityChipFilter = 'kamus' | 'explore' | 'bekesah';
+
+/**
+ * @deprecated Query app lama (Perbaikan/Komentar/Jinye/kontribusi) - masih diterima
+ * satu release.
+ */
+export type LegacyProfileActivityFilter =
   | 'contribution'
   | 'correction'
   | 'comment'
   | 'jinye';
 
+export type PublicProfileActivityFilter =
+  | ProfileActivityChipFilter
+  | LegacyProfileActivityFilter;
+
 export type PublicActivityKind =
-  | PublicProfileActivityFilter
+  | ProfileActivityChipFilter
+  | LegacyProfileActivityFilter
   | 'verification'
-  | 'vote'
   | 'avatar_update'
-  | 'bekesah';
+  | 'vote';
 
 export interface PublicActivityItem {
   /** ULID sumber - dipakai sebagai cursor keyset (tidak dibocorkan ke response). */

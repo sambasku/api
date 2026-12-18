@@ -64,18 +64,46 @@ export const publicProfileResponseSchema = z.object({
   }),
 });
 
-export const publicActivityQuerySchema = z.object({
-  kind: z
-    .enum([
-      'contribution',
-      'correction',
-      'comment',
-      'jinye',
-    ])
-    .optional(),
-  limit: z.coerce.number().int().min(1).max(50).default(20),
-  cursor: opaqueId.optional(),
-});
+const profileExploreTypeSchema = z.enum([
+  'place',
+  'usaha',
+  'cuisine',
+  'event',
+  'karya',
+  'article',
+  'tutur_adat',
+  'community',
+  'pantun',
+  'layanan',
+  'bejelujor',
+]);
+
+export const publicActivityQuerySchema = z
+  .object({
+    kind: z
+      .enum([
+        'kamus',
+        'explore',
+        'bekesah',
+        'contribution',
+        'correction',
+        'comment',
+        'jinye',
+      ])
+      .optional(),
+    explore_type: profileExploreTypeSchema.optional(),
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+    cursor: opaqueId.optional(),
+  })
+  .superRefine((q, ctx) => {
+    if (q.explore_type != null && q.kind !== 'explore') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'explore_type hanya boleh bersama kind=explore',
+        path: ['explore_type'],
+      });
+    }
+  });
 
 export type PublicActivityQuery = z.infer<typeof publicActivityQuerySchema>;
 
@@ -86,12 +114,15 @@ export const publicActivityResponseSchema = z.object({
       z.object({
         id: z.string().length(26),
         kind: z.enum([
+          'kamus',
+          'explore',
+          'bekesah',
           'contribution',
           'correction',
           'comment',
           'jinye',
+          'verification',
           'avatar_update',
-          'bekesah',
         ]),
         occurred_at: z.string(),
         // Id navigasi tap (id kata, id Jinye, slug entitas, …); null = tanpa link.

@@ -112,7 +112,12 @@ export class UserController {
       (c as Context<{ Variables: AppVariables }>).get('user')?.user_id ?? null;
     const result = await this.deps.getPublicActivity.execute(
       username,
-      query,
+      {
+        kind: query.kind,
+        exploreType: query.explore_type,
+        limit: query.limit,
+        cursor: query.cursor,
+      },
       viewerUserId,
     );
     c.header('Vary', 'Authorization');
