@@ -23,6 +23,7 @@ export interface HashtagTrendingRepository {
 
   /**
    * Tulis generation baru lalu buang kecuali 2 terbaru.
+   * Snapshot identik dengan generation aktif → skip tulis, return generation lama.
    * Rows kosong → tidak menulis (snapshot lama tetap), return null.
    */
   replaceGeneration(

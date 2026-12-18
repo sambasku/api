@@ -1,8 +1,9 @@
-import { sql } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { hashtagTrending } from '@/shared/database/drizzle/schema/hashtag-trending.schema';
 import { tagNotFeedExcludedLemmaSql } from '../domain/hashtag-moderation-sql';
 import type { HashtagTrendingCandidate } from '../domain/hashtag-trending-score';
+import { hashtagTrendingSnapshotKey } from '../domain/hashtag-trending-snapshot-key';
 import type { HashtagTrendingWindows } from '../domain/hashtag-trending-windows';
 import type {
   HashtagTrendingListItem,
@@ -72,6 +73,32 @@ export class HashtagTrendingRepositoryImpl implements HashtagTrendingRepository 
     now: Date,
   ): Promise<number | null> {
     if (rows.length === 0) return null;
+
+    const [maxRow] = await this.db
+      .select({ generation: hashtagTrending.generation })
+      .from(hashtagTrending)
+      .orderBy(desc(hashtagTrending.generation))
+      .limit(1);
+
+    if (maxRow) {
+      const current = await this.db
+        .select({
+          hashtagId: hashtagTrending.hashtagId,
+          tag: hashtagTrending.tag,
+          score: hashtagTrending.score,
+          recentAuthors: hashtagTrending.recentAuthors,
+        })
+        .from(hashtagTrending)
+        .where(eq(hashtagTrending.generation, maxRow.generation));
+      if (
+        hashtagTrendingSnapshotKey(current) ===
+        hashtagTrendingSnapshotKey(rows)
+      ) {
+        // Snapshot sama → jangan INSERT/DELETE generation (single-writer).
+        return maxRow.generation;
+      }
+    }
+
     const generation = Math.floor(now.getTime() / 1000);
     await this.db
       .insert(hashtagTrending)
