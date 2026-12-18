@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
 const chartTypeSchema = z.enum(['line', 'bar_vertical', 'bar_horizontal', 'pie']);
+const geoScopeSchema = z.enum(['kabupaten', 'kecamatan', 'desa']);
+const outputKindSchema = z.enum(['chart', 'table', 'image', 'url', 'text']);
+const sourceAdapterSchema = z.enum(['opendata_sambas_json_v1', 'ast_inline_v2']);
 
 export const statisticSlugParamSchema = z.object({
   slug: z.string().min(1).max(120),
@@ -31,10 +34,13 @@ export const updateProviderBodySchema = z.object({
 export const createStatisticBodySchema = z.object({
   provider_id: z.string().min(26).max(26),
   enabled: z.boolean().optional(),
+  geo_scope: geoScopeSchema,
+  output_kind: outputKindSchema,
   chart_type: chartTypeSchema,
   map_version: z.number().int().min(1).max(100).optional(),
-  source_adapter: z.literal('opendata_sambas_json_v1'),
-  source_url: z.string().url().max(1000),
+  source_adapter: sourceAdapterSchema,
+  source_url: z.union([z.string().url().max(1000), z.literal('')]).optional(),
+  source_page_url: z.union([z.string().url().max(1000), z.literal('')]).optional(),
   rows_path: z.literal('data').optional(),
   metadata_title: z.string().min(1).max(500),
   title_template: z.string().min(1).max(500),
@@ -44,10 +50,13 @@ export const createStatisticBodySchema = z.object({
 export const updateStatisticBodySchema = z.object({
   provider_id: z.string().min(26).max(26).optional(),
   enabled: z.boolean().optional(),
+  geo_scope: geoScopeSchema.optional(),
+  output_kind: outputKindSchema.optional(),
   chart_type: chartTypeSchema.optional(),
   map_version: z.number().int().min(1).max(100).optional(),
-  source_adapter: z.literal('opendata_sambas_json_v1').optional(),
-  source_url: z.string().url().max(1000).optional(),
+  source_adapter: sourceAdapterSchema.optional(),
+  source_url: z.union([z.string().url().max(1000), z.literal('')]).optional(),
+  source_page_url: z.union([z.string().url().max(1000), z.literal('')]).optional(),
   rows_path: z.literal('data').optional(),
   metadata_title: z.string().min(1).max(500).optional(),
   title_template: z.string().min(1).max(500).optional(),
@@ -67,6 +76,8 @@ const providerWireSchema = z.object({
 
 export const statisticListItemSchema = z.object({
   slug: z.string(),
+  geo_scope: geoScopeSchema,
+  output_kind: outputKindSchema,
   chart_type: chartTypeSchema,
   map_version: z.number(),
   metadata_title: z.string(),
@@ -75,6 +86,7 @@ export const statisticListItemSchema = z.object({
 });
 
 export const statisticListQuerySchema = z.object({
+  geo_scope: geoScopeSchema.optional(),
   q: z.string().max(120).optional(),
   before: z.string().min(1).max(64).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
@@ -92,9 +104,12 @@ export const statisticDetailEnabledSchema = z.object({
   enabled: z.literal(true),
   slug: z.string(),
   map_version: z.number(),
+  geo_scope: geoScopeSchema,
+  output_kind: outputKindSchema,
   chart_type: chartTypeSchema,
   metadata_title: z.string(),
   title_template: z.string(),
+  origin_url: z.string().nullable(),
   provider: providerWireSchema,
   ast: z.record(z.string(), z.unknown()),
   rows: z.array(z.record(z.string(), z.unknown())),
@@ -143,10 +158,13 @@ export const adminStatisticItemSchema = z.object({
   slug: z.string(),
   provider_id: z.string(),
   enabled: z.boolean(),
+  geo_scope: geoScopeSchema,
+  output_kind: outputKindSchema,
   chart_type: chartTypeSchema,
   map_version: z.number(),
   source_adapter: z.string(),
   source_url: z.string(),
+  source_page_url: z.string(),
   rows_path: z.string(),
   metadata_title: z.string(),
   title_template: z.string(),

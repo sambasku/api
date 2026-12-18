@@ -1,4 +1,5 @@
 import type { StatisticChartType } from '../ast';
+import type { StatisticGeoEntity, StatisticOutputKind } from '../ast-v2';
 import type { DataProvider, DataStatistic, DataStatisticWithProvider } from '../entities/statistic.entity';
 
 export interface CreateDataProviderInput {
@@ -19,10 +20,13 @@ export interface UpdateDataProviderInput {
 export interface CreateDataStatisticInput {
   providerId: string;
   enabled?: boolean;
+  geoScope: StatisticGeoEntity;
+  outputKind: StatisticOutputKind;
   chartType: StatisticChartType;
   mapVersion?: number;
   sourceAdapter: string;
   sourceUrl: string;
+  sourcePageUrl?: string;
   rowsPath?: string;
   metadataTitle: string;
   titleTemplate: string;
@@ -33,10 +37,13 @@ export interface UpdateDataStatisticInput {
   id: string;
   providerId?: string;
   enabled?: boolean;
+  geoScope?: StatisticGeoEntity;
+  outputKind?: StatisticOutputKind;
   chartType?: StatisticChartType;
   mapVersion?: number;
   sourceAdapter?: string;
   sourceUrl?: string;
+  sourcePageUrl?: string;
   rowsPath?: string;
   metadataTitle?: string;
   titleTemplate?: string;
@@ -44,6 +51,7 @@ export interface UpdateDataStatisticInput {
 }
 
 export interface ListEnabledStatisticsPageInput {
+  geoScope?: StatisticGeoEntity;
   /** Cari di judul metadata, template judul (tanpa {name}), atau nama provider; judul didahulukan. */
   q?: string;
   /** Cursor opaque dari `nextCursor` halaman sebelumnya. */

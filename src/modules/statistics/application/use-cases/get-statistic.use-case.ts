@@ -1,6 +1,13 @@
 import { NotFoundError } from '@/shared/errors/app-error';
 import type { AstDocumentV1, StatisticChartType } from '../../domain/ast';
 import { parseAstDocumentV1, probeAstAgainstRows } from '../../domain/ast';
+import type { StatisticGeoEntity, StatisticOutputKind } from '../../domain/ast-v2';
+import {
+  extractInlineDataRows,
+  parseAstDocumentV2,
+  probeAstV2,
+  sanitizeAstForWire,
+} from '../../domain/ast-v2';
 import type { DataProvider } from '../../domain/entities/statistic.entity';
 import type {
   ListEnabledStatisticsPageInput,
@@ -24,11 +31,15 @@ export type GetStatisticResult =
       enabled: true;
       slug: string;
       mapVersion: number;
+      geoScope: StatisticGeoEntity;
+      outputKind: StatisticOutputKind;
       chartType: StatisticChartType;
       metadataTitle: string;
       titleTemplate: string;
+      originUrl: string | null;
       provider: Pick<DataProvider, 'name' | 'url' | 'logoUrl' | 'description'>;
-      ast: AstDocumentV1;
+      astJson: string;
+      astWire: Record<string, unknown>;
       rows: Record<string, unknown>[];
     }
   | {
@@ -37,8 +48,27 @@ export type GetStatisticResult =
       reason: ConsumerDisableReason;
     };
 
-const SUPPORTED_MAP_VERSION = 1;
-const SUPPORTED_ADAPTER = 'opendata_sambas_json_v1';
+const MAP_V1 = 1;
+const MAP_V2 = 2;
+const ADAPTER_OPENDATA = 'opendata_sambas_json_v1';
+const ADAPTER_INLINE = 'ast_inline_v2';
+
+const STATIC_KINDS = new Set<StatisticOutputKind>(['text', 'url', 'image']);
+
+/** Link bagi pengguna (halaman web), bukan URL fetch JSON internal. */
+export function resolveStatisticOriginUrl(sourcePageUrl: string): string | null {
+  const page = sourcePageUrl.trim();
+  return page.length > 0 ? page : null;
+}
+
+function filterEmptyYRows(ast: AstDocumentV1, rows: Record<string, unknown>[]) {
+  const { field: yField, emptyAs } = ast.encoding.y;
+  const isEmpty = (r: Record<string, unknown>) =>
+    typeof r[yField] === 'string' && (r[yField] as string).trim() === '';
+  return emptyAs === 'zero'
+    ? rows.map((r) => (isEmpty(r) ? { ...r, [yField]: '0' } : r))
+    : rows.filter((r) => !isEmpty(r));
+}
 
 export class GetStatisticUseCase {
   constructor(
@@ -56,14 +86,23 @@ export class GetStatisticUseCase {
       return { enabled: false, slug: row.slug, reason: 'DISABLED' };
     }
 
-    if (row.mapVersion !== SUPPORTED_MAP_VERSION) {
-      return { enabled: false, slug: row.slug, reason: 'MAP_VERSION_UNSUPPORTED' };
+  const originUrl = resolveStatisticOriginUrl(row.sourcePageUrl);
+
+    if (row.mapVersion === MAP_V1 && row.sourceAdapter === ADAPTER_OPENDATA) {
+      return this.executeOpendataV1(row, originUrl);
     }
 
-    if (row.sourceAdapter !== SUPPORTED_ADAPTER) {
-      return { enabled: false, slug: row.slug, reason: 'ADAPTER_UNSUPPORTED' };
+    if (row.mapVersion === MAP_V2 && row.sourceAdapter === ADAPTER_INLINE) {
+      return this.executeInlineV2(row, originUrl);
     }
 
+    return { enabled: false, slug: row.slug, reason: 'ADAPTER_UNSUPPORTED' };
+  }
+
+  private async executeOpendataV1(
+    row: Awaited<ReturnType<StatisticRepository['findStatisticBySlug']>> & object,
+    originUrl: string | null,
+  ): Promise<GetStatisticResult> {
     const ast = parseAstDocumentV1(row.astJson);
     if (!ast) {
       return { enabled: false, slug: row.slug, reason: 'AST_INVALID' };
@@ -81,17 +120,7 @@ export class GetStatisticUseCase {
       return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
     }
 
-    // Sel Y kosong (mis. 2023 di Open Data 101). Mobile menolak sel Y kosong.
-    // Default: buang baris (tahun bolong = garis putus). `emptyAs: 'zero'`:
-    // baca sebagai 0 (hanya bila penyedia memang mengosongkan untuk nol).
-    const { field: yField, emptyAs } = ast.encoding.y;
-    const isEmpty = (r: Record<string, unknown>) =>
-      typeof r[yField] === 'string' && r[yField].trim() === '';
-    const rows =
-      emptyAs === 'zero'
-        ? upstream.rows.map((r) => (isEmpty(r) ? { ...r, [yField]: '0' } : r))
-        : upstream.rows.filter((r) => !isEmpty(r));
-
+    const rows = filterEmptyYRows(ast, upstream.rows);
     const probe = probeAstAgainstRows(ast, rows, row.chartType);
     if (probe !== 'OK') {
       return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
@@ -101,16 +130,89 @@ export class GetStatisticUseCase {
       enabled: true,
       slug: row.slug,
       mapVersion: row.mapVersion,
+      geoScope: row.geoScope,
+      outputKind: row.outputKind,
       chartType: row.chartType,
       metadataTitle: row.metadataTitle,
       titleTemplate: row.titleTemplate,
+      originUrl,
       provider: {
         name: row.provider.name,
         url: row.provider.url,
         logoUrl: row.provider.logoUrl,
         description: row.provider.description,
       },
-      ast,
+      astJson: row.astJson,
+      astWire: sanitizeAstForWire(row.astJson),
+      rows,
+    };
+  }
+
+  private executeInlineV2(
+    row: Awaited<ReturnType<StatisticRepository['findStatisticBySlug']>> & object,
+    originUrl: string | null,
+  ): GetStatisticResult {
+    const ast = parseAstDocumentV2(row.astJson);
+    if (!ast) {
+      return { enabled: false, slug: row.slug, reason: 'AST_INVALID' };
+    }
+
+    if (STATIC_KINDS.has(row.outputKind)) {
+      const probe = probeAstV2(ast, [], row.chartType, row.outputKind);
+      if (probe !== 'OK') {
+        return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
+      }
+      return {
+        enabled: true,
+        slug: row.slug,
+        mapVersion: row.mapVersion,
+        geoScope: row.geoScope,
+        outputKind: row.outputKind,
+        chartType: row.chartType,
+        metadataTitle: row.metadataTitle,
+        titleTemplate: row.titleTemplate,
+        originUrl,
+        provider: {
+          name: row.provider.name,
+          url: row.provider.url,
+          logoUrl: row.provider.logoUrl,
+          description: row.provider.description,
+        },
+        astJson: row.astJson,
+        astWire: sanitizeAstForWire(row.astJson),
+        rows: [],
+      };
+    }
+
+    const inlineRows = extractInlineDataRows(row.astJson);
+    if (!inlineRows) {
+      return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
+    }
+
+    const rows = filterEmptyYRows(ast as AstDocumentV1, inlineRows);
+    const probe = probeAstV2(ast, rows, row.chartType, row.outputKind);
+    if (probe !== 'OK') {
+      return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
+    }
+
+    return {
+      enabled: true,
+      slug: row.slug,
+      mapVersion: row.mapVersion,
+      geoScope: row.geoScope,
+      outputKind: row.outputKind,
+      chartType: row.chartType,
+      metadataTitle: row.metadataTitle,
+      titleTemplate: row.titleTemplate,
+      originUrl,
+      provider: {
+        name: row.provider.name,
+        url: row.provider.url,
+        logoUrl: row.provider.logoUrl,
+        description: row.provider.description,
+      },
+      astJson: row.astJson,
+      astWire: sanitizeAstForWire(row.astJson),
       rows,
     };
   }
@@ -123,6 +225,8 @@ export class ListEnabledStatisticsUseCase {
     const { items: rows, nextCursor } = await this.repo.listEnabledStatisticsPage(input);
     const items = rows.map((s) => ({
       slug: s.slug,
+      geoScope: s.geoScope,
+      outputKind: s.outputKind,
       chartType: s.chartType,
       mapVersion: s.mapVersion,
       metadataTitle: s.metadataTitle,

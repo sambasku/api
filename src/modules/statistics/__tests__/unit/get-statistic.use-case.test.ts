@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { GetStatisticUseCase } from '../../application/use-cases/get-statistic.use-case';
+import {
+  GetStatisticUseCase,
+  resolveStatisticOriginUrl,
+} from '../../application/use-cases/get-statistic.use-case';
 import type { DataStatisticWithProvider } from '../../domain/entities/statistic.entity';
 import type { StatisticRepository } from '../../domain/repositories/statistic.repository';
 
@@ -24,10 +27,13 @@ function makeRow(overrides: Partial<DataStatisticWithProvider> = {}): DataStatis
     slug: 'penduduk-jenis-kelamin',
     providerId: '01PROVIDER000000000000001',
     enabled: true,
+    geoScope: 'kecamatan',
+    outputKind: 'chart',
     chartType: 'line',
     mapVersion: 1,
     sourceAdapter: 'opendata_sambas_json_v1',
     sourceUrl: 'https://opendata.sambas.go.id/json/94',
+    sourcePageUrl: 'https://opendata.sambas.go.id/Informasi/increment_click/example-view',
     rowsPath: 'data',
     metadataTitle: 'Kompilasi Data Penduduk Kabupaten Sambas Menurut Jenis Kelamin',
     titleTemplate: 'Kompilasi Data Penduduk Kec. {name}',
@@ -63,6 +69,15 @@ function makeRepo(row: DataStatisticWithProvider | null): StatisticRepository {
   };
 }
 
+describe('resolveStatisticOriginUrl', () => {
+  it('hanya source_page_url, bukan source_url JSON', () => {
+    expect(
+      resolveStatisticOriginUrl('https://opendata.sambas.go.id/Informasi/Daftardata'),
+    ).toBe('https://opendata.sambas.go.id/Informasi/Daftardata');
+    expect(resolveStatisticOriginUrl('')).toBeNull();
+  });
+});
+
 describe('GetStatisticUseCase', () => {
   it('DISABLED bila master mati', async () => {
     const uc = new GetStatisticUseCase(makeRepo(makeRow({ enabled: false })));
@@ -96,8 +111,14 @@ describe('GetStatisticUseCase', () => {
     expect(result.enabled).toBe(true);
     if (result.enabled) {
       expect(result.rows).toHaveLength(1);
+      expect(result.originUrl).toBe(
+        'https://opendata.sambas.go.id/Informasi/increment_click/example-view',
+      );
+      expect(result.originUrl).not.toContain('/json/');
       expect(result.provider.name).toBe('Open Data Sambas');
-      expect(result.ast.join.source.field).toBe('uraian');
+      expect((result.astWire.join as { source: { field: string } }).source.field).toBe(
+        'uraian',
+      );
     }
   });
 

@@ -30,12 +30,24 @@ export const dataStatistics = sqliteTable(
       .references(() => dataProviders.id),
     /** 0 mati, 1 hidup. Saklar operator, bukan hasil probe. */
     enabled: integer('enabled').notNull().default(0),
+    geoScope: text('geo_scope', {
+      enum: ['kabupaten', 'kecamatan', 'desa'],
+    })
+      .notNull()
+      .default('kecamatan'),
+    outputKind: text('output_kind', {
+      enum: ['chart', 'table', 'image', 'url', 'text'],
+    })
+      .notNull()
+      .default('chart'),
     chartType: text('chart_type', {
       enum: ['line', 'bar_vertical', 'bar_horizontal', 'pie'],
     }).notNull(),
     mapVersion: integer('map_version').notNull().default(1),
     sourceAdapter: text('source_adapter').notNull(),
     sourceUrl: text('source_url').notNull(),
+    /** Halaman human-readable (bukan URL JSON fetch). Dipakai sebagai origin_url di API publik. */
+    sourcePageUrl: text('source_page_url').notNull().default(''),
     rowsPath: text('rows_path').notNull().default('data'),
     metadataTitle: text('metadata_title').notNull(),
     titleTemplate: text('title_template').notNull(),
@@ -49,5 +61,6 @@ export const dataStatistics = sqliteTable(
     uniqueIndex('data_statistics_slug_uidx').on(t.slug),
     index('data_statistics_provider_idx').on(t.providerId),
     index('data_statistics_enabled_idx').on(t.enabled),
+    index('data_statistics_geo_scope_enabled_idx').on(t.geoScope, t.enabled),
   ],
 );

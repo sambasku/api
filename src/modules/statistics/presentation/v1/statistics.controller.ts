@@ -41,10 +41,13 @@ function serializeStatistic(s: DataStatistic) {
     slug: s.slug,
     provider_id: s.providerId,
     enabled: s.enabled,
+    geo_scope: s.geoScope,
+    output_kind: s.outputKind,
     chart_type: s.chartType,
     map_version: s.mapVersion,
     source_adapter: s.sourceAdapter,
     source_url: s.sourceUrl,
+    source_page_url: s.sourcePageUrl,
     rows_path: s.rowsPath,
     metadata_title: s.metadataTitle,
     title_template: s.titleTemplate,
@@ -69,7 +72,12 @@ export class StatisticsController {
 
   listPublic(
     c: Context<{ Variables: AppVariables }>,
-    query: { q?: string; before?: string; limit: number },
+    query: {
+      geo_scope?: 'kabupaten' | 'kecamatan' | 'desa';
+      q?: string;
+      before?: string;
+      limit: number;
+    },
   ) {
     return this.listEnabledUc.execute(query).then(({ items, nextCursor }) =>
       c.json({
@@ -78,6 +86,8 @@ export class StatisticsController {
           next_cursor: nextCursor,
           items: items.map((s) => ({
             slug: s.slug,
+            geo_scope: s.geoScope,
+            output_kind: s.outputKind,
             chart_type: s.chartType,
             map_version: s.mapVersion,
             metadata_title: s.metadataTitle,
@@ -112,16 +122,19 @@ export class StatisticsController {
           enabled: true as const,
           slug: data.slug,
           map_version: data.mapVersion,
+          geo_scope: data.geoScope,
+          output_kind: data.outputKind,
           chart_type: data.chartType,
           metadata_title: data.metadataTitle,
           title_template: data.titleTemplate,
+          origin_url: data.originUrl,
           provider: {
             name: data.provider.name,
             url: data.provider.url,
             logo_url: data.provider.logoUrl,
             description: data.provider.description,
           },
-          ast: data.ast,
+          ast: data.astWire,
           rows: data.rows,
         },
       });
@@ -194,10 +207,13 @@ export class StatisticsController {
       .execute({
         providerId: body.provider_id,
         enabled: body.enabled,
+        geoScope: body.geo_scope,
+        outputKind: body.output_kind,
         chartType: body.chart_type,
         mapVersion: body.map_version,
         sourceAdapter: body.source_adapter,
-        sourceUrl: body.source_url,
+        sourceUrl: body.source_url?.trim() ?? '',
+        sourcePageUrl: body.source_page_url?.trim() ?? '',
         rowsPath: body.rows_path,
         metadataTitle: body.metadata_title,
         titleTemplate: body.title_template,
@@ -216,10 +232,15 @@ export class StatisticsController {
         id,
         providerId: body.provider_id,
         enabled: body.enabled,
+        geoScope: body.geo_scope,
+        outputKind: body.output_kind,
         chartType: body.chart_type,
         mapVersion: body.map_version,
         sourceAdapter: body.source_adapter,
-        sourceUrl: body.source_url,
+        sourceUrl:
+          body.source_url !== undefined ? body.source_url.trim() : undefined,
+        sourcePageUrl:
+          body.source_page_url !== undefined ? body.source_page_url.trim() : undefined,
         rowsPath: body.rows_path,
         metadataTitle: body.metadata_title,
         titleTemplate: body.title_template,

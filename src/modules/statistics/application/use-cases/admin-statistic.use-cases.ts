@@ -1,5 +1,11 @@
 import { BadRequestError, ConflictError, NotFoundError } from '@/shared/errors/app-error';
 import { parseAstDocumentV1, type StatisticChartType } from '../../domain/ast';
+import {
+  geoScopeMatchesEntity,
+  parseAstDocumentV2,
+  type StatisticGeoEntity,
+  type StatisticOutputKind,
+} from '../../domain/ast-v2';
 import type {
   CreateDataProviderInput,
   CreateDataStatisticInput,
@@ -29,12 +35,58 @@ async function uniqueSlug(repo: StatisticRepository, title: string): Promise<str
   return candidates.find((slug) => !taken.has(slug)) ?? `${base}-${Date.now()}`;
 }
 
-function assertAstJson(astJson: string): void {
-  if (!parseAstDocumentV1(astJson)) {
+function assertStatisticContract(input: {
+  mapVersion?: number;
+  sourceAdapter: string;
+  sourceUrl?: string;
+  geoScope: StatisticGeoEntity;
+  outputKind: StatisticOutputKind;
+  astJson: string;
+}): void {
+  const mapVersion = input.mapVersion ?? 1;
+  if (mapVersion === 1) {
+    if (input.sourceAdapter !== 'opendata_sambas_json_v1') {
+      throw new BadRequestError('VALIDATION_ERROR', 'Adapter map v1', [
+        { field: 'source_adapter', message: 'Pakai opendata_sambas_json_v1' },
+      ]);
+    }
+    if (!input.sourceUrl?.trim()) {
+      throw new BadRequestError('VALIDATION_ERROR', 'source_url wajib', [
+        { field: 'source_url', message: 'URL sumber wajib untuk Open Data' },
+      ]);
+    }
+    const ast = parseAstDocumentV1(input.astJson);
+    if (!ast) {
+      throw new BadRequestError(
+        'AST_INVALID',
+        'ast_json tidak sesuai map version 1. Lihat STATISTIC_AST_BOOK.md',
+      );
+    }
+    if (!geoScopeMatchesEntity(input.geoScope, 'kecamatan')) {
+      throw new BadRequestError('VALIDATION_ERROR', 'geo_scope v1', [
+        { field: 'geo_scope', message: 'Map v1 hanya mendukung geo_scope kecamatan' },
+      ]);
+    }
+    return;
+  }
+
+  if (mapVersion !== 2 || input.sourceAdapter !== 'ast_inline_v2') {
+    throw new BadRequestError('VALIDATION_ERROR', 'Adapter map v2', [
+      { field: 'source_adapter', message: 'Pakai ast_inline_v2 dengan map_version 2' },
+    ]);
+  }
+
+  const ast = parseAstDocumentV2(input.astJson);
+  if (!ast) {
     throw new BadRequestError(
       'AST_INVALID',
-      'ast_json tidak sesuai map version 1. Lihat STATISTIC_AST_BOOK.md',
+      'ast_json tidak sesuai map version 2. Lihat STATISTIC_AST_BOOK.md',
     );
+  }
+  if (!geoScopeMatchesEntity(input.geoScope, ast.join.local.entity)) {
+    throw new BadRequestError('VALIDATION_ERROR', 'geo_scope tidak cocok join', [
+      { field: 'geo_scope', message: 'geo_scope harus sama dengan join.local.entity' },
+    ]);
   }
 }
 
@@ -70,16 +122,18 @@ export class CreateDataStatisticUseCase {
   constructor(private readonly repo: StatisticRepository) {}
 
   async execute(input: CreateDataStatisticInput) {
-    assertAstJson(input.astJson);
+    assertStatisticContract({
+      mapVersion: input.mapVersion,
+      sourceAdapter: input.sourceAdapter,
+      sourceUrl: input.sourceUrl,
+      geoScope: input.geoScope,
+      outputKind: input.outputKind,
+      astJson: input.astJson,
+    });
     const provider = await this.repo.findProviderById(input.providerId);
     if (!provider) {
       throw new BadRequestError('VALIDATION_ERROR', 'Provider tidak ditemukan', [
         { field: 'provider_id', message: 'Pilih provider yang masih ada' },
-      ]);
-    }
-    if (input.sourceAdapter !== 'opendata_sambas_json_v1') {
-      throw new BadRequestError('VALIDATION_ERROR', 'Adapter belum didukung', [
-        { field: 'source_adapter', message: 'Pakai opendata_sambas_json_v1' },
       ]);
     }
     const slug = await uniqueSlug(this.repo, input.metadataTitle);
@@ -101,8 +155,24 @@ export class UpdateDataStatisticUseCase {
   constructor(private readonly repo: StatisticRepository) {}
 
   async execute(input: UpdateDataStatisticInput) {
-    if (input.astJson !== undefined) {
-      assertAstJson(input.astJson);
+    const existing = await this.repo.findStatisticById(input.id);
+    if (!existing) {
+      throw new NotFoundError('STATISTIC_NOT_FOUND', 'Statistik tidak ditemukan');
+    }
+    if (
+      input.astJson !== undefined ||
+      input.mapVersion !== undefined ||
+      input.sourceAdapter !== undefined ||
+      input.geoScope !== undefined
+    ) {
+      assertStatisticContract({
+        mapVersion: input.mapVersion ?? existing.mapVersion,
+        sourceAdapter: input.sourceAdapter ?? existing.sourceAdapter,
+        sourceUrl: input.sourceUrl ?? existing.sourceUrl,
+        geoScope: input.geoScope ?? existing.geoScope,
+        outputKind: input.outputKind ?? existing.outputKind,
+        astJson: input.astJson ?? existing.astJson,
+      });
     }
     if (input.providerId !== undefined) {
       const provider = await this.repo.findProviderById(input.providerId);
@@ -111,11 +181,6 @@ export class UpdateDataStatisticUseCase {
           { field: 'provider_id', message: 'Pilih provider yang masih ada' },
         ]);
       }
-    }
-    if (input.sourceAdapter !== undefined && input.sourceAdapter !== 'opendata_sambas_json_v1') {
-      throw new BadRequestError('VALIDATION_ERROR', 'Adapter belum didukung', [
-        { field: 'source_adapter', message: 'Pakai opendata_sambas_json_v1' },
-      ]);
     }
     const updated = await this.repo.updateStatistic(input);
     if (!updated) {

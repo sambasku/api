@@ -1,4 +1,5 @@
 import type { StatisticChartType } from '../ast';
+import type { StatisticGeoEntity, StatisticOutputKind } from '../ast-v2';
 
 export interface DataProvider {
   id: string;
@@ -15,10 +16,13 @@ export interface DataStatistic {
   slug: string;
   providerId: string;
   enabled: boolean;
+  geoScope: StatisticGeoEntity;
+  outputKind: StatisticOutputKind;
   chartType: StatisticChartType;
   mapVersion: number;
   sourceAdapter: string;
   sourceUrl: string;
+  sourcePageUrl: string;
   rowsPath: string;
   metadataTitle: string;
   titleTemplate: string;

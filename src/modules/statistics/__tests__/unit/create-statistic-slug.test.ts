@@ -28,10 +28,13 @@ function saved(slug: string): DataStatistic {
     slug,
     providerId: '01PROVIDER000000000000001',
     enabled: false,
+    geoScope: 'kecamatan',
+    outputKind: 'chart',
     chartType: 'line',
     mapVersion: 1,
     sourceAdapter: 'opendata_sambas_json_v1',
     sourceUrl: 'https://opendata.sambas.go.id/json/94',
+    sourcePageUrl: '',
     rowsPath: 'data',
     metadataTitle: 'Penduduk Jenis Kelamin',
     titleTemplate: 'Penduduk Kec. {name}',
@@ -59,6 +62,8 @@ function makeRepo(taken: Set<string>): StatisticRepository {
 
 const input = {
   providerId: '01PROVIDER000000000000001',
+  geoScope: 'kecamatan' as const,
+  outputKind: 'chart' as const,
   chartType: 'line' as const,
   sourceAdapter: 'opendata_sambas_json_v1',
   sourceUrl: 'https://opendata.sambas.go.id/json/94',

@@ -43,10 +43,13 @@ function mapStatistic(row: StatisticRow): DataStatistic {
     slug: row.slug,
     providerId: row.providerId,
     enabled: row.enabled === 1,
+    geoScope: row.geoScope as DataStatistic['geoScope'],
+    outputKind: row.outputKind as DataStatistic['outputKind'],
     chartType: row.chartType as StatisticChartType,
     mapVersion: row.mapVersion,
     sourceAdapter: row.sourceAdapter,
     sourceUrl: row.sourceUrl,
+    sourcePageUrl: row.sourcePageUrl,
     rowsPath: row.rowsPath,
     metadataTitle: row.metadataTitle,
     titleTemplate: row.titleTemplate,
@@ -121,10 +124,13 @@ export class StatisticRepositoryImpl implements StatisticRepository {
         slug: input.slug,
         providerId: input.providerId,
         enabled: input.enabled ? 1 : 0,
+        geoScope: input.geoScope,
+        outputKind: input.outputKind,
         chartType: input.chartType,
         mapVersion: input.mapVersion ?? 1,
         sourceAdapter: input.sourceAdapter,
         sourceUrl: input.sourceUrl,
+        sourcePageUrl: input.sourcePageUrl?.trim() ?? '',
         rowsPath: input.rowsPath ?? 'data',
         metadataTitle: input.metadataTitle,
         titleTemplate: input.titleTemplate,
@@ -147,10 +153,15 @@ export class StatisticRepositoryImpl implements StatisticRepository {
     const values: Partial<typeof dataStatistics.$inferInsert> = { updatedAt: new Date() };
     if (input.providerId !== undefined) values.providerId = input.providerId;
     if (input.enabled !== undefined) values.enabled = input.enabled ? 1 : 0;
+    if (input.geoScope !== undefined) values.geoScope = input.geoScope;
+    if (input.outputKind !== undefined) values.outputKind = input.outputKind;
     if (input.chartType !== undefined) values.chartType = input.chartType;
     if (input.mapVersion !== undefined) values.mapVersion = input.mapVersion;
     if (input.sourceAdapter !== undefined) values.sourceAdapter = input.sourceAdapter;
     if (input.sourceUrl !== undefined) values.sourceUrl = input.sourceUrl;
+    if (input.sourcePageUrl !== undefined) {
+      values.sourcePageUrl = input.sourcePageUrl.trim();
+    }
     if (input.rowsPath !== undefined) values.rowsPath = input.rowsPath;
     if (input.metadataTitle !== undefined) values.metadataTitle = input.metadataTitle;
     if (input.titleTemplate !== undefined) values.titleTemplate = input.titleTemplate;
@@ -193,6 +204,9 @@ export class StatisticRepositoryImpl implements StatisticRepository {
     input: ListEnabledStatisticsPageInput,
   ): Promise<ListEnabledStatisticsPageResult> {
     const conds: SQL[] = [eq(dataStatistics.enabled, 1)];
+    if (input.geoScope) {
+      conds.push(eq(dataStatistics.geoScope, input.geoScope));
+    }
     const rawQ = input.q?.trim();
     // Relevansi: kecocokan di judul (0) di atas kecocokan hanya di provider (1).
     // Tanpa q semua rank 0 = urut terbaru saja.

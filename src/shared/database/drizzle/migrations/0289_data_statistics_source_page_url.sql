@@ -1,0 +1,1 @@
+ALTER TABLE `data_statistics` ADD `source_page_url` text DEFAULT '' NOT NULL;

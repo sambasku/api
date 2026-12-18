@@ -2017,6 +2017,20 @@
       "when": 1802238812000,
       "tag": "0287_content_reports_reporter_evidence",
       "breakpoints": true
+    },
+    {
+      "idx": 288,
+      "version": "6",
+      "when": 1802238813000,
+      "tag": "0288_data_statistics_geo_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 289,
+      "version": "6",
+      "when": 1802238814000,
+      "tag": "0289_data_statistics_source_page_url",
+      "breakpoints": true
     }
   ]
 }
