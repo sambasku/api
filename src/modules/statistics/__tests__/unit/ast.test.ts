@@ -6,6 +6,7 @@ import {
   injectTableRowNumbers,
   probeAstAgainstRows,
 } from '../../domain/ast';
+import { effectiveCatalogGeoScope } from '../../domain/ast-v2';
 
 const validAstJson = JSON.stringify({
   reshape: { op: 'identity' },
@@ -137,5 +138,26 @@ describe('normalizeJoinValue', () => {
     expect(normalizeJoinValue('  Selakau   Timur  ', ['trim', 'collapseSpace'])).toBe(
       'Selakau Timur',
     );
+  });
+});
+
+describe('effectiveCatalogGeoScope', () => {
+  const kecAst = JSON.stringify({
+    join: { local: { entity: 'kecamatan', field: 'x' } },
+  });
+  const kabAst = JSON.stringify({
+    join: { local: { entity: 'kabupaten', field: '_' } },
+  });
+
+  it('legacy tanpa entity = kecamatan walau kolom kabupaten', () => {
+    expect(effectiveCatalogGeoScope('kabupaten', '{}')).toBe('kecamatan');
+    expect(effectiveCatalogGeoScope('kabupaten', '{"reshape":{"op":"identity"}}')).toBe(
+      'kecamatan',
+    );
+  });
+
+  it('entity AST menang atas kolom', () => {
+    expect(effectiveCatalogGeoScope('kabupaten', kecAst)).toBe('kecamatan');
+    expect(effectiveCatalogGeoScope('kecamatan', kabAst)).toBe('kabupaten');
   });
 });

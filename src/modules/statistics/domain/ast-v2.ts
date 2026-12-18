@@ -301,3 +301,37 @@ export function geoScopeMatchesEntity(
 ): boolean {
   return geoScope === entity;
 }
+
+/** `join.local.entity` dari ast_json mentah; null bila tidak ada / tidak valid. */
+export function joinEntityFromAstJson(astJson: string): StatisticGeoEntity | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(astJson);
+  } catch {
+    return null;
+  }
+  if (!isPlainObject(parsed)) return null;
+  const join = parsed.join;
+  if (!isPlainObject(join)) return null;
+  const local = join.local;
+  if (!isPlainObject(local)) return null;
+  const entity = local.entity;
+  if (isString(entity) && GEO_ENTITIES.has(entity as StatisticGeoEntity)) {
+    return entity as StatisticGeoEntity;
+  }
+  return null;
+}
+
+/**
+ * Scope efektif untuk katalog publik: entity AST menang atas kolom;
+ * legacy tanpa entity (hanya kecamatan/kabupaten) dianggap kecamatan.
+ */
+export function effectiveCatalogGeoScope(
+  storedGeoScope: StatisticGeoEntity,
+  astJson: string,
+): StatisticGeoEntity {
+  if (storedGeoScope === 'desa') return 'desa';
+  const entity = joinEntityFromAstJson(astJson);
+  if (entity) return entity;
+  return 'kecamatan';
+}

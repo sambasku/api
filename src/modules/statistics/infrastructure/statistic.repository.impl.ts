@@ -7,6 +7,7 @@ import {
 import { ConflictError } from '@/shared/errors/app-error';
 import { generateId } from '@/shared/utils/ulid';
 import type { StatisticChartType } from '../domain/ast';
+import type { StatisticGeoEntity } from '../domain/ast-v2';
 import type {
   DataProvider,
   DataStatistic,
@@ -24,6 +25,21 @@ import type {
 
 type ProviderRow = typeof dataProviders.$inferSelect;
 type StatisticRow = typeof dataStatistics.$inferSelect;
+
+/** Filter daftar publik: legacy tanpa join.entity = kecamatan, bukan ikut kolom kabupaten salah. */
+function sqlGeoScopeCatalogFilter(scope: StatisticGeoEntity): SQL {
+  const entityExpr = sql`json_extract(${dataStatistics.astJson}, '$.join.local.entity')`;
+  if (scope === 'kabupaten') {
+    return sql`${entityExpr} = 'kabupaten'`;
+  }
+  if (scope === 'desa') {
+    return or(eq(dataStatistics.geoScope, 'desa'), sql`${entityExpr} = 'desa'`)!;
+  }
+  return or(
+    sql`${entityExpr} = 'kecamatan'`,
+    and(sql`${entityExpr} IS NULL`, sql`${dataStatistics.geoScope} != 'desa'`),
+  )!;
+}
 
 function mapProvider(row: ProviderRow): DataProvider {
   return {
@@ -205,7 +221,7 @@ export class StatisticRepositoryImpl implements StatisticRepository {
   ): Promise<ListEnabledStatisticsPageResult> {
     const conds: SQL[] = [eq(dataStatistics.enabled, 1)];
     if (input.geoScope) {
-      conds.push(eq(dataStatistics.geoScope, input.geoScope));
+      conds.push(sqlGeoScopeCatalogFilter(input.geoScope));
     }
     const rawQ = input.q?.trim();
     // Relevansi: kecocokan di judul (0) di atas kecocokan hanya di provider (1).

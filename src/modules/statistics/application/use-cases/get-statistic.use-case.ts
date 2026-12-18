@@ -8,6 +8,7 @@ import {
 } from '../../domain/ast';
 import type { StatisticGeoEntity, StatisticOutputKind } from '../../domain/ast-v2';
 import {
+  effectiveCatalogGeoScope,
   extractInlineDataRows,
   parseAstDocumentV2,
   probeAstV2,
@@ -234,7 +235,7 @@ export class ListEnabledStatisticsUseCase {
     const { items: rows, nextCursor } = await this.repo.listEnabledStatisticsPage(input);
     const items = rows.map((s) => ({
       slug: s.slug,
-      geoScope: s.geoScope,
+      geoScope: effectiveCatalogGeoScope(s.geoScope, s.astJson),
       outputKind: s.outputKind,
       chartType: s.chartType,
       mapVersion: s.mapVersion,
