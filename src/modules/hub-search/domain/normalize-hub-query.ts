@@ -1,6 +1,12 @@
 import { HASHTAG_MAX_LEN } from '@/modules/hashtag/domain/parse-hashtags';
 
-export const HUB_SEARCH_KINDS = ['hashtag', 'user', 'word', 'content'] as const;
+export const HUB_SEARCH_KINDS = [
+  'hashtag',
+  'user',
+  'word',
+  'content',
+  'explore',
+] as const;
 export type HubSearchKind = (typeof HUB_SEARCH_KINDS)[number];
 
 const KIND_SET = new Set<string>(HUB_SEARCH_KINDS);

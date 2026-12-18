@@ -27,6 +27,14 @@ export type HubSearchItem =
       id: string;
       preview: string;
       createdAt: Date;
+    }
+  | {
+      kind: 'explore';
+      sourceKind: string;
+      id: string;
+      preview: string;
+      slug: string | null;
+      createdAt: Date;
     };
 
 export interface HubSearchQuery {
@@ -104,6 +112,18 @@ export class HubSearchUseCase {
         kind: 'word' as const,
         id: w.id,
         lemma: w.lemma,
+      }));
+    }
+
+    if (kind === 'explore') {
+      const hits = await this.repo.searchExplore(q, limit);
+      return hits.map((h) => ({
+        kind: 'explore' as const,
+        sourceKind: h.sourceKind,
+        id: h.id,
+        preview: h.preview,
+        slug: h.slug,
+        createdAt: h.createdAt,
       }));
     }
 

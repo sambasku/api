@@ -34,13 +34,15 @@ describe('parseHubKinds', () => {
       'user',
       'word',
       'content',
+      'explore',
     ]);
   });
 
   it('parse CSV + dedupe + ignore unknown', () => {
-    expect(parseHubKinds('hashtag,user,hashtag,foo')).toEqual([
+    expect(parseHubKinds('hashtag,user,hashtag,foo,explore')).toEqual([
       'hashtag',
       'user',
+      'explore',
     ]);
   });
 
@@ -50,6 +52,7 @@ describe('parseHubKinds', () => {
       'user',
       'word',
       'content',
+      'explore',
     ]);
   });
 });

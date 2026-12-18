@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const hubSearchQuerySchema = z.object({
   q: z.string().max(200).optional().default(''),
-  kinds: z.string().max(80).optional(),
+  kinds: z.string().max(100).optional(),
   limit: z.coerce.number().int().min(1).max(30).optional(),
 });
 
@@ -31,6 +31,14 @@ export const hubSearchItemSchema = z.discriminatedUnion('kind', [
     source_kind: z.string(),
     id: z.string(),
     preview: z.string(),
+    created_at: z.string(),
+  }),
+  z.object({
+    kind: z.literal('explore'),
+    source_kind: z.string(),
+    id: z.string(),
+    preview: z.string(),
+    slug: z.string().nullable(),
     created_at: z.string(),
   }),
 ]);

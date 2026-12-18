@@ -8,6 +8,7 @@ function makeRepo(
   return {
     searchHashtags: vi.fn().mockResolvedValue([]),
     searchContent: vi.fn().mockResolvedValue([]),
+    searchExplore: vi.fn().mockResolvedValue([]),
     ...overrides,
   };
 }
@@ -142,6 +143,40 @@ describe('HubSearchUseCase', () => {
         sourceKind: 'jinye',
         id: 'j1',
         preview: 'halo #gawai',
+        createdAt,
+      },
+    ]);
+  });
+
+  it('kinds=explore → map sourceKind + slug', async () => {
+    const createdAt = new Date('2026-01-02T00:00:00.000Z');
+    const repo = makeRepo({
+      searchExplore: vi.fn().mockResolvedValue([
+        {
+          sourceKind: 'usaha',
+          id: 'u1',
+          preview: 'Warung Makatn',
+          slug: 'warung-makatn',
+          createdAt,
+        },
+      ]),
+    });
+    const uc = new HubSearchUseCase(
+      repo,
+      { execute: vi.fn() } as never,
+      { execute: vi.fn() } as never,
+    );
+
+    const result = await uc.execute({ q: 'warung', kinds: 'explore' });
+
+    expect(repo.searchExplore).toHaveBeenCalledWith('warung', 10);
+    expect(result.items).toEqual([
+      {
+        kind: 'explore',
+        sourceKind: 'usaha',
+        id: 'u1',
+        preview: 'Warung Makatn',
+        slug: 'warung-makatn',
         createdAt,
       },
     ]);

@@ -36,6 +36,16 @@ export class HubSearchController {
           if (item.kind === 'word') {
             return { kind: 'word' as const, id: item.id, lemma: item.lemma };
           }
+          if (item.kind === 'explore') {
+            return {
+              kind: 'explore' as const,
+              source_kind: item.sourceKind,
+              id: item.id,
+              preview: item.preview,
+              slug: item.slug,
+              created_at: item.createdAt.toISOString(),
+            };
+          }
           return {
             kind: 'content' as const,
             source_kind: item.sourceKind,

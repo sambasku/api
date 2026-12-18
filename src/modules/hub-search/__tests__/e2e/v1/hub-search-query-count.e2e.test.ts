@@ -88,4 +88,14 @@ describe.skipIf(!hasTestDb)('Hub search query budget', () => {
     expect(hits.some((h) => h.sourceKind === 'jinye')).toBe(true);
     expect(queryCount).toBeLessThanOrEqual(1);
   });
+
+  it('searchExplore UNION <= 1 execute', async () => {
+    const { HubSearchRepositoryImpl } = await import(
+      '@/modules/hub-search/infrastructure/hub-search.repository.impl'
+    );
+    queryCount = 0;
+    const repo = new HubSearchRepositoryImpl(db);
+    await repo.searchExplore('gawai', 10);
+    expect(queryCount).toBeLessThanOrEqual(1);
+  });
 });
