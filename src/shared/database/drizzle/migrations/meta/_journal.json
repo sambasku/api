@@ -1989,6 +1989,13 @@
       "when": 1802238808000,
       "tag": "0283_user_follows",
       "breakpoints": true
+    },
+    {
+      "idx": 284,
+      "version": "6",
+      "when": 1802238809000,
+      "tag": "0284_bekesah",
+      "breakpoints": true
     }
   ]
 }

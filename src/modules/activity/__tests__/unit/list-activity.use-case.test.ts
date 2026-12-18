@@ -5,6 +5,8 @@ import type { ActivityEventKind } from '../../domain/entities/activity-event.ent
 import {
   encodeActivityCursor,
   FEED_CATEGORY_KINDS,
+  PUBLIC_FEED_HIDDEN_EVENT_KINDS,
+  PUBLIC_PROFILE_HIDDEN_EVENT_KINDS,
   type ActivityCursor,
 } from '../../domain/merge-activity';
 import { ListActivityUseCase } from '../../application/use-cases/list-activity.use-case';
@@ -147,5 +149,11 @@ describe('ListActivityUseCase - kategori feed (#193)', () => {
 
 it('FEED_CATEGORY_KINDS.all === null (bukan [])', () => {
     expect(FEED_CATEGORY_KINDS['all']).toBeNull();
+  });
+
+  it('bekesah_created disembunyikan di beranda all, tetap boleh di profil', () => {
+    expect(PUBLIC_FEED_HIDDEN_EVENT_KINDS).toContain('bekesah_created');
+    expect(PUBLIC_PROFILE_HIDDEN_EVENT_KINDS).not.toContain('bekesah_created');
+    expect(FEED_CATEGORY_KINDS.jinye).not.toContain('bekesah_created');
   });
 });

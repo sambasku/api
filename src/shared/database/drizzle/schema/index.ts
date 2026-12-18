@@ -121,6 +121,7 @@ export * from "./layanan-categories.schema";
 export * from "./layanan-views.schema";
 export * from "./layanan-contributions.schema";
 export * from "./jinye.schema";
+export * from "./bekesah.schema";
 export * from "./jinye-reactions.schema";
 export * from "./jinye-views.schema";
 export * from "./jinye-reports.schema";

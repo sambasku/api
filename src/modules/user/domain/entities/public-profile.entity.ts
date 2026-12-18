@@ -92,7 +92,8 @@ export type PublicActivityKind =
   | PublicProfileActivityFilter
   | 'verification'
   | 'vote'
-  | 'avatar_update';
+  | 'avatar_update'
+  | 'bekesah';
 
 export interface PublicActivityItem {
   /** ULID sumber - dipakai sebagai cursor keyset (tidak dibocorkan ke response). */

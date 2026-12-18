@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
-import { activityEvents, articleComments, comments, articles, contributions, cuisineComments, cuisines, discussions, eventComments, events, jinye, jinyeComments, karyaComments, karyas, kreators, layanans, pantunReplies, pantuns, photoComments, placeComments, places, searchMisses, sponsorships, tuturAdatComments, tuturAdatEntries, usahaComments, users, usahas, votes, welcomeComments, wordAudios, wordImages, words } from '@/shared/database/drizzle/schema';
+import { activityEvents, articleComments, bekesah, comments, articles, contributions, cuisineComments, cuisines, discussions, eventComments, events, jinye, jinyeComments, karyaComments, karyas, kreators, layanans, pantunReplies, pantuns, photoComments, placeComments, places, searchMisses, sponsorships, tuturAdatComments, tuturAdatEntries, usahaComments, users, usahas, votes, welcomeComments, wordAudios, wordImages, words } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import {
   actorNotMutedOnJinyeActivity,
@@ -105,6 +105,7 @@ vote_meaning: 'vote',
   tutur_adat_comment_created: 'tutur_adat',
 announcement: 'announcement',
   jinye_created: 'jinye',
+  bekesah_created: 'bekesah',
   jinye_comment_created: 'jinye',
   jinye_reposted: 'jinye',
   jinye_quote_created: 'jinye',
@@ -174,6 +175,7 @@ tutur_adat_published: 'Menulis Tutur Adat',
 tutur_adat_comment_created: 'Mengomentari Tutur Adat',
 announcement: 'Pengumuman',
   jinye_created: 'Jinye',
+  bekesah_created: 'Menulis Bekesah',
   jinye_comment_created: 'Membalas Jinye',
   jinye_reposted: 'Membagikan ulang Jinye',
   jinye_quote_created: 'Mengutip Jinye',
@@ -279,6 +281,7 @@ const MERGED_PROFILE_KINDS: ActivityEventKind[] = [
   ...PROFILE_KIND_SETS.contribution,
   ...PROFILE_KIND_SETS.comment,
   ...PROFILE_KIND_SETS.jinye,
+  'bekesah_created',
   'word_verified',
   'suggestion_selfapply',
   'user_avatar_updated',
@@ -286,6 +289,7 @@ const MERGED_PROFILE_KINDS: ActivityEventKind[] = [
 
 function profileCategoryOf(kind: ActivityEventKind): PublicActivityItem['kind'] {
   if (kind === 'user_avatar_updated') return 'avatar_update';
+  if (kind === 'bekesah_created') return 'bekesah';
   const hit = (Object.keys(PROFILE_KIND_SETS) as ProfileCategory[]).find(
     (cat) => (PROFILE_KIND_SETS[cat] as readonly string[]).includes(kind),
   );
@@ -729,6 +733,8 @@ export class ActivityEventFeedRepositoryImpl {
       return 'Membalas pantun';
     case 'jinye_created':
       return 'Menulis Jinye';
+    case 'bekesah_created':
+      return 'Menulis Bekesah';
     case 'jinye_comment_created':
       return 'Membalas Jinye';
     case 'jinye_reposted':
@@ -1167,6 +1173,14 @@ tuturAdatCommentBody: tuturAdatComments.body,
       ),
     )
     .leftJoin(
+      bekesah,
+      and(
+        eq(activityEvents.kind, 'bekesah_created'),
+        eq(bekesah.id, activityEvents.targetId),
+        eq(bekesah.status, 'published'),
+      ),
+    )
+    .leftJoin(
       jinyeComments,
       and(
         eq(activityEvents.kind, 'jinye_comment_created'),
@@ -1304,6 +1318,7 @@ tuturAdatCommentBody: tuturAdatComments.body,
       sql`(${activityEvents.kind} <> 'pantun_created' or ${pantuns.id} is not null)`,
       // Jinye hanya tayang selama published (arsip/hapus/takedown = sembunyi).
       sql`(${activityEvents.kind} not in ('jinye_created','jinye_reposted','jinye_quote_created') or ${jinye.id} is not null)`,
+      sql`(${activityEvents.kind} <> 'bekesah_created' or ${bekesah.id} is not null)`,
       sql`(${activityEvents.kind} <> 'jinye_comment_created' or ${jinyeComments.id} is not null)`,
       sql`(${activityEvents.kind} <> 'jinye_comment_created' or ${jinyeForComment.id} is not null)`,
       sql`(${activityEvents.kind} <> 'welcome_comment_created' or ${welcomeComments.id} is not null)`,
@@ -1936,6 +1951,8 @@ case 'place_comment_created':
     case 'jinye_reposted':
     case 'jinye_quote_created':
       return row.targetId ? { type: 'jinye', id: row.targetId! } : null;
+    case 'bekesah_created':
+      return row.targetId ? { type: 'bekesah', id: row.targetId } : null;
     case 'jinye_comment_created':
       // Link ke Jinye induk (bukan id komen).
       return row.jinyeCommentParentId

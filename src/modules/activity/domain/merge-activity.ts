@@ -39,6 +39,8 @@ export const PUBLIC_FEED_HIDDEN_EVENT_KINDS = [
   'word_verified',
   'suggestion_selfapply',
   'suggestion_applied',
+  // Dicatat, tidak tayang di beranda `all`. Timeline profil tetap boleh.
+  'bekesah_created',
 ] as const satisfies readonly ActivityEventKind[];
 
 /**

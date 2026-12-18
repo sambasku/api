@@ -215,6 +215,17 @@ import { HubSearchRepositoryImpl } from "@/modules/hub-search/infrastructure/hub
 import { HubSearchController } from "@/modules/hub-search/presentation/v1/hub-search.controller";
 import { createHubSearchRoutes } from "@/modules/hub-search/presentation/v1/hub-search.routes";
 import { SuggestMentionUsersUseCase } from "@/modules/user/application/use-cases/suggest-mention-users.use-case";
+import { BekesahRepositoryImpl } from "@/modules/bekesah/infrastructure/bekesah.repository.impl";
+import { CreateBekesahUseCase } from "@/modules/bekesah/application/use-cases/create-bekesah.use-case";
+import { ListFollowingBekesahUseCase } from "@/modules/bekesah/application/use-cases/list-following-bekesah.use-case";
+import { GetBekesahDetailUseCase } from "@/modules/bekesah/application/use-cases/get-bekesah-detail.use-case";
+import { DeleteBekesahUseCase } from "@/modules/bekesah/application/use-cases/delete-bekesah.use-case";
+import { ListUserBekesahUseCase } from "@/modules/bekesah/application/use-cases/list-user-bekesah.use-case";
+import { BekesahController } from "@/modules/bekesah/presentation/v1/bekesah.controller";
+import {
+  createBekesahRoutes,
+  createUserBekesahRoutes,
+} from "@/modules/bekesah/presentation/v1/bekesah.routes";
 import { SearchWordsUseCase } from "@/modules/word/application/use-cases/search-words.use-case";
 
 export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables }>): void {
@@ -1034,6 +1045,43 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       requireApprovedClient: di.requirePantunWriteClient,
       requireLegalConsent: di.requireLegalConsent,
       onUgcRateLimited: di.onUgcRateLimited,
+    }),
+  );
+
+  const bekesahRepo = new BekesahRepositoryImpl(db);
+  const bekesahController = new BekesahController({
+    create: new CreateBekesahUseCase(
+      bekesahRepo,
+      di.auditRepo,
+      di.commentBlocklistRepo,
+      di.recordAbuseSignal,
+      di.activityEvents,
+    ),
+    listFollowing: new ListFollowingBekesahUseCase(bekesahRepo),
+    getDetail: new GetBekesahDetailUseCase(bekesahRepo),
+    deleteBekesah: new DeleteBekesahUseCase(bekesahRepo, di.auditRepo),
+    listByUser: new ListUserBekesahUseCase(
+      bekesahRepo,
+      di.userRepo,
+      di.userBlockRepo,
+    ),
+  });
+  app.route(
+    "/api/v1/bekesah",
+    createBekesahRoutes({
+      controller: bekesahController,
+      authenticate: di.authenticate,
+      softAuth: di.softAuthenticate,
+      requireLegalConsent: di.requireLegalConsent,
+    }),
+  );
+  app.route(
+    "/api/v1/users",
+    createUserBekesahRoutes({
+      controller: bekesahController,
+      authenticate: di.authenticate,
+      softAuth: di.softAuthenticate,
+      requireLegalConsent: di.requireLegalConsent,
     }),
   );
   app.route(

@@ -91,6 +91,7 @@ export const publicActivityResponseSchema = z.object({
           'comment',
           'jinye',
           'avatar_update',
+          'bekesah',
         ]),
         occurred_at: z.string(),
         // Id navigasi tap (id kata, id Jinye, slug entitas, …); null = tanpa link.
