@@ -150,11 +150,12 @@ describe('effectiveCatalogGeoScope', () => {
     join: { local: { entity: 'kabupaten', field: '_' } },
   });
 
-  it('legacy tanpa entity = kecamatan walau kolom kabupaten', () => {
+  it('legacy tanpa entity = kecamatan walau kolom kabupaten/desa', () => {
     expect(effectiveCatalogGeoScope('kabupaten', '{}')).toBe('kecamatan');
     expect(effectiveCatalogGeoScope('kabupaten', '{"reshape":{"op":"identity"}}')).toBe(
       'kecamatan',
     );
+    expect(effectiveCatalogGeoScope('desa', '{}')).toBe('kecamatan');
   });
 
   it('entity AST menang atas kolom', () => {

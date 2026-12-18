@@ -26,19 +26,16 @@ import type {
 type ProviderRow = typeof dataProviders.$inferSelect;
 type StatisticRow = typeof dataStatistics.$inferSelect;
 
-/** Filter daftar publik: legacy tanpa join.entity = kecamatan, bukan ikut kolom kabupaten salah. */
+/** Filter daftar publik: hanya `join.local.entity`; legacy entity NULL = kecamatan saja. */
 function sqlGeoScopeCatalogFilter(scope: StatisticGeoEntity): SQL {
   const entityExpr = sql`json_extract(${dataStatistics.astJson}, '$.join.local.entity')`;
   if (scope === 'kabupaten') {
     return sql`${entityExpr} = 'kabupaten'`;
   }
   if (scope === 'desa') {
-    return or(eq(dataStatistics.geoScope, 'desa'), sql`${entityExpr} = 'desa'`)!;
+    return sql`${entityExpr} = 'desa'`;
   }
-  return or(
-    sql`${entityExpr} = 'kecamatan'`,
-    and(sql`${entityExpr} IS NULL`, sql`${dataStatistics.geoScope} != 'desa'`),
-  )!;
+  return or(sql`${entityExpr} = 'kecamatan'`, sql`${entityExpr} IS NULL`)!;
 }
 
 function mapProvider(row: ProviderRow): DataProvider {

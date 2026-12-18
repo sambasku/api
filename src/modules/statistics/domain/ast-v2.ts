@@ -323,14 +323,13 @@ export function joinEntityFromAstJson(astJson: string): StatisticGeoEntity | nul
 }
 
 /**
- * Scope efektif untuk katalog publik: entity AST menang atas kolom;
- * legacy tanpa entity (hanya kecamatan/kabupaten) dianggap kecamatan.
+ * Scope efektif untuk katalog publik: `join.local.entity` jika ada;
+ * legacy (entity kosong / geo_scope kolom kosong atau salah) = kecamatan.
  */
 export function effectiveCatalogGeoScope(
   storedGeoScope: StatisticGeoEntity,
   astJson: string,
 ): StatisticGeoEntity {
-  if (storedGeoScope === 'desa') return 'desa';
   const entity = joinEntityFromAstJson(astJson);
   if (entity) return entity;
   return 'kecamatan';
