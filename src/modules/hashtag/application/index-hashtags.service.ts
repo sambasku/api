@@ -42,18 +42,20 @@ export class IndexHashtagsService {
 
   async indexHashtags(input: IndexHashtagsInput): Promise<void> {
     const tags = parseHashtags(input.body);
-    if (tags.length === 0) {
-      await this.repo.clear({
-        sourceKind: input.sourceKind,
-        sourceId: input.sourceId,
-      });
-      return;
-    }
-
     const source = {
       sourceKind: input.sourceKind,
       sourceId: input.sourceId,
     };
+    if (tags.length === 0) {
+      // Create tanpa tag: jangan DELETE kosong (tekan single-writer).
+      // Edit yang menghapus semua tag: clear hanya bila uses memang ada.
+      const hasUses = await this.repo.sourceHasUses(source);
+      if (hasUses) {
+        await this.repo.clear(source);
+      }
+      return;
+    }
+
     const hasUses = await this.repo.sourceHasUses(source);
     if (!hasUses) {
       const posts = await this.repo.countTaggedPostsSince(

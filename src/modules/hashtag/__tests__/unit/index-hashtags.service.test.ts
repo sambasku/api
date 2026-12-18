@@ -63,14 +63,32 @@ describe('IndexHashtagsService', () => {
     };
   }
 
-  it('empty body clears uses for the source', async () => {
-    const { replace, clear, service } = setup();
+  it('empty body skips clear when source belum punya uses (create tanpa tag)', async () => {
+    const { replace, clear, sourceHasUses, service } = setup({
+      sourceHasUses: false,
+    });
 
     await service.indexHashtags({
       sourceKind,
       sourceId,
       authorId,
       body: '',
+      createdAt,
+    });
+
+    expect(sourceHasUses).toHaveBeenCalledWith({ sourceKind, sourceId });
+    expect(clear).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('empty body clears uses when source sudah punya uses (edit hapus semua tag)', async () => {
+    const { replace, clear, service } = setup({ sourceHasUses: true });
+
+    await service.indexHashtags({
+      sourceKind,
+      sourceId,
+      authorId,
+      body: 'tanpa tag lagi',
       createdAt,
     });
 

@@ -628,6 +628,32 @@ describe('chat hashtags', () => {
     );
   });
 
+  it('pesan teks tanpa # tidak memanggil index hashtag', async () => {
+    const hashtags = {
+      indexHashtags: vi.fn().mockResolvedValue(undefined),
+      clearHashtagsForSource: vi.fn().mockResolvedValue(undefined),
+    };
+    const uc = new CreateChatMessageUseCase(
+      emptyRepo({
+        create: vi.fn(async (input) => makeMessage({ body: input.body ?? null })),
+      }),
+      userRepo,
+      blocklistRepo,
+      emptyMirror(),
+      stickerRepo,
+      undefined,
+      undefined,
+      undefined,
+      hashtags,
+    );
+    await uc.execute({
+      userId: ACTOR,
+      kind: 'text',
+      body: 'halo tanpa tag',
+    });
+    expect(hashtags.indexHashtags).not.toHaveBeenCalled();
+  });
+
   it('edit mengindeks dengan createdAt asli', async () => {
     const createdAt = new Date('2026-11-17T14:02:00.000Z');
     const updatedAt = new Date('2026-12-18T06:00:00.000Z');

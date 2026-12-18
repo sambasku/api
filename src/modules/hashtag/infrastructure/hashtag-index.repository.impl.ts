@@ -103,8 +103,9 @@ export class HashtagIndexRepositoryImpl implements HashtagIndexRepository {
   }
 
   /**
-   * Upsert by `tag`. Konflik mengembalikan id yang sudah ada tanpa
-   * menimpa `created_at` / `created_by` / `blocked_at` (set no-op pada `tag`).
+   * Resolve id per tag. Tag yang sudah ada = SELECT saja (tanpa
+   * ON CONFLICT DO UPDATE no-op yang tetap menulis B-tree).
+   * Tag baru = INSERT; race unik → DO UPDATE no-op + RETURNING.
    */
   private async upsertTags(
     tx: AppTransaction,
@@ -115,10 +116,19 @@ export class HashtagIndexRepositoryImpl implements HashtagIndexRepository {
     const idByTag = new Map<string, string>();
     if (tags.length === 0) return idByTag;
 
-    const rows = await tx
+    const existing = await tx
+      .select({ id: hashtags.id, tag: hashtags.tag })
+      .from(hashtags)
+      .where(inArray(hashtags.tag, tags));
+    for (const row of existing) idByTag.set(row.tag, row.id);
+
+    const missing = tags.filter((tag) => !idByTag.has(tag));
+    if (missing.length === 0) return idByTag;
+
+    const inserted = await tx
       .insert(hashtags)
       .values(
-        tags.map((tag) => ({
+        missing.map((tag) => ({
           id: generateId(),
           tag,
           createdAt,
@@ -131,7 +141,7 @@ export class HashtagIndexRepositoryImpl implements HashtagIndexRepository {
       })
       .returning({ id: hashtags.id, tag: hashtags.tag });
 
-    for (const row of rows) idByTag.set(row.tag, row.id);
+    for (const row of inserted) idByTag.set(row.tag, row.id);
     return idByTag;
   }
 

@@ -412,10 +412,16 @@ export class ChatRepositoryImpl implements ChatRepository {
       if (!row) return null;
 
       // Kutipan di balasan orang lain tidak boleh menampilkan teks asli.
+      // Skip baris yang sudah tombstone (hindari rewrite B-tree sia-sia).
       await tx
         .update(chatMessages)
         .set({ replySnippet: CHAT_TOMBSTONE_SNIPPET })
-        .where(eq(chatMessages.replyToId, input.id));
+        .where(
+          and(
+            eq(chatMessages.replyToId, input.id),
+            sql`(${chatMessages.replySnippet} is null or ${chatMessages.replySnippet} != ${CHAT_TOMBSTONE_SNIPPET})`,
+          ),
+        );
 
       await tx
         .insert(chatMessageDeletions)

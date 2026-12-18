@@ -398,16 +398,22 @@ export class CreateChatMessageUseCase {
     });
 
     await this.mirror.upsert(created);
-    await this.mentions?.safe(created);
-    if (created.body) {
-      await indexSocialHashtags(this.hashtags, {
-        sourceKind: 'chat',
-        sourceId: created.id,
-        authorId: created.userId,
-        body: created.body,
-        createdAt: created.createdAt,
-      });
+    // Mention + hashtag: side-effect tulis; jalan paralel setelah mirror.
+    // Create tanpa `#`: skip index (hindari SELECT/DELETE kosong di hot path).
+    const sideEffects: Promise<unknown>[] = [];
+    if (this.mentions) sideEffects.push(this.mentions.safe(created));
+    if (created.body?.includes('#')) {
+      sideEffects.push(
+        indexSocialHashtags(this.hashtags, {
+          sourceKind: 'chat',
+          sourceId: created.id,
+          authorId: created.userId,
+          body: created.body,
+          createdAt: created.createdAt,
+        }),
+      );
     }
+    if (sideEffects.length > 0) await Promise.all(sideEffects);
     return created;
   }
 }
