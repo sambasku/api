@@ -13,6 +13,7 @@ export * from "./word-classes.schema";
 export * from "./word-edit-suggestions.schema";
 export * from "./words.schema";
 export * from "./word-views.schema";
+export * from "./word-view-day-totals.schema";
 export * from "./hot-viewed-slots.schema";
 export * from "./feed-trending.schema";
 export * from "./hashtag-trending.schema";

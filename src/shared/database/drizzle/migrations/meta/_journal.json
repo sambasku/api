@@ -1933,6 +1933,13 @@
       "when": 1802238800000,
       "tag": "0275_hashtag_quota",
       "breakpoints": true
+    },
+    {
+      "idx": 276,
+      "version": "6",
+      "when": 1802238801000,
+      "tag": "0276_word_view_day_totals",
+      "breakpoints": true
     }
   ]
 }
