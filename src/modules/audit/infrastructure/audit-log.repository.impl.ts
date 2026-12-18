@@ -32,10 +32,23 @@ export class AuditLogRepositoryImpl implements AuditLogRepository {
   // Best-effort - kontrak Section 21: gagal insert tidak boleh
   // meruntuhkan request utama, cukup tercatat di log aplikasi.
   async record(entry: NewAuditLog): Promise<void> {
+    await this.recordMany([entry]);
+  }
+
+  async recordMany(entries: NewAuditLog[]): Promise<void> {
+    if (entries.length === 0) return;
     try {
-      await this.db.insert(auditLogs).values(entry);
+      await this.db.insert(auditLogs).values(entries);
     } catch (err) {
-      logger.error({ err, entity_type: entry.entityType, entity_id: entry.entityId }, 'Audit log gagal ditulis');
+      logger.error(
+        {
+          err,
+          count: entries.length,
+          entity_type: entries[0]?.entityType,
+          entity_id: entries[0]?.entityId,
+        },
+        'Audit log batch gagal ditulis',
+      );
     }
   }
 

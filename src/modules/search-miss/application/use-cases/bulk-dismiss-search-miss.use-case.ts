@@ -35,7 +35,7 @@ export interface BulkDismissSearchMissCommand {
 
 /**
  * Soft-delete massal search-miss dari panel admin (checkbox baris termuat).
- * Satu query IN + audit per id yang berhasil. Partial success per-id.
+ * Satu query IN + satu batch audit untuk id yang berhasil. Partial success per-id.
  */
 export class BulkDismissSearchMissUseCase {
   constructor(
@@ -73,9 +73,17 @@ export class BulkDismissSearchMissUseCase {
     const dismissed = new Set(await this.searchMissRepo.dismissMany(uniqueIds, cmd.actorId));
 
     const results: BulkDismissSearchMissItemResult[] = [];
+    const auditEntries: {
+      userId: string;
+      action: string;
+      entityType: string;
+      entityId: string;
+      newData: { dismissed: true };
+      requestId: string | null;
+    }[] = [];
     for (const id of uniqueIds) {
       if (dismissed.has(id)) {
-        await this.auditRepo.record({
+        auditEntries.push({
           userId: cmd.actorId,
           action: 'delete',
           entityType: 'search_miss',
@@ -93,6 +101,7 @@ export class BulkDismissSearchMissUseCase {
         });
       }
     }
+    await this.auditRepo.recordMany(auditEntries);
 
     const succeeded = results.filter((r) => r.ok).length;
     return {

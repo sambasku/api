@@ -15,6 +15,7 @@ function makeUseCase(dismissedIds: string[] = [ID_A, ID_B]) {
   };
   const auditRepo = {
     record: vi.fn().mockResolvedValue(undefined),
+    recordMany: vi.fn().mockResolvedValue(undefined),
   };
   return {
     searchMissRepo,
@@ -24,7 +25,7 @@ function makeUseCase(dismissedIds: string[] = [ID_A, ID_B]) {
 }
 
 describe('BulkDismissSearchMissUseCase', () => {
-  it('dismissMany + audit per id sukses', async () => {
+  it('dismissMany + audit batch id sukses', async () => {
     const { searchMissRepo, auditRepo, useCase } = makeUseCase([ID_A, ID_B]);
     const result = await useCase.execute({
       ids: [ID_A, ID_B],
@@ -39,8 +40,8 @@ describe('BulkDismissSearchMissUseCase', () => {
       { id: ID_A, ok: true },
       { id: ID_B, ok: true },
     ]);
-    expect(auditRepo.record).toHaveBeenCalledTimes(2);
-    expect(auditRepo.record).toHaveBeenCalledWith(
+    expect(auditRepo.recordMany).toHaveBeenCalledTimes(1);
+    expect(auditRepo.recordMany).toHaveBeenCalledWith([
       expect.objectContaining({
         entityType: 'search_miss',
         entityId: ID_A,
@@ -48,7 +49,11 @@ describe('BulkDismissSearchMissUseCase', () => {
         newData: { dismissed: true },
         requestId: 'req-1',
       }),
-    );
+      expect.objectContaining({
+        entityType: 'search_miss',
+        entityId: ID_B,
+      }),
+    ]);
   });
 
   it('partial success: id tidak ada → SEARCH_MISS_NOT_FOUND, batch lanjut', async () => {
@@ -66,7 +71,10 @@ describe('BulkDismissSearchMissUseCase', () => {
       ok: false,
       error_code: 'SEARCH_MISS_NOT_FOUND',
     });
-    expect(auditRepo.record).toHaveBeenCalledTimes(1);
+    expect(auditRepo.recordMany).toHaveBeenCalledTimes(1);
+    expect(auditRepo.recordMany).toHaveBeenCalledWith([
+      expect.objectContaining({ entityId: ID_A }),
+    ]);
   });
 
   it('dedupe id di body sebelum dismissMany', async () => {

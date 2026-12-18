@@ -151,6 +151,7 @@ describe('ProcessCampaignDeliveryUseCase selected with image', () => {
         ])
         .mockResolvedValueOnce([]),
       updateRecipientStatus: vi.fn(),
+      updateRecipientsStatus: vi.fn(),
       incrementCampaignStats: vi.fn(),
       updateCampaignStatus: vi.fn(),
       countRecipientsByStatus: vi.fn().mockResolvedValue({
@@ -163,11 +164,14 @@ describe('ProcessCampaignDeliveryUseCase selected with image', () => {
 
     const notificationRepo = {
       create: vi.fn(),
-      createMany: vi.fn(),
+      createMany: vi.fn().mockResolvedValue(1),
     } as unknown as NotificationRepository;
 
     const deviceTokenRepo = {
-      listActiveFcmTokensByUserId: vi.fn().mockResolvedValue(['token-a']),
+      listActiveFcmTokensByUserId: vi.fn(),
+      listActiveFcmTokensByUserIds: vi
+        .fn()
+        .mockResolvedValue(new Map([['01USER00000000000000000002', ['token-a']]])),
     } as unknown as DeviceTokenRepository;
 
     const pushSender: PushSenderPort = {
@@ -184,9 +188,9 @@ describe('ProcessCampaignDeliveryUseCase selected with image', () => {
       pushSender,
     );
     await uc.execute({ campaignId: c.id });
-    expect(notificationRepo.create).toHaveBeenCalledWith(
+    expect(notificationRepo.createMany).toHaveBeenCalledWith([
       expect.objectContaining({ imageUrl }),
-    );
+    ]);
     expect(pushSender.send).toHaveBeenCalledWith(
       ['token-a'],
       expect.objectContaining({
@@ -220,6 +224,7 @@ describe('ProcessCampaignDeliveryUseCase selected', () => {
         ])
         .mockResolvedValueOnce([]),
       updateRecipientStatus: vi.fn(),
+      updateRecipientsStatus: vi.fn(),
       incrementCampaignStats: vi.fn(),
       updateCampaignStatus: vi.fn(),
       countRecipientsByStatus: vi.fn().mockResolvedValue({
@@ -232,11 +237,14 @@ describe('ProcessCampaignDeliveryUseCase selected', () => {
 
     const notificationRepo = {
       create: vi.fn(),
-      createMany: vi.fn(),
+      createMany: vi.fn().mockResolvedValue(1),
     } as unknown as NotificationRepository;
 
     const deviceTokenRepo = {
-      listActiveFcmTokensByUserId: vi.fn().mockResolvedValue(['token-a']),
+      listActiveFcmTokensByUserId: vi.fn(),
+      listActiveFcmTokensByUserIds: vi
+        .fn()
+        .mockResolvedValue(new Map([['01USER00000000000000000002', ['token-a']]])),
     } as unknown as DeviceTokenRepository;
 
     const pushSender: PushSenderPort = {
@@ -253,7 +261,8 @@ describe('ProcessCampaignDeliveryUseCase selected', () => {
       pushSender,
     );
     const result = await uc.execute({ campaignId: c.id });
-    expect(notificationRepo.create).toHaveBeenCalled();
+    expect(notificationRepo.createMany).toHaveBeenCalled();
+    expect(deviceTokenRepo.listActiveFcmTokensByUserIds).toHaveBeenCalled();
     expect(pushSender.send).toHaveBeenCalled();
     expect(result.done).toBe(true);
   });
@@ -360,6 +369,7 @@ describe('Campaign targetPlatform abstraction', () => {
         ])
         .mockResolvedValueOnce([]),
       updateRecipientStatus: vi.fn(),
+      updateRecipientsStatus: vi.fn(),
       incrementCampaignStats: vi.fn(),
       updateCampaignStatus: vi.fn(),
       countRecipientsByStatus: vi.fn().mockResolvedValue({
@@ -369,9 +379,15 @@ describe('Campaign targetPlatform abstraction', () => {
         skipped_no_token: 0,
       }),
     } as unknown as NotificationCampaignRepository;
-    const notificationRepo = { create: vi.fn(), createMany: vi.fn() } as unknown as NotificationRepository;
+    const notificationRepo = {
+      create: vi.fn(),
+      createMany: vi.fn().mockResolvedValue(1),
+    } as unknown as NotificationRepository;
     const deviceTokenRepo = {
-      listActiveFcmTokensByUserId: vi.fn().mockResolvedValue(['ios-token-1']),
+      listActiveFcmTokensByUserId: vi.fn(),
+      listActiveFcmTokensByUserIds: vi
+        .fn()
+        .mockResolvedValue(new Map([['01USER00000000000000000002', ['ios-token-1']]])),
     } as unknown as DeviceTokenRepository;
     const pushSender: PushSenderPort = {
       isConfigured: true,
@@ -387,8 +403,8 @@ describe('Campaign targetPlatform abstraction', () => {
       pushSender,
     );
     await uc.execute({ campaignId: c.id });
-    expect(deviceTokenRepo.listActiveFcmTokensByUserId).toHaveBeenCalledWith(
-      '01USER00000000000000000002',
+    expect(deviceTokenRepo.listActiveFcmTokensByUserIds).toHaveBeenCalledWith(
+      ['01USER00000000000000000002'],
       'ios',
     );
     expect(pushSender.send).toHaveBeenCalledWith(['ios-token-1'], expect.anything());
