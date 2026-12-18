@@ -12,7 +12,11 @@ function makeRepo(listModerationSnapshots: ChatRepository['listModerationSnapsho
 describe('ListChatModerationSnapshotsUseCase', () => {
   it('meneruskan limit & cursor ke repo dan mencatat audit per halaman', async () => {
     const listModerationSnapshots = vi.fn(async () => ({ items: [], hasMore: false }));
-    const audit = { record: vi.fn(async () => undefined), list: vi.fn() };
+    const audit = {
+      record: vi.fn(async () => undefined),
+      recordMany: vi.fn(async () => undefined),
+      list: vi.fn(),
+    };
     const uc = new ListChatModerationSnapshotsUseCase(makeRepo(listModerationSnapshots), audit);
 
     await uc.execute({ actorId: ADMIN, limit: 10, beforeId: '01CURSOR0000000000000000001', requestId: 'req-2' });
@@ -34,7 +38,11 @@ describe('ListChatModerationSnapshotsUseCase', () => {
 
   it('limit default 20 bila tidak diisi', async () => {
     const listModerationSnapshots = vi.fn(async () => ({ items: [], hasMore: false }));
-    const audit = { record: vi.fn(async () => undefined), list: vi.fn() };
+    const audit = {
+      record: vi.fn(async () => undefined),
+      recordMany: vi.fn(async () => undefined),
+      list: vi.fn(),
+    };
     const uc = new ListChatModerationSnapshotsUseCase(makeRepo(listModerationSnapshots), audit);
 
     await uc.execute({ actorId: ADMIN });
@@ -50,7 +58,11 @@ describe('ListChatModerationSnapshotsUseCase', () => {
       items: [{ snapshotId: '01SNAP0000000000000000002' }, { snapshotId: '01SNAP0000000000000000001' }],
       hasMore: true,
     } as unknown as Awaited<ReturnType<ChatRepository['listModerationSnapshots']>>;
-    const audit = { record: vi.fn(async () => undefined), list: vi.fn() };
+    const audit = {
+      record: vi.fn(async () => undefined),
+      recordMany: vi.fn(async () => undefined),
+      list: vi.fn(),
+    };
     const uc = new ListChatModerationSnapshotsUseCase(
       makeRepo(vi.fn(async () => page)),
       audit,

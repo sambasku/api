@@ -543,7 +543,11 @@ describe('GetChatModerationSnapshotUseCase', () => {
 
   it('snapshot tidak ada → CHAT_MESSAGE_SNAPSHOT_NOT_FOUND', async () => {
     const repo = emptyRepo({ findModerationSnapshot: vi.fn(async () => null) });
-    const audit = { record: vi.fn(async () => undefined), list: vi.fn() };
+    const audit = {
+      record: vi.fn(async () => undefined),
+      recordMany: vi.fn(async () => undefined),
+      list: vi.fn(),
+    };
     const uc = new GetChatModerationSnapshotUseCase(repo, audit);
     await expect(
       uc.execute({ messageId: MSG_ID, actorId: 'ADMIN' }),
@@ -555,7 +559,11 @@ describe('GetChatModerationSnapshotUseCase', () => {
     const repo = emptyRepo({
       findModerationSnapshot: vi.fn(async () => snapshot),
     });
-    const audit = { record: vi.fn(async () => undefined), list: vi.fn() };
+    const audit = {
+      record: vi.fn(async () => undefined),
+      recordMany: vi.fn(async () => undefined),
+      list: vi.fn(),
+    };
     const uc = new GetChatModerationSnapshotUseCase(repo, audit);
     const result = await uc.execute({
       messageId: MSG_ID,

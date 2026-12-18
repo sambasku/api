@@ -29,7 +29,11 @@ function client(partial: Partial<ApiClient> & Pick<ApiClient, 'clientId' | 'id'>
 }
 
 describe('CreateAdminApiClientUseCase', () => {
-  const audit: AuditLogRepository = { record: vi.fn(), list: vi.fn() };
+  const audit: AuditLogRepository = {
+    record: vi.fn(),
+    recordMany: vi.fn(),
+    list: vi.fn(),
+  };
 
   it('tolak prefix sambasku-', async () => {
     const repo = {
@@ -69,7 +73,11 @@ describe('CreateAdminApiClientUseCase', () => {
 });
 
 describe('UpdateAdminApiClientUseCase', () => {
-  const audit: AuditLogRepository = { record: vi.fn(), list: vi.fn() };
+  const audit: AuditLogRepository = {
+    record: vi.fn(),
+    recordMany: vi.fn(),
+    list: vi.fn(),
+  };
 
   it('tolak revoke first-party', async () => {
     const current = client({

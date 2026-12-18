@@ -5,7 +5,7 @@ import { FeedTrendingRepositoryImpl } from '../../infrastructure/feed-trending.r
 
 const row = (p: Partial<FeedTrendingRow> & Pick<FeedTrendingRow, 'entityId'>): FeedTrendingRow => ({
   entityType: 'jinye',
-  reason: 'TRENDING',
+  reason: 'viewed',
   score: 1,
   ...p,
 });

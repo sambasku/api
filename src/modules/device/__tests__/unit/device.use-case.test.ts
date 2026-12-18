@@ -20,6 +20,7 @@ function makeDeviceRepo(overrides: Partial<DeviceTokenRepository> = {}): DeviceT
     revoke: vi.fn().mockResolvedValue(true),
     revokeAllForUser: vi.fn().mockResolvedValue(2),
     listActiveFcmTokensByUserId: vi.fn().mockResolvedValue(['fcm-a', 'fcm-b']),
+    listActiveFcmTokensByUserIds: vi.fn().mockResolvedValue(new Map()),
     ...overrides,
   };
 }
