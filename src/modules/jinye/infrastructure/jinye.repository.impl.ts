@@ -972,25 +972,29 @@ export class JinyeRepositoryImpl implements JinyeRepository {
     const cutoffSec = Math.floor(cutoff.getTime() / 1000);
     const totalLimit = Math.min(Math.max(input.limit, 1), 50);
     const viewerId = input.viewerId ?? null;
-    const baseConds = [
-      eq(jinye.status, 'published'),
-      gte(jinye.createdAt, cutoff),
-      sql`(${jinye.repostOfId} is null or exists (
-        select 1 from ${jinye} as orig
-        where orig.id = ${jinye.repostOfId}
-          and orig.status = 'published'
-      ))`,
-      sql`not exists (
-        select 1 from ${jinye} as newer
-        where newer.user_id = ${jinye.userId}
-          and newer.status = 'published'
-          and newer.created_at >= ${cutoffSec}
+
+    // api#142 #9: latest-per-user via window (1 scan jendela 24 jam), bukan
+    // NOT EXISTS korelatif per baris. Wire sama: 1 jinye terbaru / user.
+    const circleLatestJoin = sql`inner join (
+      select id from (
+        select jwin.id as id,
+          row_number() over (
+            partition by jwin.user_id
+            order by jwin.created_at desc, jwin.id desc
+          ) as rn
+        from ${jinye} as jwin
+        where jwin.status = 'published'
+          and jwin.created_at >= ${cutoffSec}
           and (
-            newer.created_at > ${jinye.createdAt}
-            or (newer.created_at = ${jinye.createdAt} and newer.id > ${jinye.id})
+            jwin.repost_of_id is null
+            or exists (
+              select 1 from ${jinye} as orig
+              where orig.id = jwin.repost_of_id
+                and orig.status = 'published'
+            )
           )
-      )`,
-    ];
+      ) where rn = 1
+    ) as circle_latest on circle_latest.id = ${jinye.id}`;
 
     let me: JinyeCircleMe | null = null;
     if (viewerId) {
@@ -1010,7 +1014,27 @@ export class JinyeRepositoryImpl implements JinyeRepository {
           jinye,
           and(
             eq(jinye.userId, users.id),
-            ...baseConds,
+            // Latest among viewer’s window rows (sama semantik NOT EXISTS lama).
+            sql`${jinye.id} in (
+              select id from (
+                select jme.id as id,
+                  row_number() over (
+                    order by jme.created_at desc, jme.id desc
+                  ) as rn
+                from ${jinye} as jme
+                where jme.user_id = ${viewerId}
+                  and jme.status = 'published'
+                  and jme.created_at >= ${cutoffSec}
+                  and (
+                    jme.repost_of_id is null
+                    or exists (
+                      select 1 from ${jinye} as orig
+                      where orig.id = jme.repost_of_id
+                        and orig.status = 'published'
+                    )
+                  )
+              ) where rn = 1
+            )`,
           ),
         )
         .where(eq(users.id, viewerId))
@@ -1041,56 +1065,74 @@ export class JinyeRepositoryImpl implements JinyeRepository {
       return this.attachCircleSlides({ me, items: [], cutoff, viewerId });
     }
 
-    const othersConds = [...baseConds];
+    const othersConds = [] as ReturnType<typeof sql>[];
     if (viewerId) othersConds.push(sql`${jinye.userId} <> ${viewerId}`);
     const circleHideFilter = authorHiddenOnJinye(viewerId, jinye.userId);
     if (circleHideFilter) othersConds.push(circleHideFilter);
+    const othersWhere =
+      othersConds.length > 0 ? sql`where ${and(...othersConds)}` : sql``;
 
-    const others = await this.db
-      .select({
-        userId: users.id,
-        username: users.username,
-        displayName: users.displayName,
-        avatarUrl: users.avatarUrl,
-        deletedAt: users.deletedAt,
-        jinyeId: jinye.id,
-        createdAt: jinye.createdAt,
-        images: jinye.images,
-        seenAt: jinyeViews.seenAt,
-      })
-      .from(jinye)
-      .innerJoin(users, eq(users.id, jinye.userId))
-      .leftJoin(
-        jinyeViews,
+    // Raw join window - drizzle from()+join() tidak ekspresif untuk CTE ini.
+    const others = await this.db.all<{
+      user_id: string;
+      username: string;
+      display_name: string | null;
+      avatar_url: string | null;
+      deleted_at: number | Date | null;
+      jinye_id: string;
+      created_at: number | Date;
+      images: unknown;
+      seen_at: number | Date | null;
+    }>(sql`
+      select
+        ${users.id} as user_id,
+        ${users.username} as username,
+        ${users.displayName} as display_name,
+        ${users.avatarUrl} as avatar_url,
+        ${users.deletedAt} as deleted_at,
+        ${jinye.id} as jinye_id,
+        ${jinye.createdAt} as created_at,
+        ${jinye.images} as images,
+        ${jinyeViews.seenAt} as seen_at
+      from ${jinye}
+      ${circleLatestJoin}
+      inner join ${users} on ${users.id} = ${jinye.userId}
+      left join ${jinyeViews} on ${
         viewerId
-          ? and(eq(jinyeViews.jinyeId, jinye.id), eq(jinyeViews.viewerId, viewerId))
-          : sql`1 = 0`,
-      )
-      .where(
-        and(...othersConds),
-      )
-      .orderBy(
-        sql`case when ${jinyeViews.seenAt} is null then 0 else 1 end`,
-        desc(jinye.createdAt),
-        desc(jinye.id),
-      )
-      .limit(othersLimit);
+          ? sql`${jinyeViews.jinyeId} = ${jinye.id} and ${jinyeViews.viewerId} = ${viewerId}`
+          : sql`1 = 0`
+      }
+      ${othersWhere}
+      order by
+        case when ${jinyeViews.seenAt} is null then 0 else 1 end,
+        ${jinye.createdAt} desc,
+        ${jinye.id} desc
+      limit ${othersLimit}
+    `);
 
     const items: JinyeCircleItem[] = others.map((row) => {
-      const deleted = row.deletedAt != null;
+      const deleted = row.deleted_at != null;
+      const createdAt =
+        row.created_at instanceof Date
+          ? row.created_at
+          : new Date(
+              typeof row.created_at === 'number' && row.created_at < 1e12
+                ? row.created_at * 1000
+                : Number(row.created_at),
+            );
       return {
-        userId: row.userId,
+        userId: row.user_id,
         username: publicAccountName(row.username, deleted ? new Date() : null),
         displayName: publicAccountDisplayName(
-          row.displayName,
+          row.display_name,
           row.username,
           deleted ? new Date() : null,
         ),
-        avatarUrl: deleted ? null : (row.avatarUrl ?? null),
-        jinyeId: row.jinyeId,
-        createdAt: row.createdAt,
-        thumbUrl: findThumbUrl(row.images),
-        seen: viewerId ? row.seenAt != null : false,
+        avatarUrl: deleted ? null : (row.avatar_url ?? null),
+        jinyeId: row.jinye_id,
+        createdAt,
+        thumbUrl: findThumbUrl(row.images as never),
+        seen: viewerId ? row.seen_at != null : false,
         slides: [],
       };
     });

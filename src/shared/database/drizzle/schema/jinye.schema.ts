@@ -76,6 +76,8 @@ export const jinye = sqliteTable(
     index('jinye_status_id_idx').on(t.status, t.id),
     index('jinye_user_created_idx').on(t.userId, t.createdAt, t.id),
     index('jinye_status_created_idx').on(t.status, t.createdAt, t.id),
+    // Partial published (0281 / api#142 #9): tidak diekspresikan di Drizzle
+    // sqliteTable - lihat migrasi `0281_jinye_public_user_created_idx.sql`.
   ],
 );
 
