@@ -1333,20 +1333,33 @@ sql`(${activityEvents.kind} <> 'tutur_adat_published' or ${tuturAdatEntries.id} 
 sql`(${activityEvents.kind} <> 'tutur_adat_comment_created' or ${tuturAdatComments.id} is not null)`,
 sql`(${activityEvents.kind} <> 'tutur_adat_comment_created' or ${tuturAdatEntries.id} is not null)`,
         sql`(${activityEvents.kind} <> 'comment_created' or ${comments.id} is not null)`,
-// #262: pencarian warga closed saat ada usulan pending bertaut miss
-// (sama aturan GET /search-misses publik; derived, bukan flip hidden_at).
-sql`(${activityEvents.kind} <> 'search_miss' or not exists (
+        // #262: search_miss + usulan pending. Di-skip bila kind sudah di
+        // PUBLIC_*_HIDDEN (feed/profil) - api#142 kurangi correlated EXISTS.
+        ...(excludePublicHiddenKinds
+          ? []
+          : [
+              sql`(${activityEvents.kind} <> 'search_miss' or not exists (
   select 1 from ${contributions} c
   where c.search_miss_id = ${activityEvents.targetId}
     and c.status = 'pending'
     and c.deleted_at is null
 ))`,
-),
-)
+            ]),
+      ),
+    )
       .orderBy(desc(activityEvents.occurredAt), desc(activityEvents.id))
       .limit(limit);
-    await this.hydrateLegacyVoteDirection(rows);
-    await this.hydrateCommentBodies(rows);
+    // Vote kinds hidden di feed/profil publik - skip hydrate no-op (api#142).
+    if (!excludePublicHiddenKinds) {
+      await this.hydrateLegacyVoteDirection(rows);
+    }
+    const needCommentHydrate =
+      !kinds ||
+      kinds.length === 0 ||
+      kinds.some((k) => COMMENT_FEED_BODY_KINDS.has(k));
+    if (needCommentHydrate) {
+      await this.hydrateCommentBodies(rows);
+    }
     return rows;
   }
 

@@ -1947,6 +1947,13 @@
       "when": 1802238802000,
       "tag": "0277_language_word_counts",
       "breakpoints": true
+    },
+    {
+      "idx": 278,
+      "version": "6",
+      "when": 1802238803000,
+      "tag": "0278_activity_events_public_feed_idx",
+      "breakpoints": true
     }
   ]
 }
