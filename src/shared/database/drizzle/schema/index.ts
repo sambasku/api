@@ -8,6 +8,7 @@ export * from "./refresh-tokens.schema";
 export * from "./password-reset-tokens.schema";
 export * from "./account-deletion-tokens.schema";
 export * from "./languages.schema";
+export * from "./language-word-counts.schema";
 export * from "./dialects.schema";
 export * from "./word-classes.schema";
 export * from "./word-edit-suggestions.schema";

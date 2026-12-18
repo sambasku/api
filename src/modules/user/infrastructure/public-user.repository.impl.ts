@@ -239,7 +239,8 @@ export class PublicUserRepositoryImpl implements PublicUserRepository {
       };
     }
 
-    // 1 Turso execute: CROSS JOIN aggregate (1 scan/tabel) + streak JSON.
+    // 1 Turso execute: CROSS JOIN aggregate + streak JSON.
+    // Scarcity: join language_word_counts (bukan GROUP BY words penuh) - api#142.
     // Bukan ~16 subquery skalar + query streak terpisah.
     const W = POINT_WEIGHTS;
     const half = IMPORT_POINT_FACTOR;
@@ -341,12 +342,9 @@ export class PublicUserRepositoryImpl implements PublicUserRepository {
         left join word_audios as wa
           on c.entity_type = 'word_audio' and c.entity_id = wa.id
         left join words as w_a on wa.word_id = w_a.id
-        left join (
-          select language_id, count(*) as word_count
-          from words
-          where deleted_at is null
-          group by language_id
-        ) as lc on lc.language_id = coalesce(
+        -- Rollup language_word_counts (0277 / api#142): sama COUNT words
+        -- deleted_at IS NULL per language, tanpa scan penuh words tiap request.
+        left join language_word_counts as lc on lc.language_id = coalesce(
           w_direct.language_id, w_m.language_id, w_ex.language_id,
           w_p.language_id, w_i.language_id, w_a.language_id
         )

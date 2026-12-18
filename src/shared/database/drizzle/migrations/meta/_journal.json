@@ -1940,6 +1940,13 @@
       "when": 1802238801000,
       "tag": "0276_word_view_day_totals",
       "breakpoints": true
+    },
+    {
+      "idx": 277,
+      "version": "6",
+      "when": 1802238802000,
+      "tag": "0277_language_word_counts",
+      "breakpoints": true
     }
   ]
 }
