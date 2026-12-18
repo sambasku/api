@@ -216,7 +216,19 @@ import { HubSearchController } from "@/modules/hub-search/presentation/v1/hub-se
 import { createHubSearchRoutes } from "@/modules/hub-search/presentation/v1/hub-search.routes";
 import { SuggestMentionUsersUseCase } from "@/modules/user/application/use-cases/suggest-mention-users.use-case";
 import { BekesahRepositoryImpl } from "@/modules/bekesah/infrastructure/bekesah.repository.impl";
+import { BekesahCommentRepositoryImpl } from "@/modules/bekesah/infrastructure/bekesah-comment.repository.impl";
+import { BekesahReactionRepositoryImpl } from "@/modules/bekesah/infrastructure/bekesah-reaction.repository.impl";
 import { CreateBekesahUseCase } from "@/modules/bekesah/application/use-cases/create-bekesah.use-case";
+import { CreateBekesahCommentUseCase } from "@/modules/bekesah/application/use-cases/create-bekesah-comment.use-case";
+import { ListBekesahCommentsUseCase } from "@/modules/bekesah/application/use-cases/list-bekesah-comments.use-case";
+import { DeleteBekesahCommentUseCase } from "@/modules/bekesah/application/use-cases/delete-bekesah-comment.use-case";
+import {
+  DeleteBekesahReactionUseCase,
+  GetBekesahReactionSummaryUseCase,
+  PutBekesahReactionUseCase,
+} from "@/modules/bekesah/application/use-cases/bekesah-reaction.use-cases";
+import { RepostBekesahUseCase } from "@/modules/bekesah/application/use-cases/repost-bekesah.use-case";
+import { UnrepostBekesahUseCase } from "@/modules/bekesah/application/use-cases/unrepost-bekesah.use-case";
 import { ListFollowingBekesahUseCase } from "@/modules/bekesah/application/use-cases/list-following-bekesah.use-case";
 import { GetBekesahDetailUseCase } from "@/modules/bekesah/application/use-cases/get-bekesah-detail.use-case";
 import { DeleteBekesahUseCase } from "@/modules/bekesah/application/use-cases/delete-bekesah.use-case";
@@ -1049,6 +1061,8 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
   );
 
   const bekesahRepo = new BekesahRepositoryImpl(db);
+  const bekesahCommentRepo = new BekesahCommentRepositoryImpl(db);
+  const bekesahReactionRepo = new BekesahReactionRepositoryImpl(db);
   const bekesahController = new BekesahController({
     create: new CreateBekesahUseCase(
       bekesahRepo,
@@ -1064,6 +1078,50 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       bekesahRepo,
       di.userRepo,
       di.userBlockRepo,
+    ),
+    createComment: new CreateBekesahCommentUseCase(
+      bekesahRepo,
+      bekesahCommentRepo,
+      di.auditRepo,
+      di.commentBlocklistRepo,
+      di.recordAbuseSignal,
+      di.activityEvents,
+      di.userBlockRepo,
+    ),
+    listComments: new ListBekesahCommentsUseCase(bekesahRepo, bekesahCommentRepo),
+    deleteComment: new DeleteBekesahCommentUseCase(
+      bekesahRepo,
+      bekesahCommentRepo,
+      di.auditRepo,
+    ),
+    getReactions: new GetBekesahReactionSummaryUseCase(
+      bekesahRepo,
+      bekesahCommentRepo,
+      bekesahReactionRepo,
+    ),
+    putReaction: new PutBekesahReactionUseCase(
+      bekesahRepo,
+      bekesahCommentRepo,
+      bekesahReactionRepo,
+      di.activityEvents,
+      di.userBlockRepo,
+    ),
+    deleteReaction: new DeleteBekesahReactionUseCase(
+      bekesahRepo,
+      bekesahCommentRepo,
+      bekesahReactionRepo,
+      di.activityEvents,
+    ),
+    repost: new RepostBekesahUseCase(
+      bekesahRepo,
+      di.auditRepo,
+      di.activityEvents,
+      di.userBlockRepo,
+    ),
+    unrepost: new UnrepostBekesahUseCase(
+      bekesahRepo,
+      di.auditRepo,
+      di.activityEvents,
     ),
   });
   app.route(

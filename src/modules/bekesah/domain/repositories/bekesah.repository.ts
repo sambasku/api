@@ -32,4 +32,12 @@ export interface BekesahRepository {
   countOriginalsSince(userId: string, since: Date): Promise<number>;
   oldestOriginalSince(userId: string, since: Date): Promise<Date | null>;
   markDeletedByAuthor(id: string, userId: string): Promise<boolean>;
+  /** Repost polos. Tidak makan kuota create. */
+  createRepost(input: { userId: string; repostOfId: string }): Promise<BekesahCard>;
+  findPlainRepostByUser(originalId: string, userId: string): Promise<BekesahRecord | null>;
+  adjustCount(
+    id: string,
+    field: 'comment' | 'repost' | 'reaction',
+    delta: number,
+  ): Promise<void>;
 }

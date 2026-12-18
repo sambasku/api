@@ -19,6 +19,7 @@ const cardColumns = {
   lat: bekesah.lat,
   lng: bekesah.lng,
   locationLabel: bekesah.locationLabel,
+  repostOfId: bekesah.repostOfId,
   commentCount: bekesah.commentCount,
   repostCount: bekesah.repostCount,
   reactionCount: bekesah.reactionCount,
@@ -37,6 +38,7 @@ type CardRow = {
   lat: number | null;
   lng: number | null;
   locationLabel: string | null;
+  repostOfId: string | null;
   commentCount: number;
   repostCount: number;
   reactionCount: number;
@@ -56,6 +58,7 @@ function toCard(row: CardRow): BekesahCard {
     lat: row.lat,
     lng: row.lng,
     locationLabel: row.locationLabel,
+    repostOfId: row.repostOfId,
     commentCount: row.commentCount,
     repostCount: row.repostCount,
     reactionCount: row.reactionCount,
@@ -247,6 +250,96 @@ export class BekesahRepositoryImpl implements BekesahRepository {
       .orderBy(asc(bekesah.createdAt))
       .limit(1);
     return row?.createdAt ?? null;
+  }
+
+  async createRepost(input: { userId: string; repostOfId: string }): Promise<BekesahCard> {
+    const now = new Date();
+    const [inserted] = await this.db
+      .insert(bekesah)
+      .values({
+        userId: input.userId,
+        bodyMarkdown: '',
+        bodyOriginal: null,
+        status: 'published',
+        repostOfId: input.repostOfId,
+        lat: null,
+        lng: null,
+        locationLabel: null,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning({ id: bekesah.id });
+    if (!inserted) throw new Error('bekesah repost insert failed');
+    const card = await this.findVisibleById(inserted.id, null);
+    if (!card) throw new Error('bekesah repost insert failed');
+    return card;
+  }
+
+  async findPlainRepostByUser(
+    originalId: string,
+    userId: string,
+  ): Promise<BekesahRecord | null> {
+    const [row] = await this.db
+      .select({
+        id: bekesah.id,
+        userId: bekesah.userId,
+        bodyMarkdown: bekesah.bodyMarkdown,
+        status: bekesah.status,
+        repostOfId: bekesah.repostOfId,
+        lat: bekesah.lat,
+        lng: bekesah.lng,
+        locationLabel: bekesah.locationLabel,
+        commentCount: bekesah.commentCount,
+        repostCount: bekesah.repostCount,
+        reactionCount: bekesah.reactionCount,
+        createdAt: bekesah.createdAt,
+        updatedAt: bekesah.updatedAt,
+      })
+      .from(bekesah)
+      .where(
+        and(
+          eq(bekesah.repostOfId, originalId),
+          eq(bekesah.userId, userId),
+          eq(bekesah.status, 'published'),
+        ),
+      )
+      .limit(1);
+    return row ?? null;
+  }
+
+  async adjustCount(
+    id: string,
+    field: 'comment' | 'repost' | 'reaction',
+    delta: number,
+  ): Promise<void> {
+    const updatedAt = new Date();
+    if (field === 'comment') {
+      await this.db
+        .update(bekesah)
+        .set({
+          commentCount: sql`max(0, ${bekesah.commentCount} + ${delta})`,
+          updatedAt,
+        })
+        .where(eq(bekesah.id, id));
+      return;
+    }
+    if (field === 'repost') {
+      await this.db
+        .update(bekesah)
+        .set({
+          repostCount: sql`max(0, ${bekesah.repostCount} + ${delta})`,
+          updatedAt,
+        })
+        .where(eq(bekesah.id, id));
+      return;
+    }
+    await this.db
+      .update(bekesah)
+      .set({
+        reactionCount: sql`max(0, ${bekesah.reactionCount} + ${delta})`,
+        updatedAt,
+      })
+      .where(eq(bekesah.id, id));
   }
 
   async markDeletedByAuthor(id: string, userId: string): Promise<boolean> {

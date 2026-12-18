@@ -1,4 +1,5 @@
-import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
+import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { generateId } from '@/shared/utils/ulid';
 import { users } from './users.schema';
 
@@ -45,5 +46,8 @@ export const bekesah = sqliteTable(
   (t) => [
     index('bekesah_user_created_idx').on(t.userId, t.createdAt, t.id),
     index('bekesah_status_created_idx').on(t.status, t.createdAt, t.id),
+    uniqueIndex('bekesah_plain_repost_uidx')
+      .on(t.userId, t.repostOfId)
+      .where(sql`${t.repostOfId} is not null and ${t.status} = 'published'`),
   ],
 );

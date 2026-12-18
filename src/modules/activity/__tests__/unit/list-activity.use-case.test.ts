@@ -156,4 +156,16 @@ it('FEED_CATEGORY_KINDS.all === null (bukan [])', () => {
     expect(PUBLIC_PROFILE_HIDDEN_EVENT_KINDS).not.toContain('bekesah_created');
     expect(FEED_CATEGORY_KINDS.jinye).not.toContain('bekesah_created');
   });
+
+  it('komentar dan reaksi Bekesah tercatat tapi sembunyi di beranda dan profil', () => {
+    for (const kind of ['bekesah_comment_created', 'bekesah_reacted'] as const) {
+      expect(PUBLIC_FEED_HIDDEN_EVENT_KINDS).toContain(kind);
+      expect(PUBLIC_PROFILE_HIDDEN_EVENT_KINDS).toContain(kind);
+    }
+  });
+
+  it('repost Bekesah sembunyi di beranda, tetap boleh di profil', () => {
+    expect(PUBLIC_FEED_HIDDEN_EVENT_KINDS).toContain('bekesah_reposted');
+    expect(PUBLIC_PROFILE_HIDDEN_EVENT_KINDS).not.toContain('bekesah_reposted');
+  });
 });

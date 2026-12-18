@@ -81,4 +81,43 @@ describe.skipIf(!hasTestDb)('Bekesah following query budget', () => {
     expect(queryCount).toBeLessThanOrEqual(2);
     expect(queryCount).toBe(1);
   });
+
+  it('list comments = 1 query', async () => {
+    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
+    const { bekesahComments } = await import('@/shared/database/drizzle/schema');
+    const db = getTestDb();
+    await db.insert(bekesahComments).values({
+      id: id('01BKCOMMENTQUERY'),
+      bekesahId: id('01BKPOSTQUERY'),
+      userId: id('01BKAQUERY'),
+      body: 'Halo.',
+      status: 'published',
+      createdAt: new Date(),
+    });
+
+    const { createClient } = await import('@libsql/client');
+    const { drizzle } = await import('drizzle-orm/libsql');
+    const schema = await import('@/shared/database/drizzle/schema');
+    const { BekesahCommentRepositoryImpl } = await import(
+      '../../../infrastructure/bekesah-comment.repository.impl'
+    );
+    const client = createClient({ url: process.env.DATABASE_URL! });
+    const realExecute = client.execute.bind(client);
+    let queryCount = 0;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (client as any).execute = async (...args: unknown[]) => {
+      queryCount += 1;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return (realExecute as any)(...args);
+    };
+    const spyDb = drizzle(client, { schema });
+    const repo = new BekesahCommentRepositoryImpl(spyDb);
+    const page = await repo.listPublished({
+      bekesahId: id('01BKPOSTQUERY'),
+      viewerId: id('01BKVQUERY'),
+      limit: 20,
+    });
+    expect(page.items).toHaveLength(1);
+    expect(queryCount).toBe(1);
+  });
 });

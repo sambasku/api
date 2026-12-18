@@ -106,6 +106,9 @@ vote_meaning: 'vote',
 announcement: 'announcement',
   jinye_created: 'jinye',
   bekesah_created: 'bekesah',
+  bekesah_reposted: 'bekesah',
+  bekesah_comment_created: 'bekesah',
+  bekesah_reacted: 'bekesah',
   jinye_comment_created: 'jinye',
   jinye_reposted: 'jinye',
   jinye_quote_created: 'jinye',
@@ -176,6 +179,9 @@ tutur_adat_comment_created: 'Mengomentari Tutur Adat',
 announcement: 'Pengumuman',
   jinye_created: 'Jinye',
   bekesah_created: 'Menulis Bekesah',
+  bekesah_reposted: 'Membagikan ulang Bekesah',
+  bekesah_comment_created: 'Mengomentari Bekesah',
+  bekesah_reacted: 'Bereaksi Bekesah',
   jinye_comment_created: 'Membalas Jinye',
   jinye_reposted: 'Membagikan ulang Jinye',
   jinye_quote_created: 'Mengutip Jinye',
@@ -282,6 +288,7 @@ const MERGED_PROFILE_KINDS: ActivityEventKind[] = [
   ...PROFILE_KIND_SETS.comment,
   ...PROFILE_KIND_SETS.jinye,
   'bekesah_created',
+  'bekesah_reposted',
   'word_verified',
   'suggestion_selfapply',
   'user_avatar_updated',
@@ -289,7 +296,7 @@ const MERGED_PROFILE_KINDS: ActivityEventKind[] = [
 
 function profileCategoryOf(kind: ActivityEventKind): PublicActivityItem['kind'] {
   if (kind === 'user_avatar_updated') return 'avatar_update';
-  if (kind === 'bekesah_created') return 'bekesah';
+  if (kind === 'bekesah_created' || kind === 'bekesah_reposted') return 'bekesah';
   const hit = (Object.keys(PROFILE_KIND_SETS) as ProfileCategory[]).find(
     (cat) => (PROFILE_KIND_SETS[cat] as readonly string[]).includes(kind),
   );
@@ -735,6 +742,12 @@ export class ActivityEventFeedRepositoryImpl {
       return 'Menulis Jinye';
     case 'bekesah_created':
       return 'Menulis Bekesah';
+    case 'bekesah_reposted':
+      return 'Membagikan ulang Bekesah';
+    case 'bekesah_comment_created':
+      return 'Mengomentari Bekesah';
+    case 'bekesah_reacted':
+      return 'Bereaksi Bekesah';
     case 'jinye_comment_created':
       return 'Membalas Jinye';
     case 'jinye_reposted':
@@ -1175,7 +1188,7 @@ tuturAdatCommentBody: tuturAdatComments.body,
     .leftJoin(
       bekesah,
       and(
-        eq(activityEvents.kind, 'bekesah_created'),
+        inArray(activityEvents.kind, ['bekesah_created', 'bekesah_reposted']),
         eq(bekesah.id, activityEvents.targetId),
         eq(bekesah.status, 'published'),
       ),
@@ -1318,7 +1331,7 @@ tuturAdatCommentBody: tuturAdatComments.body,
       sql`(${activityEvents.kind} <> 'pantun_created' or ${pantuns.id} is not null)`,
       // Jinye hanya tayang selama published (arsip/hapus/takedown = sembunyi).
       sql`(${activityEvents.kind} not in ('jinye_created','jinye_reposted','jinye_quote_created') or ${jinye.id} is not null)`,
-      sql`(${activityEvents.kind} <> 'bekesah_created' or ${bekesah.id} is not null)`,
+      sql`(${activityEvents.kind} not in ('bekesah_created','bekesah_reposted') or ${bekesah.id} is not null)`,
       sql`(${activityEvents.kind} <> 'jinye_comment_created' or ${jinyeComments.id} is not null)`,
       sql`(${activityEvents.kind} <> 'jinye_comment_created' or ${jinyeForComment.id} is not null)`,
       sql`(${activityEvents.kind} <> 'welcome_comment_created' or ${welcomeComments.id} is not null)`,
@@ -1952,6 +1965,7 @@ case 'place_comment_created':
     case 'jinye_quote_created':
       return row.targetId ? { type: 'jinye', id: row.targetId! } : null;
     case 'bekesah_created':
+    case 'bekesah_reposted':
       return row.targetId ? { type: 'bekesah', id: row.targetId } : null;
     case 'jinye_comment_created':
       // Link ke Jinye induk (bukan id komen).

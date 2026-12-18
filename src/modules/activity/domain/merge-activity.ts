@@ -41,6 +41,10 @@ export const PUBLIC_FEED_HIDDEN_EVENT_KINDS = [
   'suggestion_applied',
   // Dicatat, tidak tayang di beranda `all`. Timeline profil tetap boleh.
   'bekesah_created',
+  'bekesah_reposted',
+  // Dicatat untuk notif nanti. Disembunyikan di beranda dan profil.
+  'bekesah_comment_created',
+  'bekesah_reacted',
 ] as const satisfies readonly ActivityEventKind[];
 
 /**
@@ -56,6 +60,8 @@ export const PUBLIC_PROFILE_HIDDEN_EVENT_KINDS = [
   'pantun_reacted',
   'comment_reacted',
   'chat_reacted',
+  'bekesah_comment_created',
+  'bekesah_reacted',
   'search_miss',
   'suggestion_applied',
 ] as const satisfies readonly ActivityEventKind[];

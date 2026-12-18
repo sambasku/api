@@ -24,6 +24,7 @@ function card(over: Partial<BekesahCard> = {}): BekesahCard {
     commentCount: 0,
     repostCount: 0,
     reactionCount: 0,
+    repostOfId: null,
     createdAt: new Date('2026-12-18T00:00:00.000Z'),
     updatedAt: new Date('2026-12-18T00:00:00.000Z'),
     ...over,
@@ -40,6 +41,9 @@ function repo(over: Partial<BekesahRepository> = {}): BekesahRepository {
     countOriginalsSince: vi.fn(async () => 0),
     oldestOriginalSince: vi.fn(async () => null),
     markDeletedByAuthor: vi.fn(async () => true),
+    createRepost: vi.fn(async () => card()),
+    findPlainRepostByUser: vi.fn(async () => null),
+    adjustCount: vi.fn(async () => undefined),
     ...over,
   };
 }
