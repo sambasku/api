@@ -40,14 +40,11 @@ export class HashtagTimelineRepositoryImpl implements HashtagTimelineRepository 
     const notBlocked = authorNotBlockedByViewer(input.viewerId, hashtagUses.authorId);
     if (notBlocked) conditions.push(notBlocked);
 
-    // Mute Jinye hanya untuk kind jinye (sama pola activity feed).
+    // Mute author: sembunyikan semua kind di timeline tag (lebih ketat dari
+    // feed beranda yang mute hanya Jinye).
     if (input.viewerId) {
       const notMuted = authorNotMutedByViewer(input.viewerId, hashtagUses.authorId);
-      if (notMuted) {
-        conditions.push(
-          sql`(${hashtagUses.sourceKind} != 'jinye' or (${notMuted}))`,
-        );
-      }
+      if (notMuted) conditions.push(notMuted);
     }
 
     if (input.cursor) {

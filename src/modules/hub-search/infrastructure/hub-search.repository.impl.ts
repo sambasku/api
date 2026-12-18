@@ -1,6 +1,7 @@
 import { and, asc, isNull, like, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { hashtags } from '@/shared/database/drizzle/schema/hashtags.schema';
+import { tagNotFeedExcludedLemmaSql } from '@/modules/hashtag/domain/hashtag-moderation-sql';
 import { escapeLikePattern } from '../domain/normalize-hub-query';
 import type {
   HubContentHit,
@@ -34,7 +35,13 @@ export class HubSearchRepositoryImpl implements HubSearchRepository {
     const rows = await this.db
       .select({ id: hashtags.id, tag: hashtags.tag })
       .from(hashtags)
-      .where(and(isNull(hashtags.blockedAt), like(hashtags.tag, `${prefix}%`)))
+      .where(
+        and(
+          isNull(hashtags.blockedAt),
+          like(hashtags.tag, `${prefix}%`),
+          tagNotFeedExcludedLemmaSql(sql`${hashtags.tag}`),
+        ),
+      )
       .orderBy(asc(hashtags.tag))
       .limit(limit);
     return rows.map((r) => ({ id: r.id, tag: r.tag }));

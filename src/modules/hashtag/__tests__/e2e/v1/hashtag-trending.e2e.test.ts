@@ -39,6 +39,62 @@ describe.skipIf(!hasTestDb)('Hashtag trending E2E - GET /api/v1/hashtags/trendin
     expect(body).toEqual({ success: true, data: { items: [] } });
   });
 
+  it('tag yang lemma-nya berlabel kasar/seksual/diskriminatif disembunyikan', async () => {
+    const schema = await import('@/shared/database/drizzle/schema');
+    const now = new Date();
+    const generation = Math.floor(now.getTime() / 1000);
+    const cleanId = ulid26('01HTTRENDCLN00');
+    const dirtyId = ulid26('01HTTRENDDRT00');
+    const wordId = ulid26('01HTTRENDWRD00');
+    const langId = ulid26('01HTTRENDLNG00');
+
+    await db.insert(schema.languages).values({
+      id: langId,
+      code: 'smb',
+      name: 'Sambas',
+    });
+    await db.insert(schema.hashtags).values([
+      { id: cleanId, tag: 'gawai', createdAt: now },
+      { id: dirtyId, tag: 'kasarxxx', createdAt: now },
+    ]);
+    await db.insert(schema.words).values({
+      id: wordId,
+      languageId: langId,
+      lemma: 'kasarxxx',
+      status: 'published',
+      isVerified: true,
+      verifiedAt: now,
+      wordType: 'word',
+      lemmaAllowsComma: false,
+      usageLabels: ['kasar'],
+    });
+    await db.insert(schema.hashtagTrending).values([
+      {
+        generation,
+        hashtagId: cleanId,
+        tag: 'gawai',
+        score: 2,
+        recentAuthors: 3,
+        computedAt: now,
+      },
+      {
+        generation,
+        hashtagId: dirtyId,
+        tag: 'kasarxxx',
+        score: 99,
+        recentAuthors: 20,
+        computedAt: now,
+      },
+    ]);
+
+    const res = await request('/api/v1/hashtags/trending?limit=10');
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    const tags = (body.data.items as { tag: string }[]).map((i) => i.tag);
+    expect(tags).toContain('gawai');
+    expect(tags).not.toContain('kasarxxx');
+  });
+
   it('generation aktif top N, tanpa skor mentah; blocked disembunyikan', async () => {
     const schema = await import('@/shared/database/drizzle/schema');
     const now = new Date();

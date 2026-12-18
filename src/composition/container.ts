@@ -4,6 +4,7 @@ import { env } from "@/shared/config/env";
 import { client, db } from "@/shared/database/drizzle/client";
 import { IndexHashtagsService } from "@/modules/hashtag/application/index-hashtags.service";
 import { HashtagIndexRepositoryImpl } from "@/modules/hashtag/infrastructure/hashtag-index.repository.impl";
+import { logger } from "@/shared/logging/logger";
 import { bindCanContributeLookup } from "@/modules/word/application/utils/assert-can-contribute";
 import { lookupCanContribute } from "@/modules/word/application/utils/can-contribute-lookup";
 import {
@@ -708,6 +709,12 @@ bindCanContributeLookup(lookupCanContribute);
 export const userRepo = new UserRepositoryImpl(db);
 export const indexHashtags = new IndexHashtagsService(
   new HashtagIndexRepositoryImpl(db),
+  () => new Date(),
+  (info) =>
+    logger.info({
+      event: "hashtag_index_hourly_cap",
+      ...info,
+    }),
 );
 export const refreshTokenRepo = new RefreshTokenRepositoryImpl(db);
 export const otpRepo = new EmailVerificationOtpRepositoryImpl(db);

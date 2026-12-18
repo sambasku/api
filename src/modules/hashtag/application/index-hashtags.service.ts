@@ -25,10 +25,19 @@ export interface IndexHashtagsInput {
   createdAt: Date;
 }
 
+export type HashtagHourlyCapInfo = {
+  authorId: string;
+  sourceKind: HashtagSourceKind;
+  sourceId: string;
+  posts: number;
+};
+
 export class IndexHashtagsService {
   constructor(
     private readonly repo: HashtagIndexRepository,
     private readonly now: () => Date = () => new Date(),
+    /** Observabilitas saat cap jam terpicu (silent ke klien). */
+    private readonly onHourlyCap?: (info: HashtagHourlyCapInfo) => void,
   ) {}
 
   async indexHashtags(input: IndexHashtagsInput): Promise<void> {
@@ -51,7 +60,15 @@ export class IndexHashtagsService {
         input.authorId,
         new Date(this.now().getTime() - HOUR_MS),
       );
-      if (posts >= HASHTAG_TAGGED_POSTS_PER_HOUR) return;
+      if (posts >= HASHTAG_TAGGED_POSTS_PER_HOUR) {
+        this.onHourlyCap?.({
+          authorId: input.authorId,
+          sourceKind: input.sourceKind,
+          sourceId: input.sourceId,
+          posts,
+        });
+        return;
+      }
     }
 
     const allowed = await this.allowTags(input.authorId, tags);
@@ -67,6 +84,7 @@ export class IndexHashtagsService {
       createdAt: input.createdAt,
       tags: allowed,
       recordQuota: !hasUses,
+      quotaAt: this.now(),
     });
   }
 

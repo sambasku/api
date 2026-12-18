@@ -28,6 +28,11 @@ export interface ReplaceHashtagUsesInput {
    * `hashtag_quota_events`. Edit tidak menulis lagi.
    */
   recordQuota: boolean;
+  /**
+   * Waktu wall-clock untuk baris kuota. Jangan pakai `createdAt` konten
+   * (post lama bisa lolos jendela jam geser).
+   */
+  quotaAt?: Date;
 }
 
 export interface ClearHashtagUsesInput {

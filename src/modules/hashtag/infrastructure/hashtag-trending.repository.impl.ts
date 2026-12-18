@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { hashtagTrending } from '@/shared/database/drizzle/schema/hashtag-trending.schema';
+import { tagNotFeedExcludedLemmaSql } from '../domain/hashtag-moderation-sql';
 import type { HashtagTrendingCandidate } from '../domain/hashtag-trending-score';
 import type { HashtagTrendingWindows } from '../domain/hashtag-trending-windows';
 import type {
@@ -52,6 +53,7 @@ export class HashtagTrendingRepositoryImpl implements HashtagTrendingRepository 
       FROM hashtag_uses u
       INNER JOIN hashtags h ON h.id = u.hashtag_id
       WHERE h.blocked_at IS NULL
+        AND ${tagNotFeedExcludedLemmaSql(sql`h.tag`)}
         AND u.created_at >= ${baselineStart}
         AND u.created_at <= ${nowSec}
       GROUP BY h.id, h.tag
@@ -106,6 +108,7 @@ export class HashtagTrendingRepositoryImpl implements HashtagTrendingRepository 
       INNER JOIN hashtags h ON h.id = ht.hashtag_id
       WHERE ht.generation = (SELECT max(generation) FROM hashtag_trending)
         AND h.blocked_at IS NULL
+        AND ${tagNotFeedExcludedLemmaSql(sql`h.tag`)}
       ORDER BY ht.score DESC, ht.tag ASC
       LIMIT ${limit}
     `);

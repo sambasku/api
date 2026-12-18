@@ -45,7 +45,8 @@ export class HashtagIndexRepositoryImpl implements HashtagIndexRepository {
         await tx.insert(hashtagQuotaEvents).values({
           id: generateId(),
           authorId: input.authorId,
-          createdAt: input.createdAt,
+          // Wall-clock: jangan pakai createdAt konten (post lama bypass jam).
+          createdAt: input.quotaAt ?? new Date(),
         });
       }
     });

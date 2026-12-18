@@ -21,6 +21,7 @@ describe('IndexHashtagsService', () => {
       posts: number;
       existing: string[] | ((tags: string[]) => string[]);
       introduced: number;
+      now: () => Date;
     }> = {},
   ) {
     const replace = vi.fn<HashtagIndexRepository['replace']>().mockResolvedValue(undefined);
@@ -50,7 +51,8 @@ describe('IndexHashtagsService', () => {
       findExistingTags,
       countIntroducedTagsSince,
     };
-    const service = new IndexHashtagsService(repo);
+    const now = overrides.now ?? (() => new Date());
+    const service = new IndexHashtagsService(repo, now);
     return {
       replace,
       clear,
@@ -77,7 +79,8 @@ describe('IndexHashtagsService', () => {
   });
 
   it('body with tags replaces uses with the normalized list', async () => {
-    const { replace, clear, service } = setup();
+    const wallClock = new Date('2026-12-18T12:00:00.000Z');
+    const { replace, clear, service } = setup({ now: () => wallClock });
 
     await service.indexHashtags({
       sourceKind,
@@ -94,8 +97,31 @@ describe('IndexHashtagsService', () => {
       createdAt,
       tags: ['gawai', 'sambas'],
       recordQuota: true,
+      quotaAt: wallClock,
     });
     expect(clear).not.toHaveBeenCalled();
+  });
+
+  it('quotaAt uses wall clock even when content createdAt is old', async () => {
+    const wallClock = new Date('2026-12-18T12:00:00.000Z');
+    const oldContent = new Date('2020-01-01T00:00:00.000Z');
+    const { replace, service } = setup({ now: () => wallClock });
+
+    await service.indexHashtags({
+      sourceKind,
+      sourceId,
+      authorId,
+      body: '#gawai',
+      createdAt: oldContent,
+    });
+
+    expect(replace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        createdAt: oldContent,
+        quotaAt: wallClock,
+        recordQuota: true,
+      }),
+    );
   });
 
   it('truncates to 30 tags', async () => {

@@ -25,8 +25,8 @@ export interface ListHashtagTimelineInput {
 
 export interface HashtagTimelineRepository {
   /**
-   * Satu query: uses + hashtag + author, filter tag aktif + block viewer
-   * (+ mute Jinye untuk kind jinye). Urut created_at DESC, id DESC.
+   * Satu query: uses + hashtag + author, filter tag aktif + block/mute
+   * viewer (semua kind). Urut created_at DESC, id DESC.
    */
   listTimeline(input: ListHashtagTimelineInput): Promise<HashtagTimelineItem[]>;
 }
