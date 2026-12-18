@@ -24,6 +24,7 @@ function astForYear(year: string) {
         aliases: [],
       },
       encoding: {
+        x: { field: 'tahun', type: 'year', label: 'Tahun' },
         y: { field: 'keterangan', type: 'string', label: 'Nama hotel' },
         table_columns: [
           { field: 'no', type: 'int', label: 'No' },
