@@ -2,6 +2,7 @@ import { and, desc, eq, isNull, sql, type SQLWrapper } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/sqlite-core';
 import {
   articles,
+  bekesah,
   cuisines,
   events,
   feedTrending,
@@ -14,14 +15,15 @@ import {
 } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { feedExcludedUsageLabelClauses } from '@/shared/database/drizzle/usage-label-filters';
+import { stripMarkdown } from '@/shared/markdown/markdown.utils';
 import { TOP_PER_TYPE } from '../domain/feed-trending-score';
 import type {
   FeedTrendingFeedRepository,
   TrendingFeedRow,
 } from '../domain/feed-trending-feed.repository';
 
-/** 9 tipe × TOP_PER_TYPE - cukup untuk satu generation penuh (api#142 #2). */
-const READ_LIMIT = TOP_PER_TYPE * 9;
+/** 10 tipe × TOP_PER_TYPE - cukup untuk satu generation penuh (api#142 #2). */
+const READ_LIMIT = TOP_PER_TYPE * 10;
 
 type UnionRow = {
   generation: number;
@@ -268,6 +270,29 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
       )
       .where(and(base('tutur_adat'), notAuthor(tuturAdatEntries.createdBy)));
 
+    const bekesahBranch = this.db
+      .select({
+        ...cols,
+        title: sql<string | null>`${bekesah.bodyMarkdown}`.mapWith(
+          (v) => v as string | null,
+        ),
+        slug: sql<string | null>`${bekesah.id}`.mapWith((v) => v as string | null),
+        createdAt: sql<Date | null>`${bekesah.createdAt}`.mapWith(
+          (v) => v as Date | null,
+        ),
+        previewImageUrl: sql<string | null>`null`.mapWith((v) => v as string | null),
+      })
+      .from(feedTrending)
+      .innerJoin(
+        bekesah,
+        and(
+          eq(bekesah.id, feedTrending.entityId),
+          eq(bekesah.status, 'published'),
+          isNull(bekesah.repostOfId),
+        ),
+      )
+      .where(and(base('bekesah'), notAuthor(bekesah.userId)));
+
     const rows = (await unionAll(
       wordBranch,
       placeBranch,
@@ -278,6 +303,7 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
       eventBranch,
       pantunBranch,
       tuturBranch,
+      bekesahBranch,
     )
       .orderBy(desc(sql`score`), sql`entity_id`)
       .limit(READ_LIMIT)) as UnionRow[];
@@ -312,6 +338,27 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
           score: r.score,
           computedAt: r.computedAt,
           title: r.title,
+          slug: r.slug,
+          createdAt: r.createdAt ?? new Date(0),
+          previewImageUrl: null,
+        });
+        continue;
+      }
+      if (entityType === 'bekesah') {
+        if (!r.slug) continue;
+        const title = stripMarkdown(r.title ?? '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 80);
+        if (!title) continue;
+        out.push({
+          generation: r.generation,
+          entityType: 'bekesah',
+          entityId: r.entityId,
+          reason: r.reason,
+          score: r.score,
+          computedAt: r.computedAt,
+          title,
           slug: r.slug,
           createdAt: r.createdAt ?? new Date(0),
           previewImageUrl: null,

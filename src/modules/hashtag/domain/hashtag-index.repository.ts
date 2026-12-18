@@ -1,11 +1,13 @@
 /**
  * `source_kind` disimpan sebagai text (tanpa CHECK SQL). Union aplikasi
  * ini adalah wire kind sumber teks sosial yang di-index:
- * `jinye | chat | comment | pantun | pantun_reply | discussion | discussion_reply`.
+ * `jinye | chat | comment | pantun | pantun_reply | discussion |
+ * discussion_reply | bekesah`.
  *
  * Selaras kind yang sudah dipakai permukaan pantun/diskusi
  * (`pantun`, `pantun_reply`, `discussion`, `discussion_reply`) plus
- * `jinye`, `chat`, dan `comment`. Caller di luar union ini adalah bug.
+ * `jinye`, `chat`, `comment`, dan `bekesah`. Caller di luar union ini
+ * adalah bug.
  */
 export type HashtagSourceKind =
   | 'jinye'
@@ -14,7 +16,8 @@ export type HashtagSourceKind =
   | 'pantun'
   | 'pantun_reply'
   | 'discussion'
-  | 'discussion_reply';
+  | 'discussion_reply'
+  | 'bekesah';
 
 export interface ReplaceHashtagUsesInput {
   sourceKind: HashtagSourceKind;

@@ -86,6 +86,7 @@ function toItem(row: TrendingFeedRow): ActivityItem {
     event: ['event', 'event'],
     pantun: ['pantun', 'pantun'],
     tutur_adat: ['tutur_adat', 'tutur_adat'],
+    bekesah: ['bekesah', 'bekesah'],
   } as const;
   const [kind, targetType] = named[row.entityType];
   return {

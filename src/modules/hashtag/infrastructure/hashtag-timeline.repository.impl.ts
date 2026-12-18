@@ -22,6 +22,7 @@ const SOURCE_KINDS = new Set<string>([
   'pantun_reply',
   'discussion',
   'discussion_reply',
+  'bekesah',
 ]);
 
 function asSourceKind(raw: string): HashtagSourceKind | null {

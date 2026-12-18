@@ -1,10 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { RateLimitedError, ValidationError } from '@/shared/errors/app-error';
+import { BadRequestError, RateLimitedError, ValidationError } from '@/shared/errors/app-error';
 import type { BekesahCard } from '../../domain/entities/bekesah.entity';
 import type { BekesahRepository } from '../../domain/repositories/bekesah.repository';
 import { CreateBekesahUseCase } from '../../application/use-cases/create-bekesah.use-case';
 import { DeleteBekesahUseCase } from '../../application/use-cases/delete-bekesah.use-case';
 import { ListFollowingBekesahUseCase } from '../../application/use-cases/list-following-bekesah.use-case';
+
+vi.mock('@/modules/word/application/utils/assert-can-contribute', () => ({
+  assertCanContribute: vi.fn(async () => undefined),
+}));
+
+vi.mock('@/shared/moderation/assert-ugc-text-quality-with-strike', () => ({
+  assertUgcTextQualityWithStrike: vi.fn(async (text: string) => text),
+}));
 
 const IMAGE =
   '![pasar](https://cdn.jsdelivr.net/gh/sambasku/data@main/icon.png)';
@@ -149,6 +157,45 @@ describe('CreateBekesahUseCase', () => {
     ).resolves.toMatchObject({ id: '01BEKESAH0000000000000001' });
     expect(store.create).toHaveBeenCalledTimes(1);
   });
+
+  it('indeks hashtag lewat stripMarkdown (#sambas), heading ditolak', async () => {
+    const store = repo();
+    const indexHashtags = vi.fn(async () => undefined);
+    const clearHashtagsForSource = vi.fn(async () => undefined);
+    const uc = new CreateBekesahUseCase(
+      store,
+      audit,
+      blocklist,
+      undefined,
+      { safe },
+      undefined,
+      { indexHashtags, clearHashtagsForSource },
+    );
+
+    await uc.execute({
+      userId: 'u1',
+      bodyMarkdown: 'Pagi di **pasar** #sambas ya.',
+    });
+    expect(indexHashtags).toHaveBeenCalledTimes(1);
+    const call = indexHashtags.mock.calls[0] as unknown as [
+      {
+        sourceKind: string;
+        sourceId: string;
+        authorId: string;
+        body: string;
+      },
+    ];
+    expect(call[0].sourceKind).toBe('bekesah');
+    expect(call[0].sourceId).toBe('01BEKESAH0000000000000001');
+    expect(call[0].authorId).toBe('01USER00000000000000000001');
+    expect(call[0].body).toBe('Pagi di pasar #sambas ya.');
+    expect(call[0].body).not.toContain('**');
+
+    await expect(
+      uc.execute({ userId: 'u1', bodyMarkdown: '# Judul\nisi' }),
+    ).rejects.toBeInstanceOf(BadRequestError);
+    expect(indexHashtags).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('DeleteBekesahUseCase', () => {
@@ -174,6 +221,37 @@ describe('DeleteBekesahUseCase', () => {
     await expect(uc.execute({ id: '01BEKESAH0000000000000001', userId: 'lain' })).rejects.toThrow(
       'Bekesah tidak ditemukan',
     );
+  });
+
+  it('clear hashtag saat hapus milik sendiri', async () => {
+    const clearHashtagsForSource = vi.fn(async () => undefined);
+    const store = repo({
+      findById: vi.fn(async () => ({
+        id: '01BEKESAH0000000000000001',
+        userId: 'owner',
+        bodyMarkdown: '#sambas pagi',
+        status: 'published' as const,
+        repostOfId: null,
+        lat: null,
+        lng: null,
+        locationLabel: null,
+        commentCount: 0,
+        repostCount: 0,
+        reactionCount: 0,
+        createdAt: new Date(),
+        updatedAt: null,
+      })),
+      markDeletedByAuthor: vi.fn(async () => true),
+    });
+    const uc = new DeleteBekesahUseCase(store, { record: vi.fn() }, {
+      indexHashtags: vi.fn(),
+      clearHashtagsForSource,
+    });
+    await uc.execute({ id: '01BEKESAH0000000000000001', userId: 'owner' });
+    expect(clearHashtagsForSource).toHaveBeenCalledWith({
+      sourceKind: 'bekesah',
+      sourceId: '01BEKESAH0000000000000001',
+    });
   });
 });
 

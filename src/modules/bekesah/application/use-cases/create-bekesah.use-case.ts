@@ -20,6 +20,10 @@ import {
   assertBekesahHasContent,
   assertBekesahMarkdown,
 } from '../utils/bekesah-markdown';
+import {
+  indexBekesahHashtags,
+  type BekesahHashtagIndex,
+} from '../utils/index-bekesah-hashtags';
 
 export interface CreateBekesahCommand {
   userId: string;
@@ -61,6 +65,7 @@ export class CreateBekesahUseCase {
       }) => Promise<void>;
     },
     private readonly notify?: BekesahCreateNotify,
+    private readonly hashtags?: BekesahHashtagIndex,
   ) {}
 
   async execute(cmd: CreateBekesahCommand): Promise<BekesahCard> {
@@ -187,7 +192,17 @@ export class CreateBekesahUseCase {
       }),
     });
 
-    // TODO(hashtag): index parseHashtags(stripMarkdown(body)) saat Slice hashtag.
+    await indexBekesahHashtags(
+      this.hashtags,
+      {
+        id: created.id,
+        userId: created.userId,
+        bodyMarkdown: stored,
+        repostOfId: created.repostOfId,
+      },
+      created.createdAt,
+    );
+
     await this.notifyOptedInFollowers({
       authorId: cmd.userId,
       bekesahId: created.id,

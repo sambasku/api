@@ -1077,10 +1077,15 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
         inbox: di.recordInbox,
         push: di.notifyUser,
       },
+      indexHashtags,
     ),
     listFollowing: new ListFollowingBekesahUseCase(bekesahRepo),
     getDetail: new GetBekesahDetailUseCase(bekesahRepo),
-    deleteBekesah: new DeleteBekesahUseCase(bekesahRepo, di.auditRepo),
+    deleteBekesah: new DeleteBekesahUseCase(
+      bekesahRepo,
+      di.auditRepo,
+      indexHashtags,
+    ),
     listByUser: new ListUserBekesahUseCase(
       bekesahRepo,
       di.userRepo,

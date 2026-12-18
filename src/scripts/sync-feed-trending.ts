@@ -52,6 +52,9 @@ const { PantunTrendingSource } = await import(
 const { TuturAdatTrendingSource } = await import(
   '../modules/feed-trending/infrastructure/sources/tutur-adat.source'
 );
+const { BekesahTrendingSource } = await import(
+  '../modules/feed-trending/infrastructure/sources/bekesah.source'
+);
 
 export async function syncFeedTrending() {
   const startedAt = Date.now();
@@ -67,6 +70,7 @@ export async function syncFeedTrending() {
       new EventTrendingSource(db),
       new PantunTrendingSource(db),
       new TuturAdatTrendingSource(db),
+      new BekesahTrendingSource(db),
     ],
     new FeedTrendingRepositoryImpl(db),
   );

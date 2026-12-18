@@ -1,7 +1,17 @@
 /** Baris trending yang lolos visibilitas (dibaca saat request, bukan snapshot). */
 export interface TrendingFeedRow {
   generation: number;
-  entityType: 'word' | 'place' | 'cuisine' | 'karya' | 'usaha' | 'article' | 'event' | 'pantun' | 'tutur_adat';
+  entityType:
+    | 'word'
+    | 'place'
+    | 'cuisine'
+    | 'karya'
+    | 'usaha'
+    | 'article'
+    | 'event'
+    | 'pantun'
+    | 'tutur_adat'
+    | 'bekesah';
   entityId: string;
   reason: 'viewed' | 'commented' | 'searched' | 'going' | 'reacted';
   score: number;
@@ -20,7 +30,7 @@ export interface FeedTrendingFeedRepository {
    * Satu query: generation terpilih (cursor, fallback ke terbaru bila sudah
    * di-prune) + `UNION ALL` per tipe (INNER JOIN visibilitas) + exclude-self
    * + kill switch `fyp_enabled`. Kill switch mati / snapshot kosong = `[]`.
-   * (api#142 #2: bukan 9 LEFT JOIN pada tiap baris snapshot.)
+   * (api#142 #2: bukan N LEFT JOIN pada tiap baris snapshot.)
    */
   listVisible(opts: {
     /** Waktu acuan membuang acara yang sudah lewat. Default: sekarang. */
