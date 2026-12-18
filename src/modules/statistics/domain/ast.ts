@@ -126,6 +126,8 @@ function parseFilterSpec(raw: unknown): AstFilterSpec | null {
   const ui = raw.ui as AstFilterUi;
   if (type === 'boolean' && ui !== 'boolean') return null;
   if (ui === 'boolean' && type !== 'boolean') return null;
+  if (ui === 'search' && type !== 'string') return null;
+  if (ui === 'enum' && type === 'boolean') return null;
   const spec: AstFilterSpec = {
     field: raw.field,
     type,
@@ -302,6 +304,15 @@ export function applyActiveConsumerFilters(
     if (spec?.ui === 'boolean') {
       if (value !== 'true') continue;
       out = out.filter((row) => cellAsBoolean(row, field) === true);
+      continue;
+    }
+    if (spec?.ui === 'search') {
+      const needle = value.trim().toLowerCase();
+      if (needle.length === 0) continue;
+      out = out.filter((row) => {
+        const raw = cellAsString(row, field);
+        return raw !== null && raw.toLowerCase().includes(needle);
+      });
       continue;
     }
     out = applyRowFilterEq(out, field, value);

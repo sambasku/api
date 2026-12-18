@@ -13,10 +13,12 @@ export function inferAstFieldType(ast: AstDocumentV1, field: string): AstFieldTy
   return 'string';
 }
 
-/** Spec drawer (enum + boolean). Legacy `filter` tanpa `filters[]` disintesis enum. */
+/** Spec drawer (enum + boolean + search). Legacy `filter` tanpa `filters[]` disintesis enum. */
 export function drawerFilterSpecs(ast: AstDocumentV1): AstFilterSpec[] {
   if (ast.filters?.length) {
-    return ast.filters.filter((f) => f.ui === 'enum' || f.ui === 'boolean');
+    return ast.filters.filter(
+      (f) => f.ui === 'enum' || f.ui === 'boolean' || f.ui === 'search',
+    );
   }
   if (!ast.filter) return [];
   const { field, eq } = ast.filter;
@@ -88,6 +90,7 @@ export type ResolveActiveFiltersResult =
 /**
  * Query param nama = field AST.
  * Enum: nilai harus ada di `filter_options`.
+ * Search: substring case-insensitive; omit / kosong = tidak memotong.
  * Boolean: `true` aktif (potong baris); `false` / omit = tidak memotong.
  */
 export function resolveActiveConsumerFilters(
@@ -103,6 +106,13 @@ export function resolveActiveConsumerFilters(
   const active: Record<string, string> = {};
 
   for (const spec of specs) {
+    if (spec.ui === 'search') {
+      const fromQuery = query[spec.field]?.trim();
+      if (fromQuery && fromQuery.length > 0) {
+        active[spec.field] = fromQuery;
+      }
+      continue;
+    }
     if (spec.ui === 'boolean') {
       const token = parseBooleanQueryToken(query[spec.field]);
       const fallback = parseBooleanQueryToken(spec.default) ?? 'false';

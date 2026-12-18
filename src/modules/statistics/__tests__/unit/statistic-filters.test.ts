@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AstDocumentV1 } from '../../domain/ast';
+import { applyActiveConsumerFilters, type AstDocumentV1 } from '../../domain/ast';
 import {
   buildConsumerFilterOptions,
   drawerFilterSpecs,
@@ -85,5 +85,38 @@ describe('statistic-filters', () => {
     const on = resolveActiveConsumerFilters(ast, { aktif: 'true' }, opts);
     expect(on.ok).toBe(true);
     if (on.ok) expect(on.active.aktif).toBe('true');
+  });
+
+  it('search active only when query non-empty', () => {
+    const ast = hotelAst(true);
+    ast.filters = [
+      ...(ast.filters ?? []),
+      { field: 'keterangan', type: 'string', label: 'Nama', ui: 'search' },
+    ];
+    const opts = buildConsumerFilterOptions(ast, rows);
+    const empty = resolveActiveConsumerFilters(ast, {}, opts);
+    expect(empty.ok).toBe(true);
+    if (empty.ok) expect(empty.active.keterangan).toBeUndefined();
+    const withQ = resolveActiveConsumerFilters(ast, { keterangan: '  B  ' }, opts);
+    expect(withQ.ok).toBe(true);
+    if (withQ.ok) expect(withQ.active.keterangan).toBe('B');
+  });
+
+  it('search filters rows substring', () => {
+    const ast = hotelAst(true);
+    ast.filters = [
+      ...(ast.filters ?? []),
+      { field: 'keterangan', type: 'string', label: 'Nama', ui: 'search' },
+    ];
+    const hotelRows = [
+      { tahun: '2024', keterangan: 'Hotel Alpha', jumlah: 'Jl A' },
+      { tahun: '2024', keterangan: 'Villa Beta', jumlah: 'Jl B' },
+    ];
+    const out = applyActiveConsumerFilters(ast, hotelRows, {
+      tahun: '2024',
+      keterangan: 'alpha',
+    });
+    expect(out).toHaveLength(1);
+    expect(out[0]?.keterangan).toBe('Hotel Alpha');
   });
 });
