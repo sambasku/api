@@ -66,8 +66,9 @@ export const activityEvents = sqliteTable(
      */
     index('activity_events_kind_feed_idx').on(t.kind, t.occurredAt, t.id),
     uniqueIndex('activity_events_dedupe_idx').on(t.dedupeKey),
-    // Partial index publik (0278 / api#142): tidak diekspresikan di Drizzle
-    // sqliteTable - lihat migrasi `0278_activity_events_public_feed_idx.sql`
-    // (`activity_events_public_feed_idx`, `activity_events_public_kind_feed_idx`).
+    // Partial index publik (0278–0279 / api#142): tidak diekspresikan di
+    // Drizzle sqliteTable - lihat migrasi
+    // `0278_activity_events_public_feed_idx.sql` (feed/kind) dan
+    // `0279_activity_events_public_actor_feed_idx.sql` (profil actor).
   ],
 );

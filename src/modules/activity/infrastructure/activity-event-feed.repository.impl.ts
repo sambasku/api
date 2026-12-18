@@ -538,6 +538,9 @@ export class ActivityEventFeedRepositoryImpl {
    * - vote: vote_*
    * Cursor = id event (ULID monoton turun) - kontrak lama pakai id sumber,
    * keduanya opaque bagi klien.
+   *
+   * Index seek: `activity_events_public_actor_feed_idx` (0279 / api#142 #3)
+   * untuk visitor (`visibility = public`, `hidden_at` null).
    */
   async listPublicByActor(
     actorId: string,
