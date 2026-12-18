@@ -104,8 +104,12 @@ export class StatisticsController {
     );
   }
 
-  getBySlug(c: Context<{ Variables: AppVariables }>, slug: string) {
-    return this.getUc.execute(slug).then((data) => {
+  getBySlug(
+    c: Context<{ Variables: AppVariables }>,
+    slug: string,
+    filterQuery: Record<string, string | undefined> = {},
+  ) {
+    return this.getUc.execute(slug, filterQuery).then((data) => {
       if (!data.enabled) {
         return c.json({
           success: true as const,
@@ -136,6 +140,8 @@ export class StatisticsController {
           },
           ast: data.astWire,
           rows: data.rows,
+          active_filters: data.activeFilters,
+          filter_options: data.filterOptions,
         },
       });
     });

@@ -100,6 +100,10 @@ export const statisticListResponseSchema = z.object({
   }),
 });
 
+export const statisticDetailQuerySchema = z
+  .object({})
+  .catchall(z.string().optional());
+
 export const statisticDetailEnabledSchema = z.object({
   enabled: z.literal(true),
   slug: z.string(),
@@ -113,6 +117,8 @@ export const statisticDetailEnabledSchema = z.object({
   provider: providerWireSchema,
   ast: z.record(z.string(), z.unknown()),
   rows: z.array(z.record(z.string(), z.unknown())),
+  active_filters: z.record(z.string(), z.string()).default({}),
+  filter_options: z.record(z.string(), z.array(z.string())).default({}),
 });
 
 export const statisticDetailDisabledSchema = z.object({

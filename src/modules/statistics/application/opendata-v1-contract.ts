@@ -1,5 +1,6 @@
 import type { AstDocumentV1, AstProbeReason, StatisticChartType } from '../domain/ast';
 import {
+  applyActiveConsumerFilters,
   applyAstRowFilter,
   injectTableRowNumbers,
   probeAstAgainstRows,
@@ -33,8 +34,12 @@ export function effectiveOpendataOutputKind(
 export function prepareOpendataV1Rows(
   ast: AstDocumentV1,
   upstreamRows: Record<string, unknown>[],
+  activeConsumerFilters: Record<string, string> = {},
 ): Record<string, unknown>[] {
-  let rows = applyAstRowFilter(ast, upstreamRows);
+  const hasDeclarativeFilters = (ast.filters?.length ?? 0) > 0;
+  let rows = hasDeclarativeFilters
+    ? applyActiveConsumerFilters(ast, upstreamRows, activeConsumerFilters)
+    : applyAstRowFilter(ast, upstreamRows);
   rows = filterEmptyYRows(ast, rows);
   rows = injectTableRowNumbers(ast, rows);
   return rows;

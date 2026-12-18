@@ -1,4 +1,4 @@
-import { NotFoundError } from '@/shared/errors/app-error';
+import { BadRequestError, NotFoundError } from '@/shared/errors/app-error';
 import type { AstDocumentV1, StatisticChartType } from '../../domain/ast';
 import { parseAstDocumentV1 } from '../../domain/ast';
 import {
@@ -23,6 +23,10 @@ import {
   fetchOpendataSambasJsonV1,
   type FetchFn,
 } from '../../infrastructure/opendata-sambas-json.adapter';
+import {
+  buildConsumerFilterOptions,
+  resolveActiveConsumerFilters,
+} from '../../domain/statistic-filters';
 
 export type ConsumerDisableReason =
   | 'DISABLED'
@@ -47,6 +51,8 @@ export type GetStatisticResult =
       astJson: string;
       astWire: Record<string, unknown>;
       rows: Record<string, unknown>[];
+      activeFilters: Record<string, string>;
+      filterOptions: Record<string, string[]>;
     }
   | {
       enabled: false;
@@ -73,7 +79,10 @@ export class GetStatisticUseCase {
     private readonly fetchImpl: FetchFn = fetch,
   ) {}
 
-  async execute(slug: string): Promise<GetStatisticResult> {
+  async execute(
+    slug: string,
+    filterQuery: Record<string, string | undefined> = {},
+  ): Promise<GetStatisticResult> {
     const row = await this.repo.findStatisticBySlug(slug);
     if (!row) {
       throw new NotFoundError('STATISTIC_NOT_FOUND', 'Statistik tidak ditemukan');
@@ -86,11 +95,11 @@ export class GetStatisticUseCase {
   const originUrl = resolveStatisticOriginUrl(row.sourcePageUrl);
 
     if (row.mapVersion === MAP_V1 && row.sourceAdapter === ADAPTER_OPENDATA) {
-      return this.executeOpendataV1(row, originUrl);
+      return this.executeOpendataV1(row, originUrl, filterQuery);
     }
 
     if (row.mapVersion === MAP_V2 && row.sourceAdapter === ADAPTER_INLINE) {
-      return this.executeInlineV2(row, originUrl);
+      return this.executeInlineV2(row, originUrl, filterQuery);
     }
 
     return { enabled: false, slug: row.slug, reason: 'ADAPTER_UNSUPPORTED' };
@@ -99,6 +108,7 @@ export class GetStatisticUseCase {
   private async executeOpendataV1(
     row: Awaited<ReturnType<StatisticRepository['findStatisticBySlug']>> & object,
     originUrl: string | null,
+    filterQuery: Record<string, string | undefined>,
   ): Promise<GetStatisticResult> {
     const ast = parseAstDocumentV1(row.astJson);
     if (!ast) {
@@ -117,7 +127,15 @@ export class GetStatisticUseCase {
       return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
     }
 
-    const rows = prepareOpendataV1Rows(ast, upstream.rows);
+    const filterOptions = buildConsumerFilterOptions(ast, upstream.rows);
+    const resolved = resolveActiveConsumerFilters(ast, filterQuery, filterOptions);
+    if (!resolved.ok) {
+      throw new BadRequestError(
+        'FILTER_INVALID',
+        'Nilai filter tidak valid untuk statistik ini.',
+      );
+    }
+    const rows = prepareOpendataV1Rows(ast, upstream.rows, resolved.active);
     const probe = probeOpendataV1Rows(ast, rows, row.chartType, row.outputKind);
     if (probe !== 'OK') {
       return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
@@ -143,12 +161,15 @@ export class GetStatisticUseCase {
       astJson: row.astJson,
       astWire: sanitizeAstForWire(row.astJson),
       rows,
+      activeFilters: resolved.active,
+      filterOptions,
     };
   }
 
   private executeInlineV2(
     row: Awaited<ReturnType<StatisticRepository['findStatisticBySlug']>> & object,
     originUrl: string | null,
+    filterQuery: Record<string, string | undefined>,
   ): GetStatisticResult {
     const ast = parseAstDocumentV2(row.astJson);
     if (!ast) {
@@ -179,6 +200,8 @@ export class GetStatisticUseCase {
         astJson: row.astJson,
         astWire: sanitizeAstForWire(row.astJson),
         rows: [],
+        activeFilters: {},
+        filterOptions: {},
       };
     }
 
@@ -187,7 +210,16 @@ export class GetStatisticUseCase {
       return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
     }
 
-    const rows = prepareOpendataV1Rows(ast as unknown as AstDocumentV1, inlineRows);
+    const astV1 = ast as unknown as AstDocumentV1;
+    const filterOptions = buildConsumerFilterOptions(astV1, inlineRows);
+    const resolved = resolveActiveConsumerFilters(astV1, filterQuery, filterOptions);
+    if (!resolved.ok) {
+      throw new BadRequestError(
+        'FILTER_INVALID',
+        'Nilai filter tidak valid untuk statistik ini.',
+      );
+    }
+    const rows = prepareOpendataV1Rows(astV1, inlineRows, resolved.active);
     const probe = probeAstV2(ast, rows, row.chartType, row.outputKind);
     if (probe !== 'OK') {
       return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
@@ -212,6 +244,8 @@ export class GetStatisticUseCase {
       astJson: row.astJson,
       astWire: sanitizeAstForWire(row.astJson),
       rows,
+      activeFilters: resolved.active,
+      filterOptions,
     };
   }
 }

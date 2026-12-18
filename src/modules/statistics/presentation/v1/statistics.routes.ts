@@ -16,6 +16,7 @@ import {
   providerItemResponseSchema,
   providerListResponseSchema,
   setEnabledBodySchema,
+  statisticDetailQuerySchema,
   statisticDetailResponseSchema,
   statisticIdParamSchema,
   statisticListQuerySchema,
@@ -49,7 +50,10 @@ export function createPublicStatisticsRoutes(deps: { controller: StatisticsContr
     path: '/{slug}',
     tags: ['Statistics'],
     summary: 'Detail statistik + rows sumber (consumer)',
-    request: { params: statisticSlugParamSchema },
+    request: {
+      params: statisticSlugParamSchema,
+      query: statisticDetailQuerySchema,
+    },
     responses: {
       200: {
         description: 'Payload chart atau enabled=false + reason',
@@ -61,7 +65,11 @@ export function createPublicStatisticsRoutes(deps: { controller: StatisticsContr
 
   routes.openapi(listRoute, (c) => deps.controller.listPublic(c, c.req.valid('query')) as never);
   routes.openapi(getRoute, (c) =>
-    deps.controller.getBySlug(c, c.req.valid('param').slug) as never,
+    deps.controller.getBySlug(
+      c,
+      c.req.valid('param').slug,
+      c.req.valid('query'),
+    ) as never,
   );
   return routes;
 }

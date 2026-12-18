@@ -3,6 +3,8 @@
  * Acuan: docs/STATISTIC_AST_BOOK.md
  */
 
+import { cellAsBoolean, cellAsString } from './ast-filter-utils';
+
 export type StatisticChartType = 'line' | 'bar_vertical' | 'bar_horizontal' | 'pie';
 
 export type AstNormalizeOp = 'nfc' | 'trim' | 'collapseSpace';
@@ -37,10 +39,23 @@ export interface AstRowFilter {
   eq: string;
 }
 
+export type AstFilterFieldType = AstFieldType | 'boolean';
+
+export type AstFilterUi = 'enum' | 'search' | 'boolean';
+
+export interface AstFilterSpec {
+  field: string;
+  type: AstFilterFieldType;
+  label: string;
+  ui: AstFilterUi;
+  default?: string;
+}
+
 export interface AstDocumentV1 {
   reshape: { op: 'identity' };
   join: AstJoin;
   filter?: AstRowFilter;
+  filters?: AstFilterSpec[];
   encoding: {
     x?: AstEncodingSlot;
     y: AstEncodingSlot;
@@ -89,6 +104,40 @@ function parseEncodingSlot(raw: unknown, requireUnit = false): AstEncodingSlot |
     return null;
   }
   return slot;
+}
+
+const ALLOWED_FILTER_UI = new Set<AstFilterUi>(['enum', 'search', 'boolean']);
+const ALLOWED_FILTER_FIELD_TYPES = new Set<AstFilterFieldType>([
+  'year',
+  'int',
+  'string',
+  'boolean',
+]);
+
+function parseFilterSpec(raw: unknown): AstFilterSpec | null {
+  if (!isPlainObject(raw)) return null;
+  if (!isString(raw.field) || raw.field.length === 0) return null;
+  if (!isString(raw.type) || !ALLOWED_FILTER_FIELD_TYPES.has(raw.type as AstFilterFieldType)) {
+    return null;
+  }
+  if (!isString(raw.label) || raw.label.length === 0) return null;
+  if (!isString(raw.ui) || !ALLOWED_FILTER_UI.has(raw.ui as AstFilterUi)) return null;
+  const type = raw.type as AstFilterFieldType;
+  const ui = raw.ui as AstFilterUi;
+  if (type === 'boolean' && ui !== 'boolean') return null;
+  if (ui === 'boolean' && type !== 'boolean') return null;
+  const spec: AstFilterSpec = {
+    field: raw.field,
+    type,
+    label: raw.label,
+    ui,
+  };
+  if (isString(raw.default) && raw.default.length > 0) {
+    const d = raw.default.trim().toLowerCase();
+    if (type === 'boolean' && d !== 'true' && d !== 'false') return null;
+    spec.default = type === 'boolean' ? d : raw.default;
+  }
+  return spec;
 }
 
 /** Parse + validasi bentuk dokumen. Tidak cek isi rows. */
@@ -174,6 +223,20 @@ export function parseAstDocumentV1(rawJson: string): AstDocumentV1 | null {
     filter = { field: filterRaw.field, eq: filterRaw.eq };
   }
 
+  let filters: AstFilterSpec[] | undefined;
+  const filtersRaw = parsed.filters;
+  if (filtersRaw !== undefined) {
+    if (!Array.isArray(filtersRaw) || filtersRaw.length === 0) return null;
+    const seen = new Set<string>();
+    filters = [];
+    for (const item of filtersRaw) {
+      const spec = parseFilterSpec(item);
+      if (!spec || seen.has(spec.field)) return null;
+      seen.add(spec.field);
+      filters.push(spec);
+    }
+  }
+
   return {
     reshape: { op: 'identity' },
     join: {
@@ -183,16 +246,20 @@ export function parseAstDocumentV1(rawJson: string): AstDocumentV1 | null {
       aliases,
     },
     filter,
+    filters,
     encoding,
   };
 }
 
-function cellAsString(row: Record<string, unknown>, field: string): string | null {
-  if (!(field in row)) return null;
-  const v = row[field];
-  if (typeof v === 'string') return v;
-  if (typeof v === 'number' && Number.isFinite(v)) return String(v);
-  return null;
+export function applyRowFilterEq(
+  rows: Record<string, unknown>[],
+  field: string,
+  eq: string,
+): Record<string, unknown>[] {
+  return rows.filter((row) => {
+    const raw = cellAsString(row, field);
+    return raw !== null && raw.trim() === eq;
+  });
 }
 
 function probeSlotValue(slot: AstEncodingSlot, row: Record<string, unknown>): AstProbeReason {
@@ -218,10 +285,28 @@ export function applyAstRowFilter(
 ): Record<string, unknown>[] {
   if (!ast.filter) return rows;
   const { field, eq } = ast.filter;
-  return rows.filter((row) => {
-    const raw = cellAsString(row, field);
-    return raw !== null && raw.trim() === eq;
-  });
+  return applyRowFilterEq(rows, field, eq);
+}
+
+export function applyActiveConsumerFilters(
+  ast: AstDocumentV1,
+  rows: Record<string, unknown>[],
+  active: Record<string, string>,
+): Record<string, unknown>[] {
+  const specByField = new Map(
+    (ast.filters ?? []).map((spec) => [spec.field, spec]),
+  );
+  let out = rows;
+  for (const [field, value] of Object.entries(active)) {
+    const spec = specByField.get(field);
+    if (spec?.ui === 'boolean') {
+      if (value !== 'true') continue;
+      out = out.filter((row) => cellAsBoolean(row, field) === true);
+      continue;
+    }
+    out = applyRowFilterEq(out, field, value);
+  }
+  return out;
 }
 
 /** Nomor baris 1..n untuk kolom `no` di tabel (runtime, bukan dari Open Data). */
