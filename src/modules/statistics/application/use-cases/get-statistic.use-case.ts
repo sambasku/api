@@ -1,11 +1,11 @@
 import { NotFoundError } from '@/shared/errors/app-error';
 import type { AstDocumentV1, StatisticChartType } from '../../domain/ast';
+import { parseAstDocumentV1 } from '../../domain/ast';
 import {
-  applyAstRowFilter,
-  injectTableRowNumbers,
-  parseAstDocumentV1,
-  probeAstAgainstRows,
-} from '../../domain/ast';
+  effectiveOpendataOutputKind,
+  prepareOpendataV1Rows,
+  probeOpendataV1Rows,
+} from '../opendata-v1-contract';
 import type { StatisticGeoEntity, StatisticOutputKind } from '../../domain/ast-v2';
 import {
   effectiveCatalogGeoScope,
@@ -67,15 +67,6 @@ export function resolveStatisticOriginUrl(sourcePageUrl: string): string | null 
   return page.length > 0 ? page : null;
 }
 
-function filterEmptyYRows(ast: AstDocumentV1, rows: Record<string, unknown>[]) {
-  const { field: yField, emptyAs } = ast.encoding.y;
-  const isEmpty = (r: Record<string, unknown>) =>
-    typeof r[yField] === 'string' && (r[yField] as string).trim() === '';
-  return emptyAs === 'zero'
-    ? rows.map((r) => (isEmpty(r) ? { ...r, [yField]: '0' } : r))
-    : rows.filter((r) => !isEmpty(r));
-}
-
 export class GetStatisticUseCase {
   constructor(
     private readonly repo: StatisticRepository,
@@ -126,20 +117,19 @@ export class GetStatisticUseCase {
       return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
     }
 
-    let rows = applyAstRowFilter(ast, upstream.rows);
-    rows = filterEmptyYRows(ast, rows);
-    rows = injectTableRowNumbers(ast, rows);
-    const probe = probeAstAgainstRows(ast, rows, row.chartType, row.outputKind);
+    const rows = prepareOpendataV1Rows(ast, upstream.rows);
+    const probe = probeOpendataV1Rows(ast, rows, row.chartType, row.outputKind);
     if (probe !== 'OK') {
       return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
     }
+    const outputKind = effectiveOpendataOutputKind(ast, row.outputKind);
 
     return {
       enabled: true,
       slug: row.slug,
       mapVersion: row.mapVersion,
       geoScope: row.geoScope,
-      outputKind: row.outputKind,
+      outputKind,
       chartType: row.chartType,
       metadataTitle: row.metadataTitle,
       titleTemplate: row.titleTemplate,
@@ -197,9 +187,7 @@ export class GetStatisticUseCase {
       return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
     }
 
-    let rows = applyAstRowFilter(ast as AstDocumentV1, inlineRows);
-    rows = filterEmptyYRows(ast as AstDocumentV1, rows);
-    rows = injectTableRowNumbers(ast as AstDocumentV1, rows);
+    const rows = prepareOpendataV1Rows(ast as unknown as AstDocumentV1, inlineRows);
     const probe = probeAstV2(ast, rows, row.chartType, row.outputKind);
     if (probe !== 'OK') {
       return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };

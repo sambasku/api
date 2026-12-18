@@ -6,6 +6,11 @@ import {
   type StatisticGeoEntity,
   type StatisticOutputKind,
 } from '../../domain/ast-v2';
+import type { FetchFn } from '../../infrastructure/opendata-sambas-json.adapter';
+import {
+  astProbeReasonMessage,
+  probeOpendataV1Master,
+} from '../opendata-v1-contract';
 import type {
   CreateDataProviderInput,
   CreateDataStatisticInput,
@@ -71,6 +76,18 @@ function assertStatisticContract(input: {
         },
       ]);
     }
+    if (
+      ast.encoding.table_columns != null &&
+      ast.encoding.table_columns.length > 0 &&
+      input.outputKind !== 'table'
+    ) {
+      throw new BadRequestError('VALIDATION_ERROR', 'output_kind tabel', [
+        {
+          field: 'output_kind',
+          message: 'Pakai table bila ast_json punya encoding.table_columns',
+        },
+      ]);
+    }
     return;
   }
 
@@ -92,6 +109,42 @@ function assertStatisticContract(input: {
       { field: 'geo_scope', message: 'geo_scope harus sama dengan join.local.entity' },
     ]);
   }
+}
+
+const ADAPTER_OPENDATA = 'opendata_sambas_json_v1';
+
+async function assertOpendataLiveProbe(input: {
+  mapVersion?: number;
+  sourceAdapter: string;
+  sourceUrl?: string;
+  rowsPath: string;
+  astJson: string;
+  chartType: StatisticChartType;
+  outputKind: StatisticOutputKind;
+  fetchImpl?: FetchFn;
+}): Promise<void> {
+  const mapVersion = input.mapVersion ?? 1;
+  if (mapVersion !== 1 || input.sourceAdapter !== ADAPTER_OPENDATA) return;
+  const ast = parseAstDocumentV1(input.astJson);
+  if (!ast || !input.sourceUrl?.trim()) return;
+  const result = await probeOpendataV1Master({
+    sourceUrl: input.sourceUrl.trim(),
+    rowsPath: input.rowsPath,
+    ast,
+    chartType: input.chartType,
+    outputKind: input.outputKind,
+    fetchImpl: input.fetchImpl,
+  });
+  if (result.ok) return;
+  const message =
+    result.reason === 'UPSTREAM_DOWN'
+      ? 'Sumber Open Data tidak bisa dijangkau. Coba lagi atau cek source_url.'
+      : result.reason === 'CONTRACT_BROKEN'
+        ? 'Struktur JSON sumber tidak bisa dipetakan.'
+        : astProbeReasonMessage(result.reason);
+  throw new BadRequestError('CONTRACT_BROKEN', 'AST tidak cocok dengan data sumber', [
+    { field: 'ast_json', message },
+  ]);
 }
 
 export class CreateDataProviderUseCase {
@@ -123,7 +176,10 @@ export class ListDataProvidersUseCase {
 }
 
 export class CreateDataStatisticUseCase {
-  constructor(private readonly repo: StatisticRepository) {}
+  constructor(
+    private readonly repo: StatisticRepository,
+    private readonly fetchImpl?: FetchFn,
+  ) {}
 
   async execute(input: CreateDataStatisticInput) {
     assertStatisticContract({
@@ -133,6 +189,16 @@ export class CreateDataStatisticUseCase {
       geoScope: input.geoScope,
       outputKind: input.outputKind,
       astJson: input.astJson,
+    });
+    await assertOpendataLiveProbe({
+      mapVersion: input.mapVersion,
+      sourceAdapter: input.sourceAdapter,
+      sourceUrl: input.sourceUrl,
+      rowsPath: input.rowsPath ?? 'data',
+      astJson: input.astJson,
+      chartType: input.chartType,
+      outputKind: input.outputKind,
+      fetchImpl: this.fetchImpl,
     });
     const provider = await this.repo.findProviderById(input.providerId);
     if (!provider) {
@@ -156,7 +222,10 @@ export class CreateDataStatisticUseCase {
 }
 
 export class UpdateDataStatisticUseCase {
-  constructor(private readonly repo: StatisticRepository) {}
+  constructor(
+    private readonly repo: StatisticRepository,
+    private readonly fetchImpl?: FetchFn,
+  ) {}
 
   async execute(input: UpdateDataStatisticInput) {
     const existing = await this.repo.findStatisticById(input.id);
@@ -167,7 +236,11 @@ export class UpdateDataStatisticUseCase {
       input.astJson !== undefined ||
       input.mapVersion !== undefined ||
       input.sourceAdapter !== undefined ||
-      input.geoScope !== undefined
+      input.geoScope !== undefined ||
+      input.outputKind !== undefined ||
+      input.chartType !== undefined ||
+      input.sourceUrl !== undefined ||
+      input.rowsPath !== undefined
     ) {
       assertStatisticContract({
         mapVersion: input.mapVersion ?? existing.mapVersion,
@@ -176,6 +249,16 @@ export class UpdateDataStatisticUseCase {
         geoScope: input.geoScope ?? existing.geoScope,
         outputKind: input.outputKind ?? existing.outputKind,
         astJson: input.astJson ?? existing.astJson,
+      });
+      await assertOpendataLiveProbe({
+        mapVersion: input.mapVersion ?? existing.mapVersion,
+        sourceAdapter: input.sourceAdapter ?? existing.sourceAdapter,
+        sourceUrl: input.sourceUrl ?? existing.sourceUrl,
+        rowsPath: input.rowsPath ?? existing.rowsPath,
+        astJson: input.astJson ?? existing.astJson,
+        chartType: input.chartType ?? existing.chartType,
+        outputKind: input.outputKind ?? existing.outputKind,
+        fetchImpl: this.fetchImpl,
       });
     }
     if (input.providerId !== undefined) {

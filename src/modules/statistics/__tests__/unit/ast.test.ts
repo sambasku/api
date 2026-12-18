@@ -7,6 +7,7 @@ import {
   probeAstAgainstRows,
 } from '../../domain/ast';
 import { effectiveCatalogGeoScope } from '../../domain/ast-v2';
+import { probeOpendataV1Rows } from '../../application/opendata-v1-contract';
 
 const validAstJson = JSON.stringify({
   reshape: { op: 'identity' },
@@ -89,6 +90,39 @@ describe('probeAstAgainstRows', () => {
       'line',
     );
     expect(reason).toBe('ROWS_MISSING_FIELD');
+  });
+
+  it('OK tabel hotel walaupun chart_type pie dan output_kind chart di DB', () => {
+    const hotelAst = parseAstDocumentV1(
+      JSON.stringify({
+        reshape: { op: 'identity' },
+        filter: { field: 'tahun', eq: '2024' },
+        join: {
+          local: { entity: 'kabupaten', field: 'name' },
+          source: { field: '_' },
+          normalize: [],
+          aliases: [],
+        },
+        encoding: {
+          x: { field: 'tahun', type: 'year', label: 'Tahun' },
+          y: { field: 'keterangan', type: 'string', label: 'Nama hotel' },
+          table_columns: [
+            { field: 'no', type: 'int', label: 'No' },
+            { field: 'keterangan', type: 'string', label: 'Nama hotel' },
+            { field: 'jumlah', type: 'string', label: 'Alamat' },
+          ],
+        },
+      }),
+    )!;
+    const rows = [
+      {
+        keterangan: 'HOTEL A',
+        jumlah: 'Jl. Contoh',
+        tahun: '2024',
+        no: '1',
+      },
+    ];
+    expect(probeOpendataV1Rows(hotelAst, rows, 'pie', 'chart')).toBe('OK');
   });
 
   it('OK tabel hotel kabupaten (kolom teks + filter tahun)', () => {
