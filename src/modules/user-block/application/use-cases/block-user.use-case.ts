@@ -14,10 +14,16 @@ export type BlockUserResult = {
   created: boolean;
 };
 
+/** Hapus sisi ikuti kedua arah saat blokir. */
+export interface FollowEdgeCleaner {
+  deleteBetween(a: string, b: string): Promise<void>;
+}
+
 export class BlockUserUseCase {
   constructor(
     private readonly blocks: UserBlockRepository,
     private readonly users: UserRepository,
+    private readonly followEdges: FollowEdgeCleaner,
   ) {}
 
   async execute(blockerId: string, blockedId: string): Promise<BlockUserResult> {
@@ -44,6 +50,7 @@ export class BlockUserUseCase {
 
     const existed = await this.blocks.isBlocked(blockerId, blockedId);
     const block = await this.blocks.create(blockerId, blockedId);
+    await this.followEdges.deleteBetween(blockerId, blockedId);
     return { block, created: !existed };
   }
 }

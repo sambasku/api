@@ -1982,6 +1982,13 @@
       "when": 1802238807000,
       "tag": "0282_fts_au_skip_unchanged",
       "breakpoints": true
+    },
+    {
+      "idx": 283,
+      "version": "6",
+      "when": 1802238808000,
+      "tag": "0283_user_follows",
+      "breakpoints": true
     }
   ]
 }

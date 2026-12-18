@@ -30,45 +30,52 @@ function makeDeps(overrides: { target?: { id: string; deletedAt: Date | null } |
     ),
   } as unknown as UserRepository;
 
-  return { blocks, users };
+  const follows = {
+    deleteBetween: vi.fn().mockResolvedValue(undefined),
+  };
+
+  return { blocks, users, follows };
 }
 
 describe('BlockUserUseCase', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('anonim → ForbiddenError', async () => {
-    const { blocks, users } = makeDeps();
+    const { blocks, users, follows } = makeDeps();
     await expect(
-      new BlockUserUseCase(blocks, users).execute(ANONIM_USER_ID, TARGET),
+      new BlockUserUseCase(blocks, users, follows).execute(ANONIM_USER_ID, TARGET),
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it('blokir diri sendiri → BadRequest', async () => {
-    const { blocks, users } = makeDeps();
+    const { blocks, users, follows } = makeDeps();
     await expect(
-      new BlockUserUseCase(blocks, users).execute(BLOCKER, BLOCKER),
+      new BlockUserUseCase(blocks, users, follows).execute(BLOCKER, BLOCKER),
     ).rejects.toBeInstanceOf(BadRequestError);
   });
 
   it('target tidak ada → NotFound', async () => {
-    const { blocks, users } = makeDeps({ target: null });
+    const { blocks, users, follows } = makeDeps({ target: null });
     await expect(
-      new BlockUserUseCase(blocks, users).execute(BLOCKER, TARGET),
+      new BlockUserUseCase(blocks, users, follows).execute(BLOCKER, TARGET),
     ).rejects.toBeInstanceOf(NotFoundError);
+    expect(follows.deleteBetween).not.toHaveBeenCalled();
   });
 
   it('sukses create', async () => {
-    const { blocks, users } = makeDeps();
-    const result = await new BlockUserUseCase(blocks, users).execute(BLOCKER, TARGET);
+    const { blocks, users, follows } = makeDeps();
+    const result = await new BlockUserUseCase(blocks, users, follows).execute(BLOCKER, TARGET);
     expect(blocks.create).toHaveBeenCalledWith(BLOCKER, TARGET);
     expect(result.block.blockedId).toBe(TARGET);
     expect(result.created).toBe(true);
+    expect(follows.deleteBetween).toHaveBeenCalledWith(BLOCKER, TARGET);
   });
 
   it('duplikat → created false', async () => {
-    const { blocks, users } = makeDeps();
+    const { blocks, users, follows } = makeDeps();
     (blocks.isBlocked as ReturnType<typeof vi.fn>).mockResolvedValue(true);
-    const result = await new BlockUserUseCase(blocks, users).execute(BLOCKER, TARGET);
+    const result = await new BlockUserUseCase(blocks, users, follows).execute(BLOCKER, TARGET);
     expect(result.created).toBe(false);
+    expect(follows.deleteBetween).toHaveBeenCalledWith(BLOCKER, TARGET);
   });
 });

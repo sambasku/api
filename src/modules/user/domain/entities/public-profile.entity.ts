@@ -45,6 +45,12 @@ export interface PublicProfile {
   activeBorderAssetKind: 'image' | 'lottie' | null;
   stats: PublicProfileStats;
   leveling: PublicProfileLeveling;
+  /** Viewer sedang mengikuti profil ini. false bila anonim. */
+  isFollowing: boolean;
+  followersCount: number;
+  followingCount: number;
+  /** null bila viewer tidak mengikuti. */
+  notifyBekesah: boolean | null;
 }
 
 /** Baris aman untuk SELECT publik: tanpa email/phone/hash/is_active. */

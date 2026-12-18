@@ -18,6 +18,7 @@ import {
   passwordResetTokens,
   refreshTokens,
   userBlocks,
+  userFollows,
   usernameChanges,
   users,
   verifierApplications,
@@ -80,6 +81,9 @@ export class AccountErasureRepositoryImpl implements AccountErasureRepository {
       await tx
         .delete(userBlocks)
         .where(or(eq(userBlocks.blockerId, userId), eq(userBlocks.blockedId, userId)));
+      await tx
+        .delete(userFollows)
+        .where(or(eq(userFollows.followerId, userId), eq(userFollows.followeeId, userId)));
 
       // Silsilah milik user dihapus total (data keluarga = data pribadi);
       // keanggotaan di silsilah orang lain cukup dilepas.

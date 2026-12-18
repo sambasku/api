@@ -634,6 +634,15 @@ import { BlockUserUseCase } from "@/modules/user-block/application/use-cases/blo
 import { UnblockUserUseCase } from "@/modules/user-block/application/use-cases/unblock-user.use-case";
 import { ListMyBlocksUseCase } from "@/modules/user-block/application/use-cases/list-my-blocks.use-case";
 import { UserBlockController } from "@/modules/user-block/presentation/v1/user-block.controller";
+import { UserFollowRepositoryImpl } from "@/modules/user-follow/infrastructure/user-follow.repository.impl";
+import { FollowUserUseCase } from "@/modules/user-follow/application/use-cases/follow-user.use-case";
+import { UnfollowUserUseCase } from "@/modules/user-follow/application/use-cases/unfollow-user.use-case";
+import { UpdateFollowNotifyUseCase } from "@/modules/user-follow/application/use-cases/update-follow-notify.use-case";
+import {
+  ListFollowersUseCase,
+  ListFollowingUseCase,
+} from "@/modules/user-follow/application/use-cases/list-follows.use-case";
+import { UserFollowController } from "@/modules/user-follow/presentation/v1/user-follow.controller";
 import { JinyeAuthorMuteRepositoryImpl } from "@/modules/jinye-author-mute/infrastructure/jinye-author-mute.repository.impl";
 import { MuteJinyeAuthorUseCase } from "@/modules/jinye-author-mute/application/use-cases/mute-jinye-author.use-case";
 import { UnmuteJinyeAuthorUseCase } from "@/modules/jinye-author-mute/application/use-cases/unmute-jinye-author.use-case";
@@ -723,10 +732,18 @@ export const deviceTokenRepo = new DeviceTokenRepositoryImpl(db);
 export const pushSender = createPushSender();
 export const notificationRepo = new NotificationRepositoryImpl(db);
 export const userBlockRepo = new UserBlockRepositoryImpl(db);
+export const userFollowRepo = new UserFollowRepositoryImpl(db);
 export const userBlockController = new UserBlockController({
-  block: new BlockUserUseCase(userBlockRepo, userRepo),
+  block: new BlockUserUseCase(userBlockRepo, userRepo, userFollowRepo),
   unblock: new UnblockUserUseCase(userBlockRepo),
   list: new ListMyBlocksUseCase(userBlockRepo),
+});
+export const userFollowController = new UserFollowController({
+  follow: new FollowUserUseCase(userFollowRepo, userRepo, userBlockRepo),
+  unfollow: new UnfollowUserUseCase(userFollowRepo, userRepo),
+  updateNotify: new UpdateFollowNotifyUseCase(userFollowRepo, userRepo),
+  listFollowing: new ListFollowingUseCase(userFollowRepo, userRepo),
+  listFollowers: new ListFollowersUseCase(userFollowRepo, userRepo),
 });
 export const jinyeAuthorMuteRepo = new JinyeAuthorMuteRepositoryImpl(db);
 export const jinyeAuthorMuteController = new JinyeAuthorMuteController({
@@ -2272,8 +2289,10 @@ export const bookmarkController = new BookmarkController({
 
 export const publicUserRepo = new PublicUserRepositoryImpl(db);
 export const userController = new UserController({
-  getPublicProfile: new GetPublicProfileUseCase(publicUserRepo, (userId) =>
-    aboutRepo.findActiveSponsorshipByUserId(userId),
+  getPublicProfile: new GetPublicProfileUseCase(
+    publicUserRepo,
+    (userId) => aboutRepo.findActiveSponsorshipByUserId(userId),
+    (viewerId, userId) => userFollowRepo.relationForViewer(viewerId, userId),
   ),
   getPublicActivity: new GetPublicActivityUseCase(
     publicUserRepo,
