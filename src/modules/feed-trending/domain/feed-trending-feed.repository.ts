@@ -18,8 +18,9 @@ export interface TrendingFeedRow {
 export interface FeedTrendingFeedRepository {
   /**
    * Satu query: generation terpilih (cursor, fallback ke terbaru bila sudah
-   * di-prune) JOIN visibilitas + exclude-self + kill switch `fyp_enabled`.
-   * Kill switch mati / snapshot kosong = `[]`.
+   * di-prune) + `UNION ALL` per tipe (INNER JOIN visibilitas) + exclude-self
+   * + kill switch `fyp_enabled`. Kill switch mati / snapshot kosong = `[]`.
+   * (api#142 #2: bukan 9 LEFT JOIN pada tiap baris snapshot.)
    */
   listVisible(opts: {
     /** Waktu acuan membuang acara yang sudah lewat. Default: sekarang. */
