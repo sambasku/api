@@ -28,4 +28,9 @@ describe('profile-activity-kinds', () => {
     expect(profileCategoryOfEvent('jinye_created')).toBe('sosial');
     expect(profileCategoryOfEvent('word_created')).toBe('kamus');
   });
+
+  it('profileCategoryOfEvent: bekesah → kind wire bekesah', () => {
+    expect(profileCategoryOfEvent('bekesah_created')).toBe('bekesah');
+    expect(profileCategoryOfEvent('bekesah_reposted')).toBe('bekesah');
+  });
 });

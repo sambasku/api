@@ -189,8 +189,16 @@ export function profileKindsForFilter(
 
 export function profileCategoryOfEvent(
   kind: ActivityEventKind,
-): 'kamus' | 'explore' | 'sosial' | 'avatar_update' {
+):
+  | 'kamus'
+  | 'explore'
+  | 'sosial'
+  | 'bekesah'
+  | 'avatar_update' {
   if (kind === 'user_avatar_updated') return 'avatar_update';
+  if (kind === 'bekesah_created' || kind === 'bekesah_reposted') {
+    return 'bekesah';
+  }
   if (SOSIAL_KIND_SET.has(kind)) return 'sosial';
   if (EXPLORE_KIND_SET.has(kind)) return 'explore';
   if (KAMUS_KIND_SET.has(kind)) return 'kamus';

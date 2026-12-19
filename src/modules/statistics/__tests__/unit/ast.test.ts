@@ -125,6 +125,36 @@ describe('probeAstAgainstRows', () => {
     expect(probeOpendataV1Rows(hotelAst, rows, 'pie', 'chart')).toBe('OK');
   });
 
+  it('tabel kolom url: URL HTTPS OK', () => {
+    const ast = parseAstDocumentV1(
+      JSON.stringify({
+        reshape: { op: 'identity' },
+        join: {
+          local: { entity: 'kabupaten', field: 'name' },
+          source: { field: '_' },
+          normalize: [],
+          aliases: [],
+        },
+        encoding: {
+          y: { field: 'nama', type: 'string', label: 'Nama' },
+          table_columns: [
+            { field: 'no', type: 'int', label: 'No' },
+            { field: 'web', type: 'url', label: 'Situs' },
+            { field: 'nama', type: 'string', label: 'Nama' },
+          ],
+        },
+      }),
+    )!;
+    const okRows = [
+      {
+        web: 'https://example.com/x',
+        nama: 'Hotel A',
+        no: '1',
+      },
+    ];
+    expect(probeOpendataV1Rows(ast, okRows, 'line', 'table')).toBe('OK');
+  });
+
   it('tabel kolom image: URL HTTPS OK, http gagal', () => {
     const ast = parseAstDocumentV1(
       JSON.stringify({

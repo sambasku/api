@@ -101,6 +101,7 @@ export type PublicProfileActivityFilter =
 export type PublicActivityKind =
   | ProfileActivityChipFilter
   | LegacyProfileActivityFilter
+  | 'bekesah'
   | 'verification'
   | 'avatar_update'
   | 'vote';

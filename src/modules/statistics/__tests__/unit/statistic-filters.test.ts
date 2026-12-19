@@ -59,6 +59,16 @@ describe('statistic-filters', () => {
     if (r.ok) expect(r.active.tahun).toBe('2024');
   });
 
+  it('enum default masuk opsi walau belum ada di baris upstream', () => {
+    const ast = hotelAst(true);
+    ast.filters![0]!.default = '2025';
+    const opts = buildConsumerFilterOptions(ast, rows);
+    expect(opts.tahun).toContain('2025');
+    const r = resolveActiveConsumerFilters(ast, {}, opts);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.active.tahun).toBe('2025');
+  });
+
   it('rejects unknown tahun query', () => {
     const opts = buildConsumerFilterOptions(hotelAst(true), rows);
     const r = resolveActiveConsumerFilters(hotelAst(true), { tahun: '1999' }, opts);

@@ -11,8 +11,8 @@ export type AstNormalizeOp = 'nfc' | 'trim' | 'collapseSpace';
 
 export type AstFieldType = 'year' | 'int' | 'string';
 
-/** Hanya `encoding.table_columns`: string di baris = URL gambar HTTPS. */
-export type AstTableColumnType = AstFieldType | 'image';
+/** Hanya `encoding.table_columns`: string URL HTTPS (gambar atau tautan). */
+export type AstTableColumnType = AstFieldType | 'image' | 'url';
 
 export interface AstEncodingSlot {
   field: string;
@@ -88,7 +88,13 @@ export type AstProbeReason =
 
 const ALLOWED_NORMALIZE = new Set<AstNormalizeOp>(['nfc', 'trim', 'collapseSpace']);
 const ALLOWED_FIELD_TYPES = new Set<AstFieldType>(['year', 'int', 'string']);
-const TABLE_COLUMN_TYPES = new Set<AstTableColumnType>(['year', 'int', 'string', 'image']);
+const TABLE_COLUMN_TYPES = new Set<AstTableColumnType>([
+  'year',
+  'int',
+  'string',
+  'image',
+  'url',
+]);
 const MAX_ROWS = 5000;
 
 export function isHttpsUrl(s: string): boolean {
@@ -249,28 +255,9 @@ export function parseAstDocumentV1(rawJson: string): AstDocumentV1 | null {
     encoding.table_columns = table_columns;
   }
 
-  let filter: AstRowFilter | undefined;
-  const filterRaw = parsed.filter;
-  if (filterRaw !== undefined) {
-    if (!isPlainObject(filterRaw)) return null;
-    if (!isString(filterRaw.field) || filterRaw.field.length === 0) return null;
-    if (!isString(filterRaw.eq) || filterRaw.eq.length === 0) return null;
-    filter = { field: filterRaw.field, eq: filterRaw.eq };
-  }
-
-  let filters: AstFilterSpec[] | undefined;
-  const filtersRaw = parsed.filters;
-  if (filtersRaw !== undefined) {
-    if (!Array.isArray(filtersRaw) || filtersRaw.length === 0) return null;
-    const seen = new Set<string>();
-    filters = [];
-    for (const item of filtersRaw) {
-      const spec = parseFilterSpec(item);
-      if (!spec || seen.has(spec.field)) return null;
-      seen.add(spec.field);
-      filters.push(spec);
-    }
-  }
+  const filterSection = parseAstFilterSection(parsed);
+  if (filterSection === null) return null;
+  const { filter, filters } = filterSection;
 
   return {
     reshape: { op: 'identity' },
@@ -313,11 +300,41 @@ function probeSlotValue(
     if (n < 1900 || n > 2100) return 'YEAR_PARSE_FAILED';
     return 'OK';
   }
-  if (slot.type === 'image') {
+  if (slot.type === 'image' || slot.type === 'url') {
     if (!isHttpsUrl(raw)) return 'IMAGE_URL_INVALID';
     return 'OK';
   }
   return 'OK';
+}
+
+/** `filter` + `filters[]` dari root dokumen AST (dipakai v1 dan v2). */
+export function parseAstFilterSection(
+  parsed: Record<string, unknown>,
+): { filter?: AstRowFilter; filters?: AstFilterSpec[] } | null {
+  let filter: AstRowFilter | undefined;
+  const filterRaw = parsed.filter;
+  if (filterRaw !== undefined) {
+    if (!isPlainObject(filterRaw)) return null;
+    if (!isString(filterRaw.field) || filterRaw.field.length === 0) return null;
+    if (!isString(filterRaw.eq) || filterRaw.eq.length === 0) return null;
+    filter = { field: filterRaw.field, eq: filterRaw.eq };
+  }
+
+  let filters: AstFilterSpec[] | undefined;
+  const filtersRaw = parsed.filters;
+  if (filtersRaw !== undefined) {
+    if (!Array.isArray(filtersRaw) || filtersRaw.length === 0) return null;
+    const seen = new Set<string>();
+    filters = [];
+    for (const item of filtersRaw) {
+      const spec = parseFilterSpec(item);
+      if (!spec || seen.has(spec.field)) return null;
+      seen.add(spec.field);
+      filters.push(spec);
+    }
+  }
+
+  return { filter, filters };
 }
 
 /** Probe dokumen + rows datar. */

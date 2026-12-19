@@ -183,6 +183,58 @@ describe('GetStatisticUseCase', () => {
     });
   });
 
+  it('inline v2: filters[] + slice baris', async () => {
+    const astJsonInline = JSON.stringify({
+      reshape: { op: 'identity' },
+      join: {
+        local: { entity: 'kabupaten', field: 'name' },
+        source: { field: '_' },
+        normalize: [],
+        aliases: [],
+      },
+      encoding: {
+        y: { field: 'keterangan', type: 'string', label: 'Nama' },
+        table_columns: [
+          { field: 'no', type: 'int', label: 'No' },
+          { field: 'keterangan', type: 'string', label: 'Nama' },
+        ],
+      },
+      filters: [
+        {
+          field: 'tahun',
+          type: 'year',
+          label: 'Tahun',
+          ui: 'enum',
+          default: '2024',
+        },
+      ],
+      data: [
+        { tahun: '2023', keterangan: 'Lama' },
+        { tahun: '2024', keterangan: 'Baru' },
+      ],
+    });
+    const uc = new GetStatisticUseCase(
+      makeRepo(
+        makeRow({
+          mapVersion: 2,
+          sourceAdapter: 'ast_inline_v2',
+          sourceUrl: '',
+          outputKind: 'table',
+          geoScope: 'kabupaten',
+          astJson: astJsonInline,
+        }),
+      ),
+    );
+    const result = await uc.execute('penduduk-jenis-kelamin');
+    expect(result.enabled).toBe(true);
+    if (result.enabled) {
+      expect(result.filterOptions.tahun).toEqual(['2024', '2023']);
+      expect(result.activeFilters.tahun).toBe('2024');
+      expect(result.rows).toHaveLength(1);
+      expect(result.rows[0]?.keterangan).toBe('Baru');
+    }
+  });
+
   it('CONTRACT_BROKEN bila jumlah bertitik', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(
       new Response(

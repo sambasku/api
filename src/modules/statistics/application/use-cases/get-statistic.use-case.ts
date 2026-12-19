@@ -1,5 +1,5 @@
 import { BadRequestError, NotFoundError } from '@/shared/errors/app-error';
-import type { AstDocumentV1, StatisticChartType } from '../../domain/ast';
+import type { StatisticChartType } from '../../domain/ast';
 import { parseAstDocumentV1 } from '../../domain/ast';
 import {
   effectiveOpendataOutputKind,
@@ -8,6 +8,7 @@ import {
 } from '../opendata-v1-contract';
 import type { StatisticGeoEntity, StatisticOutputKind } from '../../domain/ast-v2';
 import {
+  consumerRowAstFromV2,
   effectiveCatalogGeoScope,
   extractInlineDataRows,
   parseAstDocumentV2,
@@ -210,16 +211,16 @@ export class GetStatisticUseCase {
       return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
     }
 
-    const astV1 = ast as unknown as AstDocumentV1;
-    const filterOptions = buildConsumerFilterOptions(astV1, inlineRows);
-    const resolved = resolveActiveConsumerFilters(astV1, filterQuery, filterOptions);
+    const consumerAst = consumerRowAstFromV2(ast);
+    const filterOptions = buildConsumerFilterOptions(consumerAst, inlineRows);
+    const resolved = resolveActiveConsumerFilters(consumerAst, filterQuery, filterOptions);
     if (!resolved.ok) {
       throw new BadRequestError(
         'FILTER_INVALID',
         'Nilai filter tidak valid untuk statistik ini.',
       );
     }
-    const rows = prepareOpendataV1Rows(astV1, inlineRows, resolved.active);
+    const rows = prepareOpendataV1Rows(consumerAst, inlineRows, resolved.active);
     const probe = probeAstV2(ast, rows, row.chartType, row.outputKind);
     if (probe !== 'OK') {
       return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };

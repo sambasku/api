@@ -5,7 +5,9 @@ export function inferAstFieldType(ast: AstDocumentV1, field: string): AstFieldTy
   const x = ast.encoding.x;
   if (x?.field === field) return x.type;
   for (const col of ast.encoding.table_columns ?? []) {
-    if (col.field === field) return col.type === 'image' ? 'string' : col.type;
+    if (col.field === field) {
+      return col.type === 'image' || col.type === 'url' ? 'string' : col.type;
+    }
   }
   for (const slot of [ast.encoding.y, ast.encoding.series, ast.encoding.slice]) {
     if (slot?.field === field) return slot.type;
@@ -77,8 +79,17 @@ export function buildConsumerFilterOptions(
       options[spec.field] = ['false', 'true'];
       continue;
     }
-    const raw = distinctFieldValues(upstreamRows, spec.field);
-    options[spec.field] = sortFilterOptionValues(spec.type, raw);
+    let values = sortFilterOptionValues(
+      spec.type,
+      distinctFieldValues(upstreamRows, spec.field),
+    );
+    if (spec.ui === 'enum' && spec.default) {
+      const d = spec.default.trim();
+      if (d.length > 0 && !values.includes(d)) {
+        values = sortFilterOptionValues(spec.type, [...values, d]);
+      }
+    }
+    options[spec.field] = values;
   }
   return options;
 }

@@ -10,7 +10,12 @@ import type {
   AstTableColumnSlot,
   StatisticChartType,
 } from './ast';
-import { isHttpsUrl, parseTableColumnSlot, probeAstAgainstRows } from './ast';
+import {
+  isHttpsUrl,
+  parseAstFilterSection,
+  parseTableColumnSlot,
+  probeAstAgainstRows,
+} from './ast';
 
 export type StatisticGeoEntity = 'kabupaten' | 'kecamatan' | 'desa';
 
@@ -24,6 +29,7 @@ export type AstPayloadV2 =
 export interface AstDocumentV2 {
   reshape: { op: 'identity' };
   filter?: import('./ast').AstRowFilter;
+  filters?: import('./ast').AstFilterSpec[];
   join: {
     local: { entity: StatisticGeoEntity; field: string };
     source: { field: string };
@@ -144,14 +150,9 @@ export function parseAstDocumentV2(rawJson: string): AstDocumentV2 | null {
     encoding.table_columns = table_columns;
   }
 
-  let filter: import('./ast').AstRowFilter | undefined;
-  const filterRaw = parsed.filter;
-  if (filterRaw !== undefined) {
-    if (!isPlainObject(filterRaw)) return null;
-    if (!isString(filterRaw.field) || filterRaw.field.length === 0) return null;
-    if (!isString(filterRaw.eq) || filterRaw.eq.length === 0) return null;
-    filter = { field: filterRaw.field, eq: filterRaw.eq };
-  }
+  const filterSection = parseAstFilterSection(parsed);
+  if (filterSection === null) return null;
+  const { filter, filters } = filterSection;
 
   const doc: AstDocumentV2 = {
     reshape: { op: 'identity' },
@@ -164,8 +165,20 @@ export function parseAstDocumentV2(rawJson: string): AstDocumentV2 | null {
     encoding,
   };
   if (filter) doc.filter = filter;
+  if (filters) doc.filters = filters;
   if (payload) doc.payload = payload;
   return doc;
+}
+
+/** Baris + filter konsumen memakai kontrak v1 (join tidak dipakai saat slice baris). */
+export function consumerRowAstFromV2(ast: AstDocumentV2): AstDocumentV1 {
+  return {
+    reshape: ast.reshape,
+    join: ast.join as unknown as AstDocumentV1['join'],
+    filter: ast.filter,
+    filters: ast.filters,
+    encoding: ast.encoding,
+  };
 }
 
 export function extractInlineDataRows(rawJson: string): Record<string, unknown>[] | null {
@@ -216,7 +229,7 @@ function probeSlotValue(
     if (n < 1900 || n > 2100) return 'YEAR_PARSE_FAILED';
     return 'OK';
   }
-  if ((slot.type as string) === 'image') {
+  if ((slot.type as string) === 'image' || (slot.type as string) === 'url') {
     if (!isHttpsUrl(raw)) return 'IMAGE_URL_INVALID';
     return 'OK';
   }
