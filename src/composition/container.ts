@@ -1471,7 +1471,7 @@ export const regionController = new RegionController(
 
 export const statisticRepo = new StatisticRepositoryImpl(db);
 export const statisticsController = new StatisticsController(
-  new GetStatisticUseCase(statisticRepo),
+  new GetStatisticUseCase(statisticRepo, regionRepo),
   new ListEnabledStatisticsUseCase(statisticRepo),
   new CreateDataProviderUseCase(statisticRepo),
   new UpdateDataProviderUseCase(statisticRepo),

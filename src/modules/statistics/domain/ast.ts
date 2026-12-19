@@ -4,6 +4,8 @@
  */
 
 import { cellAsBoolean, cellAsString } from './ast-filter-utils';
+import type { AstSourceUrlMapEntry } from './source-url-map';
+import { parseSourceUrlMapField } from './source-url-map';
 
 export type StatisticChartType = 'line' | 'bar_vertical' | 'bar_horizontal' | 'pie';
 
@@ -57,6 +59,7 @@ export interface AstFilterSpec {
 export interface AstDocumentV1 {
   reshape: { op: 'identity' };
   join: AstJoin;
+  source_url_map?: AstSourceUrlMapEntry[];
   filter?: AstRowFilter;
   filters?: AstFilterSpec[];
   encoding: {
@@ -259,7 +262,10 @@ export function parseAstDocumentV1(rawJson: string): AstDocumentV1 | null {
   if (filterSection === null) return null;
   const { filter, filters } = filterSection;
 
-  return {
+  const sourceUrlMapParsed = parseSourceUrlMapField(parsed.source_url_map);
+  if (sourceUrlMapParsed === null) return null;
+
+  const doc: AstDocumentV1 = {
     reshape: { op: 'identity' },
     join: {
       local: { entity: local.entity as AstJoinEntity, field: local.field },
@@ -271,6 +277,10 @@ export function parseAstDocumentV1(rawJson: string): AstDocumentV1 | null {
     filters,
     encoding,
   };
+  if (sourceUrlMapParsed !== undefined) {
+    doc.source_url_map = sourceUrlMapParsed;
+  }
+  return doc;
 }
 
 export function applyRowFilterEq(

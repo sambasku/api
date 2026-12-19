@@ -4,6 +4,8 @@ import {
   resolveStatisticOriginUrl,
 } from '../../application/use-cases/get-statistic.use-case';
 import type { DataStatisticWithProvider } from '../../domain/entities/statistic.entity';
+import type { Region } from '@/modules/region/domain/entities/region.entity';
+import type { RegionRepository } from '@/modules/region/domain/repositories/region.repository';
 import type { StatisticRepository } from '../../domain/repositories/statistic.repository';
 
 const astJson = JSON.stringify({
@@ -26,6 +28,8 @@ function makeRow(overrides: Partial<DataStatisticWithProvider> = {}): DataStatis
     id: '01STATISTIC00000000000001',
     slug: 'penduduk-jenis-kelamin',
     providerId: '01PROVIDER000000000000001',
+    categoryId: null,
+    category: null,
     enabled: true,
     geoScope: 'kecamatan',
     outputKind: 'chart',
@@ -53,8 +57,53 @@ function makeRow(overrides: Partial<DataStatisticWithProvider> = {}): DataStatis
   };
 }
 
+function makeRegion(overrides: Partial<Region> = {}): Region {
+  return {
+    id: '01REGION0000000000000001',
+    slug: 'selakau-timur',
+    name: 'Selakau Timur',
+    type: 'kecamatan',
+    parentId: null,
+    code: null,
+    adm1Code: null,
+    adm2Code: null,
+    adm3Code: null,
+    adm4Code: null,
+    wikipediaUrl: null,
+    lat: null,
+    lng: null,
+    status: 'published',
+    sortOrder: 0,
+    createdAt: new Date(),
+    updatedAt: null,
+    ...overrides,
+  };
+}
+
+function makeRegionRepo(region: Region | null = makeRegion()): RegionRepository {
+  return {
+    create: vi.fn(),
+    update: vi.fn(),
+    softDelete: vi.fn(),
+    findById: vi.fn(),
+    findBySlug: vi.fn().mockResolvedValue(region),
+    findByIdOrSlug: vi.fn(),
+    list: vi.fn(),
+    listPublishedCatalog: vi.fn(),
+    countActiveChildren: vi.fn(),
+    countPlacesUsing: vi.fn(),
+  };
+}
+
 function makeRepo(row: DataStatisticWithProvider | null): StatisticRepository {
   return {
+    listCategories: vi.fn(),
+    findCategoryById: vi.fn(),
+    findCategoryBySlug: vi.fn(),
+    countStatisticsUsingCategory: vi.fn(),
+    createCategory: vi.fn(),
+    updateCategory: vi.fn(),
+    deleteCategory: vi.fn(),
     createProvider: vi.fn(),
     updateProvider: vi.fn(),
     findProviderById: vi.fn(),
@@ -65,6 +114,7 @@ function makeRepo(row: DataStatisticWithProvider | null): StatisticRepository {
     findStatisticById: vi.fn(),
     findStatisticBySlug: vi.fn().mockResolvedValue(row),
     listEnabledStatisticsPage: vi.fn(),
+    listEnabledCategoryFacets: vi.fn(),
     listAllStatistics: vi.fn(),
   };
 }
@@ -80,7 +130,10 @@ describe('resolveStatisticOriginUrl', () => {
 
 describe('GetStatisticUseCase', () => {
   it('DISABLED bila master mati', async () => {
-    const uc = new GetStatisticUseCase(makeRepo(makeRow({ enabled: false })));
+    const uc = new GetStatisticUseCase(
+      makeRepo(makeRow({ enabled: false })),
+      makeRegionRepo(),
+    );
     const result = await uc.execute('penduduk-jenis-kelamin');
     expect(result).toEqual({
       enabled: false,
@@ -106,7 +159,7 @@ describe('GetStatisticUseCase', () => {
         { status: 200 },
       ),
     );
-    const uc = new GetStatisticUseCase(makeRepo(makeRow()), fetchImpl);
+    const uc = new GetStatisticUseCase(makeRepo(makeRow()), makeRegionRepo(), fetchImpl);
     const result = await uc.execute('penduduk-jenis-kelamin');
     expect(result.enabled).toBe(true);
     if (result.enabled) {
@@ -135,7 +188,7 @@ describe('GetStatisticUseCase', () => {
         { status: 200 },
       ),
     );
-    const uc = new GetStatisticUseCase(makeRepo(makeRow()), fetchImpl);
+    const uc = new GetStatisticUseCase(makeRepo(makeRow()), makeRegionRepo(), fetchImpl);
     const result = await uc.execute('penduduk-jenis-kelamin');
     expect(result.enabled).toBe(true);
     if (result.enabled) {
@@ -161,6 +214,7 @@ describe('GetStatisticUseCase', () => {
     );
     const uc = new GetStatisticUseCase(
       makeRepo(makeRow({ astJson: JSON.stringify(ast) })),
+      makeRegionRepo(),
       fetchImpl,
     );
     const result = await uc.execute('penduduk-jenis-kelamin');
@@ -174,7 +228,10 @@ describe('GetStatisticUseCase', () => {
   it('AST_INVALID bila emptyAs bukan zero', async () => {
     const ast = JSON.parse(astJson) as { encoding: { y: Record<string, unknown> } };
     ast.encoding.y.emptyAs = 'null';
-    const uc = new GetStatisticUseCase(makeRepo(makeRow({ astJson: JSON.stringify(ast) })));
+    const uc = new GetStatisticUseCase(
+      makeRepo(makeRow({ astJson: JSON.stringify(ast) })),
+      makeRegionRepo(),
+    );
     const result = await uc.execute('penduduk-jenis-kelamin');
     expect(result).toEqual({
       enabled: false,
@@ -210,6 +267,7 @@ describe('GetStatisticUseCase', () => {
           astJson: astJsonInline,
         }),
       ),
+      makeRegionRepo(),
     );
     const result = await uc.execute('md-sample');
     expect(result.enabled).toBe(true);
@@ -246,6 +304,7 @@ describe('GetStatisticUseCase', () => {
           astJson: astJsonInline,
         }),
       ),
+      makeRegionRepo(),
     );
     const result = await uc.execute('md-chart-fallback');
     expect(result.enabled).toBe(true);
@@ -299,6 +358,7 @@ describe('GetStatisticUseCase', () => {
           astJson: astJsonInline,
         }),
       ),
+      makeRegionRepo(),
     );
     const result = await uc.execute('galeri-inline');
     expect(result.enabled).toBe(true);
@@ -338,6 +398,7 @@ describe('GetStatisticUseCase', () => {
           astJson: astJsonInline,
         }),
       ),
+      makeRegionRepo(),
     );
     const result = await uc.execute('inline-tabel');
     expect(result.enabled).toBe(true);
@@ -388,6 +449,7 @@ describe('GetStatisticUseCase', () => {
           astJson: astJsonInline,
         }),
       ),
+      makeRegionRepo(),
     );
     const result = await uc.execute('penduduk-jenis-kelamin');
     expect(result.enabled).toBe(true);
@@ -416,12 +478,95 @@ describe('GetStatisticUseCase', () => {
         { status: 200 },
       ),
     );
-    const uc = new GetStatisticUseCase(makeRepo(makeRow()), fetchImpl);
+    const uc = new GetStatisticUseCase(makeRepo(makeRow()), makeRegionRepo(), fetchImpl);
     const result = await uc.execute('penduduk-jenis-kelamin');
     expect(result).toEqual({
       enabled: false,
       slug: 'penduduk-jenis-kelamin',
       reason: 'CONTRACT_BROKEN',
     });
+  });
+
+  it('opendata: {id_wilayah} dari source_url_map + region_slug', async () => {
+    const jawaiId = '01MD5DDYS01C644Q05XNSF9J9G';
+    const astWithMap = JSON.stringify({
+      ...JSON.parse(astJson),
+      source_url_map: [{ localId: jawaiId, to: 'asdadasasd' }],
+    });
+    const fetchImpl = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          status: 200,
+          data: [
+            {
+              uraian: 'Selakau Timur',
+              keterangan: 'Perempuan',
+              jumlah: '100',
+              tahun: '2025',
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    const uc = new GetStatisticUseCase(
+      makeRepo(
+        makeRow({
+          astJson: astWithMap,
+          sourceUrl: 'https://vendor.test/wilayah/{id_wilayah}/json',
+        }),
+      ),
+      makeRegionRepo(makeRegion({ id: jawaiId, slug: 'selakau-timur' })),
+      fetchImpl,
+    );
+    const result = await uc.execute('penduduk-jenis-kelamin', {
+      region_slug: 'selakau-timur',
+    });
+    expect(result.enabled).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledWith(
+      'https://vendor.test/wilayah/asdadasasd/json',
+      expect.anything(),
+    );
+  });
+
+  it('opendata: source_url + source_page_url pakai template + region_slug', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          status: 200,
+          data: [
+            {
+              uraian: 'Selakau Timur',
+              keterangan: 'Perempuan',
+              jumlah: '100',
+              tahun: '2025',
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    const uc = new GetStatisticUseCase(
+      makeRepo(
+        makeRow({
+          sourceUrl: 'https://opendata.sambas.go.id/json/view/{slug}',
+          sourcePageUrl:
+            'https://opendata.sambas.go.id/Informasi/increment_click/{name}',
+        }),
+      ),
+      makeRegionRepo(),
+      fetchImpl,
+    );
+    const result = await uc.execute('penduduk-jenis-kelamin', {
+      region_slug: 'selakau-timur',
+    });
+    expect(result.enabled).toBe(true);
+    if (result.enabled) {
+      expect(fetchImpl).toHaveBeenCalledWith(
+        'https://opendata.sambas.go.id/json/view/selakau-timur',
+        expect.anything(),
+      );
+      expect(result.originUrl).toContain('Selakau%20Timur');
+    }
   });
 });

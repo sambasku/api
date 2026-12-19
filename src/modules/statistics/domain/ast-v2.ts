@@ -16,6 +16,8 @@ import {
   parseTableColumnSlot,
   probeAstAgainstRows,
 } from './ast';
+import type { AstSourceUrlMapEntry } from './source-url-map';
+import { parseSourceUrlMapField } from './source-url-map';
 
 export type StatisticGeoEntity = 'kabupaten' | 'kecamatan' | 'desa';
 
@@ -35,6 +37,7 @@ export type AstPayloadV2 =
 
 export interface AstDocumentV2 {
   reshape: { op: 'identity' };
+  source_url_map?: AstSourceUrlMapEntry[];
   filter?: import('./ast').AstRowFilter;
   filters?: import('./ast').AstFilterSpec[];
   join: {
@@ -182,6 +185,9 @@ export function parseAstDocumentV2(rawJson: string): AstDocumentV2 | null {
   if (filterSection === null) return null;
   const { filter, filters } = filterSection;
 
+  const sourceUrlMapParsed = parseSourceUrlMapField(parsed.source_url_map);
+  if (sourceUrlMapParsed === null) return null;
+
   const doc: AstDocumentV2 = {
     reshape: { op: 'identity' },
     join: {
@@ -195,6 +201,7 @@ export function parseAstDocumentV2(rawJson: string): AstDocumentV2 | null {
   if (filter) doc.filter = filter;
   if (filters) doc.filters = filters;
   if (payload) doc.payload = payload;
+  if (sourceUrlMapParsed !== undefined) doc.source_url_map = sourceUrlMapParsed;
   return doc;
 }
 
@@ -257,9 +264,12 @@ export function extractInlineDataRows(rawJson: string): Record<string, unknown>[
 /** Wire publik: jangan kirim ulang array data besar di ast. */
 export function sanitizeAstForWire(rawJson: string): Record<string, unknown> {
   const base = JSON.parse(rawJson) as Record<string, unknown>;
-  if ('data' in base) {
-    const { data: _d, ...rest } = base;
+  const strip = (obj: Record<string, unknown>) => {
+    const { data: _d, source_url_map: _m, ...rest } = obj;
     return rest;
+  };
+  if ('data' in base || 'source_url_map' in base) {
+    return strip(base);
   }
   return base;
 }

@@ -18,6 +18,16 @@ import type {
   UpdateDataProviderInput,
   UpdateDataStatisticInput,
 } from '../../domain/repositories/statistic.repository';
+import {
+  parseSourceUrlMapFromAstJson,
+  probeIdWilayahFromMap,
+} from '../../domain/source-url-map';
+import {
+  resolveStatisticUrlField,
+  STATISTIC_URL_PROBE_CONTEXT,
+  statisticUrlHasPlaceholder,
+  statisticUrlTemplateRequiresIdWilayah,
+} from '../../domain/statistic-url-template';
 
 /** Slug dari judul metadata. Huruf kecil, hyphen, max 100. */
 export function slugifyStatistic(title: string): string {
@@ -126,9 +136,31 @@ async function assertOpendataLiveProbe(input: {
   const mapVersion = input.mapVersion ?? 1;
   if (mapVersion !== 1 || input.sourceAdapter !== ADAPTER_OPENDATA) return;
   const ast = parseAstDocumentV1(input.astJson);
-  if (!ast || !input.sourceUrl?.trim()) return;
+  const rawSource = input.sourceUrl?.trim();
+  if (!ast || !rawSource) return;
+  const mapParsed = parseSourceUrlMapFromAstJson(input.astJson);
+  if (mapParsed === null) {
+    throw new BadRequestError('AST_INVALID', 'source_url_map tidak valid di ast_json.');
+  }
+  const probeCtx = {
+    ...STATISTIC_URL_PROBE_CONTEXT,
+    idWilayah:
+      probeIdWilayahFromMap(mapParsed ?? undefined) ??
+      STATISTIC_URL_PROBE_CONTEXT.idWilayah,
+  };
+  if (
+    statisticUrlTemplateRequiresIdWilayah(rawSource) &&
+    !probeCtx.idWilayah
+  ) {
+    throw new BadRequestError('VALIDATION_ERROR', 'source_url_map wajib untuk {id_wilayah}', [
+      { field: 'ast_json', message: 'Tambah source_url_map dengan localId + to.' },
+    ]);
+  }
+  const sourceUrl = statisticUrlHasPlaceholder(rawSource)
+    ? resolveStatisticUrlField(rawSource, probeCtx)
+    : rawSource;
   const result = await probeOpendataV1Master({
-    sourceUrl: input.sourceUrl.trim(),
+    sourceUrl,
     rowsPath: input.rowsPath,
     ast,
     chartType: input.chartType,
