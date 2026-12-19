@@ -11,6 +11,9 @@ export type AstNormalizeOp = 'nfc' | 'trim' | 'collapseSpace';
 
 export type AstFieldType = 'year' | 'int' | 'string';
 
+/** Hanya `encoding.table_columns`: string di baris = URL gambar HTTPS. */
+export type AstTableColumnType = AstFieldType | 'image';
+
 export interface AstEncodingSlot {
   field: string;
   type: AstFieldType;
@@ -61,8 +64,14 @@ export interface AstDocumentV1 {
     y: AstEncodingSlot;
     series?: AstEncodingSlot;
     slice?: AstEncodingSlot;
-    table_columns?: AstEncodingSlot[];
+    table_columns?: AstTableColumnSlot[];
   };
+}
+
+export interface AstTableColumnSlot {
+  field: string;
+  type: AstTableColumnType;
+  label: string;
 }
 
 export type AstProbeReason =
@@ -74,11 +83,21 @@ export type AstProbeReason =
   | 'ROWS_MISSING_FIELD'
   | 'INT_PARSE_FAILED'
   | 'YEAR_PARSE_FAILED'
+  | 'IMAGE_URL_INVALID'
   | 'TOO_MANY_ROWS';
 
 const ALLOWED_NORMALIZE = new Set<AstNormalizeOp>(['nfc', 'trim', 'collapseSpace']);
 const ALLOWED_FIELD_TYPES = new Set<AstFieldType>(['year', 'int', 'string']);
+const TABLE_COLUMN_TYPES = new Set<AstTableColumnType>(['year', 'int', 'string', 'image']);
 const MAX_ROWS = 5000;
+
+export function isHttpsUrl(s: string): boolean {
+  try {
+    return new URL(s).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -104,6 +123,20 @@ function parseEncodingSlot(raw: unknown, requireUnit = false): AstEncodingSlot |
     return null;
   }
   return slot;
+}
+
+export function parseTableColumnSlot(raw: unknown): AstTableColumnSlot | null {
+  if (!isPlainObject(raw)) return null;
+  if (!isString(raw.field) || raw.field.length === 0) return null;
+  if (!isString(raw.type) || !TABLE_COLUMN_TYPES.has(raw.type as AstTableColumnType)) {
+    return null;
+  }
+  if (!isString(raw.label) || raw.label.length === 0) return null;
+  return {
+    field: raw.field,
+    type: raw.type as AstTableColumnType,
+    label: raw.label,
+  };
 }
 
 const ALLOWED_FILTER_UI = new Set<AstFilterUi>(['enum', 'search', 'boolean']);
@@ -206,9 +239,9 @@ export function parseAstDocumentV1(rawJson: string): AstDocumentV1 | null {
   }
   if (encodingRaw.table_columns !== undefined) {
     if (!Array.isArray(encodingRaw.table_columns)) return null;
-    const table_columns: AstEncodingSlot[] = [];
+    const table_columns: AstTableColumnSlot[] = [];
     for (const col of encodingRaw.table_columns) {
-      const slot = parseEncodingSlot(col);
+      const slot = parseTableColumnSlot(col);
       if (!slot) return null;
       table_columns.push(slot);
     }
@@ -264,7 +297,10 @@ export function applyRowFilterEq(
   });
 }
 
-function probeSlotValue(slot: AstEncodingSlot, row: Record<string, unknown>): AstProbeReason {
+function probeSlotValue(
+  slot: AstEncodingSlot | AstTableColumnSlot,
+  row: Record<string, unknown>,
+): AstProbeReason {
   const raw = cellAsString(row, slot.field);
   if (raw === null) return 'ROWS_MISSING_FIELD';
   if (slot.type === 'int') {
@@ -275,6 +311,10 @@ function probeSlotValue(slot: AstEncodingSlot, row: Record<string, unknown>): As
     if (!/^\d{4}$/.test(raw)) return 'YEAR_PARSE_FAILED';
     const n = Number(raw);
     if (n < 1900 || n > 2100) return 'YEAR_PARSE_FAILED';
+    return 'OK';
+  }
+  if (slot.type === 'image') {
+    if (!isHttpsUrl(raw)) return 'IMAGE_URL_INVALID';
     return 'OK';
   }
   return 'OK';

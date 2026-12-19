@@ -5,7 +5,7 @@ export function inferAstFieldType(ast: AstDocumentV1, field: string): AstFieldTy
   const x = ast.encoding.x;
   if (x?.field === field) return x.type;
   for (const col of ast.encoding.table_columns ?? []) {
-    if (col.field === field) return col.type;
+    if (col.field === field) return col.type === 'image' ? 'string' : col.type;
   }
   for (const slot of [ast.encoding.y, ast.encoding.series, ast.encoding.slice]) {
     if (slot?.field === field) return slot.type;

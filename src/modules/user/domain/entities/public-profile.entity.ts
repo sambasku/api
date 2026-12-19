@@ -82,7 +82,7 @@ export interface MentionUserRow {
 }
 
 /** Filter query GET /users/:username/activity (#562 chip utama). */
-export type ProfileActivityChipFilter = 'kamus' | 'explore' | 'bekesah';
+export type ProfileActivityChipFilter = 'kamus' | 'explore' | 'sosial';
 
 /**
  * @deprecated Query app lama (Perbaikan/Komentar/Jinye/kontribusi) - masih diterima

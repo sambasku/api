@@ -1,8 +1,8 @@
 import type { ActivityEventKind } from './entities/activity-event.entity';
 import { FEED_CATEGORY_KINDS } from './merge-activity';
 
-/** Chip profil publik (#562). */
-export type ProfileChipCategory = 'kamus' | 'explore' | 'bekesah';
+/** Chip profil publik (#562, pemisahan kamus vs interaksi sosial). */
+export type ProfileChipCategory = 'kamus' | 'explore' | 'sosial';
 
 /** @deprecated Query app lama - subset kind tetap dipakai di repo. */
 export type LegacyProfileChipCategory =
@@ -14,6 +14,7 @@ export type LegacyProfileChipCategory =
 export type ProfileFilterCategory =
   | ProfileChipCategory
   | LegacyProfileChipCategory
+  | 'bekesah'
   | 'merged';
 
 export type ProfileExploreType =
@@ -29,10 +30,17 @@ export type ProfileExploreType =
   | 'layanan'
   | 'bejelujor';
 
-const BEKESAH_KINDS = [
+const SOSIAL_KINDS: ActivityEventKind[] = [
   'bekesah_created',
   'bekesah_reposted',
-] as const satisfies readonly ActivityEventKind[];
+  'jinye_created',
+  'jinye_reposted',
+  'jinye_quote_created',
+  'jinye_comment_created',
+  'comment_created',
+  'welcome_comment_created',
+  'discussion_created',
+];
 
 const KAMUS_KINDS: ActivityEventKind[] = [
   'word_created',
@@ -43,12 +51,6 @@ const KAMUS_KINDS: ActivityEventKind[] = [
   'suggestion_created',
   'contribution_submitted',
   ...(FEED_CATEGORY_KINDS.correction ?? []),
-  'comment_created',
-  'welcome_comment_created',
-  'jinye_created',
-  'jinye_reposted',
-  'jinye_quote_created',
-  'jinye_comment_created',
   'word_verified',
   'suggestion_selfapply',
   'tujuman_shared',
@@ -123,7 +125,7 @@ export const PROFILE_CHIP_KIND_SETS: Record<ProfileChipCategory, ActivityEventKi
   {
     kamus: KAMUS_KINDS,
     explore: EXPLORE_KINDS,
-    bekesah: [...BEKESAH_KINDS],
+    sosial: SOSIAL_KINDS,
   };
 
 export const PROFILE_EXPLORE_SUBTYPE_KINDS: Record<
@@ -160,19 +162,22 @@ export const PROFILE_EXPLORE_SUBTYPE_KINDS: Record<
 export const MERGED_PROFILE_KINDS: ActivityEventKind[] = [
   ...PROFILE_CHIP_KIND_SETS.kamus,
   ...PROFILE_CHIP_KIND_SETS.explore,
-  ...PROFILE_CHIP_KIND_SETS.bekesah,
+  ...PROFILE_CHIP_KIND_SETS.sosial,
   'user_avatar_updated',
 ];
 
 const KAMUS_KIND_SET = new Set<string>(KAMUS_KINDS);
 const EXPLORE_KIND_SET = new Set<string>(EXPLORE_KINDS);
-const BEKESAH_KIND_SET = new Set<string>(BEKESAH_KINDS);
+const SOSIAL_KIND_SET = new Set<string>(SOSIAL_KINDS);
 
 export function profileKindsForFilter(
   category: ProfileFilterCategory,
   exploreType?: ProfileExploreType,
 ): ActivityEventKind[] | null {
   if (category === 'merged') return null;
+  if (category === 'bekesah') {
+    return PROFILE_CHIP_KIND_SETS.sosial;
+  }
   if (category === 'explore' && exploreType) {
     return PROFILE_EXPLORE_SUBTYPE_KINDS[exploreType];
   }
@@ -184,9 +189,9 @@ export function profileKindsForFilter(
 
 export function profileCategoryOfEvent(
   kind: ActivityEventKind,
-): 'kamus' | 'explore' | 'bekesah' | 'avatar_update' {
+): 'kamus' | 'explore' | 'sosial' | 'avatar_update' {
   if (kind === 'user_avatar_updated') return 'avatar_update';
-  if (BEKESAH_KIND_SET.has(kind)) return 'bekesah';
+  if (SOSIAL_KIND_SET.has(kind)) return 'sosial';
   if (EXPLORE_KIND_SET.has(kind)) return 'explore';
   if (KAMUS_KIND_SET.has(kind)) return 'kamus';
   return 'kamus';

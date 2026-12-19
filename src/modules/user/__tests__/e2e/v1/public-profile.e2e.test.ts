@@ -256,7 +256,7 @@ describe.skipIf(!hasTestDb)('Public profile E2E v1 - GET /users/:username (19 do
     expect(body.data.items.length).toBeGreaterThanOrEqual(1);
     const item = body.data.items[0];
     expect(item).toMatchObject({
-      kind: expect.stringMatching(/^(kamus|explore|bekesah|avatar_update)$/),
+      kind: expect.stringMatching(/^(kamus|explore|sosial|avatar_update)$/),
       occurred_at: expect.any(String),
       summary: expect.any(String),
     });

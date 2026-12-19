@@ -3,8 +3,14 @@
  * Acuan: docs/STATISTIC_AST_BOOK.md + plan Data Statistik hub.
  */
 
-import type { AstDocumentV1, AstProbeReason, StatisticChartType } from './ast';
-import { probeAstAgainstRows, type AstEncodingSlot } from './ast';
+import type {
+  AstDocumentV1,
+  AstEncodingSlot,
+  AstProbeReason,
+  AstTableColumnSlot,
+  StatisticChartType,
+} from './ast';
+import { isHttpsUrl, parseTableColumnSlot, probeAstAgainstRows } from './ast';
 
 export type StatisticGeoEntity = 'kabupaten' | 'kecamatan' | 'desa';
 
@@ -34,15 +40,6 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 
 function isString(v: unknown): v is string {
   return typeof v === 'string';
-}
-
-function isHttpsUrl(s: string): boolean {
-  try {
-    const u = new URL(s);
-    return u.protocol === 'https:';
-  } catch {
-    return false;
-  }
 }
 
 function parsePayload(raw: unknown): AstPayloadV2 | null {
@@ -137,9 +134,9 @@ export function parseAstDocumentV2(rawJson: string): AstDocumentV2 | null {
   }
   if (encodingRaw.table_columns !== undefined) {
     if (!Array.isArray(encodingRaw.table_columns)) return null;
-    const table_columns: AstEncodingSlot[] = [];
+    const table_columns = [];
     for (const col of encodingRaw.table_columns) {
-      const slot = parseEncodingSlot(col);
+      const slot = parseTableColumnSlot(col);
       if (!slot) return null;
       table_columns.push(slot);
     }
@@ -199,7 +196,10 @@ export function sanitizeAstForWire(rawJson: string): Record<string, unknown> {
   return base;
 }
 
-function probeSlotValue(slot: AstEncodingSlot, row: Record<string, unknown>): AstProbeReason {
+function probeSlotValue(
+  slot: AstEncodingSlot | AstTableColumnSlot,
+  row: Record<string, unknown>,
+): AstProbeReason {
   const field = slot.field;
   if (!(field in row)) return 'ROWS_MISSING_FIELD';
   const v = row[field];
@@ -214,6 +214,10 @@ function probeSlotValue(slot: AstEncodingSlot, row: Record<string, unknown>): As
     if (!/^\d{4}$/.test(raw)) return 'YEAR_PARSE_FAILED';
     const n = Number(raw);
     if (n < 1900 || n > 2100) return 'YEAR_PARSE_FAILED';
+    return 'OK';
+  }
+  if ((slot.type as string) === 'image') {
+    if (!isHttpsUrl(raw)) return 'IMAGE_URL_INVALID';
     return 'OK';
   }
   return 'OK';

@@ -125,6 +125,46 @@ describe('probeAstAgainstRows', () => {
     expect(probeOpendataV1Rows(hotelAst, rows, 'pie', 'chart')).toBe('OK');
   });
 
+  it('tabel kolom image: URL HTTPS OK, http gagal', () => {
+    const ast = parseAstDocumentV1(
+      JSON.stringify({
+        reshape: { op: 'identity' },
+        join: {
+          local: { entity: 'kabupaten', field: 'name' },
+          source: { field: '_' },
+          normalize: [],
+          aliases: [],
+        },
+        encoding: {
+          y: { field: 'nama', type: 'string', label: 'Nama' },
+          table_columns: [
+            { field: 'no', type: 'int', label: 'No' },
+            { field: 'foto_url', type: 'image', label: 'Foto' },
+            { field: 'nama', type: 'string', label: 'Nama' },
+          ],
+        },
+      }),
+    )!;
+    const okRows = [
+      {
+        foto_url: 'https://cdn.example.com/a.webp',
+        nama: 'Hotel A',
+        no: '1',
+      },
+    ];
+    expect(probeOpendataV1Rows(ast, okRows, 'line', 'table')).toBe('OK');
+    const badRows = [
+      {
+        foto_url: 'http://insecure.example.com/a.webp',
+        nama: 'Hotel A',
+        no: '1',
+      },
+    ];
+    expect(probeOpendataV1Rows(ast, badRows, 'line', 'table')).toBe(
+      'IMAGE_URL_INVALID',
+    );
+  });
+
   it('OK tabel hotel kabupaten (kolom teks + filter tahun)', () => {
     const hotelAst = parseAstDocumentV1(
       JSON.stringify({

@@ -84,13 +84,15 @@ export const publicActivityQuerySchema = z
       .enum([
         'kamus',
         'explore',
+        'sosial',
         'bekesah',
         'contribution',
         'correction',
         'comment',
         'jinye',
       ])
-      .optional(),
+      .optional()
+      .transform((v) => (v === 'bekesah' ? 'sosial' : v)),
     explore_type: profileExploreTypeSchema.optional(),
     limit: z.coerce.number().int().min(1).max(50).default(20),
     cursor: opaqueId.optional(),
@@ -116,6 +118,7 @@ export const publicActivityResponseSchema = z.object({
         kind: z.enum([
           'kamus',
           'explore',
+          'sosial',
           'bekesah',
           'contribution',
           'correction',
