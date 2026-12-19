@@ -28,8 +28,6 @@ function makeRow(overrides: Partial<DataStatisticWithProvider> = {}): DataStatis
     id: '01STATISTIC00000000000001',
     slug: 'penduduk-jenis-kelamin',
     providerId: '01PROVIDER000000000000001',
-    categoryId: null,
-    category: null,
     enabled: true,
     geoScope: 'kecamatan',
     outputKind: 'chart',
@@ -97,13 +95,6 @@ function makeRegionRepo(region: Region | null = makeRegion()): RegionRepository 
 
 function makeRepo(row: DataStatisticWithProvider | null): StatisticRepository {
   return {
-    listCategories: vi.fn(),
-    findCategoryById: vi.fn(),
-    findCategoryBySlug: vi.fn(),
-    countStatisticsUsingCategory: vi.fn(),
-    createCategory: vi.fn(),
-    updateCategory: vi.fn(),
-    deleteCategory: vi.fn(),
     createProvider: vi.fn(),
     updateProvider: vi.fn(),
     findProviderById: vi.fn(),
@@ -114,7 +105,6 @@ function makeRepo(row: DataStatisticWithProvider | null): StatisticRepository {
     findStatisticById: vi.fn(),
     findStatisticBySlug: vi.fn().mockResolvedValue(row),
     listEnabledStatisticsPage: vi.fn(),
-    listEnabledCategoryFacets: vi.fn(),
     listAllStatistics: vi.fn(),
   };
 }
