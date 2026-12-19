@@ -10,6 +10,7 @@ import type { StatisticGeoEntity, StatisticOutputKind } from '../../domain/ast-v
 import {
   consumerRowAstFromV2,
   effectiveCatalogGeoScope,
+  effectiveCatalogOutputKind,
   effectiveInlineOutputKind,
   extractInlineDataRows,
   parseAstDocumentV2,
@@ -267,7 +268,7 @@ export class ListEnabledStatisticsUseCase {
     const items = rows.map((s) => ({
       slug: s.slug,
       geoScope: effectiveCatalogGeoScope(s.geoScope, s.astJson),
-      outputKind: s.outputKind,
+      outputKind: effectiveCatalogOutputKind(s.outputKind, s.astJson),
       chartType: s.chartType,
       mapVersion: s.mapVersion,
       metadataTitle: s.metadataTitle,

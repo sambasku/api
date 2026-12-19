@@ -220,6 +220,40 @@ describe('GetStatisticUseCase', () => {
     }
   });
 
+  it('inline v2: payload markdown tetap jalan bila output_kind di DB masih chart', async () => {
+    const astJsonInline = JSON.stringify({
+      reshape: { op: 'identity' },
+      join: {
+        local: { entity: 'kabupaten', field: 'name' },
+        source: { field: '_' },
+        normalize: [],
+        aliases: [],
+      },
+      encoding: {
+        y: { field: '_', type: 'string', label: '-' },
+      },
+      payload: { markdown: '# Dari chart' },
+    });
+    const uc = new GetStatisticUseCase(
+      makeRepo(
+        makeRow({
+          mapVersion: 2,
+          sourceAdapter: 'ast_inline_v2',
+          sourceUrl: '',
+          outputKind: 'chart',
+          geoScope: 'kabupaten',
+          chartType: 'line',
+          astJson: astJsonInline,
+        }),
+      ),
+    );
+    const result = await uc.execute('md-chart-fallback');
+    expect(result.enabled).toBe(true);
+    if (result.enabled) {
+      expect(result.outputKind).toBe('markdown');
+    }
+  });
+
   it('inline v2: galeri kolom image + data[] (contoh placehold.co)', async () => {
     const astJsonInline = JSON.stringify({
       reshape: { op: 'identity' },

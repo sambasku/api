@@ -206,7 +206,23 @@ export function effectiveInlineOutputKind(
   const hasTable =
     ast.encoding.table_columns != null && ast.encoding.table_columns.length > 0;
   if (stored === 'table' || hasTable) return 'table';
+  if (ast.payload) {
+    if ('markdown' in ast.payload) return 'markdown';
+    if ('text' in ast.payload) return 'text';
+    if ('href' in ast.payload) return 'url';
+    if ('image_url' in ast.payload) return 'image';
+  }
   return stored;
+}
+
+/** Daftar katalog: samakan `output_kind` wire dengan read-path inline v2. */
+export function effectiveCatalogOutputKind(
+  stored: StatisticOutputKind,
+  astJson: string,
+): StatisticOutputKind {
+  const ast = parseAstDocumentV2(astJson);
+  if (!ast) return stored;
+  return effectiveInlineOutputKind(ast, stored);
 }
 
 /** Baris + filter konsumen memakai kontrak v1 (join tidak dipakai saat slice baris). */
