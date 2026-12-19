@@ -19,12 +19,19 @@ import {
 
 export type StatisticGeoEntity = 'kabupaten' | 'kecamatan' | 'desa';
 
-export type StatisticOutputKind = 'chart' | 'table' | 'image' | 'url' | 'text';
+export type StatisticOutputKind =
+  | 'chart'
+  | 'table'
+  | 'image'
+  | 'url'
+  | 'text'
+  | 'markdown';
 
 export type AstPayloadV2 =
   | { text: string }
   | { href: string }
-  | { image_url: string };
+  | { image_url: string }
+  | { markdown: string };
 
 export interface AstDocumentV2 {
   reshape: { op: 'identity' };
@@ -50,10 +57,31 @@ function isString(v: unknown): v is string {
 
 function parsePayload(raw: unknown): AstPayloadV2 | null {
   if (!isPlainObject(raw)) return null;
+  if (isString(raw.markdown) && raw.markdown.trim().length > 0) {
+    return { markdown: raw.markdown };
+  }
   if (isString(raw.text) && raw.text.length > 0) return { text: raw.text };
   if (isString(raw.href) && isHttpsUrl(raw.href)) return { href: raw.href };
   if (isString(raw.image_url) && isHttpsUrl(raw.image_url)) return { image_url: raw.image_url };
   return null;
+}
+
+export function staticPayloadMatchesOutputKind(
+  outputKind: StatisticOutputKind,
+  payload: AstPayloadV2,
+): boolean {
+  switch (outputKind) {
+    case 'text':
+      return 'text' in payload;
+    case 'url':
+      return 'href' in payload;
+    case 'image':
+      return 'image_url' in payload;
+    case 'markdown':
+      return 'markdown' in payload;
+    default:
+      return false;
+  }
 }
 
 const GEO_ENTITIES = new Set<StatisticGeoEntity>(['kabupaten', 'kecamatan', 'desa']);
@@ -316,8 +344,14 @@ export function probeAstV2(
   chartType: StatisticChartType,
   outputKind: StatisticOutputKind,
 ): AstProbeReason {
-  if (outputKind === 'text' || outputKind === 'url' || outputKind === 'image') {
-    return ast.payload ? 'OK' : 'ENCODING_INVALID';
+  if (
+    outputKind === 'text' ||
+    outputKind === 'url' ||
+    outputKind === 'image' ||
+    outputKind === 'markdown'
+  ) {
+    if (!ast.payload) return 'ENCODING_INVALID';
+    return staticPayloadMatchesOutputKind(outputKind, ast.payload) ? 'OK' : 'ENCODING_INVALID';
   }
   if (rows.length === 0) return 'ROWS_MISSING_FIELD';
   return probeTabularV2(ast, rows, chartType, outputKind);

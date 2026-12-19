@@ -67,7 +67,12 @@ const MAP_V2 = 2;
 const ADAPTER_OPENDATA = 'opendata_sambas_json_v1';
 const ADAPTER_INLINE = 'ast_inline_v2';
 
-const STATIC_KINDS = new Set<StatisticOutputKind>(['text', 'url', 'image']);
+const STATIC_KINDS = new Set<StatisticOutputKind>([
+  'text',
+  'url',
+  'image',
+  'markdown',
+]);
 
 /** Link bagi pengguna (halaman web), bukan URL fetch JSON internal. */
 export function resolveStatisticOriginUrl(sourcePageUrl: string): string | null {

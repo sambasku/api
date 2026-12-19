@@ -183,6 +183,43 @@ describe('GetStatisticUseCase', () => {
     });
   });
 
+  it('inline v2: payload markdown + output_kind markdown', async () => {
+    const astJsonInline = JSON.stringify({
+      reshape: { op: 'identity' },
+      join: {
+        local: { entity: 'kabupaten', field: 'name' },
+        source: { field: '_' },
+        normalize: [],
+        aliases: [],
+      },
+      encoding: {
+        y: { field: '_', type: 'string', label: '-' },
+      },
+      payload: {
+        markdown: '# Judul\n\n| A | B |\n| --- | --- |\n| 1 | 2 |',
+      },
+    });
+    const uc = new GetStatisticUseCase(
+      makeRepo(
+        makeRow({
+          mapVersion: 2,
+          sourceAdapter: 'ast_inline_v2',
+          sourceUrl: '',
+          outputKind: 'markdown',
+          geoScope: 'kabupaten',
+          astJson: astJsonInline,
+        }),
+      ),
+    );
+    const result = await uc.execute('md-sample');
+    expect(result.enabled).toBe(true);
+    if (result.enabled) {
+      expect(result.outputKind).toBe('markdown');
+      expect(result.rows).toHaveLength(0);
+      expect((result.astWire.payload as { markdown?: string })?.markdown).toContain('# Judul');
+    }
+  });
+
   it('inline v2: galeri kolom image + data[] (contoh placehold.co)', async () => {
     const astJsonInline = JSON.stringify({
       reshape: { op: 'identity' },

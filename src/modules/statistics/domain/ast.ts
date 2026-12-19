@@ -394,7 +394,7 @@ export function probeAstAgainstRows(
   ast: AstDocumentV1,
   rows: Record<string, unknown>[],
   chartType: StatisticChartType,
-  outputKind: 'chart' | 'table' | 'image' | 'url' | 'text' = 'chart',
+  outputKind: 'chart' | 'table' | 'image' | 'url' | 'text' | 'markdown' = 'chart',
 ): AstProbeReason {
   if (rows.length > MAX_ROWS) return 'TOO_MANY_ROWS';
   if (ast.reshape.op !== 'identity') return 'RESHAPE_UNSUPPORTED';

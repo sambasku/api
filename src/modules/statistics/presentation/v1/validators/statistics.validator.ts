@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const chartTypeSchema = z.enum(['line', 'bar_vertical', 'bar_horizontal', 'pie']);
 const geoScopeSchema = z.enum(['kabupaten', 'kecamatan', 'desa']);
-const outputKindSchema = z.enum(['chart', 'table', 'image', 'url', 'text']);
+const outputKindSchema = z.enum(['chart', 'table', 'image', 'url', 'text', 'markdown']);
 const sourceAdapterSchema = z.enum(['opendata_sambas_json_v1', 'ast_inline_v2']);
 
 export const statisticSlugParamSchema = z.object({

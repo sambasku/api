@@ -36,7 +36,7 @@ export const dataStatistics = sqliteTable(
       .notNull()
       .default('kecamatan'),
     outputKind: text('output_kind', {
-      enum: ['chart', 'table', 'image', 'url', 'text'],
+      enum: ['chart', 'table', 'image', 'url', 'text', 'markdown'],
     })
       .notNull()
       .default('chart'),
