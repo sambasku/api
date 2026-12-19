@@ -10,6 +10,7 @@ import type { StatisticGeoEntity, StatisticOutputKind } from '../../domain/ast-v
 import {
   consumerRowAstFromV2,
   effectiveCatalogGeoScope,
+  effectiveInlineOutputKind,
   extractInlineDataRows,
   parseAstDocumentV2,
   probeAstV2,
@@ -177,8 +178,10 @@ export class GetStatisticUseCase {
       return { enabled: false, slug: row.slug, reason: 'AST_INVALID' };
     }
 
-    if (STATIC_KINDS.has(row.outputKind)) {
-      const probe = probeAstV2(ast, [], row.chartType, row.outputKind);
+    const outputKind = effectiveInlineOutputKind(ast, row.outputKind);
+
+    if (STATIC_KINDS.has(outputKind)) {
+      const probe = probeAstV2(ast, [], row.chartType, outputKind);
       if (probe !== 'OK') {
         return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
       }
@@ -187,7 +190,7 @@ export class GetStatisticUseCase {
         slug: row.slug,
         mapVersion: row.mapVersion,
         geoScope: row.geoScope,
-        outputKind: row.outputKind,
+        outputKind,
         chartType: row.chartType,
         metadataTitle: row.metadataTitle,
         titleTemplate: row.titleTemplate,
@@ -221,7 +224,7 @@ export class GetStatisticUseCase {
       );
     }
     const rows = prepareOpendataV1Rows(consumerAst, inlineRows, resolved.active);
-    const probe = probeAstV2(ast, rows, row.chartType, row.outputKind);
+    const probe = probeAstV2(ast, rows, row.chartType, outputKind);
     if (probe !== 'OK') {
       return { enabled: false, slug: row.slug, reason: 'CONTRACT_BROKEN' };
     }
@@ -231,7 +234,7 @@ export class GetStatisticUseCase {
       slug: row.slug,
       mapVersion: row.mapVersion,
       geoScope: row.geoScope,
-      outputKind: row.outputKind,
+      outputKind,
       chartType: row.chartType,
       metadataTitle: row.metadataTitle,
       titleTemplate: row.titleTemplate,

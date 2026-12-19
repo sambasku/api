@@ -183,6 +183,99 @@ describe('GetStatisticUseCase', () => {
     });
   });
 
+  it('inline v2: galeri kolom image + data[] (contoh placehold.co)', async () => {
+    const astJsonInline = JSON.stringify({
+      reshape: { op: 'identity' },
+      join: {
+        local: { entity: 'kabupaten', field: 'name' },
+        source: { field: '_' },
+        normalize: [],
+        aliases: [],
+      },
+      encoding: {
+        y: { field: 'nama', type: 'string', label: 'Nama usaha' },
+        table_columns: [
+          { field: 'no', type: 'int', label: 'No' },
+          { field: 'foto_url', type: 'image', label: 'Foto' },
+          { field: 'nama', type: 'string', label: 'Nama usaha' },
+          { field: 'jenis', type: 'string', label: 'Jenis' },
+        ],
+      },
+      filters: [
+        { field: 'nama', type: 'string', label: 'Nama', ui: 'search' },
+      ],
+      data: [
+        {
+          foto_url: 'https://placehold.co/96x96/png?text=RS',
+          nama: 'RSUD Kabupaten Sambas',
+          jenis: 'Rumah sakit',
+        },
+        {
+          foto_url: 'https://placehold.co/96x96/png?text=PK',
+          nama: 'Puskesmas Sambas Kota',
+          jenis: 'Puskesmas',
+        },
+      ],
+    });
+    const uc = new GetStatisticUseCase(
+      makeRepo(
+        makeRow({
+          mapVersion: 2,
+          sourceAdapter: 'ast_inline_v2',
+          sourceUrl: '',
+          outputKind: 'table',
+          geoScope: 'kabupaten',
+          astJson: astJsonInline,
+        }),
+      ),
+    );
+    const result = await uc.execute('galeri-inline');
+    expect(result.enabled).toBe(true);
+    if (result.enabled) {
+      expect(result.rows).toHaveLength(2);
+      expect(result.rows[0]?.foto_url).toMatch(/^https:/);
+      expect(result.astWire).not.toHaveProperty('data');
+    }
+  });
+
+  it('inline v2: output_kind chart + table_columns → efektif table + enabled', async () => {
+    const astJsonInline = JSON.stringify({
+      reshape: { op: 'identity' },
+      join: {
+        local: { entity: 'kabupaten', field: 'name' },
+        source: { field: '_' },
+        normalize: [],
+        aliases: [],
+      },
+      encoding: {
+        y: { field: 'nama', type: 'string', label: 'Nama' },
+        table_columns: [
+          { field: 'no', type: 'int', label: 'No' },
+          { field: 'nama', type: 'string', label: 'Nama' },
+        ],
+      },
+      data: [{ nama: 'Contoh' }],
+    });
+    const uc = new GetStatisticUseCase(
+      makeRepo(
+        makeRow({
+          mapVersion: 2,
+          sourceAdapter: 'ast_inline_v2',
+          sourceUrl: '',
+          outputKind: 'chart',
+          geoScope: 'kabupaten',
+          astJson: astJsonInline,
+        }),
+      ),
+    );
+    const result = await uc.execute('inline-tabel');
+    expect(result.enabled).toBe(true);
+    if (result.enabled) {
+      expect(result.outputKind).toBe('table');
+      expect(result.rows).toHaveLength(1);
+    }
+  });
+
   it('inline v2: filters[] + slice baris', async () => {
     const astJsonInline = JSON.stringify({
       reshape: { op: 'identity' },

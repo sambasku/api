@@ -170,6 +170,17 @@ export function parseAstDocumentV2(rawJson: string): AstDocumentV2 | null {
   return doc;
 }
 
+/** Master dengan `table_columns` wajib diperlakukan sebagai tabel di read-path (selaras v1 Open Data). */
+export function effectiveInlineOutputKind(
+  ast: AstDocumentV2,
+  stored: StatisticOutputKind,
+): StatisticOutputKind {
+  const hasTable =
+    ast.encoding.table_columns != null && ast.encoding.table_columns.length > 0;
+  if (stored === 'table' || hasTable) return 'table';
+  return stored;
+}
+
 /** Baris + filter konsumen memakai kontrak v1 (join tidak dipakai saat slice baris). */
 export function consumerRowAstFromV2(ast: AstDocumentV2): AstDocumentV1 {
   return {

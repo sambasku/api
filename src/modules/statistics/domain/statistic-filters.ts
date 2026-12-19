@@ -79,6 +79,9 @@ export function buildConsumerFilterOptions(
       options[spec.field] = ['false', 'true'];
       continue;
     }
+    if (spec.ui === 'search') {
+      continue;
+    }
     let values = sortFilterOptionValues(
       spec.type,
       distinctFieldValues(upstreamRows, spec.field),
