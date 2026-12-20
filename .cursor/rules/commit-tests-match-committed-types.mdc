@@ -37,5 +37,19 @@ pnpm exec vitest run src/modules/statistics/__tests__/unit/
 | URL template + `get-statistic` | Field/mock kategori |
 | Kategori (migration + repo + routes) | Boleh `categoryId`, `listCategories` |
 
+**Setengah kategori (paling sering merah):** use-case + `repository.impl` +
+test mock sudah di-commit, tapi **`statistic.repository.ts` interface** dan
+**`CreateDataStatisticInput` / entity** belum → seluruh error TS2339 kategori.
+Perbaikan: satu commit tambah domain DTO + interface, atau revert use-case dari slice.
+
+Urutan: lihat `domain-before-use-case-commit.mdc` dan skill
+`commit-slice-type-parity`.
+
 Kalau ragu: `git diff --cached --name-only` lalu pastikan test hanya assert
 perilaku file dalam daftar itu.
+
+```bash
+# interface di commit vs impl di commit
+git diff --cached --name-only | rg 'statistic.repository'
+git show :src/modules/statistics/domain/repositories/statistic.repository.ts 2>/dev/null | rg listCategories || echo "listCategories NOT in staged interface"
+```

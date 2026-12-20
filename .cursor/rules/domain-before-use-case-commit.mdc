@@ -1,0 +1,50 @@
+---
+description: Commit API statistik/fitur baru — interface entity + repository + input DTO wajib satu slice dengan use-case dan test mock
+globs: api/src/modules/**/*.ts
+alwaysApply: false
+---
+
+# Domain interface dulu, baru use-case (anti CI TS2339)
+
+`pnpm exec tsc --noEmit` di CI membaca **seluruh** `src/`. Use-case yang memanggil
+`repo.listCategories()` gagal bila `StatisticRepository` di commit yang sama belum
+mendeklarasikan method itu — meski `statistic.repository.impl.ts` sudah punya body.
+
+## Urutan wajib (slice fitur baru)
+
+1. **Migrasi** / schema Drizzle (kolom baru).
+2. **`domain/entities`** — field pada `DataStatistic`, dll.
+3. **`domain/repositories/*.ts`** — interface `StatisticRepository`, `Create*Input`,
+   `Update*Input` (bukan hanya impl).
+4. **`infrastructure/*repository.impl.ts`**
+5. **application/use-cases**, presentation, routes.
+6. **`__tests__`** — mock object literal mengikuti **interface HEAD commit**, bukan WIP lokal.
+
+## Larangan commit
+
+| Ada di commit | Tidak boleh tanpa ini di commit yang sama |
+| --- | --- |
+| `input.categoryId` di admin create/update | `categoryId` di entity + `CreateDataStatisticInput` / `UpdateDataStatisticInput` |
+| `admin-statistic-category.use-cases.ts` | Method kategori di `StatisticRepository` interface |
+| Test `listCategories: vi.fn()` pada mock repo | `listCategories` di `StatisticRepository` interface |
+| `repository.impl` method baru | Signature di **interface** repository |
+
+## Gate
+
+```bash
+cd api
+pnpm exec tsc --noEmit
+```
+
+WIP lain di disk: `git stash push -m wip -u -- .` (hati-hati), jalankan `tsc`, lalu `stash pop`
+— atau pastikan `git diff --cached` hanya berisi slice lengkap.
+
+## Skill
+
+`.cursor/skills/commit-slice-type-parity/SKILL.md` — checklist commit/push submodule.
+
+## Insiden
+
+`Property 'categoryId' does not exist on type 'CreateDataStatisticInput'`;
+`Property 'findCategoryById' does not exist on type 'StatisticRepository'`;
+`create-statistic-slug.test.ts` mock `listCategories` padahal interface belum ada.
