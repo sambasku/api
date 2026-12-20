@@ -454,7 +454,10 @@ export class ActivityEventFeedRepositoryImpl {
   ): Promise<ActivityItem[]> {
     // #56: event superseded (usulan yang ceritanya sudah jadi verifikasi)
     // tidak tayang di feed home - profil (listByActor) tetap memuatnya.
-    // Kind sensitif / moderasi: filter PUBLIC_FEED_HIDDEN_EVENT_KINDS.
+    // Kind sensitif / moderasi: filter PUBLIC_FEED_HIDDEN_EVENT_KINDS (hanya
+    // category=all kinds=null). Chip kategori sudah kinds[] eksplisit - jangan
+    // NOT IN hidden lagi (welcome_comment_created di joined jadi kontradiksi).
+    const excludePublicHiddenKinds = !(kinds && kinds.length > 0);
     const rows = await this.selectVisible(
       limit,
       before,
@@ -462,7 +465,7 @@ export class ActivityEventFeedRepositoryImpl {
       undefined,
       kinds,
       true,
-      true,
+      excludePublicHiddenKinds,
       undefined,
       false,
       viewerId,
