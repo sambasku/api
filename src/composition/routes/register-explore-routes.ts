@@ -122,6 +122,7 @@ import {
   createAuthTujumanRoutes,
   createPublicTujumanRoutes,
 } from "@/modules/tujuman/presentation/v1/tujuman.routes";
+import { createPublicMerangkaiRoutes } from "@/modules/merangkai/presentation/v1/merangkai.routes";
 import {
   createAdminUsahaClaimRoutes,
   createUsahaClaimRoutes,
@@ -725,6 +726,13 @@ export function registerExploreRoutes(app: OpenAPIHono<{ Variables: AppVariables
     });
   app.route("/api/v1/tujuman", tujumanPublic());
   app.route("/api/v1/petakate", tujumanPublic());
+  app.route(
+    "/api/v1/merangkai",
+    createPublicMerangkaiRoutes({
+      controller: di.merangkaiController,
+      optionalAuthenticate: di.optionalAuthenticate,
+    }),
+  );
   app.route(
     "/api/v1/tujuman",
     createAuthTujumanRoutes({

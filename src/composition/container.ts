@@ -395,6 +395,9 @@ import { ShareTujumanWinUseCase } from "@/modules/tujuman/application/share-tuju
 import { TujumanShareReaderImpl } from "@/modules/tujuman/infrastructure/tujuman-share.reader.impl";
 import { UploadPublicImageUseCase } from "@/modules/public-image/application/use-cases/upload-public-image.use-case";
 import { TujumanController } from "@/modules/tujuman/presentation/v1/tujuman.controller";
+import { MerangkaiRepositoryImpl } from "@/modules/merangkai/infrastructure/merangkai.repository.impl";
+import { MerangkaiUseCases } from "@/modules/merangkai/application/merangkai.use-cases";
+import { MerangkaiController } from "@/modules/merangkai/presentation/v1/merangkai.controller";
 import { UsahaClaimRepositoryImpl } from "@/modules/usaha-claim/infrastructure/usaha-claim.repository.impl";
 import { UsahaClaimUseCases } from "@/modules/usaha-claim/application/usaha-claim.use-cases";
 import { UsahaClaimController } from "@/modules/usaha-claim/presentation/v1/usaha-claim.controller";
@@ -1805,6 +1808,10 @@ export const tujumanController = new TujumanController(
   ),
   new TujumanShareReaderImpl(db),
 );
+export const merangkaiUseCases = new MerangkaiUseCases(
+  new MerangkaiRepositoryImpl(db),
+);
+export const merangkaiController = new MerangkaiController(merangkaiUseCases);
 export const usahaClaimUseCases = new UsahaClaimUseCases(
   usahaClaimRepo,
   usahaRepo,

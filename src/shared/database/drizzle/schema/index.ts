@@ -163,6 +163,7 @@ export * from "./kewajiban.schema";
 export * from "./cash-ledger.schema";
 export * from "./cash-attachment.schema";
 export * from "./tujuman.schema";
+export * from "./merangkai.schema";
 export * from "./app-engagement.schema";
 export * from "./bejelujor.schema";
 export * from "./data-statistics.schema";
