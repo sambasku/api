@@ -4,6 +4,11 @@ import {
 } from '@/shared/comment/comment-threading';
 import { prepareEntityCommentCreate } from '@/shared/comment/prepare-entity-comment-create';
 import {
+  clearSocialHashtags,
+  indexCommentHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
+import {
   BadRequestError,
   ForbiddenError,
   NotFoundError,
@@ -99,6 +104,7 @@ export class CreatePhotoCommentUseCase {
     private readonly abuse?: RecordAbuseSignalUseCase,
     private readonly activityEvents?: RecordActivityEventUseCase,
     private readonly notify: PhotoCommentNotifyDeps = {},
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(input: {
@@ -171,6 +177,7 @@ export class CreatePhotoCommentUseCase {
       parentAuthorId: parentInfo.authorId,
       commentBody: created.body,
     });
+    await indexCommentHashtags(this.hashtags, created, created.createdAt);
     return created;
   }
 
@@ -273,6 +280,7 @@ export class UpdatePhotoCommentUseCase {
     private readonly auditRepo: AuditLogRepository,
     private readonly blocklistRepo: CommentBlocklistRepository,
     private readonly abuse?: RecordAbuseSignalUseCase,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(input: {
@@ -321,17 +329,44 @@ export class UpdatePhotoCommentUseCase {
       entityId: input.commentId,
       requestId: input.requestId ?? null,
     });
+    await indexCommentHashtags(
+      this.hashtags,
+      updated,
+      updated.createdAt,
+    );
     return updated;
   }
 }
 
 export class DeletePhotoCommentUseCase {
-  constructor(private readonly repo: PhotoCommentRepository) {}
+  constructor(
+    private readonly repo: PhotoCommentRepository,
+    private readonly hashtags?: SocialHashtagIndex,
+  ) {}
   async execute(commentId: string, userId: string): Promise<void> {
+    const existing = await this.repo.findCommentById(commentId);
+    if (
+      existing &&
+      existing.userId === userId &&
+      existing.status === 'deleted_by_author'
+    ) {
+      await clearSocialHashtags(this.hashtags, 'comment', commentId);
+      return;
+    }
     const ok = await this.repo.markCommentDeletedByAuthor(commentId, userId);
     if (!ok) {
+      const current = await this.repo.findCommentById(commentId);
+      if (
+        current &&
+        current.userId === userId &&
+        current.status === 'deleted_by_author'
+      ) {
+        await clearSocialHashtags(this.hashtags, 'comment', commentId);
+        return;
+      }
       throw new NotFoundError('COMMENT_NOT_FOUND', 'Komentar tidak ditemukan');
     }
+    await clearSocialHashtags(this.hashtags, 'comment', commentId);
   }
 }
 
@@ -339,10 +374,21 @@ export class TakedownPhotoCommentUseCase {
   constructor(
     private readonly repo: PhotoCommentRepository,
     private readonly auditRepo: AuditLogRepository,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
   async execute(commentId: string, actorId: string): Promise<void> {
+    const existing = await this.repo.findCommentById(commentId);
+    if (existing?.status === 'taken_down') {
+      await clearSocialHashtags(this.hashtags, 'comment', commentId);
+      return;
+    }
     const ok = await this.repo.takedownComment(commentId, actorId);
     if (!ok) {
+      const current = await this.repo.findCommentById(commentId);
+      if (current?.status === 'taken_down') {
+        await clearSocialHashtags(this.hashtags, 'comment', commentId);
+        return;
+      }
       throw new NotFoundError('COMMENT_NOT_FOUND', 'Komentar tidak ditemukan');
     }
     await this.auditRepo.record({
@@ -351,5 +397,6 @@ export class TakedownPhotoCommentUseCase {
       entityType: 'photo_comment',
       entityId: commentId,
     });
+    await clearSocialHashtags(this.hashtags, 'comment', commentId);
   }
 }

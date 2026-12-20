@@ -92,6 +92,7 @@ export async function resolveDailyTujumanPuzzle(
       letter_count: picked.letterCount,
       clue: picked.clue,
       clue_kind: picked.clueKind,
+      more_clues: picked.moreClues,
       date,
       mode: 'daily',
     };

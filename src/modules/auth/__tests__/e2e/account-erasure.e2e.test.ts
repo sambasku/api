@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { config } from 'dotenv';
 import { eq } from 'drizzle-orm';
+import { migrate } from 'drizzle-orm/libsql/migrator';
 
 const { parsed } = config({ path: '.env.test', quiet: true });
 const hasTestDb = !!parsed?.DATABASE_URL;
@@ -8,7 +9,7 @@ if (parsed?.DATABASE_URL) process.env.DATABASE_URL = parsed?.DATABASE_URL;
 
 /**
  * Hapus akun (Apple 5.1.1(v)): silsilah milik user hilang total, keanggotaan di
- * silsilah orang lain dilepas, blokir dua arah ikut terhapus.
+ * silsilah orang lain dilepas, blokir dan ikuti dua arah ikut terhapus.
  */
 describe.skipIf(!hasTestDb)('AccountErasureRepositoryImpl', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -17,10 +18,14 @@ describe.skipIf(!hasTestDb)('AccountErasureRepositoryImpl', () => {
   let schema: any;
 
   beforeAll(async () => {
-    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
+    const { getTestDb, ensureTestDbReady } = await import(
+      '@/shared/database/drizzle/test-client'
+    );
     const { truncateAll } = await import('@/shared/database/drizzle/test-utils');
     schema = await import('@/shared/database/drizzle/schema');
     db = getTestDb();
+    await ensureTestDbReady();
+    await migrate(db, { migrationsFolder: 'src/shared/database/drizzle/migrations' });
     await truncateAll(db);
 
     const { users, bjTrees, bjTreeMembers, bjPersons, userBlocks } = schema;
@@ -52,6 +57,10 @@ describe.skipIf(!hasTestDb)('AccountErasureRepositoryImpl', () => {
       { blockerId: 'u_era_me', blockedId: 'u_era_other' },
       { blockerId: 'u_era_other', blockedId: 'u_era_me' },
     ]);
+    await db.insert(schema.userFollows).values([
+      { followerId: 'u_era_me', followeeId: 'u_era_other', notifyBekesah: true },
+      { followerId: 'u_era_other', followeeId: 'u_era_me' },
+    ]);
   });
 
   it('hapus silsilah milik, lepas keanggotaan, hapus blokir', async () => {
@@ -72,6 +81,7 @@ describe.skipIf(!hasTestDb)('AccountErasureRepositoryImpl', () => {
       .from(bjTreeMembers);
     expect(members).toEqual([{ treeId: 't_other', userId: 'u_era_other' }]);
     expect(await db.select().from(userBlocks)).toHaveLength(0);
+    expect(await db.select().from(schema.userFollows)).toHaveLength(0);
     const [other] = await db
       .select({ id: schema.users.id, deletedAt: schema.users.deletedAt })
       .from(schema.users)

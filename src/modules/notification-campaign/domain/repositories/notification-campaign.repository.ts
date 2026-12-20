@@ -103,6 +103,12 @@ export interface NotificationCampaignRepository {
     status: CampaignRecipientStatus,
     error?: string | null,
   ): Promise<void>;
+  /** Batch status update (1 statement, bukan N). */
+  updateRecipientsStatus(
+    ids: string[],
+    status: CampaignRecipientStatus,
+    error?: string | null,
+  ): Promise<void>;
   countRecipientsByStatus(campaignId: string): Promise<Record<CampaignRecipientStatus, number>>;
   listFailedRecipients(campaignId: string, limit: number): Promise<CampaignRecipient[]>;
   resetFailedToPending(campaignId: string): Promise<number>;

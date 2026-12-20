@@ -106,6 +106,8 @@ import {
   createCardShareRoutes,
 } from "@/modules/activity/presentation/v1/activity.routes";
 import { RecordCardShareUseCase } from "@/modules/activity/application/use-cases/record-card-share.use-case";
+import { ShareWordCardToFeedUseCase } from "@/modules/share/application/use-cases/share-word-card-to-feed.use-case";
+import { UploadPublicImageUseCase } from "@/modules/public-image/application/use-cases/upload-public-image.use-case";
 import { UpdateActivityEventVisibilityUseCase } from "@/modules/activity/application/use-cases/update-activity-event-visibility.use-case";
 import { VerifierApplicationRepositoryImpl } from "@/modules/verifier-application/infrastructure/verifier-application.repository.impl";
 import { CreateVerifierApplicationUseCase } from "@/modules/verifier-application/application/use-cases/create-verifier-application.use-case";
@@ -204,6 +206,7 @@ export function registerCommunityRoutes(app: OpenAPIHono<{ Variables: AppVariabl
       di.recordAbuseSignal,
       di.activityEvents,
       di.stickerRepo,
+      di.indexHashtags,
     ),
     createCommentAudio: new CreateArticleCommentAudioUseCase(
       encyclopediaRepo,
@@ -212,15 +215,21 @@ export function registerCommunityRoutes(app: OpenAPIHono<{ Variables: AppVariabl
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
       di.activityEvents,
+      di.indexHashtags,
     ),
     updateComment: new UpdateArticleCommentUseCase(
       encyclopediaRepo,
       di.auditRepo,
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
+      di.indexHashtags,
     ),
-    deleteComment: new DeleteArticleCommentUseCase(encyclopediaRepo),
-    takedownComment: new TakedownArticleCommentUseCase(encyclopediaRepo, di.auditRepo),
+    deleteComment: new DeleteArticleCommentUseCase(encyclopediaRepo, di.indexHashtags),
+    takedownComment: new TakedownArticleCommentUseCase(
+      encyclopediaRepo,
+      di.auditRepo,
+      di.indexHashtags,
+    ),
     ugcLemmaLinks: di.ugcCommentLemmaRepo,
     toggleBookmark: new ToggleArticleBookmarkUseCase(encyclopediaRepo),
     setClapCount: new SetArticleClapCountUseCase(
@@ -611,13 +620,19 @@ export function registerCommunityRoutes(app: OpenAPIHono<{ Variables: AppVariabl
   // Feed lintas aktivitas publik (37-api-activity-feed.md). Beranda mobile.
   // Baca dari activity_events (#86); repo lama masih dipakai card-share.
   const activityRepo = new ActivityRepositoryImpl(db);
+  const uploadPublicImage = new UploadPublicImageUseCase(di.publicImageStorage);
   const activityController = new ActivityController({
-    list: new ListActivityUseCase(di.activityEventFeedRepo),
+    list: new ListActivityUseCase(di.activityEventFeedRepo, db),
     forYou: new ListForYouUseCase(
       new FeedTrendingFeedRepositoryImpl(db),
       di.activityEventFeedRepo,
     ),
     recordCardShare: new RecordCardShareUseCase(activityRepo, di.activityEventRepo),
+    shareWordCardToFeed: new ShareWordCardToFeedUseCase(
+      activityRepo,
+      di.activityEventRepo,
+      uploadPublicImage,
+    ),
     updateVisibility: new UpdateActivityEventVisibilityUseCase(di.activityEventRepo),
   });
   app.route(

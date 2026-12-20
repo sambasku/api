@@ -87,6 +87,38 @@ describe('Chat reaction use cases', () => {
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
+  it('put same-kind tidak mirror / activity ulang', async () => {
+    const chatRepo = {
+      findById: vi.fn().mockResolvedValue(textMsg),
+    } satisfies Pick<ChatRepository, 'findById'>;
+    const reactions: ChatReactionRepository = {
+      getSummary: vi.fn().mockResolvedValue({
+        countsByKind: { love: 1 },
+        total: 1,
+        myKind: 'love',
+      }),
+      getSummariesMany: vi.fn(),
+      upsert: vi.fn().mockResolvedValue({ inserted: false, previousKind: 'love' }),
+      delete: vi.fn(),
+      listReactors: vi.fn(),
+    };
+    const mirror = { patchReactionSummary: vi.fn().mockResolvedValue(undefined) };
+    const activity = { safe: vi.fn().mockResolvedValue(undefined) };
+    const uc = new PutChatReactionUseCase(
+      chatRepo as never,
+      reactions,
+      mirror,
+      activity as never,
+    );
+    await uc.execute({
+      messageId: textMsg.id,
+      userId: '01VIEWER00000000000001',
+      kind: 'love',
+    });
+    expect(activity.safe).not.toHaveBeenCalled();
+    expect(mirror.patchReactionSummary).not.toHaveBeenCalled();
+  });
+
   it('put reaction mencatat activity + mirror summary', async () => {
     const chatRepo = {
       findById: vi.fn().mockResolvedValue(textMsg),

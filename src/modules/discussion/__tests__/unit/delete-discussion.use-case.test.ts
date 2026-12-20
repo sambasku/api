@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ForbiddenError, NotFoundError } from '@/shared/errors/app-error';
 import { DeleteDiscussionUseCase } from '../../application/use-cases/delete-discussion.use-case';
+import { TakedownDiscussionUseCase } from '../../application/use-cases/takedown-discussion.use-case';
 import type { DiscussionRepository } from '../../domain/repositories/discussion.repository';
 import type { Discussion } from '../../domain/entities/discussion.entity';
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
@@ -87,5 +88,50 @@ describe('DeleteDiscussionUseCase', () => {
         newData: { status: 'deleted_by_author' },
       }),
     );
+  });
+
+  it('hapus penulis membersihkan index diskusi', async () => {
+    const hashtags = {
+      indexHashtags: vi.fn().mockResolvedValue(undefined),
+      clearHashtagsForSource: vi.fn().mockResolvedValue(undefined),
+    };
+    const uc = new DeleteDiscussionUseCase(
+      {
+        findById: vi.fn().mockResolvedValue(makeDiscussion()),
+        markDiscussionDeletedByAuthor: vi.fn().mockResolvedValue(true),
+      } as unknown as DiscussionRepository,
+      { record: vi.fn() } as unknown as AuditLogRepository,
+      undefined,
+      hashtags,
+    );
+    await uc.execute({ discussionId: DISC_ID, actorId: ACTOR });
+    expect(hashtags.clearHashtagsForSource).toHaveBeenCalledWith({
+      sourceKind: 'discussion',
+      sourceId: DISC_ID,
+    });
+  });
+});
+
+describe('TakedownDiscussionUseCase hashtags', () => {
+  it('takedown membersihkan index diskusi', async () => {
+    const hashtags = {
+      indexHashtags: vi.fn().mockResolvedValue(undefined),
+      clearHashtagsForSource: vi.fn().mockResolvedValue(undefined),
+    };
+    const uc = new TakedownDiscussionUseCase(
+      {
+        findById: vi.fn().mockResolvedValue(makeDiscussion()),
+        updateStatus: vi.fn().mockResolvedValue(makeDiscussion({ status: 'taken_down' })),
+      } as unknown as DiscussionRepository,
+      { record: vi.fn() } as unknown as AuditLogRepository,
+      undefined,
+      undefined,
+      hashtags,
+    );
+    await uc.execute({ id: DISC_ID, actorId: ACTOR });
+    expect(hashtags.clearHashtagsForSource).toHaveBeenCalledWith({
+      sourceKind: 'discussion',
+      sourceId: DISC_ID,
+    });
   });
 });

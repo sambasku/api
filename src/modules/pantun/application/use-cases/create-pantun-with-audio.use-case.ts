@@ -11,6 +11,10 @@ import { assertPantunAudioDurationMs } from '../utils/pantun-audio-duration';
 import { buildPantunAudioPath } from '../utils/pantun-audio-path';
 import type { Pantun } from '../../domain/entities/pantun.entity';
 import type { PantunRepository } from '../../domain/repositories/pantun.repository';
+import {
+  indexSocialHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 
 export interface CreatePantunWithAudioCommand {
   userId: string;
@@ -45,6 +49,7 @@ export class CreatePantunWithAudioUseCase {
         dedupeKey: string;
       }) => Promise<void>;
     },
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: CreatePantunWithAudioCommand): Promise<Pantun> {
@@ -115,6 +120,13 @@ export class CreatePantunWithAudioUseCase {
       actorId: cmd.userId,
       targetId: created.id,
       dedupeKey: `pantun:${created.id}`,
+    });
+    await indexSocialHashtags(this.hashtags, {
+      sourceKind: 'pantun',
+      sourceId: created.id,
+      authorId: created.userId,
+      body: created.lines.join('\n'),
+      createdAt: created.createdAt,
     });
     return created;
   }

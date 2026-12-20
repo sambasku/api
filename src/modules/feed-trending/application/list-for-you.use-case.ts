@@ -86,6 +86,7 @@ function toItem(row: TrendingFeedRow): ActivityItem {
     event: ['event', 'event'],
     pantun: ['pantun', 'pantun'],
     tutur_adat: ['tutur_adat', 'tutur_adat'],
+    bekesah: ['bekesah', 'bekesah'],
   } as const;
   const [kind, targetType] = named[row.entityType];
   return {
@@ -102,7 +103,7 @@ const targetKey = (i: ActivityItem) => (i.target ? `${i.target.type}:${i.target.
 /**
  * Chip Rekomendasi (82-api-feed-trending): trending snapshot + "Baru"
  * dari activity_events, dicampur deterministik per generation.
- * Budget query: 1 (trending JOIN) + listFeed.
+ * Budget query: 1 (trending UNION ALL per tipe) + listFeed.
  */
 export class ListForYouUseCase {
   constructor(

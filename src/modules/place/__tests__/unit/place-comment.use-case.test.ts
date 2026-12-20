@@ -1,5 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
-import { CreatePlaceCommentUseCase } from '../../application/use-cases/place-comment.use-cases';
+import {
+  CreatePlaceCommentUseCase,
+  DeletePlaceCommentUseCase,
+  UpdatePlaceCommentUseCase,
+} from '../../application/use-cases/place-comment.use-cases';
 import type { PlaceRepository } from '../../domain/repositories/place.repository';
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
 import type { CommentBlocklistRepository } from '@/modules/comment-blocklist/domain/repositories/comment-blocklist.repository';
@@ -142,5 +146,96 @@ describe('CreatePlaceCommentUseCase', () => {
     await expect(
       uc.execute({ placeId: PLACE_ID, userId: USER_ID, stickerId: 'ghost' }),
     ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('komentar bertag memakai source_kind comment', async () => {
+    const repo = makeRepo({
+      createComment: vi.fn().mockResolvedValue({
+        ...baseComment,
+        body: 'Pantai #gawai ramai',
+      }),
+    });
+    const hashtags = {
+      indexHashtags: vi.fn().mockResolvedValue(undefined),
+      clearHashtagsForSource: vi.fn().mockResolvedValue(undefined),
+    };
+    const uc = new CreatePlaceCommentUseCase(
+      repo,
+      { record: vi.fn() } as unknown as AuditLogRepository,
+      { listAllActiveWords: vi.fn().mockResolvedValue([]) } as unknown as CommentBlocklistRepository,
+      undefined,
+      { safe: vi.fn().mockResolvedValue(undefined) } as never,
+      undefined,
+      hashtags,
+    );
+    await uc.execute({
+      placeId: PLACE_ID,
+      userId: USER_ID,
+      body: 'Pantai #gawai ramai',
+    });
+    expect(hashtags.indexHashtags).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceKind: 'comment',
+        sourceId: COMMENT_ID,
+        authorId: USER_ID,
+        body: 'Pantai #gawai ramai',
+      }),
+    );
+  });
+});
+
+describe('UpdatePlaceCommentUseCase hashtags', () => {
+  it('edit komentar mengindeks ulang body baru', async () => {
+    const updatedAt = new Date('2026-11-02T10:00:00Z');
+    const repo = makeRepo({
+      findCommentById: vi.fn().mockResolvedValue(baseComment),
+      updateCommentWithRevision: vi.fn().mockResolvedValue({
+        ...baseComment,
+        body: 'Update #pantun',
+        updatedAt,
+      }),
+    });
+    const hashtags = {
+      indexHashtags: vi.fn().mockResolvedValue(undefined),
+      clearHashtagsForSource: vi.fn().mockResolvedValue(undefined),
+    };
+    const uc = new UpdatePlaceCommentUseCase(
+      repo,
+      { record: vi.fn() } as unknown as AuditLogRepository,
+      { listAllActiveWords: vi.fn().mockResolvedValue([]) } as unknown as CommentBlocklistRepository,
+      undefined,
+      hashtags,
+    );
+    await uc.execute({
+      commentId: COMMENT_ID,
+      userId: USER_ID,
+      body: 'Update #pantun',
+    });
+    expect(hashtags.indexHashtags).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceKind: 'comment',
+        body: 'Update #pantun',
+        createdAt: baseComment.createdAt,
+      }),
+    );
+  });
+});
+
+describe('DeletePlaceCommentUseCase hashtags', () => {
+  it('hapus penulis membersihkan index komentar', async () => {
+    const repo = makeRepo({
+      findCommentById: vi.fn().mockResolvedValue(baseComment),
+      markCommentDeletedByAuthor: vi.fn().mockResolvedValue(true),
+    });
+    const hashtags = {
+      indexHashtags: vi.fn().mockResolvedValue(undefined),
+      clearHashtagsForSource: vi.fn().mockResolvedValue(undefined),
+    };
+    const uc = new DeletePlaceCommentUseCase(repo, hashtags);
+    await uc.execute(COMMENT_ID, USER_ID);
+    expect(hashtags.clearHashtagsForSource).toHaveBeenCalledWith({
+      sourceKind: 'comment',
+      sourceId: COMMENT_ID,
+    });
   });
 });

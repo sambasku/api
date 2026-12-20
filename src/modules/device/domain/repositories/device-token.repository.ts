@@ -22,4 +22,9 @@ export interface DeviceTokenRepository {
   revokeAllForUser(userId: string): Promise<number>;
   /** Token FCM aktif untuk fan-out push (opsional filter platform). */
   listActiveFcmTokensByUserId(userId: string, platform?: DevicePlatform): Promise<string[]>;
+  /** Batch: userId → token FCM aktif (1 query, bukan N). */
+  listActiveFcmTokensByUserIds(
+    userIds: string[],
+    platform?: DevicePlatform,
+  ): Promise<Map<string, string[]>>;
 }

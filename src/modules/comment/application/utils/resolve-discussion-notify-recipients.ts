@@ -4,26 +4,24 @@ import { CSV_IMPORTER_USER_ID } from '@/shared/constants/csv-importer';
 export interface ResolveDiscussionNotifyRecipientsInput {
   /** Penulis komentar / aksi baru - tidak menerima notifikasi. */
   actorId: string;
-  /** Pemilik entitas diskusi (mis. words.created_by); null/undefined diabaikan. */
+  /** Pemilik entitas (mis. words.created_by); null/undefined diabaikan. */
   ownerUserId?: string | null;
-  /** User yang sudah terlibat di diskusi (komentator sebelumnya, dll.). */
-  priorParticipantIds: readonly string[];
+  /** Penulis komentar induk saat balasan (`parent_id`); null/undefined = top-level. */
+  parentAuthorUserId?: string | null;
 }
 
 const SYSTEM_USER_IDS = new Set([ANONIM_USER_ID, CSV_IMPORTER_USER_ID]);
 
 /**
- * Gabungkan peserta diskusi + pemilik, buang aktor dan user sistem.
- * Generik agar bisa dipakai ulang saat target komentar selain word.
+ * Pemilik konten + (jika balasan) penulis induk saja; buang aktor dan user sistem.
+ * Generik untuk komentar kata, Jinye, welcome, dll.
  */
 export function resolveDiscussionNotifyRecipients(
   input: ResolveDiscussionNotifyRecipientsInput,
 ): string[] {
   const ids = new Set<string>();
-  for (const id of input.priorParticipantIds) {
-    if (id) ids.add(id);
-  }
   if (input.ownerUserId) ids.add(input.ownerUserId);
+  if (input.parentAuthorUserId) ids.add(input.parentAuthorUserId);
 
   ids.delete(input.actorId);
   for (const systemId of SYSTEM_USER_IDS) {

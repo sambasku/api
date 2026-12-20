@@ -35,6 +35,10 @@ import {
 import { throwDuplicateMeaningConflict } from '@/modules/word/application/utils/throw-duplicate-meaning-conflict';
 import { resetMeaningVotesOnContentChange } from '@/modules/vote/application/reset-meaning-votes-on-content-change';
 import {
+  categoryIdsMissingFrom,
+  variantFormsToInsert,
+} from './apply-changes-write-batch';
+import {
   planMeaningApplies,
   suggestionHasOtherChanges,
   type MeaningApplyPlan,
@@ -332,29 +336,32 @@ export async function applyChangesToWord(
     word_type: changes.wordType ?? word.wordType,
   };
 
-  if (nextLemma && nextLemma !== word.lemma) {
-    await db
-      .update(words)
-      .set({ lemma: nextLemma, updatedAt: new Date() })
-      .where(eq(words.id, word.id));
-    changesApplied++;
-    lemmaChanged = true;
-  }
-
-  if (changes.notes !== undefined && changes.notes !== word.notes) {
-    await db
-      .update(words)
-      .set({ notes: changes.notes, updatedAt: new Date() })
-      .where(eq(words.id, word.id));
-    changesApplied++;
-  }
-
-  if (changes.wordType !== undefined && changes.wordType !== word.wordType) {
-    await db
-      .update(words)
-      .set({ wordType: changes.wordType, updatedAt: new Date() })
-      .where(eq(words.id, word.id));
-    changesApplied++;
+  // Satu UPDATE words untuk lemma/notes/wordType (bukan 3 roundtrip).
+  {
+    const wordPatch: {
+      lemma?: string;
+      notes?: string | null;
+      wordType?: string;
+      updatedAt: Date;
+    } = { updatedAt: new Date() };
+    let wordFieldChanges = 0;
+    if (nextLemma && nextLemma !== word.lemma) {
+      wordPatch.lemma = nextLemma;
+      wordFieldChanges++;
+      lemmaChanged = true;
+    }
+    if (changes.notes !== undefined && changes.notes !== word.notes) {
+      wordPatch.notes = changes.notes;
+      wordFieldChanges++;
+    }
+    if (changes.wordType !== undefined && changes.wordType !== word.wordType) {
+      wordPatch.wordType = changes.wordType;
+      wordFieldChanges++;
+    }
+    if (wordFieldChanges > 0) {
+      await db.update(words).set(wordPatch).where(eq(words.id, word.id));
+      changesApplied += wordFieldChanges;
+    }
   }
 
   if (changes.meanings && changes.meanings.length > 0) {
@@ -389,31 +396,35 @@ export async function applyChangesToWord(
           })
           .returning({ id: meanings.id });
         const newMeaningId = newMeaning[0]?.id;
-        if (mc.translations && mc.translations.length > 0) {
-          for (const t of mc.translations) {
-            await db
-              .insert(meaningTranslations)
-              .values({
-                meaningId: newMeaningId!,
+        if (newMeaningId && mc.translations && mc.translations.length > 0) {
+          await db
+            .insert(meaningTranslations)
+            .values(
+              mc.translations.map((t) => ({
+                meaningId: newMeaningId,
                 languageId: t.languageId,
                 translationText: t.translationText,
                 translationType: t.translationType ?? 'direct',
                 createdBy: suggestion.userId,
-              })
-              .onConflictDoNothing();
-          }
+              })),
+            )
+            .onConflictDoNothing();
         }
         changesApplied++;
       } else if (mc.action === 'update' && mc.meaningId) {
         const existing = existingMap.get(mc.meaningId);
         if (existing) {
           let meaningContentChanged = false;
+          const meaningPatch: {
+            definition?: string;
+            wordClassId?: string | null;
+            dedupeKey?: string | null;
+            updatedAt: Date;
+          } = { updatedAt: new Date() };
+          let meaningFieldChanges = 0;
           if (mc.definition !== undefined && mc.definition !== existing.definition) {
-            await db
-              .update(meanings)
-              .set({ definition: mc.definition, updatedAt: new Date() })
-              .where(eq(meanings.id, mc.meaningId));
-            changesApplied++;
+            meaningPatch.definition = mc.definition;
+            meaningFieldChanges++;
             meaningContentChanged = true;
           }
           if (mc.wordClassId !== undefined && mc.wordClassId !== existing.wordClassId) {
@@ -421,12 +432,48 @@ export async function applyChangesToWord(
               oldId: existing.wordClassId ?? null,
               newId: mc.wordClassId,
             });
-            await db
-              .update(meanings)
-              .set({ wordClassId: mc.wordClassId, updatedAt: new Date() })
-              .where(eq(meanings.id, mc.meaningId));
-            changesApplied++;
+            meaningPatch.wordClassId = mc.wordClassId;
+            meaningFieldChanges++;
             meaningContentChanged = true;
+          }
+          const nextKeyEarly = meaningPlan.updateKeys.get(mc.meaningId);
+          if (nextKeyEarly !== undefined) {
+            meaningPatch.dedupeKey = nextKeyEarly;
+          }
+          if (meaningFieldChanges > 0 || nextKeyEarly !== undefined) {
+            try {
+              await db
+                .update(meanings)
+                .set(meaningPatch)
+                .where(eq(meanings.id, mc.meaningId));
+            } catch (err) {
+              if (
+                nextKeyEarly === undefined ||
+                !nextKeyEarly ||
+                !isUniqueViolationOn(err, 'meanings_word_dedupe_key')
+              ) {
+                throw err;
+              }
+              const [clash] = await db
+                .select({ id: meanings.id, definition: meanings.definition })
+                .from(meanings)
+                .where(
+                  and(
+                    eq(meanings.wordId, word.id),
+                    eq(meanings.dedupeKey, nextKeyEarly),
+                    isNull(meanings.deletedAt),
+                  ),
+                )
+                .limit(1);
+              throwDuplicateMeaningConflict({
+                wordId: word.id,
+                meaningId: clash?.id ?? '',
+                lemma: word.lemma,
+                definition: clash?.definition ?? '',
+                translationText: '',
+              });
+            }
+            changesApplied += meaningFieldChanges;
           }
           if (mc.translations && mc.translations.length > 0) {
             for (const t of mc.translations) {
@@ -486,35 +533,6 @@ export async function applyChangesToWord(
               }
               changesApplied++;
               meaningContentChanged = true;
-            }
-          }
-          const nextKey = meaningPlan.updateKeys.get(mc.meaningId);
-          if (nextKey !== undefined) {
-            try {
-              await db
-                .update(meanings)
-                .set({ dedupeKey: nextKey, updatedAt: new Date() })
-                .where(eq(meanings.id, mc.meaningId));
-            } catch (err) {
-              if (!nextKey || !isUniqueViolationOn(err, 'meanings_word_dedupe_key')) throw err;
-              const [clash] = await db
-                .select({ id: meanings.id, definition: meanings.definition })
-                .from(meanings)
-                .where(
-                  and(
-                    eq(meanings.wordId, word.id),
-                    eq(meanings.dedupeKey, nextKey),
-                    isNull(meanings.deletedAt),
-                  ),
-                )
-                .limit(1);
-              throwDuplicateMeaningConflict({
-                wordId: word.id,
-                meaningId: clash?.id ?? '',
-                lemma: word.lemma,
-                definition: clash?.definition ?? '',
-                translationText: '',
-              });
             }
           }
           if (meaningContentChanged) {
@@ -652,37 +670,36 @@ export async function applyChangesToWord(
   }
 
   if (changes.categoryIdsToAdd && changes.categoryIdsToAdd.length > 0) {
-    for (const catId of changes.categoryIdsToAdd) {
-      const exists = await db.query.wordCategories.findFirst({
-        where: and(
-          eq(wordCategories.wordId, word.id),
-          eq(wordCategories.categoryId, catId),
-          isNull(wordCategories.deletedAt),
-        ),
-      });
-      if (!exists) {
-        await db
-          .insert(wordCategories)
-          .values({ wordId: word.id, categoryId: catId })
-          .onConflictDoNothing();
-        changesApplied++;
-      }
+    const existingCats = await db
+      .select({ categoryId: wordCategories.categoryId })
+      .from(wordCategories)
+      .where(
+        and(eq(wordCategories.wordId, word.id), isNull(wordCategories.deletedAt)),
+      );
+    const toAdd = categoryIdsMissingFrom(
+      changes.categoryIdsToAdd,
+      existingCats.map((c) => c.categoryId),
+    );
+    if (toAdd.length > 0) {
+      await db
+        .insert(wordCategories)
+        .values(toAdd.map((categoryId) => ({ wordId: word.id, categoryId })))
+        .onConflictDoNothing();
+      changesApplied += toAdd.length;
     }
   }
   if (changes.categoryIdsToRemove && changes.categoryIdsToRemove.length > 0) {
-    for (const catId of changes.categoryIdsToRemove) {
-      await db
-        .update(wordCategories)
-        .set({ deletedAt: new Date() })
-        .where(
-          and(
-            eq(wordCategories.wordId, word.id),
-            eq(wordCategories.categoryId, catId),
-            isNull(wordCategories.deletedAt),
-          ),
-        );
-      changesApplied++;
-    }
+    await db
+      .update(wordCategories)
+      .set({ deletedAt: new Date() })
+      .where(
+        and(
+          eq(wordCategories.wordId, word.id),
+          inArray(wordCategories.categoryId, changes.categoryIdsToRemove),
+          isNull(wordCategories.deletedAt),
+        ),
+      );
+    changesApplied += changes.categoryIdsToRemove.length;
   }
 
   if (
@@ -830,38 +847,50 @@ export async function applyChangesToWord(
   // Variants
   const variantAudit: { added: unknown[]; removed: unknown[] } = { added: [], removed: [] };
   if (changes.variants?.length) {
-    for (const v of changes.variants) {
-      const form = v.form.trim();
-      if (v.action === 'add') {
-        if (form.toLowerCase() === word.lemma.toLowerCase()) continue;
-        await db
-          .insert(wordVariants)
-          .values({
+    const adds = changes.variants.filter((v) => v.action === 'add');
+    const toInsert = variantFormsToInsert(adds, word.lemma);
+    if (toInsert.length > 0) {
+      await db
+        .insert(wordVariants)
+        .values(
+          toInsert.map((v) => ({
             wordId: word.id,
-            form,
-            variantType: v.variantType ?? 'alternative',
-            dialectId: v.dialectId ?? null,
+            form: v.form,
+            variantType: v.variantType,
+            dialectId: v.dialectId,
             createdBy: suggestion.userId,
-          })
-          .onConflictDoNothing();
-        variantAudit.added.push({ form, variant_type: v.variantType ?? 'alternative' });
+          })),
+        )
+        .onConflictDoNothing();
+      for (const v of toInsert) {
+        variantAudit.added.push({ form: v.form, variant_type: v.variantType });
+      }
+      changesApplied += toInsert.length;
+    }
+    const removeForms = changes.variants
+      .filter((v) => v.action === 'remove')
+      .map((v) => v.form.trim())
+      .filter(Boolean);
+    if (removeForms.length > 0) {
+      await db
+        .update(wordVariants)
+        .set({ deletedAt: new Date(), deletedBy: reviewerId })
+        .where(
+          and(
+            eq(wordVariants.wordId, word.id),
+            inArray(wordVariants.form, removeForms),
+            isNull(wordVariants.deletedAt),
+          ),
+        );
+      for (const v of changes.variants.filter((x) => x.action === 'remove')) {
+        const form = v.form.trim();
+        if (!form) continue;
+        variantAudit.removed.push({ form, variant_type: v.variantType ?? 'alternative' });
         changesApplied++;
-      } else if (v.action === 'remove') {
-        const conditions = [
-          eq(wordVariants.wordId, word.id),
-          eq(wordVariants.form, form),
-          isNull(wordVariants.deletedAt),
-        ];
-        await db
-          .update(wordVariants)
-          .set({ deletedAt: new Date(), deletedBy: reviewerId })
-          .where(and(...conditions));
-      variantAudit.removed.push({ form, variant_type: v.variantType ?? 'alternative' });
-      changesApplied++;
+      }
     }
   }
-    newAudit.variants = variantAudit;
-  }
+  newAudit.variants = variantAudit;
 
   // PRD relasi-lemma: kelompok makna. Approve verifikator = publish
   // (moderasi sudah lewat antrean usulan ini); relasi status mengikuti

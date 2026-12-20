@@ -104,26 +104,26 @@ export class PutChatReactionUseCase {
       messageId: input.messageId,
       viewerUserId: input.userId,
     });
+    // Same-kind tap: jangan mirror ulang (Supabase) / tulis side-effect.
+    if (!changed) return summary;
     await this.mirror.patchReactionSummary(
       input.messageId,
       chatReactionSummaryForMirror(summary),
     );
-    if (changed) {
-      await this.activityEvents?.safe({
-        kind: 'chat_reacted',
-        actorId: input.userId,
-        targetId: input.messageId,
-        dedupeKey: reactionDedupeKey(input.userId, input.messageId),
-        payload: reactionPayload(input.kind),
-        hidden: false,
-      });
-      await this.notifyOwner({
-        ownerId: msg.userId,
-        actorId: input.userId,
-        kind: input.kind,
-        messageId: input.messageId,
-      });
-    }
+    await this.activityEvents?.safe({
+      kind: 'chat_reacted',
+      actorId: input.userId,
+      targetId: input.messageId,
+      dedupeKey: reactionDedupeKey(input.userId, input.messageId),
+      payload: reactionPayload(input.kind),
+      hidden: false,
+    });
+    await this.notifyOwner({
+      ownerId: msg.userId,
+      actorId: input.userId,
+      kind: input.kind,
+      messageId: input.messageId,
+    });
     return summary;
   }
 

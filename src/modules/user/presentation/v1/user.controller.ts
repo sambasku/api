@@ -68,7 +68,10 @@ export class UserController {
   ) {}
 
   async publicProfile(c: Context, username: string) {
-    const profile = await this.deps.getPublicProfile.execute(username);
+    const viewerId =
+      (c as Context<{ Variables: AppVariables }>).get('user')?.user_id ?? null;
+    const profile = await this.deps.getPublicProfile.execute(username, viewerId);
+    c.header('Vary', 'Authorization');
 
     return c.json({
       success: true as const,
@@ -96,6 +99,10 @@ export class UserController {
           comments_published: profile.stats.commentsPublished,
         },
         leveling: toLevelingWire(profile.leveling),
+        is_following: profile.isFollowing,
+        followers_count: profile.followersCount,
+        following_count: profile.followingCount,
+        notify_bekesah: profile.notifyBekesah,
       },
     });
   }
@@ -105,7 +112,12 @@ export class UserController {
       (c as Context<{ Variables: AppVariables }>).get('user')?.user_id ?? null;
     const result = await this.deps.getPublicActivity.execute(
       username,
-      query,
+      {
+        kind: query.kind,
+        exploreType: query.explore_type,
+        limit: query.limit,
+        cursor: query.cursor,
+      },
       viewerUserId,
     );
     c.header('Vary', 'Authorization');

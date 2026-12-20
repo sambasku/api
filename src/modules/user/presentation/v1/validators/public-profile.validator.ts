@@ -57,21 +57,55 @@ export const publicProfileResponseSchema = z.object({
       depth: z.number().int().nonnegative(),
       streak_days: z.number().int().nonnegative(),
     }),
+    is_following: z.boolean(),
+    followers_count: z.number().int().nonnegative(),
+    following_count: z.number().int().nonnegative(),
+    notify_bekesah: z.boolean().nullable(),
   }),
 });
 
-export const publicActivityQuerySchema = z.object({
-  kind: z
-    .enum([
-      'contribution',
-      'correction',
-      'comment',
-      'jinye',
-    ])
-    .optional(),
-  limit: z.coerce.number().int().min(1).max(50).default(20),
-  cursor: opaqueId.optional(),
-});
+const profileExploreTypeSchema = z.enum([
+  'place',
+  'usaha',
+  'cuisine',
+  'event',
+  'karya',
+  'article',
+  'tutur_adat',
+  'community',
+  'pantun',
+  'layanan',
+  'bejelujor',
+]);
+
+export const publicActivityQuerySchema = z
+  .object({
+    kind: z
+      .enum([
+        'kamus',
+        'explore',
+        'sosial',
+        'bekesah',
+        'contribution',
+        'correction',
+        'comment',
+        'jinye',
+      ])
+      .optional()
+      .transform((v) => (v === 'bekesah' ? 'sosial' : v)),
+    explore_type: profileExploreTypeSchema.optional(),
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+    cursor: opaqueId.optional(),
+  })
+  .superRefine((q, ctx) => {
+    if (q.explore_type != null && q.kind !== 'explore') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'explore_type hanya boleh bersama kind=explore',
+        path: ['explore_type'],
+      });
+    }
+  });
 
 export type PublicActivityQuery = z.infer<typeof publicActivityQuerySchema>;
 
@@ -82,10 +116,15 @@ export const publicActivityResponseSchema = z.object({
       z.object({
         id: z.string().length(26),
         kind: z.enum([
+          'kamus',
+          'explore',
+          'sosial',
+          'bekesah',
           'contribution',
           'correction',
           'comment',
           'jinye',
+          'verification',
           'avatar_update',
         ]),
         occurred_at: z.string(),

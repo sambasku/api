@@ -98,7 +98,17 @@ export function buildJinyeImagePath(mimeType: string): string {
   return `assets/jinye/${generateId()}.${extensionForImageMime(mimeType)}`;
 }
 
+/** Path foto Bekesah (isi markdown): assets/bekesah/<ulid>.<ext> */
+export function buildBekesahImagePath(mimeType: string): string {
+  return `assets/bekesah/${generateId()}.${extensionForImageMime(mimeType)}`;
+}
+
 /** Path grid Tujuman yang dibagikan: assets/tujuman/<ulid>.<ext> */
 export function buildTujumanImagePath(mimeType: string): string {
   return `assets/tujuman/${generateId()}.${extensionForImageMime(mimeType)}`;
+}
+
+/** Path kartu kosakata yang dibagikan ke linimasa: assets/word-card/<ulid>.<ext> */
+export function buildWordCardShareImagePath(mimeType: string): string {
+  return `assets/word-card/${generateId()}.${extensionForImageMime(mimeType)}`;
 }

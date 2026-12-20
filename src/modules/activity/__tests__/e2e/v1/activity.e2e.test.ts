@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { config } from 'dotenv';
 import { eq } from 'drizzle-orm';
+import { wibHour } from '@/modules/app-engagement/domain/wib';
 import { ANONIM_EMAIL, ANONIM_USER_ID, ANONIM_USERNAME } from '@/shared/constants/anonim';
 import { e2eRegisterBody } from '@/shared/testing/e2e-auth';
 
@@ -62,6 +63,13 @@ describe.skipIf(!hasTestDb)('Activity feed E2E - GET /api/v1/activity (37)', () 
     const userId = regBody.data.user_id as string;
     const username = regBody.data.username as string;
     ownUsername = username;
+
+    const [viewerRow] = await db
+      .select({ createdAt: users.createdAt })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    const seedJoinHourWib = wibHour(viewerRow!.createdAt);
 
     const [lang] = await db.select().from(languages).limit(1);
     const languageId = lang?.id ?? ulid26('01E2ELANGACT');
@@ -127,6 +135,7 @@ describe.skipIf(!hasTestDb)('Activity feed E2E - GET /api/v1/activity (37)', () 
         targetWordId: wordId,
         targetId: wordId,
         occurredAt: new Date(),
+        occurredHourWib: seedJoinHourWib,
         dedupeKey: `word:${wordId}`,
       },
       {
@@ -135,6 +144,7 @@ describe.skipIf(!hasTestDb)('Activity feed E2E - GET /api/v1/activity (37)', () 
         targetWordId: wordId,
         targetId: ulid26(`01E2ECMT${stamp}`),
         occurredAt: new Date(),
+        occurredHourWib: seedJoinHourWib,
         dedupeKey: `comment:${ulid26(`01E2ECMT${stamp}`)}`,
         payload: 'komentar feed aktivitas',
       },
@@ -144,6 +154,7 @@ describe.skipIf(!hasTestDb)('Activity feed E2E - GET /api/v1/activity (37)', () 
         targetWordId: wordId,
         targetId: wordId,
         occurredAt: new Date(),
+        occurredHourWib: seedJoinHourWib,
         dedupeKey: `vote:${userId}:word:${wordId}`,
         // #94: copy feed beku saat kejadian
         payload: `"lemmaact${stamp}" sudah pas`,
@@ -155,6 +166,7 @@ describe.skipIf(!hasTestDb)('Activity feed E2E - GET /api/v1/activity (37)', () 
         targetWordId: wordId,
         targetId: wordId,
         occurredAt: new Date(),
+        occurredHourWib: seedJoinHourWib,
         dedupeKey: `word_verified:${wordId}`,
         payload: 'Memverifikasi kata',
       },
@@ -165,6 +177,7 @@ describe.skipIf(!hasTestDb)('Activity feed E2E - GET /api/v1/activity (37)', () 
         targetWordId: wordId,
         targetId: wordId,
         occurredAt: new Date(),
+        occurredHourWib: seedJoinHourWib,
         dedupeKey: `vote:down:${userId}:word:${wordId}`,
         payload: '"lemmaact' + stamp + '" perlu dicek ulang',
       },
@@ -174,6 +187,7 @@ describe.skipIf(!hasTestDb)('Activity feed E2E - GET /api/v1/activity (37)', () 
         targetWordId: null,
         targetId: ulid26(`01E2EMIS${stamp}`),
         occurredAt: new Date(),
+        occurredHourWib: seedJoinHourWib,
         dedupeKey: `search_miss:${ulid26(`01E2EMIS${stamp}`)}`,
       },
       {
@@ -182,6 +196,7 @@ describe.skipIf(!hasTestDb)('Activity feed E2E - GET /api/v1/activity (37)', () 
         targetWordId: null,
         targetId: userId,
         occurredAt: verifiedAt,
+        occurredHourWib: seedJoinHourWib,
         dedupeKey: `joined:${userId}`,
       },
     ]);
@@ -206,6 +221,7 @@ describe.skipIf(!hasTestDb)('Activity feed E2E - GET /api/v1/activity (37)', () 
       targetWordId: pendingWordId,
       targetId: pendingWordId,
       occurredAt: new Date(),
+      occurredHourWib: seedJoinHourWib,
       dedupeKey: `contribution:${pendingWordId}`,
     });
 
@@ -285,18 +301,33 @@ let pendingLemma = '';
       'vote_up',
       'vote_down',
       'verification',
+      'comment',
     ]);
     for (const item of body.data) {
       expect(hiddenKinds.has(item.kind)).toBe(false);
     }
 
-    // #190: target baris komentar = id KATA (bisa dibuka), bukan id komentar
-    // (pernah salah kirim targetId -> detail 404 "tidak ditemukan").
-    const commentRow = body.data.find((i) => i.kind === 'comment');
-    expect(commentRow).toBeTruthy();
-    expect(commentRow!.target?.type).toBe('word');
-    expect(commentRow!.target?.id).toBe(sharedWordId);
-    expect(commentRow!.body).toBe('komentar feed aktivitas');
+    const profileRes = await get(
+      `/api/v1/users/${ownUsername}/activity?kind=comment&limit=50`,
+    );
+    expect(profileRes.status).toBe(200);
+    const profileBody = (await profileRes.json()) as {
+      data: {
+        items: Array<{
+          kind: string;
+          summary: string;
+          word_id: string | null;
+          target_type: string | null;
+        }>;
+      };
+    };
+    const profileComment = profileBody.data.items.find(
+      (i) => i.summary === 'komentar feed aktivitas',
+    );
+    expect(profileComment).toBeTruthy();
+    expect(profileComment!.kind).toBe('comment');
+    expect(profileComment!.target_type).toBe('word');
+    expect(profileComment!.word_id).toBe(sharedWordId);
 
       const welcome = body.data.find((i) => i.kind === 'welcome');
       expect(welcome).toBeTruthy();

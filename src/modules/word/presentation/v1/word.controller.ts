@@ -134,6 +134,12 @@ export class WordController {
         execute(
           kind: 'word',
           id: string,
+          preloadedEdges?: Array<{
+            aKind: string;
+            aId: string;
+            bKind: string;
+            bId: string;
+          }>,
         ): Promise<
           Array<{
             kind: string;
@@ -407,7 +413,11 @@ export class WordController {
       privateCache: Boolean(focusMeaningId || includeUnverified || viewerIsVerifier),
     });
     const related = this.deps.listRelated
-      ? await this.deps.listRelated.execute('word', word.id)
+      ? await this.deps.listRelated.execute(
+          'word',
+          word.id,
+          word.relatedContentEdges ?? [],
+        )
       : [];
     return c.json({
       success: true as const,
@@ -438,8 +448,13 @@ export class WordController {
     setPublicWordReadCache(c, {
       privateCache: Boolean(focusMeaningId || includeUnverified || viewerIsVerifier),
     });
+    // api#142 #6: edges dari children batch; kosong = 0 execute tambahan.
     const related = this.deps.listRelated
-      ? await this.deps.listRelated.execute('word', word.id)
+      ? await this.deps.listRelated.execute(
+          'word',
+          word.id,
+          word.relatedContentEdges ?? [],
+        )
       : [];
     return c.json({
       success: true as const,

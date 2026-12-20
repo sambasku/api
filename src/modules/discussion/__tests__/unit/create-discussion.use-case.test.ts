@@ -7,6 +7,7 @@ import type { AuditLogRepository } from '@/modules/audit/domain/repositories/aud
 import type { PublicImageStoragePort } from '@/modules/public-image/application/ports/public-image-storage.port';
 import type { ImageStoragePort } from '@/modules/image/application/ports/image-storage.port';
 import type { RecordActivityEventUseCase } from '@/modules/activity/application/use-cases/record-activity-event.use-case';
+import type { SocialHashtagIndex } from '@/modules/hashtag/application/social-hashtag-index';
 import { discussionUploadTokenQuerySchema } from '../../presentation/v1/validators/discussion.validator';
 
 const ID = '01JDHELPTRANSL0000000000000';
@@ -113,6 +114,7 @@ function makeUc(
   publicStorage = makePublicStorage(),
   imageStorage = makeImageStorage(),
   activityEvents?: Pick<RecordActivityEventUseCase, 'safe'>,
+  hashtags?: SocialHashtagIndex,
 ) {
   return {
     repo,
@@ -126,6 +128,9 @@ function makeUc(
       publicStorage,
       imageStorage,
       activityEvents,
+      undefined,
+      undefined,
+      hashtags,
     ),
   };
 }
@@ -294,6 +299,37 @@ describe('CreateDiscussionUseCase', () => {
       expect.objectContaining({
         body: 'Lihat tautan ini',
         linkUrl: 'https://example.com/artikel',
+      }),
+    );
+  });
+
+  it('diskusi bertag memakai source_kind discussion', async () => {
+    const created = makeHelp({ body: 'Apa arti #gawai di papan ini?' });
+    const hashtags = {
+      indexHashtags: vi.fn().mockResolvedValue(undefined),
+      clearHashtagsForSource: vi.fn().mockResolvedValue(undefined),
+    };
+    const { uc } = makeUc(
+      makeRepo({ create: vi.fn().mockResolvedValue(created) }),
+      makeAudit(),
+      makePublicStorage(),
+      makeImageStorage(),
+      undefined,
+      hashtags,
+    );
+    await uc.execute({
+      userId: USER,
+      body: 'Apa arti #gawai di papan ini?',
+      linkUrl: null,
+      images: [],
+    });
+    expect(hashtags.indexHashtags).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceKind: 'discussion',
+        sourceId: ID,
+        authorId: USER,
+        body: 'Apa arti #gawai di papan ini?',
+        createdAt: created.createdAt,
       }),
     );
   });

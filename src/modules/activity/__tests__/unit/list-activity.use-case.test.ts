@@ -5,6 +5,9 @@ import type { ActivityEventKind } from '../../domain/entities/activity-event.ent
 import {
   encodeActivityCursor,
   FEED_CATEGORY_KINDS,
+  PUBLIC_FEED_HIDDEN_COMMENT_EVENT_KINDS,
+  PUBLIC_FEED_HIDDEN_EVENT_KINDS,
+  PUBLIC_PROFILE_HIDDEN_EVENT_KINDS,
   type ActivityCursor,
 } from '../../domain/merge-activity';
 import { ListActivityUseCase } from '../../application/use-cases/list-activity.use-case';
@@ -53,8 +56,15 @@ describe('ListActivityUseCase - feed dari activity_events', () => {
         id: 'word:w1',
       }),
     );
-  expect(repo.listFeed).toHaveBeenCalledWith(3, undefined, undefined, null, undefined);
-});
+  expect(repo.listFeed).toHaveBeenCalledWith(
+      3,
+      undefined,
+      undefined,
+      null,
+      undefined,
+      null,
+    );
+  });
 
   it('halaman terakhir: hasMore false, cursor null', async () => {
     const items = [item('comment', 'c1', '2026-09-28T11:00:00.000Z')];
@@ -83,8 +93,15 @@ describe('ListActivityUseCase - feed dari activity_events', () => {
   it('excludeUserId diteruskan ke repo', async () => {
     const repo = feedRepo([[]]);
     await new ListActivityUseCase(repo).execute({ limit: 20, excludeUserId: 'u1' });
-  expect(repo.listFeed).toHaveBeenCalledWith(21, undefined, 'u1', null, undefined);
-});
+  expect(repo.listFeed).toHaveBeenCalledWith(
+      21,
+      undefined,
+      'u1',
+      null,
+      undefined,
+      null,
+    );
+  });
 
   it('cursor rusak -> ValidationError', async () => {
     await expect(
@@ -98,7 +115,14 @@ describe('ListActivityUseCase - kategori feed (#193)', () => {
   it('kategori "all" (default) TANPA filter: kinds null ke repo', async () => {
     const repo = feedRepo([[]]);
     await new ListActivityUseCase(repo).execute({});
-    expect(repo.listFeed).toHaveBeenCalledWith(21, undefined, undefined, null, undefined);
+    expect(repo.listFeed).toHaveBeenCalledWith(
+      21,
+      undefined,
+      undefined,
+      null,
+      undefined,
+      null,
+    );
   });
 
   it('kategori "joined" -> kinds [user_joined, user_avatar_updated, welcome_comment_created]', async () => {
@@ -110,6 +134,7 @@ describe('ListActivityUseCase - kategori feed (#193)', () => {
       undefined,
       ['user_joined', 'user_avatar_updated', 'welcome_comment_created'],
       undefined,
+      null,
     );
   });
 
@@ -147,5 +172,30 @@ describe('ListActivityUseCase - kategori feed (#193)', () => {
 
 it('FEED_CATEGORY_KINDS.all === null (bukan [])', () => {
     expect(FEED_CATEGORY_KINDS['all']).toBeNull();
+  });
+
+  it('bekesah_created disembunyikan di beranda all, tetap boleh di profil', () => {
+    expect(PUBLIC_FEED_HIDDEN_EVENT_KINDS).toContain('bekesah_created');
+    expect(PUBLIC_PROFILE_HIDDEN_EVENT_KINDS).not.toContain('bekesah_created');
+    expect(FEED_CATEGORY_KINDS.jinye).not.toContain('bekesah_created');
+  });
+
+  it('komentar dan reaksi Bekesah tercatat tapi sembunyi di beranda dan profil', () => {
+    for (const kind of ['bekesah_comment_created', 'bekesah_reacted'] as const) {
+      expect(PUBLIC_FEED_HIDDEN_EVENT_KINDS).toContain(kind);
+      expect(PUBLIC_PROFILE_HIDDEN_EVENT_KINDS).toContain(kind);
+    }
+  });
+
+  it('repost Bekesah sembunyi di beranda, tetap boleh di profil', () => {
+    expect(PUBLIC_FEED_HIDDEN_EVENT_KINDS).toContain('bekesah_reposted');
+    expect(PUBLIC_PROFILE_HIDDEN_EVENT_KINDS).not.toContain('bekesah_reposted');
+  });
+
+  it('komentar sembunyi di beranda, tetap boleh di timeline profil', () => {
+    for (const kind of PUBLIC_FEED_HIDDEN_COMMENT_EVENT_KINDS) {
+      expect(PUBLIC_FEED_HIDDEN_EVENT_KINDS).toContain(kind);
+      expect(PUBLIC_PROFILE_HIDDEN_EVENT_KINDS).not.toContain(kind);
+    }
   });
 });

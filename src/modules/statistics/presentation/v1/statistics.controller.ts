@@ -11,10 +11,22 @@ import type {
   UpdateDataStatisticUseCase,
 } from '../../application/use-cases/admin-statistic.use-cases';
 import type {
+  CreateStatisticCategoryUseCase,
+  DeleteStatisticCategoryUseCase,
+  ListStatisticCategoriesUseCase,
+  UpdateStatisticCategoryUseCase,
+} from '../../application/use-cases/admin-statistic-category.use-cases';
+import type {
   GetStatisticUseCase,
+  ListEnabledStatisticCategoryFacetsUseCase,
   ListEnabledStatisticsUseCase,
 } from '../../application/use-cases/get-statistic.use-case';
-import type { DataProvider, DataStatistic } from '../../domain/entities/statistic.entity';
+import type {
+  DataProvider,
+  DataStatistic,
+  StatisticCategory,
+  StatisticCategoryRef,
+} from '../../domain/entities/statistic.entity';
 import type {
   createProviderBodySchema,
   createStatisticBodySchema,
@@ -22,6 +34,21 @@ import type {
   updateProviderBodySchema,
   updateStatisticBodySchema,
 } from './validators/statistics.validator';
+
+function serializeCategoryRef(c: StatisticCategoryRef | null) {
+  return c ? { slug: c.slug, label: c.label } : null;
+}
+
+function serializeCategory(c: StatisticCategory) {
+  return {
+    id: c.id,
+    slug: c.slug,
+    label: c.label,
+    sort_order: c.sortOrder,
+    created_at: Math.floor(c.createdAt.getTime() / 1000),
+    updated_at: c.updatedAt ? Math.floor(c.updatedAt.getTime() / 1000) : null,
+  };
+}
 
 function serializeProvider(p: DataProvider) {
   return {
@@ -40,11 +67,15 @@ function serializeStatistic(s: DataStatistic) {
     id: s.id,
     slug: s.slug,
     provider_id: s.providerId,
+    category_id: s.categoryId,
     enabled: s.enabled,
+    geo_scope: s.geoScope,
+    output_kind: s.outputKind,
     chart_type: s.chartType,
     map_version: s.mapVersion,
     source_adapter: s.sourceAdapter,
     source_url: s.sourceUrl,
+    source_page_url: s.sourcePageUrl,
     rows_path: s.rowsPath,
     metadata_title: s.metadataTitle,
     title_template: s.titleTemplate,
@@ -58,6 +89,11 @@ export class StatisticsController {
   constructor(
     private readonly getUc: GetStatisticUseCase,
     private readonly listEnabledUc: ListEnabledStatisticsUseCase,
+    private readonly listCategoryFacetsUc: ListEnabledStatisticCategoryFacetsUseCase,
+    private readonly listCategoriesAdminUc: ListStatisticCategoriesUseCase,
+    private readonly createCategoryUc: CreateStatisticCategoryUseCase,
+    private readonly updateCategoryUc: UpdateStatisticCategoryUseCase,
+    private readonly deleteCategoryUc: DeleteStatisticCategoryUseCase,
     private readonly createProviderUc: CreateDataProviderUseCase,
     private readonly updateProviderUc: UpdateDataProviderUseCase,
     private readonly listProvidersUc: ListDataProvidersUseCase,
@@ -69,19 +105,36 @@ export class StatisticsController {
 
   listPublic(
     c: Context<{ Variables: AppVariables }>,
-    query: { q?: string; before?: string; limit: number },
+    query: {
+      geo_scope?: 'kabupaten' | 'kecamatan' | 'desa';
+      category?: string;
+      q?: string;
+      before?: string;
+      limit: number;
+    },
   ) {
-    return this.listEnabledUc.execute(query).then(({ items, nextCursor }) =>
+    return this.listEnabledUc
+      .execute({
+        geoScope: query.geo_scope,
+        categorySlug: query.category,
+        q: query.q,
+        before: query.before,
+        limit: query.limit,
+      })
+      .then(({ items, nextCursor }) =>
       c.json({
         success: true as const,
         data: {
           next_cursor: nextCursor,
           items: items.map((s) => ({
             slug: s.slug,
+            geo_scope: s.geoScope,
+            output_kind: s.outputKind,
             chart_type: s.chartType,
             map_version: s.mapVersion,
             metadata_title: s.metadataTitle,
             title_template: s.titleTemplate,
+            category: serializeCategoryRef(s.category),
             provider: {
               name: s.provider.name,
               url: s.provider.url,
@@ -94,8 +147,21 @@ export class StatisticsController {
     );
   }
 
-  getBySlug(c: Context<{ Variables: AppVariables }>, slug: string) {
-    return this.getUc.execute(slug).then((data) => {
+  listPublicCategories(c: Context<{ Variables: AppVariables }>) {
+    return this.listCategoryFacetsUc.execute().then((items) =>
+      c.json({
+        success: true as const,
+        data: { items },
+      }),
+    );
+  }
+
+  getBySlug(
+    c: Context<{ Variables: AppVariables }>,
+    slug: string,
+    filterQuery: Record<string, string | undefined> = {},
+  ) {
+    return this.getUc.execute(slug, filterQuery).then((data) => {
       if (!data.enabled) {
         return c.json({
           success: true as const,
@@ -112,20 +178,60 @@ export class StatisticsController {
           enabled: true as const,
           slug: data.slug,
           map_version: data.mapVersion,
+          geo_scope: data.geoScope,
+          output_kind: data.outputKind,
           chart_type: data.chartType,
           metadata_title: data.metadataTitle,
           title_template: data.titleTemplate,
+          origin_url: data.originUrl,
+          category: serializeCategoryRef(data.category),
           provider: {
             name: data.provider.name,
             url: data.provider.url,
             logo_url: data.provider.logoUrl,
             description: data.provider.description,
           },
-          ast: data.ast,
+          ast: data.astWire,
           rows: data.rows,
+          active_filters: data.activeFilters,
+          filter_options: data.filterOptions,
         },
       });
     });
+  }
+
+  listCategoriesAdmin(c: Context<{ Variables: AppVariables }>) {
+    return this.listCategoriesAdminUc.execute().then((items) =>
+      c.json({
+        success: true as const,
+        data: { items: items.map(serializeCategory) },
+      }),
+    );
+  }
+
+  createCategory(
+    c: Context<{ Variables: AppVariables }>,
+    body: { slug: string; label: string; sort_order?: number },
+  ) {
+    return this.createCategoryUc
+      .execute({ slug: body.slug, label: body.label, sortOrder: body.sort_order })
+      .then((item) => c.json({ success: true as const, data: serializeCategory(item) }));
+  }
+
+  updateCategory(
+    c: Context<{ Variables: AppVariables }>,
+    id: string,
+    body: { slug?: string; label?: string; sort_order?: number },
+  ) {
+    return this.updateCategoryUc
+      .execute({ id, slug: body.slug, label: body.label, sortOrder: body.sort_order })
+      .then((item) => c.json({ success: true as const, data: serializeCategory(item) }));
+  }
+
+  deleteCategory(c: Context<{ Variables: AppVariables }>, id: string) {
+    return this.deleteCategoryUc.execute(id).then(() =>
+      c.json({ success: true as const, data: { ok: true as const } }),
+    );
   }
 
   listProviders(c: Context<{ Variables: AppVariables }>) {
@@ -193,11 +299,15 @@ export class StatisticsController {
     return this.createStatisticUc
       .execute({
         providerId: body.provider_id,
+        categoryId: body.category_id,
         enabled: body.enabled,
+        geoScope: body.geo_scope,
+        outputKind: body.output_kind,
         chartType: body.chart_type,
         mapVersion: body.map_version,
         sourceAdapter: body.source_adapter,
-        sourceUrl: body.source_url,
+        sourceUrl: body.source_url?.trim() ?? '',
+        sourcePageUrl: body.source_page_url?.trim() ?? '',
         rowsPath: body.rows_path,
         metadataTitle: body.metadata_title,
         titleTemplate: body.title_template,
@@ -215,11 +325,17 @@ export class StatisticsController {
       .execute({
         id,
         providerId: body.provider_id,
+        categoryId: body.category_id,
         enabled: body.enabled,
+        geoScope: body.geo_scope,
+        outputKind: body.output_kind,
         chartType: body.chart_type,
         mapVersion: body.map_version,
         sourceAdapter: body.source_adapter,
-        sourceUrl: body.source_url,
+        sourceUrl:
+          body.source_url !== undefined ? body.source_url.trim() : undefined,
+        sourcePageUrl:
+          body.source_page_url !== undefined ? body.source_page_url.trim() : undefined,
         rowsPath: body.rows_path,
         metadataTitle: body.metadata_title,
         titleTemplate: body.title_template,

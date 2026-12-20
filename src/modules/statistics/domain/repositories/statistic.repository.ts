@@ -1,5 +1,12 @@
 import type { StatisticChartType } from '../ast';
-import type { DataProvider, DataStatistic, DataStatisticWithProvider } from '../entities/statistic.entity';
+import type { StatisticGeoEntity, StatisticOutputKind } from '../ast-v2';
+import type {
+  DataProvider,
+  DataStatistic,
+  DataStatisticWithProvider,
+  StatisticCategory,
+  StatisticCategoryFacet,
+} from '../entities/statistic.entity';
 
 export interface CreateDataProviderInput {
   name: string;
@@ -16,13 +23,30 @@ export interface UpdateDataProviderInput {
   description?: string | null;
 }
 
+export interface CreateStatisticCategoryInput {
+  slug: string;
+  label: string;
+  sortOrder?: number;
+}
+
+export interface UpdateStatisticCategoryInput {
+  id: string;
+  slug?: string;
+  label?: string;
+  sortOrder?: number;
+}
+
 export interface CreateDataStatisticInput {
   providerId: string;
+  categoryId?: string | null;
   enabled?: boolean;
+  geoScope: StatisticGeoEntity;
+  outputKind: StatisticOutputKind;
   chartType: StatisticChartType;
   mapVersion?: number;
   sourceAdapter: string;
   sourceUrl: string;
+  sourcePageUrl?: string;
   rowsPath?: string;
   metadataTitle: string;
   titleTemplate: string;
@@ -32,11 +56,15 @@ export interface CreateDataStatisticInput {
 export interface UpdateDataStatisticInput {
   id: string;
   providerId?: string;
+  categoryId?: string | null;
   enabled?: boolean;
+  geoScope?: StatisticGeoEntity;
+  outputKind?: StatisticOutputKind;
   chartType?: StatisticChartType;
   mapVersion?: number;
   sourceAdapter?: string;
   sourceUrl?: string;
+  sourcePageUrl?: string;
   rowsPath?: string;
   metadataTitle?: string;
   titleTemplate?: string;
@@ -44,6 +72,8 @@ export interface UpdateDataStatisticInput {
 }
 
 export interface ListEnabledStatisticsPageInput {
+  geoScope?: StatisticGeoEntity;
+  categorySlug?: string;
   /** Cari di judul metadata, template judul (tanpa {name}), atau nama provider; judul didahulukan. */
   q?: string;
   /** Cursor opaque dari `nextCursor` halaman sebelumnya. */
@@ -62,6 +92,14 @@ export interface StatisticRepository {
   findProviderById(id: string): Promise<DataProvider | null>;
   listProviders(): Promise<DataProvider[]>;
 
+  listCategories(): Promise<StatisticCategory[]>;
+  findCategoryById(id: string): Promise<StatisticCategory | null>;
+  findCategoryBySlug(slug: string): Promise<StatisticCategory | null>;
+  countStatisticsUsingCategory(categoryId: string): Promise<number>;
+  createCategory(input: CreateStatisticCategoryInput): Promise<StatisticCategory>;
+  updateCategory(input: UpdateStatisticCategoryInput): Promise<StatisticCategory | null>;
+  deleteCategory(id: string): Promise<boolean>;
+
   /** Slug yang sudah ada di antara kandidat (1 query IN). */
   findExistingSlugs(candidates: string[]): Promise<Set<string>>;
   createStatistic(input: CreateDataStatisticInput & { slug: string }): Promise<DataStatistic>;
@@ -71,5 +109,6 @@ export interface StatisticRepository {
   listEnabledStatisticsPage(
     input: ListEnabledStatisticsPageInput,
   ): Promise<ListEnabledStatisticsPageResult>;
+  listEnabledCategoryFacets(): Promise<StatisticCategoryFacet[]>;
   listAllStatistics(): Promise<DataStatisticWithProvider[]>;
 }

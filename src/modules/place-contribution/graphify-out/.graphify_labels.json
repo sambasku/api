@@ -1,9 +1,0 @@
-{
-  "0": "place-contribution.use-cases.ts",
-  "1": "place-contribution.controller.ts",
-  "2": "place-contribution-content-links.test.ts",
-  "3": "place-contribution.routes.ts",
-  "4": "PlaceContributionUseCases",
-  "5": "PlaceContributionRepositoryImpl",
-  "6": "place-contribution.repository.impl.ts"
-}

@@ -20,7 +20,7 @@ const actor = (
 });
 
 /** Mock event feed repo: halaman per kategori (merge = 1 key 'merged'). */
-type FeedKey = 'contribution' | 'comment' | 'jinye' | 'merged';
+type FeedKey = 'kamus' | 'comment' | 'merged';
 function eventFeed(pages: Partial<Record<FeedKey, PublicActivityItem[]>> = {}) {
   return {
     listPublicByActor: vi.fn(
@@ -63,18 +63,18 @@ describe('GetPublicActivityUseCase - dari activity_events (#86)', () => {
     // use-case tidak sort lagi (dulu: 4 panggilan + sort gabungan).
     const feed = eventFeed({
       merged: [
-        actor('01M1', 'comment', new Date(now), 'Mengomentari kata'),
-        actor('01C1', 'contribution', new Date(now - 1000), 'Menambahkan foto'),
-        actor('01J1', 'jinye', new Date(now - 1500), 'Menulis Jinye'),
+        actor('01M1', 'kamus', new Date(now), 'Mengomentari kata'),
+        actor('01C1', 'kamus', new Date(now - 1000), 'Menambahkan foto'),
+        actor('01J1', 'kamus', new Date(now - 1500), 'Menulis Jinye'),
       ],
     });
 
     const page = await new GetPublicActivityUseCase(userRepo(), feed).execute('budi');
     expect(page.items).toHaveLength(3);
     expect(page.items.map((i) => i.kind)).toEqual([
-      'comment',
-      'contribution',
-      'jinye',
+      'kamus',
+      'kamus',
+      'kamus',
     ]);
     // Mode merge tanpa cursor.
     expect(page.nextCursor).toBeUndefined();
@@ -86,6 +86,7 @@ describe('GetPublicActivityUseCase - dari activity_events (#86)', () => {
       20,
       undefined,
       false,
+      undefined,
       undefined,
     );
   });
@@ -100,6 +101,7 @@ describe('GetPublicActivityUseCase - dari activity_events (#86)', () => {
       undefined,
       true,
       'u1',
+      undefined,
     );
   });
 
@@ -117,6 +119,7 @@ describe('GetPublicActivityUseCase - dari activity_events (#86)', () => {
       20,
       '01EVENT0000000000000000000',
       false,
+      undefined,
       undefined,
     );
     expect(result.items).toHaveLength(1);

@@ -317,6 +317,15 @@ export class NotificationCampaignRepositoryImpl implements NotificationCampaignR
     status: CampaignRecipientStatus,
     error?: string | null,
   ): Promise<void> {
+    await this.updateRecipientsStatus([id], status, error);
+  }
+
+  async updateRecipientsStatus(
+    ids: string[],
+    status: CampaignRecipientStatus,
+    error?: string | null,
+  ): Promise<void> {
+    if (ids.length === 0) return;
     await this.db
       .update(notificationCampaignRecipients)
       .set({
@@ -324,7 +333,7 @@ export class NotificationCampaignRepositoryImpl implements NotificationCampaignR
         error: error ?? null,
         updatedAt: new Date(),
       })
-      .where(eq(notificationCampaignRecipients.id, id));
+      .where(inArray(notificationCampaignRecipients.id, ids));
   }
 
   async countRecipientsByStatus(

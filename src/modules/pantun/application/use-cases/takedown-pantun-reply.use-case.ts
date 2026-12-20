@@ -2,12 +2,17 @@ import { NotFoundError } from '@/shared/errors/app-error';
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
 import type { PronunciationStoragePort } from '@/modules/word/application/ports/pronunciation-storage.port';
 import type { PantunRepository } from '../../domain/repositories/pantun.repository';
+import {
+  clearSocialHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 
 export class TakedownPantunReplyUseCase {
   constructor(
     private readonly repo: PantunRepository,
     private readonly auditRepo: AuditLogRepository,
     private readonly audioStorage?: PronunciationStoragePort,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: {
@@ -18,6 +23,10 @@ export class TakedownPantunReplyUseCase {
     const existing = await this.repo.findReplyById(cmd.replyId);
     const ok = await this.repo.takedownReply(cmd.replyId, cmd.actorId);
     if (!ok) {
+      if (existing?.status === 'taken_down') {
+        await clearSocialHashtags(this.hashtags, 'pantun_reply', cmd.replyId);
+        return;
+      }
       throw new NotFoundError(
         'PANTUN_REPLY_NOT_FOUND',
         'Balasan tidak ditemukan',
@@ -46,5 +55,6 @@ export class TakedownPantunReplyUseCase {
       newData: { status: 'taken_down' },
       requestId: cmd.requestId ?? null,
     });
+    await clearSocialHashtags(this.hashtags, 'pantun_reply', cmd.replyId);
   }
 }

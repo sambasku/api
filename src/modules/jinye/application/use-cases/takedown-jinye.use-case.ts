@@ -5,6 +5,10 @@ import type { PublicImageStoragePort } from '@/modules/public-image/application/
 import type { WordRepository } from '@/modules/word/domain/repositories/word.repository';
 import type { JinyeRepository } from '../../domain/repositories/jinye.repository';
 import { removeJinyeSourcedWordImages } from '../utils/remove-jinye-sourced-word-images';
+import {
+  clearJinyeHashtags,
+  type JinyeHashtagIndex,
+} from '../utils/index-jinye-hashtags';
 
 export class TakedownJinyeUseCase {
   constructor(
@@ -14,6 +18,7 @@ export class TakedownJinyeUseCase {
       Pick<WordRepository, 'softDeleteWordImagesFromJinye'>
     >,
     private readonly publicImageStorage?: PublicImageStoragePort,
+    private readonly hashtags?: JinyeHashtagIndex,
   ) {}
 
   async execute(cmd: {
@@ -23,6 +28,11 @@ export class TakedownJinyeUseCase {
   }): Promise<Jinye> {
     const row = await this.repo.takedown(cmd.id, cmd.actorId);
     if (!row) {
+      const current = await this.repo.findById(cmd.id);
+      if (current?.status === 'taken_down') {
+        await clearJinyeHashtags(this.hashtags, cmd.id);
+        return current;
+      }
       throw new NotFoundError('JINYE_NOT_FOUND', 'Jinye tidak ditemukan');
     }
     await removeJinyeSourcedWordImages(
@@ -39,6 +49,7 @@ export class TakedownJinyeUseCase {
       newData: { status: 'taken_down' },
       requestId: cmd.requestId ?? null,
     });
+    await clearJinyeHashtags(this.hashtags, cmd.id);
     return row;
   }
 }

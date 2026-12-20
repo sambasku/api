@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
-import { activityEvents, articleComments, comments, articles, contributions, cuisineComments, cuisines, discussions, eventComments, events, jinye, jinyeComments, karyaComments, karyas, kreators, layanans, pantunReplies, pantuns, photoComments, placeComments, places, searchMisses, sponsorships, tuturAdatComments, tuturAdatEntries, usahaComments, users, usahas, votes, welcomeComments, wordAudios, wordImages, words } from '@/shared/database/drizzle/schema';
+import { activityEvents, articleComments, bekesah, comments, articles, contributions, cuisineComments, cuisines, discussions, eventComments, events, jinye, jinyeComments, karyaComments, karyas, kreators, layanans, pantunReplies, pantuns, photoComments, placeComments, places, searchMisses, sponsorships, tuturAdatComments, tuturAdatEntries, usahaComments, users, usahas, votes, welcomeComments, wordAudios, wordImages, words } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import {
   actorNotMutedOnJinyeActivity,
@@ -24,13 +24,27 @@ import {
   stripJinyeFeedPrefix,
 } from '../application/utils/activity-body-snippet';
 import { resolveFeedPreview } from '../application/utils/feed-preview';
-import { parseTujumanSharePayload } from '@/modules/tujuman/domain/tujuman-share-payload';
 import {
-  FEED_CATEGORY_KINDS,
+  parseTujumanSharePayload,
+  tujumanShareFeedText,
+} from '@/modules/tujuman/domain/tujuman-share-payload';
+import {
+  parseWordCardSharePayload,
+  wordCardShareFeedText,
+} from '@/modules/share/domain/word-card-share-payload';
+import {
   PUBLIC_FEED_HIDDEN_EVENT_KINDS,
   PUBLIC_PROFILE_HIDDEN_EVENT_KINDS,
   type ActivityCursor,
 } from '../domain/merge-activity';
+import {
+  MERGED_PROFILE_KINDS,
+  profileCategoryOfEvent,
+  profileKindsForFilter,
+  type ProfileExploreType,
+  type ProfileFilterCategory,
+} from '../domain/profile-activity-kinds';
+import type { PublicProfileActivityFilter } from '@/modules/user/domain/entities/public-profile.entity';
 
 const parentPantuns = alias(pantuns, 'parent_pantuns');
 const jinyeForComment = alias(jinye, 'jinye_for_comment');
@@ -102,6 +116,10 @@ vote_meaning: 'vote',
   tutur_adat_comment_created: 'tutur_adat',
 announcement: 'announcement',
   jinye_created: 'jinye',
+  bekesah_created: 'bekesah',
+  bekesah_reposted: 'bekesah',
+  bekesah_comment_created: 'bekesah',
+  bekesah_reacted: 'bekesah',
   jinye_comment_created: 'jinye',
   jinye_reposted: 'jinye',
   jinye_quote_created: 'jinye',
@@ -171,6 +189,10 @@ tutur_adat_published: 'Menulis Tutur Adat',
 tutur_adat_comment_created: 'Mengomentari Tutur Adat',
 announcement: 'Pengumuman',
   jinye_created: 'Jinye',
+  bekesah_created: 'Menulis Bekesah',
+  bekesah_reposted: 'Membagikan ulang Bekesah',
+  bekesah_comment_created: 'Mengomentari Bekesah',
+  bekesah_reacted: 'Bereaksi Bekesah',
   jinye_comment_created: 'Membalas Jinye',
   jinye_reposted: 'Membagikan ulang Jinye',
   jinye_quote_created: 'Mengutip Jinye',
@@ -214,79 +236,9 @@ function cursorFromEventId(id: string): { id: string; createdAt: Date } {
   return { id, createdAt: new Date(ms) };
 }
 
-/** Kategori timeline profil publik (19-api-profil-publik). */
-type ProfileCategory = 'contribution' | 'correction' | 'comment' | 'jinye';
-
-/**
- * Kind event -> kategori profil. Empat set lama (kontrak 19-api-profil-publik)
- * tetap utuh; `correction` ditambahkan agar chip "Perbaikan" profil = set
- * "Perbaikan" feed beranda (#193), bukan `contribution` yang masih memuat
- * `word_created`/`contribution_submitted`. `jinye` = status Jinye (+ komen/
- * repost/quote) supaya "Aktivitas terbaru" memuat karya status.
- */
-const PROFILE_KIND_SETS: Record<ProfileCategory, ActivityEventKind[]> = {
-  contribution: [
-    'word_created',
-    'contribution_image',
-    'contribution_audio',
-    'contribution_pron',
-    'contribution_example',
-    'suggestion_created',
-    'contribution_submitted',
-    'place_photo_added',
-    'usaha_photo_added',
-    'cuisine_photo_added',
-    'usaha_published',
-    'layanan_published',
-    'karya_published',
-    'kreator_claimed',
-    'cuisine_published',
-    'place_published',
-    'event_published',
-    'article_published',
-    'tutur_adat_published',
-    'community_published',
-    'community_proposal_created',
-    'leaderboard_rank_shared',
-    'tujuman_shared',
-  ],
-  correction: FEED_CATEGORY_KINDS.correction!,
-  comment: [
-    'comment_created',
-    'article_comment_created',
-    'tutur_adat_comment_created',
-    'event_comment_created',
-    'karya_comment_created',
-    'place_comment_created',
-    'photo_comment_created',
-    'usaha_comment_created',
-    'cuisine_comment_created',
-    'jinye_comment_created',
-    'welcome_comment_created',
-  ],
-  jinye: [
-    'jinye_created',
-    'jinye_reposted',
-    'jinye_quote_created',
-  ],
-};
-
-/** Mode merge profil: 1 query, gabungan kategori (#103). */
-const MERGED_PROFILE_KINDS: ActivityEventKind[] = [
-  ...PROFILE_KIND_SETS.contribution,
-  ...PROFILE_KIND_SETS.comment,
-  ...PROFILE_KIND_SETS.jinye,
-  'word_verified',
-  'suggestion_selfapply',
-  'user_avatar_updated',
-];
-
+/** Kind event -> chip tampilan (mode merge, #562). */
 function profileCategoryOf(kind: ActivityEventKind): PublicActivityItem['kind'] {
-  if (kind === 'user_avatar_updated') return 'avatar_update';
-  const hit = (Object.keys(PROFILE_KIND_SETS) as ProfileCategory[]).find(
-    (cat) => (PROFILE_KIND_SETS[cat] as readonly string[]).includes(kind),
-  );
-  return hit ?? 'contribution';
+  return profileCategoryOfEvent(kind);
 }
 
 function jinyeImageCount(images: unknown): number {
@@ -497,10 +449,15 @@ export class ActivityEventFeedRepositoryImpl {
     excludeUserId?: string,
     kinds?: ActivityEventKind[] | null,
     viewerId?: string | null,
+    /** Auth + category=all: filter jam WIB daftar. Null = tanpa filter jam. */
+    joinHourWib?: number | null,
   ): Promise<ActivityItem[]> {
     // #56: event superseded (usulan yang ceritanya sudah jadi verifikasi)
     // tidak tayang di feed home - profil (listByActor) tetap memuatnya.
-    // Kind sensitif / moderasi: filter PUBLIC_FEED_HIDDEN_EVENT_KINDS.
+    // Kind sensitif / moderasi: filter PUBLIC_FEED_HIDDEN_EVENT_KINDS (hanya
+    // category=all kinds=null). Chip kategori sudah kinds[] eksplisit - jangan
+    // NOT IN hidden lagi (welcome_comment_created di joined jadi kontradiksi).
+    const excludePublicHiddenKinds = !(kinds && kinds.length > 0);
     const rows = await this.selectVisible(
       limit,
       before,
@@ -508,10 +465,11 @@ export class ActivityEventFeedRepositoryImpl {
       undefined,
       kinds,
       true,
-      true,
+      excludePublicHiddenKinds,
       undefined,
       false,
       viewerId,
+      joinHourWib,
     );
     return this.buildItems(rows);
   }
@@ -535,21 +493,26 @@ export class ActivityEventFeedRepositoryImpl {
    * - vote: vote_*
    * Cursor = id event (ULID monoton turun) - kontrak lama pakai id sumber,
    * keduanya opaque bagi klien.
+   *
+   * Index seek: `activity_events_public_actor_feed_idx` (0279 / api#142 #3)
+   * untuk visitor (`visibility = public`, `hidden_at` null).
    */
   async listPublicByActor(
     actorId: string,
-    category: ProfileCategory | 'merged',
+    category: PublicProfileActivityFilter | 'merged',
     limit: number,
     cursor?: string,
     includeOwnerOnly = false,
     viewerId?: string | null,
+    exploreType?: ProfileExploreType,
   ): Promise<{ items: PublicActivityItem[]; nextCursor: string | null; hasMore: boolean }> {
     // 'merged' = 1 query utk semua kategori (use-case profil dulu memanggil
     // method ini 4x paralel -> 4 subrequest tiap kali; #103).
+    const filterCategory = category as ProfileFilterCategory;
     const kinds =
-      category === 'merged'
+      filterCategory === 'merged'
         ? MERGED_PROFILE_KINDS
-        : PROFILE_KIND_SETS[category];
+        : profileKindsForFilter(filterCategory, exploreType) ?? [];
     const rows = await this.selectVisible(
       limit + 1,
       cursor ? cursorFromEventId(cursor) : undefined,
@@ -573,12 +536,16 @@ export class ActivityEventFeedRepositoryImpl {
       // #94: payload beku menang (satu sumber kebenaran feed+profil). Live
       // votes hanya fallback untuk event lama tanpa payload.
       const voteValue = row.voteValue;
-      const profileKind =
-        category === 'merged' ? profileCategoryOf(kind) : category;
+      const profileKind: PublicActivityItem['kind'] =
+        filterCategory === 'merged'
+          ? profileCategoryOf(kind)
+          : (filterCategory as PublicActivityItem['kind']);
       const jinyeCopy = jinyeCopyFromRow(kind, row);
       const frozen = row.payload?.trim() || null;
       const tujumanShare =
         kind === 'tujuman_shared' ? parseTujumanSharePayload(frozen) : null;
+      const wordCardShare =
+        kind === 'card_shared' ? parseWordCardSharePayload(frozen) : null;
       const goingBody =
         kind === 'event_going'
           ? eventGoingActivityBody(row.eventName, row.eventStartsAt)
@@ -609,7 +576,7 @@ export class ActivityEventFeedRepositoryImpl {
         lemma,
         targetType: navTarget?.type ?? null,
         visibility: row.visibility === 'owner_only' ? 'owner_only' : 'public',
-        previewImageUrl: tujumanShare?.imageUrl ?? null,
+        previewImageUrl: tujumanShare?.imageUrl ?? wordCardShare?.imageUrl ?? null,
         // #512: mode mainan untuk fallback nav game (tanpa gambar).
         mode: tujumanShare
           ? tujumanShare.mode
@@ -619,8 +586,10 @@ export class ActivityEventFeedRepositoryImpl {
               : 'daily'
             : null,
         summary: tujumanShare
-          ? tujumanShare.copy
-          : goingBody
+          ? tujumanShareFeedText(tujumanShare)
+          : wordCardShare
+            ? wordCardShareFeedText(wordCardShare, lemma)
+            : goingBody
           ? goingBody
           : jinyeCopy
             ? jinyeCopy
@@ -723,6 +692,14 @@ export class ActivityEventFeedRepositoryImpl {
       return 'Membalas pantun';
     case 'jinye_created':
       return 'Menulis Jinye';
+    case 'bekesah_created':
+      return 'Menulis Bekesah';
+    case 'bekesah_reposted':
+      return 'Membagikan ulang Bekesah';
+    case 'bekesah_comment_created':
+      return 'Mengomentari Bekesah';
+    case 'bekesah_reacted':
+      return 'Bereaksi Bekesah';
     case 'jinye_comment_created':
       return 'Membalas Jinye';
     case 'jinye_reposted':
@@ -784,6 +761,7 @@ export class ActivityEventFeedRepositoryImpl {
     hiddenKinds?: readonly ActivityEventKind[],
     includeOwnerOnly = false,
     viewerId?: string | null,
+    joinHourWib?: number | null,
   ) {
     const occurredAt = activityEvents.occurredAt;
     const conds = this.baseConditions(excludeUserId, actorId);
@@ -815,6 +793,16 @@ export class ActivityEventFeedRepositoryImpl {
     }
     if (kinds && kinds.length > 0) {
       conds.push(inArray(activityEvents.kind, kinds));
+    }
+    // Auth + Semua: bucket jam daftar WIB. Pengumuman selalu lolos.
+    // Rekomendasi/trending tidak memanggil listFeed dengan joinHourWib.
+    if (joinHourWib != null) {
+      conds.push(
+        or(
+          eq(activityEvents.occurredHourWib, joinHourWib),
+          eq(activityEvents.kind, 'announcement'),
+        )!,
+      );
     }
 
     if (before) {
@@ -1161,6 +1149,14 @@ tuturAdatCommentBody: tuturAdatComments.body,
       ),
     )
     .leftJoin(
+      bekesah,
+      and(
+        inArray(activityEvents.kind, ['bekesah_created', 'bekesah_reposted']),
+        eq(bekesah.id, activityEvents.targetId),
+        eq(bekesah.status, 'published'),
+      ),
+    )
+    .leftJoin(
       jinyeComments,
       and(
         eq(activityEvents.kind, 'jinye_comment_created'),
@@ -1298,6 +1294,7 @@ tuturAdatCommentBody: tuturAdatComments.body,
       sql`(${activityEvents.kind} <> 'pantun_created' or ${pantuns.id} is not null)`,
       // Jinye hanya tayang selama published (arsip/hapus/takedown = sembunyi).
       sql`(${activityEvents.kind} not in ('jinye_created','jinye_reposted','jinye_quote_created') or ${jinye.id} is not null)`,
+      sql`(${activityEvents.kind} not in ('bekesah_created','bekesah_reposted') or ${bekesah.id} is not null)`,
       sql`(${activityEvents.kind} <> 'jinye_comment_created' or ${jinyeComments.id} is not null)`,
       sql`(${activityEvents.kind} <> 'jinye_comment_created' or ${jinyeForComment.id} is not null)`,
       sql`(${activityEvents.kind} <> 'welcome_comment_created' or ${welcomeComments.id} is not null)`,
@@ -1330,20 +1327,33 @@ sql`(${activityEvents.kind} <> 'tutur_adat_published' or ${tuturAdatEntries.id} 
 sql`(${activityEvents.kind} <> 'tutur_adat_comment_created' or ${tuturAdatComments.id} is not null)`,
 sql`(${activityEvents.kind} <> 'tutur_adat_comment_created' or ${tuturAdatEntries.id} is not null)`,
         sql`(${activityEvents.kind} <> 'comment_created' or ${comments.id} is not null)`,
-// #262: pencarian warga closed saat ada usulan pending bertaut miss
-// (sama aturan GET /search-misses publik; derived, bukan flip hidden_at).
-sql`(${activityEvents.kind} <> 'search_miss' or not exists (
+        // #262: search_miss + usulan pending. Di-skip bila kind sudah di
+        // PUBLIC_*_HIDDEN (feed/profil) - api#142 kurangi correlated EXISTS.
+        ...(excludePublicHiddenKinds
+          ? []
+          : [
+              sql`(${activityEvents.kind} <> 'search_miss' or not exists (
   select 1 from ${contributions} c
   where c.search_miss_id = ${activityEvents.targetId}
     and c.status = 'pending'
     and c.deleted_at is null
 ))`,
-),
-)
+            ]),
+      ),
+    )
       .orderBy(desc(activityEvents.occurredAt), desc(activityEvents.id))
       .limit(limit);
-    await this.hydrateLegacyVoteDirection(rows);
-    await this.hydrateCommentBodies(rows);
+    // Vote kinds hidden di feed/profil publik - skip hydrate no-op (api#142).
+    if (!excludePublicHiddenKinds) {
+      await this.hydrateLegacyVoteDirection(rows);
+    }
+    const needCommentHydrate =
+      !kinds ||
+      kinds.length === 0 ||
+      kinds.some((k) => COMMENT_FEED_BODY_KINDS.has(k));
+    if (needCommentHydrate) {
+      await this.hydrateCommentBodies(rows);
+    }
     return rows;
   }
 
@@ -1558,9 +1568,13 @@ sql`(${activityEvents.kind} <> 'search_miss' or not exists (
         : null;
     const tujumanShare =
       kind === 'tujuman_shared' ? parseTujumanSharePayload(frozen) : null;
+    const wordCardShare =
+      kind === 'card_shared' ? parseWordCardSharePayload(frozen) : null;
     const body =
       tujumanShare
-        ? tujumanShare.copy
+        ? tujumanShareFeedText(tujumanShare)
+        : wordCardShare
+          ? wordCardShareFeedText(wordCardShare, lemma)
         : isAnnouncement
         ? ''
         : goingBody
@@ -1694,7 +1708,8 @@ kind === 'place_photo_added' || kind === 'place_published' || kind === 'place_vi
       body: isAnnouncement ? announcementTitle : body,
       subtitle,
       target,
-      previewImageUrl: tujumanShare?.imageUrl ?? preview.previewImageUrl,
+      previewImageUrl:
+        tujumanShare?.imageUrl ?? wordCardShare?.imageUrl ?? preview.previewImageUrl,
       previewImageCount: preview.previewImageCount,
       previewAudioUrl: preview.previewAudioUrl,
       previewAudioDurationMs: preview.previewAudioDurationMs,
@@ -1917,6 +1932,9 @@ case 'place_comment_created':
     case 'jinye_reposted':
     case 'jinye_quote_created':
       return row.targetId ? { type: 'jinye', id: row.targetId! } : null;
+    case 'bekesah_created':
+    case 'bekesah_reposted':
+      return row.targetId ? { type: 'bekesah', id: row.targetId } : null;
     case 'jinye_comment_created':
       // Link ke Jinye induk (bukan id komen).
       return row.jinyeCommentParentId

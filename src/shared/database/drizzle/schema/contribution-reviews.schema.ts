@@ -20,5 +20,9 @@ export const contributionReviews = sqliteTable(
   deletedBy: text('deleted_by').references(() => users.id),
     createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
   },
-  (t) => [index('contribution_reviews_contribution_reviewer_idx').on(t.contributionId, t.reviewerId)],
+  (t) => [
+    index('contribution_reviews_contribution_reviewer_idx').on(t.contributionId, t.reviewerId),
+    // loadStats rev subquery: filter reviewer_id (api#142).
+    index('contribution_reviews_reviewer_idx').on(t.reviewerId),
+  ],
 );

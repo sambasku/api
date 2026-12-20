@@ -8,5 +8,7 @@ export interface AuditLogRepository {
    * kegagalan insert hanya di-log. Request user tidak ikut gagal.
    */
   record(entry: NewAuditLog): Promise<void>;
+  /** Best-effort batch insert (1 statement). Kosong = no-op. */
+  recordMany(entries: NewAuditLog[]): Promise<void>;
   list(filter: AuditLogFilter): Promise<AuditLogPage>;
 }

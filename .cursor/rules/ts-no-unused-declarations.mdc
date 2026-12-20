@@ -1,0 +1,65 @@
+---
+description: Larangan deklarasi/import unused - noUnusedLocals CI gagal (TS6133)
+globs: api/src/**/*.ts
+alwaysApply: true
+---
+
+# TypeScript: jangan biarkan deklarasi unused
+
+`api/tsconfig.json` mengaktifkan `noUnusedLocals` + `noUnusedParameters`.
+Deklarasi yang tidak dibaca = error TS6133:
+
+`'X' is declared but its value is never read.`
+
+CI `tsc` / gate test gagal. Sering muncul setelah refactor.
+
+## Yang wajib dibersihkan
+
+1. **Import unused** - named / default / namespace yang tidak dipakai.
+2. **Lokal unused** - `const` / `let` / destructure yang tidak dibaca.
+3. **Parameter unused** - parameter fungsi yang tidak dibaca.
+
+```ts
+// ❌ BAD
+import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
+
+// ✅ GOOD - hapus sql
+import { and, desc, eq, type SQL } from 'drizzle-orm';
+```
+
+```ts
+// ❌ BAD - prefix `_` TIDAK mengecualikan noUnusedLocals pada lokal
+const _unused = compute();
+
+// ✅ GOOD - hapus, atau pakai nilainya
+compute();
+```
+
+```ts
+// Parameter: prefix `_` BOLEH (noUnusedParameters menghormati `_`)
+routes.openapi(route, (_c) => { throw new NotFoundError(...); });
+```
+
+## Setelah refactor (parameter jadi tidak terbaca)
+
+1. Hapus parameter dari signature **dan** perbarui semua call-site, **atau**
+2. Prefix `_` pada nama parameter (hanya parameter, bukan `const` lokal).
+
+```ts
+// ❌ BAD - storedGeoScope tidak dipakai lagi setelah ubah logik
+export function effectiveCatalogGeoScope(storedGeoScope: StatisticGeoEntity, astJson: string) { ... }
+
+// ✅ GOOD - kontrak publik tetap, TS6133 aman
+export function effectiveCatalogGeoScope(_storedGeoScope: StatisticGeoEntity, astJson: string) { ... }
+```
+
+## Saat edit / sebelum anggap selesai
+
+1. Setelah hapus pemakaian simbol: hapus import/lokal/parameter terkait di file yang sama.
+2. Jangan sisakan import "buat nanti" atau `void x` untuk membungkam error.
+3. Wajib: `cd api && pnpm exec tsc --noEmit` (sama gate dengan CI test).
+
+## Kasus khusus route
+
+Assign `c.req.valid(...)` ke lokal lalu tidak dipakai = lihat
+`api-no-unused-valid-locals.mdc`.

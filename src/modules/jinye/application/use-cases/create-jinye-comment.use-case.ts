@@ -18,6 +18,10 @@ import { resolveDiscussionNotifyRecipients } from '@/modules/comment/application
 import { assertNotBlockedInteraction } from '@/modules/user-block/application/assert-not-blocked-interaction';
 import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
 import type { AnswerJinyeAskUseCase } from './answer-jinye-ask.use-case';
+import {
+  indexCommentHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 
 const MAX_BODY = 500;
 const MAX_IMAGES = 4;
@@ -61,6 +65,7 @@ export class CreateJinyeCommentUseCase {
     private readonly imageKitEndpoint?: string,
     private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
     private readonly answerAsk?: AnswerJinyeAskUseCase,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(
@@ -81,6 +86,7 @@ export class CreateJinyeCommentUseCase {
     }
 
     let parentId: string | null = cmd.parentId?.trim() || null;
+    let parentAuthorUserId: string | null = null;
     if (parentId) {
       const parent = await this.repo.findCommentById(parentId);
       if (
@@ -101,6 +107,7 @@ export class CreateJinyeCommentUseCase {
           },
         ]);
       }
+      parentAuthorUserId = parent.userId;
     }
 
     let body = (cmd.body ?? '').trim();
@@ -265,6 +272,7 @@ export class CreateJinyeCommentUseCase {
     await this.notifyRecipients({
       jinyeId: cmd.jinyeId,
       jinyeOwnerId: jinye.userId,
+      parentAuthorUserId,
       jinyeBody: jinye.body,
       actorId: cmd.userId,
       commentBody:
@@ -276,13 +284,15 @@ export class CreateJinyeCommentUseCase {
             : ''),
     });
 
+    await indexCommentHashtags(this.hashtags, created, created.createdAt);
     return answerVerified == null ? created : { ...created, answerVerified };
   }
 
-  /** Best-effort: owner Jinye + semua komentator sebelumnya (sama pola Ruang Diskusi). */
+  /** Best-effort: owner Jinye + penulis komentar induk bila balasan. */
   private async notifyRecipients(input: {
     jinyeId: string;
     jinyeOwnerId: string;
+    parentAuthorUserId: string | null;
     jinyeBody: string;
     actorId: string;
     commentBody: string;
@@ -290,12 +300,10 @@ export class CreateJinyeCommentUseCase {
     if (!this.inbox && !this.notifyUser) return;
 
     try {
-      const priorParticipantIds =
-        await this.repo.listDistinctCommenterUserIds(input.jinyeId);
       const recipientIds = resolveDiscussionNotifyRecipients({
         actorId: input.actorId,
         ownerUserId: input.jinyeOwnerId,
-        priorParticipantIds,
+        parentAuthorUserId: input.parentAuthorUserId,
       });
       if (recipientIds.length === 0) return;
 

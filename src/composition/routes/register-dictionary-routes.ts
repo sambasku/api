@@ -88,6 +88,7 @@ import {
   createPublicWelcomeCommentRoutes,
 } from "@/modules/welcome-comment/presentation/v1/welcome-comment.routes";
 import { createUserBlockRoutes } from "@/modules/user-block/presentation/v1/user-block.routes";
+import { createUserFollowRoutes } from "@/modules/user-follow/presentation/v1/user-follow.routes";
 import { createJinyeAuthorMuteRoutes } from "@/modules/jinye-author-mute/presentation/v1/jinye-author-mute.routes";
 import { createPublicImageRoutes } from "@/modules/public-image/presentation/v1/public-image.routes";
 import { createDeviceRoutes } from "@/modules/device/presentation/v1/device.routes";
@@ -290,6 +291,14 @@ export function registerDictionaryRoutes(app: OpenAPIHono<{ Variables: AppVariab
     "/api/v1/users/me/jinye-mutes",
     createJinyeAuthorMuteRoutes({
       controller: di.jinyeAuthorMuteController,
+      authenticate: di.authenticate,
+      requireLegalConsent: di.requireLegalConsent,
+    }),
+  );
+  app.route(
+    "/api/v1/users",
+    createUserFollowRoutes({
+      controller: di.userFollowController,
       authenticate: di.authenticate,
       requireLegalConsent: di.requireLegalConsent,
     }),

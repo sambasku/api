@@ -174,6 +174,17 @@ export interface WordDetail extends Word {
     snippet: string;
   }[];
   /**
+   * Edge mentah content_links (api#142 #6) - diisi children batch detail.
+   * Dipakai ListRelatedContentUseCase supaya tidak execute listForEndpoint
+   * ulang. Tidak di-wire ke response publik.
+   */
+  relatedContentEdges?: Array<{
+    aKind: string;
+    aId: string;
+    bKind: string;
+    bId: string;
+  }>;
+  /**
    * PRD relasi-lemma: kelompok makna published. Hanya berisi anggota LAIN
    * (kata ini sendiri tidak diulang). Array kosong = tidak ada kelompok.
    */

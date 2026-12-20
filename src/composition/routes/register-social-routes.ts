@@ -204,8 +204,44 @@ import {
   createAdminContentReportRoutes,
   createContentReportRoutes,
 } from "@/modules/content-report/presentation/v1/content-report.routes";
+import { ListHashtagTimelineUseCase } from "@/modules/hashtag/application/list-hashtag-timeline.use-case";
+import { ListHashtagTrendingUseCase } from "@/modules/hashtag/application/list-hashtag-trending.use-case";
+import { HashtagTimelineRepositoryImpl } from "@/modules/hashtag/infrastructure/hashtag-timeline.repository.impl";
+import { HashtagTrendingRepositoryImpl } from "@/modules/hashtag/infrastructure/hashtag-trending.repository.impl";
+import { HashtagController } from "@/modules/hashtag/presentation/v1/hashtag.controller";
+import { createHashtagRoutes } from "@/modules/hashtag/presentation/v1/hashtag.routes";
+import { HubSearchUseCase } from "@/modules/hub-search/application/hub-search.use-case";
+import { HubSearchRepositoryImpl } from "@/modules/hub-search/infrastructure/hub-search.repository.impl";
+import { HubSearchController } from "@/modules/hub-search/presentation/v1/hub-search.controller";
+import { createHubSearchRoutes } from "@/modules/hub-search/presentation/v1/hub-search.routes";
+import { SuggestMentionUsersUseCase } from "@/modules/user/application/use-cases/suggest-mention-users.use-case";
+import { BekesahRepositoryImpl } from "@/modules/bekesah/infrastructure/bekesah.repository.impl";
+import { BekesahCommentRepositoryImpl } from "@/modules/bekesah/infrastructure/bekesah-comment.repository.impl";
+import { BekesahReactionRepositoryImpl } from "@/modules/bekesah/infrastructure/bekesah-reaction.repository.impl";
+import { CreateBekesahUseCase } from "@/modules/bekesah/application/use-cases/create-bekesah.use-case";
+import { CreateBekesahCommentUseCase } from "@/modules/bekesah/application/use-cases/create-bekesah-comment.use-case";
+import { ListBekesahCommentsUseCase } from "@/modules/bekesah/application/use-cases/list-bekesah-comments.use-case";
+import { DeleteBekesahCommentUseCase } from "@/modules/bekesah/application/use-cases/delete-bekesah-comment.use-case";
+import {
+  DeleteBekesahReactionUseCase,
+  GetBekesahReactionSummaryUseCase,
+  PutBekesahReactionUseCase,
+} from "@/modules/bekesah/application/use-cases/bekesah-reaction.use-cases";
+import { RepostBekesahUseCase } from "@/modules/bekesah/application/use-cases/repost-bekesah.use-case";
+import { UnrepostBekesahUseCase } from "@/modules/bekesah/application/use-cases/unrepost-bekesah.use-case";
+import { ListFollowingBekesahUseCase } from "@/modules/bekesah/application/use-cases/list-following-bekesah.use-case";
+import { GetBekesahDetailUseCase } from "@/modules/bekesah/application/use-cases/get-bekesah-detail.use-case";
+import { DeleteBekesahUseCase } from "@/modules/bekesah/application/use-cases/delete-bekesah.use-case";
+import { ListUserBekesahUseCase } from "@/modules/bekesah/application/use-cases/list-user-bekesah.use-case";
+import { BekesahController } from "@/modules/bekesah/presentation/v1/bekesah.controller";
+import {
+  createBekesahRoutes,
+  createUserBekesahRoutes,
+} from "@/modules/bekesah/presentation/v1/bekesah.routes";
+import { SearchWordsUseCase } from "@/modules/word/application/use-cases/search-words.use-case";
 
 export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables }>): void {
+  const indexHashtags = di.indexHashtags;
   // Audit log - hanya admin & root (Section 21)
   const auditController = new AuditController({
     listAuditLogs: new ListAuditLogsUseCase(di.auditRepo),
@@ -285,6 +321,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.activityEvents,
       di.recordAbuseSignal,
       di.commentBlocklistRepo,
+      indexHashtags,
     ),
     listPublished: new ListPublishedDiscussionsUseCase(discussionRepo, di.voteRepo),
     listMine: new ListMyDiscussionsUseCase(discussionRepo),
@@ -314,6 +351,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.auditRepo,
       di.recordInbox,
       di.pronunciationStorage,
+      indexHashtags,
     ),
     createReply: new CreateDiscussionReplyUseCase(
       discussionRepo,
@@ -326,6 +364,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.recordAbuseSignal,
       di.stickerRepo,
       di.userBlockRepo,
+      indexHashtags,
     ),
     createReplyAudio: new CreateDiscussionReplyAudioUseCase(
       discussionRepo,
@@ -338,6 +377,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.discussionReplyPushCooldown,
       di.recordAbuseSignal,
       di.userBlockRepo,
+      indexHashtags,
     ),
     attachAudio: new AttachDiscussionAudioUseCase(
       discussionRepo,
@@ -348,12 +388,14 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       discussionRepo,
       di.auditRepo,
       di.pronunciationStorage,
+      indexHashtags,
     ),
     updateReply: new UpdateDiscussionReplyUseCase(
       discussionRepo,
       di.auditRepo,
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
+      indexHashtags,
     ),
     replyEditHistory: new GetDiscussionReplyEditHistoryUseCase(discussionRepo),
     update: new UpdateDiscussionUseCase(
@@ -362,15 +404,21 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
       di.activityEvents,
+      indexHashtags,
     ),
     delete: new DeleteDiscussionUseCase(
       discussionRepo,
       di.auditRepo,
       di.pronunciationStorage,
+      indexHashtags,
     ),
     editHistory: new GetDiscussionEditHistoryUseCase(discussionRepo),
     pinReply: new PinDiscussionReplyUseCase(discussionRepo, di.auditRepo),
-    takedownReply: new TakedownDiscussionReplyUseCase(discussionRepo, di.auditRepo),
+    takedownReply: new TakedownDiscussionReplyUseCase(
+      discussionRepo,
+      di.auditRepo,
+      indexHashtags,
+    ),
     createLemmaLink: new CreateDiscussionLemmaLinkUseCase(
       discussionRepo,
       di.wordRepo,
@@ -435,6 +483,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.recordAbuseSignal,
       chatMentions,
       di.userBlockRepo,
+      indexHashtags,
     ),
     new CreateChatVoiceNoteUseCase(
       chatRepo,
@@ -449,12 +498,14 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       chatMirror,
       di.recordAbuseSignal,
       chatMentions,
+      indexHashtags,
     ),
     new DeleteChatMessageUseCase(
       chatRepo,
       chatMirror,
       di.pronunciationStorage,
       chatMentions,
+      indexHashtags,
     ),
     new ListChatRevisionsUseCase(chatRepo),
     new GetChatPingStatusUseCase(chatRepo),
@@ -548,6 +599,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     di.notifyUser,
     di.pantunReplyPushCooldown,
     di.userBlockRepo,
+    indexHashtags,
   );
   const pantunController = new PantunController({
     create: new CreatePantunUseCase(
@@ -556,6 +608,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
       di.activityEvents,
+      indexHashtags,
     ),
     createWithAudio: new CreatePantunWithAudioUseCase(
       pantunRepo,
@@ -564,6 +617,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
       di.activityEvents,
+      indexHashtags,
     ),
     createReply: createPantunReply,
     createReplyWithAudio: new CreatePantunReplyWithAudioUseCase(
@@ -605,28 +659,33 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       pantunRepo,
       di.auditRepo,
       di.pronunciationStorage,
+      indexHashtags,
     ),
     takedownReply: new TakedownPantunReplyUseCase(
       pantunRepo,
       di.auditRepo,
       di.pronunciationStorage,
+      indexHashtags,
     ),
     deleteReply: new DeletePantunReplyUseCase(
       pantunRepo,
       di.auditRepo,
       di.pronunciationStorage,
+      indexHashtags,
     ),
     updateReply: new UpdatePantunReplyUseCase(
       pantunRepo,
       di.auditRepo,
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
+      indexHashtags,
     ),
     getReplyEditHistory: new GetPantunReplyEditHistoryUseCase(pantunRepo),
     deletePantun: new DeletePantunUseCase(
       pantunRepo,
       di.auditRepo,
       di.pronunciationStorage,
+      indexHashtags,
     ),
     listAdmin: new ListAdminPantunsUseCase(pantunRepo),
     search: new SearchPantunsUseCase(pantunRepo),
@@ -643,11 +702,17 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     list: new ListPantunReportsUseCase(pantunReportRepo),
     resolve: new ResolvePantunReportUseCase(
       pantunReportRepo,
-      new TakedownPantunUseCase(pantunRepo, di.auditRepo, di.pronunciationStorage),
+      new TakedownPantunUseCase(
+        pantunRepo,
+        di.auditRepo,
+        di.pronunciationStorage,
+        indexHashtags,
+      ),
       new TakedownPantunReplyUseCase(
         pantunRepo,
         di.auditRepo,
         di.pronunciationStorage,
+        indexHashtags,
       ),
       di.auditRepo,
     ),
@@ -753,10 +818,12 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     di.auditRepo,
     di.wordRepo,
     di.publicImageStorage,
+    indexHashtags,
   );
   const takedownJinyeComment = new TakedownJinyeCommentUseCase(
     jinyeRepo,
     di.auditRepo,
+    indexHashtags,
   );
   const jinyeReportRepo = new JinyeReportRepositoryImpl(db);
   const jinyeReportController = new JinyeReportController({
@@ -820,6 +887,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.recordInbox,
       di.notifyUser,
       di.userBlockRepo,
+      indexHashtags,
     ),
     getCreateQuota: new GetJinyeCreateQuotaUseCase(jinyeRepo),
     listPublished: new ListPublishedJinyeUseCase(jinyeRepo, di.userRepo),
@@ -840,6 +908,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.wordRepo,
       di.translationRepo,
       di.publicImageStorage,
+      indexHashtags,
     ),
     attachAudio: new AttachJinyeAudioUseCase(
       jinyeRepo,
@@ -860,6 +929,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       env.IMAGEKIT_URL_ENDPOINT,
       di.userBlockRepo,
       answerJinyeAsk,
+      indexHashtags,
     ),
     createCommentAudio: new CreateJinyeCommentAudioUseCase(
       jinyeRepo,
@@ -869,14 +939,20 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.recordAbuseSignal,
       di.activityEvents,
       di.userBlockRepo,
+      indexHashtags,
     ),
     listComments: new ListJinyeCommentsUseCase(jinyeRepo),
-    deleteComment: new DeleteJinyeCommentUseCase(jinyeRepo, di.auditRepo),
+    deleteComment: new DeleteJinyeCommentUseCase(
+      jinyeRepo,
+      di.auditRepo,
+      indexHashtags,
+    ),
     updateComment: new UpdateJinyeCommentUseCase(
       jinyeRepo,
       di.auditRepo,
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
+      indexHashtags,
     ),
     commentEditHistory: new GetJinyeCommentEditHistoryUseCase(jinyeRepo),
     archive: new ArchiveJinyeUseCase(
@@ -885,8 +961,9 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.wordRepo,
       di.translationRepo,
       di.publicImageStorage,
+      indexHashtags,
     ),
-    unarchive: new UnarchiveJinyeUseCase(jinyeRepo, di.auditRepo),
+    unarchive: new UnarchiveJinyeUseCase(jinyeRepo, di.auditRepo, indexHashtags),
     pin: new PinJinyeUseCase(jinyeRepo, di.auditRepo),
     unpin: new UnpinJinyeUseCase(jinyeRepo, di.auditRepo),
     listArchived: new ListArchivedJinyeUseCase(jinyeRepo),
@@ -924,6 +1001,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
       di.activityEvents,
+      indexHashtags,
     ),
     editHistory: new GetJinyeEditHistoryUseCase(jinyeRepo),
     repost: new RepostJinyeUseCase(
@@ -931,6 +1009,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.auditRepo,
       di.activityEvents,
       di.userBlockRepo,
+      indexHashtags,
     ),
     unrepost: new UnrepostJinyeUseCase(jinyeRepo, di.auditRepo, di.activityEvents),
     quote: new QuoteJinyeUseCase(
@@ -940,6 +1019,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.recordAbuseSignal,
       di.activityEvents,
       di.userBlockRepo,
+      indexHashtags,
     ),
     listAdmin: new ListAdminJinyeUseCase(jinyeRepo, di.userRepo),
     takedown: takedownJinye,
@@ -979,6 +1059,101 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       onUgcRateLimited: di.onUgcRateLimited,
     }),
   );
+
+  const bekesahRepo = new BekesahRepositoryImpl(db);
+  const bekesahCommentRepo = new BekesahCommentRepositoryImpl(db);
+  const bekesahReactionRepo = new BekesahReactionRepositoryImpl(db);
+  const bekesahController = new BekesahController({
+    create: new CreateBekesahUseCase(
+      bekesahRepo,
+      di.auditRepo,
+      di.commentBlocklistRepo,
+      di.recordAbuseSignal,
+      di.activityEvents,
+      {
+        follows: di.userFollowRepo,
+        blocks: di.userBlockRepo,
+        users: di.userRepo,
+        inbox: di.recordInbox,
+        push: di.notifyUser,
+      },
+      indexHashtags,
+    ),
+    listFollowing: new ListFollowingBekesahUseCase(bekesahRepo),
+    getDetail: new GetBekesahDetailUseCase(bekesahRepo),
+    deleteBekesah: new DeleteBekesahUseCase(
+      bekesahRepo,
+      di.auditRepo,
+      indexHashtags,
+    ),
+    listByUser: new ListUserBekesahUseCase(
+      bekesahRepo,
+      di.userRepo,
+      di.userBlockRepo,
+    ),
+    createComment: new CreateBekesahCommentUseCase(
+      bekesahRepo,
+      bekesahCommentRepo,
+      di.auditRepo,
+      di.commentBlocklistRepo,
+      di.recordAbuseSignal,
+      di.activityEvents,
+      di.userBlockRepo,
+    ),
+    listComments: new ListBekesahCommentsUseCase(bekesahRepo, bekesahCommentRepo),
+    deleteComment: new DeleteBekesahCommentUseCase(
+      bekesahRepo,
+      bekesahCommentRepo,
+      di.auditRepo,
+    ),
+    getReactions: new GetBekesahReactionSummaryUseCase(
+      bekesahRepo,
+      bekesahCommentRepo,
+      bekesahReactionRepo,
+    ),
+    putReaction: new PutBekesahReactionUseCase(
+      bekesahRepo,
+      bekesahCommentRepo,
+      bekesahReactionRepo,
+      di.activityEvents,
+      di.userBlockRepo,
+    ),
+    deleteReaction: new DeleteBekesahReactionUseCase(
+      bekesahRepo,
+      bekesahCommentRepo,
+      bekesahReactionRepo,
+      di.activityEvents,
+    ),
+    repost: new RepostBekesahUseCase(
+      bekesahRepo,
+      di.auditRepo,
+      di.activityEvents,
+      di.userBlockRepo,
+    ),
+    unrepost: new UnrepostBekesahUseCase(
+      bekesahRepo,
+      di.auditRepo,
+      di.activityEvents,
+    ),
+  });
+  app.route(
+    "/api/v1/bekesah",
+    createBekesahRoutes({
+      controller: bekesahController,
+      authenticate: di.authenticate,
+      softAuth: di.softAuthenticate,
+      requireLegalConsent: di.requireLegalConsent,
+    }),
+  );
+  app.route(
+    "/api/v1/users",
+    createUserBekesahRoutes({
+      controller: bekesahController,
+      authenticate: di.authenticate,
+      softAuth: di.softAuthenticate,
+      requireLegalConsent: di.requireLegalConsent,
+    }),
+  );
   app.route(
     "/api/v1/admin/jinye",
     createAdminJinyeRoutes({
@@ -1004,6 +1179,7 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     ),
     list: new ListContentReportsUseCase(contentReportRepo),
     resolve: new ResolveContentReportUseCase(contentReportRepo, di.auditRepo),
+    imageController,
   });
   app.route(
     "/api/v1/content-reports",
@@ -1018,6 +1194,41 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     createAdminContentReportRoutes({
       controller: contentReportController,
       authenticate: di.authenticate,
+    }),
+  );
+
+  const hashtagTrendingRepo = new HashtagTrendingRepositoryImpl(db);
+  const hashtagController = new HashtagController({
+    listTimeline: new ListHashtagTimelineUseCase(
+      new HashtagTimelineRepositoryImpl(db),
+    ),
+    listTrending: new ListHashtagTrendingUseCase(hashtagTrendingRepo),
+  });
+  app.route(
+    "/api/v1/hashtags",
+    createHashtagRoutes({
+      controller: hashtagController,
+      softAuth: di.softAuthenticate,
+    }),
+  );
+
+  const hubSearchController = new HubSearchController({
+    search: new HubSearchUseCase(
+      new HubSearchRepositoryImpl(db),
+      new SuggestMentionUsersUseCase(di.publicUserRepo),
+      new SearchWordsUseCase(
+        di.wordRepo,
+        di.searchMissRepo,
+        di.commentBlocklistRepo,
+        di.activityEvents,
+      ),
+    ),
+  });
+  app.route(
+    "/api/v1/search",
+    createHubSearchRoutes({
+      controller: hubSearchController,
+      softAuth: di.softAuthenticate,
     }),
   );
 }

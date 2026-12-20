@@ -17,7 +17,7 @@ export const STREAK_REMINDER_MIN_VERIFIED_MS = 3 * 24 * 3600_000;
 export function isWibQuietHoursOpen(nowMs: number = Date.now()): boolean {
   const shifted = new Date(nowMs + WIB_OFFSET_HOURS * 3600_000);
   const hour = shifted.getUTCHours();
-  return hour >= 8 && hour < 20;
+  return hour >= 16 && hour < 22;
 }
 
 /**
@@ -85,9 +85,9 @@ export class RunStreakReminderUseCase {
 
     let sent = 0;
     let failed = 0;
-    const title = 'Sudah lama tidak mampir';
+    const title = 'SambasKu menunggumu!';
     const body =
-      'Kalau sempat, isi jejak kecil hari ini ya - usul, tinjau, atau diskusi.';
+      'Yuk, ramaikan lagi. Satu usulan, satu tinjauan, atau satu obrolan kecil juga berarti.';
 
     for (const row of candidates) {
       try {

@@ -2,7 +2,10 @@ import type { MiddlewareHandler } from 'hono';
 import { createRoute } from '@hono/zod-openapi';
 import { z } from 'zod';
 import { authorizeRole } from '@/shared/middlewares/authorize-role.middleware';
-import { rateLimit } from '@/shared/middlewares/rate-limit.middleware';
+import {
+  clientIpKey,
+  rateLimit,
+} from '@/shared/middlewares/rate-limit.middleware';
 import { createOpenApiApp } from '@/shared/openapi/openapi-app';
 import { errorResponseSchema } from '@/shared/openapi/error-response.schema';
 import type { AppVariables, AuthUser } from '@/shared/types';
@@ -15,6 +18,8 @@ import {
   listContentReportsQuerySchema,
   resolveContentReportBodySchema,
   submitContentReportBodySchema,
+  contentReportUploadTokenQuerySchema,
+  uploadCredentialsResponseSchema,
 } from './validators/content-report.validator';
 
 const json = <T extends z.ZodType>(schema: T) => ({
@@ -27,9 +32,54 @@ export interface ContentReportRoutesDeps {
   requireLegalConsent?: MiddlewareHandler<{ Variables: AppVariables }>;
 }
 
+const tokenUserLimit = rateLimit({
+  points: 20,
+  duration: 3600,
+  keyFn: (c) => {
+    const user = (c.get('user') as AuthUser | undefined) ?? null;
+    return user ? `content-report-tok:user:${user.user_id}` : '';
+  },
+});
+const tokenIpLimit = rateLimit({
+  points: 40,
+  duration: 3600,
+  keyFn: (c) => `content-report-tok:ip:${clientIpKey(c)}`,
+});
+
 /** Mount di `/api/v1/content-reports`. */
 export function createContentReportRoutes(deps: ContentReportRoutesDeps) {
   const routes = createOpenApiApp();
+
+  routes.use('/upload-token', deps.authenticate, tokenUserLimit, tokenIpLimit);
+
+  const uploadTokenRoute = createRoute({
+    method: 'get',
+    path: '/upload-token',
+    tags: ['Content Reports'],
+    summary:
+      'Kredensial direct-upload ImageKit (wajib login), folder hanya /content-reports',
+    request: { query: contentReportUploadTokenQuerySchema },
+    responses: {
+      200: {
+        description: 'Token + signature upload',
+        content: json(uploadCredentialsResponseSchema),
+      },
+      400: {
+        description: 'Folder bukan /content-reports',
+        content: json(errorResponseSchema),
+      },
+      401: { description: 'Unauthorized', content: json(errorResponseSchema) },
+      429: { description: 'Rate limit', content: json(errorResponseSchema) },
+      503: {
+        description: 'Provider gambar belum dikonfigurasi',
+        content: json(errorResponseSchema),
+      },
+    },
+  });
+
+  routes.openapi(uploadTokenRoute, (c) =>
+    deps.controller.uploadCredentials(c, c.req.valid('query').folder) as never,
+  );
 
   routes.use(
     '/',

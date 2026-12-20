@@ -15,6 +15,10 @@ export const uploadPublicImageQuerySchema = z.object({
       'sticker',
       'community',
       'karya',
+      'jinye',
+      'bekesah',
+      'tujuman',
+      'word_card',
       'achievement',
     ])
     .default('word'),

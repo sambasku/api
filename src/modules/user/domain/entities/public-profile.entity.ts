@@ -45,6 +45,12 @@ export interface PublicProfile {
   activeBorderAssetKind: 'image' | 'lottie' | null;
   stats: PublicProfileStats;
   leveling: PublicProfileLeveling;
+  /** Viewer sedang mengikuti profil ini. false bila anonim. */
+  isFollowing: boolean;
+  followersCount: number;
+  followingCount: number;
+  /** null bila viewer tidak mengikuti. */
+  notifyBekesah: boolean | null;
 }
 
 /** Baris aman untuk SELECT publik: tanpa email/phone/hash/is_active. */
@@ -75,18 +81,30 @@ export interface MentionUserRow {
   avatarUrl: string | null;
 }
 
-/** Filter query GET /users/:username/activity (selaras activity_events). */
-export type PublicProfileActivityFilter =
+/** Filter query GET /users/:username/activity (#562 chip utama). */
+export type ProfileActivityChipFilter = 'kamus' | 'explore' | 'sosial';
+
+/**
+ * @deprecated Query app lama (Perbaikan/Komentar/Jinye/kontribusi) - masih diterima
+ * satu release.
+ */
+export type LegacyProfileActivityFilter =
   | 'contribution'
   | 'correction'
   | 'comment'
   | 'jinye';
 
+export type PublicProfileActivityFilter =
+  | ProfileActivityChipFilter
+  | LegacyProfileActivityFilter;
+
 export type PublicActivityKind =
-  | PublicProfileActivityFilter
+  | ProfileActivityChipFilter
+  | LegacyProfileActivityFilter
+  | 'bekesah'
   | 'verification'
-  | 'vote'
-  | 'avatar_update';
+  | 'avatar_update'
+  | 'vote';
 
 export interface PublicActivityItem {
   /** ULID sumber - dipakai sebagai cursor keyset (tidak dibocorkan ke response). */

@@ -16,6 +16,8 @@ import {
 import {
   BJ_PULL_PAGE_ROWS,
   GRAPH_RULE_MESSAGES,
+  OP_FIELDS,
+  type OpEntity,
   type OpsBody,
   type SnapshotBody,
 } from '../domain/ops';
@@ -125,6 +127,29 @@ function wireCommon(r: { rev: number; updatedBy: string | null; deletedAt: strin
   return { rev: r.rev, updated_by: r.updatedBy, deleted_at: r.deletedAt };
 }
 
+/** Konflik LWW: hanya field yang bisa disync + nilai server untuk key yang sama. */
+function wireConflictEntry(c: {
+  entity: OpEntity;
+  id: string;
+  mine: Record<string, unknown>;
+  theirs: unknown;
+}) {
+  const allowed = OP_FIELDS[c.entity] as readonly string[];
+  const theirsRow =
+    c.theirs && typeof c.theirs === 'object'
+      ? (c.theirs as Record<string, unknown>)
+      : {};
+  const mineKeys = Object.keys(c.mine).filter((k) => allowed.includes(k));
+  const rowRev = typeof theirsRow.rev === 'number' ? theirsRow.rev : 0;
+  return {
+    entity: c.entity,
+    id: c.id,
+    row_rev: rowRev,
+    mine: Object.fromEntries(mineKeys.map((k) => [k, c.mine[k] as unknown])),
+    theirs: Object.fromEntries(mineKeys.map((k) => [k, theirsRow[k] as unknown])),
+  };
+}
+
 export class BejelujorSyncService {
   private readonly repo: BejelujorSyncRepository;
   private readonly now: () => string;
@@ -198,12 +223,9 @@ export class BejelujorSyncService {
       const rejected = result.results
         .filter((r) => r.code !== null)
         .map((r) => ({ op_id: r.op_id, code: r.code! }));
-      const conflicted = result.conflicted.map((c) => ({
-        entity: c.entity,
-        id: c.id,
-        mine: c.mine,
-        theirs: c.theirs,
-      }));
+      const conflicted = result.conflicted
+        .map((c) => wireConflictEntry(c))
+        .filter((c) => Object.keys(c.mine).length > 0);
       const writes = [
         ...(result.changed.tree ? ['tree'] : []),
         ...result.changed.persons,

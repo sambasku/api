@@ -21,6 +21,11 @@ import {
   jinyeCreateQuotaLimited,
 } from '../utils/jinye-quota';
 import { normalizeJinyeHexColor } from '../../domain/jinye-hex-color';
+import {
+  indexJinyeHashtags,
+  jinyeHashtagText,
+  type JinyeHashtagIndex,
+} from '../utils/index-jinye-hashtags';
 
 const MAX_BODY = 500;
 const MAX_IMAGES = 4;
@@ -72,6 +77,7 @@ export class CreateJinyeUseCase {
     private readonly inbox?: RecordInboxNotificationUseCase,
     private readonly notifyUser?: NotifyUserUseCase,
     private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
+    private readonly hashtags?: JinyeHashtagIndex,
   ) {}
 
   async execute(cmd: CreateJinyeCommand): Promise<Jinye> {
@@ -229,6 +235,12 @@ export class CreateJinyeUseCase {
         actorId: cmd.userId,
         body: created.body,
       });
+    }
+
+    // Create tanpa `#`: skip index (hindari SELECT/DELETE kosong di hot path).
+    const hashtagText = jinyeHashtagText(created);
+    if (hashtagText?.includes('#')) {
+      await indexJinyeHashtags(this.hashtags, created, created.createdAt);
     }
 
     return created;

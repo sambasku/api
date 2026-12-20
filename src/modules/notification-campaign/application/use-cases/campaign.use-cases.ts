@@ -381,58 +381,93 @@ export class ProcessCampaignDeliveryUseCase {
       const platformFilter =
         campaign.targetPlatform === 'all' ? undefined : campaign.targetPlatform;
 
-      for (const recipient of pending) {
-        const tokens = await this.deviceTokenRepo.listActiveFcmTokensByUserId(
-          recipient.userId,
-          platformFilter,
-        );
-        if (tokens.length === 0) {
-          await this.repo.updateRecipientStatus(recipient.id, 'skipped_no_token', 'Tidak ada device');
-          await this.repo.incrementCampaignStats(campaign.id, { pushFailed: 1 });
-          continue;
-        }
+      // 1 query token untuk seluruh chunk (bukan N listActiveFcmTokensByUserId).
+      const tokensByUser = await this.deviceTokenRepo.listActiveFcmTokensByUserIds(
+        pending.map((r) => r.userId),
+        platformFilter,
+      );
 
-        try {
-          const action = campaignInboxAction(campaign);
-          await this.notificationRepo.create({
+      const skipped: typeof pending = [];
+      const withTokens: { recipient: (typeof pending)[number]; tokens: string[] }[] = [];
+      for (const recipient of pending) {
+        const tokens = tokensByUser.get(recipient.userId) ?? [];
+        if (tokens.length === 0) skipped.push(recipient);
+        else withTokens.push({ recipient, tokens });
+      }
+
+      if (skipped.length > 0) {
+        await this.repo.updateRecipientsStatus(
+          skipped.map((r) => r.id),
+          'skipped_no_token',
+          'Tidak ada device',
+        );
+      }
+
+      let inboxWritten = 0;
+      let pushSuccess = 0;
+      let pushFailed = skipped.length;
+      const sentIds: string[] = [];
+      const failedByError = new Map<string, string[]>();
+
+      if (withTokens.length > 0) {
+        const action = campaignInboxAction(campaign);
+        inboxWritten = await this.notificationRepo.createMany(
+          withTokens.map(({ recipient }) => ({
             userId: recipient.userId,
-            type: 'campaign',
+            type: 'campaign' as const,
             title: campaign.title,
             body: campaign.body,
             bodyType: campaign.bodyType,
             imageUrl: campaign.imageUrl,
-            targetKind: 'campaign',
+            targetKind: 'campaign' as const,
             targetId: campaign.id,
             actionKind: action.actionKind,
             actionValue: action.actionValue,
-          });
-          await this.repo.incrementCampaignStats(campaign.id, { inboxWritten: 1 });
+          })),
+        );
 
-          const result = await this.pushSender.send(tokens, {
-            title: campaign.title,
-            body: campaign.body,
-            bodyType: campaign.bodyType,
-            imageUrl: campaign.imageUrl ?? undefined,
-            data: buildCampaignPushData(campaign),
-          });
-          if (result.success.length > 0) {
-            await this.repo.updateRecipientStatus(recipient.id, 'sent');
-            await this.repo.incrementCampaignStats(campaign.id, {
-              pushSuccess: result.success.length,
-              pushFailed: result.failed.length,
+        for (const { recipient, tokens } of withTokens) {
+          try {
+            const result = await this.pushSender.send(tokens, {
+              title: campaign.title,
+              body: campaign.body,
+              bodyType: campaign.bodyType,
+              imageUrl: campaign.imageUrl ?? undefined,
+              data: buildCampaignPushData(campaign),
             });
-          } else {
-            await this.repo.updateRecipientStatus(recipient.id, 'failed', 'Semua token gagal');
-            await this.repo.incrementCampaignStats(campaign.id, {
-              pushFailed: result.failed.length || 1,
-            });
+            if (result.success.length > 0) {
+              sentIds.push(recipient.id);
+              pushSuccess += result.success.length;
+              pushFailed += result.failed.length;
+            } else {
+              const msg = 'Semua token gagal';
+              const ids = failedByError.get(msg) ?? [];
+              ids.push(recipient.id);
+              failedByError.set(msg, ids);
+              pushFailed += result.failed.length || 1;
+            }
+          } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            const ids = failedByError.get(message) ?? [];
+            ids.push(recipient.id);
+            failedByError.set(message, ids);
+            pushFailed += 1;
           }
-        } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
-          await this.repo.updateRecipientStatus(recipient.id, 'failed', message);
-          await this.repo.incrementCampaignStats(campaign.id, { pushFailed: 1 });
         }
       }
+
+      if (sentIds.length > 0) {
+        await this.repo.updateRecipientsStatus(sentIds, 'sent');
+      }
+      for (const [error, ids] of failedByError) {
+        await this.repo.updateRecipientsStatus(ids, 'failed', error);
+      }
+
+      await this.repo.incrementCampaignStats(campaign.id, {
+        inboxWritten,
+        pushSuccess,
+        pushFailed,
+      });
     }
 
     const counts = await this.repo.countRecipientsByStatus(campaign.id);

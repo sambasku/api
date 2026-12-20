@@ -30,21 +30,24 @@ describe.skipIf(!hasTestDb)('Statistic list publik: cari + keyset (mobile#506)',
       { id: '01E2STATLISTPROVIDER01', name: 'Open Data Sambas', url: 'https://a.example.com' },
       { id: '01E2STATLISTPROVIDER02', name: 'BPS Kabupaten', url: 'https://b.example.com' },
     ]);
+    const ast = (entity?: 'kabupaten' | 'kecamatan' | 'desa') =>
+      entity
+        ? JSON.stringify({ join: { local: { entity, field: 'name' } } })
+        : '{}';
     const base = {
       chartType: 'line' as const,
       sourceAdapter: 'opendata_sambas_json',
       sourceUrl: 'https://example.com/data.json',
-      astJson: '{}',
     };
     // created_at turun: s1 terbaru, s4 terlama. s5 disabled.
     const at = (n: number) => new Date(1_700_000_000_000 + n * 1000);
     await db.insert(schema.dataStatistics).values([
-      { ...base, id: '01E2STATLIST000000000S1', slug: 's1', enabled: 1, providerId: '01E2STATLISTPROVIDER01', metadataTitle: 'Penduduk menurut agama', titleTemplate: 'Agama {name}', createdAt: at(4) },
-      { ...base, id: '01E2STATLIST000000000S2', slug: 's2', enabled: 1, providerId: '01E2STATLISTPROVIDER01', metadataTitle: 'Penduduk menurut jenis kelamin', titleTemplate: 'Gender {name}', createdAt: at(3) },
-      { ...base, id: '01E2STATLIST000000000S3', slug: 's3', enabled: 1, providerId: '01E2STATLISTPROVIDER02', metadataTitle: 'Luas wilayah 100%', titleTemplate: 'Luas {name}', createdAt: at(2) },
-      { ...base, id: '01E2STATLIST000000000S4', slug: 's4', enabled: 1, providerId: '01E2STATLISTPROVIDER02', metadataTitle: 'Jumlah sekolah', titleTemplate: 'Sekolah {name}', createdAt: at(1) },
-      { ...base, id: '01E2STATLIST000000000S6', slug: 's6', enabled: 1, providerId: '01E2STATLISTPROVIDER02', metadataTitle: 'Luas Sambas', titleTemplate: 'Luas Sambas {name}', createdAt: at(0) },
-      { ...base, id: '01E2STATLIST000000000S5', slug: 's5', enabled: 0, providerId: '01E2STATLISTPROVIDER01', metadataTitle: 'Penduduk mati', titleTemplate: 'Mati {name}', createdAt: at(5) },
+      { ...base, astJson: ast(), id: '01E2STATLIST000000000S1', slug: 's1', enabled: 1, providerId: '01E2STATLISTPROVIDER01', metadataTitle: 'Penduduk menurut agama', titleTemplate: 'Agama {name}', createdAt: at(4) },
+      { ...base, astJson: ast('kabupaten'), id: '01E2STATLIST000000000S2', slug: 's2', enabled: 1, providerId: '01E2STATLISTPROVIDER01', metadataTitle: 'Penduduk menurut jenis kelamin', titleTemplate: 'Gender {name}', createdAt: at(3) },
+      { ...base, astJson: ast('kecamatan'), id: '01E2STATLIST000000000S3', slug: 's3', enabled: 1, providerId: '01E2STATLISTPROVIDER02', metadataTitle: 'Luas wilayah 100%', titleTemplate: 'Luas {name}', createdAt: at(2) },
+      { ...base, astJson: ast('desa'), id: '01E2STATLIST000000000S4', slug: 's4', enabled: 1, providerId: '01E2STATLISTPROVIDER02', metadataTitle: 'Jumlah sekolah', titleTemplate: 'Sekolah {name}', createdAt: at(1) },
+      { ...base, astJson: ast('kabupaten'), id: '01E2STATLIST000000000S6', slug: 's6', enabled: 1, providerId: '01E2STATLISTPROVIDER02', metadataTitle: 'Luas Sambas', titleTemplate: 'Luas Sambas {name}', createdAt: at(0) },
+      { ...base, astJson: ast(), id: '01E2STATLIST000000000S5', slug: 's5', enabled: 0, providerId: '01E2STATLISTPROVIDER01', metadataTitle: 'Penduduk mati', titleTemplate: 'Mati {name}', createdAt: at(5) },
     ]);
   });
 
@@ -101,6 +104,18 @@ describe.skipIf(!hasTestDb)('Statistic list publik: cari + keyset (mobile#506)',
     expect((await list('?q=100%25')).items.map((i) => i.slug)).toEqual(['s3']);
     expect((await list('?q=%25')).items.map((i) => i.slug)).toEqual(['s3']);
     expect((await list('?q=_')).items).toEqual([]);
+  });
+
+  it('geo_scope: filter join.local.entity (legacy null = kecamatan)', async () => {
+    expect((await list('?geo_scope=kabupaten')).items.map((i) => i.slug)).toEqual([
+      's2',
+      's6',
+    ]);
+    expect((await list('?geo_scope=kecamatan')).items.map((i) => i.slug)).toEqual([
+      's1',
+      's3',
+    ]);
+    expect((await list('?geo_scope=desa')).items.map((i) => i.slug)).toEqual(['s4']);
   });
 
   it('q + before jalan bersama', async () => {

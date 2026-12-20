@@ -24,7 +24,6 @@ vi.mock(
 
 const JOINED = '01JOINEDUSER00000000000001';
 const ACTOR = '01ACTORUSER000000000000001';
-const OTHER = '01OTHERUSER000000000000001';
 const COMMENT_ID = '01WELCOMECOMMENT0000000001';
 
 function makeComment(over: Partial<WelcomeComment> = {}): WelcomeComment {
@@ -161,10 +160,8 @@ describe('CreateWelcomeCommentUseCase', () => {
     );
   });
 
-  it('inbox ke owner selalu; push + touch saat cooldown boleh', async () => {
-    const repo = makeRepo({
-      listDistinctCommenterUserIds: vi.fn(async () => [ACTOR, OTHER]),
-    });
+  it('inbox ke warga disapa (top-level); push + touch saat cooldown boleh', async () => {
+    const repo = makeRepo();
     const inbox = { execute: vi.fn(async () => undefined) };
     const notifyUser = { execute: vi.fn(async () => undefined) };
     const pushCooldown = {
@@ -195,7 +192,7 @@ describe('CreateWelcomeCommentUseCase', () => {
     )
       .map((c) => c[0].userId)
       .sort();
-    expect(inboxIds).toEqual([JOINED, OTHER].sort());
+    expect(inboxIds).toEqual([JOINED]);
     expect(inbox.execute).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'welcome_comment',
@@ -206,14 +203,12 @@ describe('CreateWelcomeCommentUseCase', () => {
         title: 'Sapaan baru',
       }),
     );
-    expect(notifyUser.execute).toHaveBeenCalledTimes(2);
-    expect(pushCooldown.touchAfterSend).toHaveBeenCalledTimes(2);
+    expect(notifyUser.execute).toHaveBeenCalledTimes(1);
+    expect(pushCooldown.touchAfterSend).toHaveBeenCalledTimes(1);
   });
 
   it('cooldown aktif → inbox tetap, push di-skip', async () => {
-    const repo = makeRepo({
-      listDistinctCommenterUserIds: vi.fn(async () => []),
-    });
+    const repo = makeRepo();
     const inbox = { execute: vi.fn(async () => undefined) };
     const notifyUser = { execute: vi.fn(async () => undefined) };
     const pushCooldown = {

@@ -11,6 +11,7 @@ import {
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { isUniqueViolationOn } from '@/shared/database/drizzle/sqlite-errors';
 import { generateId } from '@/shared/utils/ulid';
+import { wibHour } from '@/modules/app-engagement/domain/wib';
 import type {
   ActivityEventKind,
   ActivityEventVisibility,
@@ -21,6 +22,7 @@ import type {
   AppendResult,
   UpdateVisibilityResult,
 } from '../domain/repositories/activity-event.repository';
+import { activityDedupeNeedsUpdate } from '../domain/activity-dedupe-noop';
 
 /** EntityType kontribusi anak -> wordId induknya. */
 export async function resolveContributionWordId(
@@ -103,13 +105,15 @@ export class ActivityEventRepositoryImpl implements ActivityEventRepository {
           ? `Memverifikasi usulan ${input.proposedByName}: {lemma}`
           : (input.payload ?? null);
         const eventId = generateId();
+        const occurredAt = input.occurredAt ?? new Date();
         const values = {
           id: eventId,
           kind: input.kind,
           actorId: input.actorId ?? null,
           targetWordId,
           targetId: input.targetId ?? null,
-          occurredAt: input.occurredAt ?? new Date(),
+          occurredAt,
+          occurredHourWib: wibHour(occurredAt),
           dedupeKey: input.dedupeKey ?? null,
           payload,
           hiddenAt: input.hidden ? new Date() : null,
@@ -160,13 +164,15 @@ export class ActivityEventRepositoryImpl implements ActivityEventRepository {
       });
     }
 
+    const occurredAt = input.occurredAt ?? new Date();
     const values = {
       id: generateId(),
       kind: input.kind,
       actorId: input.actorId ?? null,
       targetWordId,
       targetId: input.targetId ?? null,
-      occurredAt: input.occurredAt ?? new Date(),
+      occurredAt,
+      occurredHourWib: wibHour(occurredAt),
       dedupeKey: input.dedupeKey ?? null,
       payload: input.payload ?? null,
       hiddenAt: input.hidden ? new Date() : null,
@@ -180,10 +186,30 @@ export class ActivityEventRepositoryImpl implements ActivityEventRepository {
       ...(input.payload !== undefined ? { payload: input.payload } : {}),
     };
 
-    // ponytail: JANGAN ON CONFLICT + RETURNING - Turso staging gagal keduanya
-    // (DO UPDATE RETURNING lalu DO NOTHING RETURNING). INSERT polos + catch
-    // unique + UPDATE by dedupe = efek sama, SQL paling sederhana.
+    // ponytail: JANGAN ON CONFLICT + RETURNING (Turso staging gagal).
+    // Select-dulu: flip/retry tidak bayar INSERT gagal (tekan single-writer);
+    // state sama = skip UPDATE. Race tetap catch unique → UPDATE.
     if (input.dedupeKey) {
+      const [existing] = await this.db
+        .select({
+          hiddenAt: activityEvents.hiddenAt,
+          payload: activityEvents.payload,
+        })
+        .from(activityEvents)
+        .where(eq(activityEvents.dedupeKey, input.dedupeKey))
+        .limit(1);
+
+      if (existing) {
+        if (!activityDedupeNeedsUpdate(existing, input)) {
+          return 'appended';
+        }
+        await this.db
+          .update(activityEvents)
+          .set(conflictSet)
+          .where(eq(activityEvents.dedupeKey, input.dedupeKey));
+        return 'appended';
+      }
+
       try {
         await this.db.insert(activityEvents).values(values);
       } catch (err) {
@@ -275,14 +301,24 @@ export class ActivityEventRepositoryImpl implements ActivityEventRepository {
         ),
       );
     if (events.length === 0) return;
-    for (const ev of events) {
-      const shouldHide = !vote;
-      if (shouldHide !== (ev.hiddenAt !== null)) {
-        await this.db
-          .update(activityEvents)
-          .set({ hiddenAt: shouldHide ? new Date() : null })
-          .where(eq(activityEvents.id, ev.id));
-      }
+    const shouldHide = !vote;
+    const toHide = events
+      .filter((ev) => shouldHide && ev.hiddenAt == null)
+      .map((ev) => ev.id);
+    const toShow = events
+      .filter((ev) => !shouldHide && ev.hiddenAt != null)
+      .map((ev) => ev.id);
+    if (toHide.length > 0) {
+      await this.db
+        .update(activityEvents)
+        .set({ hiddenAt: new Date() })
+        .where(inArray(activityEvents.id, toHide));
+    }
+    if (toShow.length > 0) {
+      await this.db
+        .update(activityEvents)
+        .set({ hiddenAt: null })
+        .where(inArray(activityEvents.id, toShow));
     }
   }
 

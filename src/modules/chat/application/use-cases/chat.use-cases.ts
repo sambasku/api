@@ -23,6 +23,11 @@ import {
 } from '@/shared/moderation/record-abuse-signal.use-case';
 import { generateId } from '@/shared/utils/ulid';
 import {
+  clearSocialHashtags,
+  indexSocialHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
+import {
   buildReplySnippet,
   CHAT_BODY_MAX,
   CHAT_CHANNEL_PUBLIC,
@@ -266,6 +271,7 @@ export class CreateChatMessageUseCase {
     private readonly abuse?: RecordAbuseSignalUseCase,
     private readonly mentions?: Pick<NotifyChatMentionsUseCase, 'safe'>,
     private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: CreateChatMessageCommand): Promise<ChatMessage> {
@@ -392,7 +398,22 @@ export class CreateChatMessageUseCase {
     });
 
     await this.mirror.upsert(created);
-    await this.mentions?.safe(created);
+    // Mention + hashtag: side-effect tulis; jalan paralel setelah mirror.
+    // Create tanpa `#`: skip index (hindari SELECT/DELETE kosong di hot path).
+    const sideEffects: Promise<unknown>[] = [];
+    if (this.mentions) sideEffects.push(this.mentions.safe(created));
+    if (created.body?.includes('#')) {
+      sideEffects.push(
+        indexSocialHashtags(this.hashtags, {
+          sourceKind: 'chat',
+          sourceId: created.id,
+          authorId: created.userId,
+          body: created.body,
+          createdAt: created.createdAt,
+        }),
+      );
+    }
+    if (sideEffects.length > 0) await Promise.all(sideEffects);
     return created;
   }
 }
@@ -411,6 +432,7 @@ export class EditChatMessageUseCase {
     private readonly mirror: ChatSupabaseMirror,
     private readonly abuse?: RecordAbuseSignalUseCase,
     private readonly mentions?: Pick<NotifyChatMentionsUseCase, 'safe'>,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: EditChatMessageCommand): Promise<ChatMessage> {
@@ -490,6 +512,13 @@ export class EditChatMessageUseCase {
     await this.mirror.patch(updated);
     // Hanya username yang BARU ditambahkan lewat edit yang dinotifikasi.
     await this.mentions?.safe(updated, previousBody);
+    await indexSocialHashtags(this.hashtags, {
+      sourceKind: 'chat',
+      sourceId: updated.id,
+      authorId: updated.userId,
+      body: updated.body ?? '',
+      createdAt: updated.createdAt,
+    });
     return updated;
   }
 }
@@ -603,6 +632,7 @@ export class DeleteChatMessageUseCase {
     private readonly mirror: ChatSupabaseMirror,
     private readonly storage?: PronunciationStoragePort,
     private readonly mentions?: Pick<NotifyChatMentionsUseCase, 'clear'>,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: DeleteChatMessageCommand): Promise<ChatMessage> {
@@ -616,6 +646,7 @@ export class DeleteChatMessageUseCase {
       );
     }
     if (existing.deletedAt) {
+      await clearSocialHashtags(this.hashtags, 'chat', existing.id);
       return existing;
     }
     if (existing.userId !== cmd.actorId) {
@@ -659,6 +690,7 @@ export class DeleteChatMessageUseCase {
     await this.mirror.patch(tombstoned);
     await this.mirror.patchReplySnippets(existing.id, CHAT_TOMBSTONE_SNIPPET);
     await this.mentions?.clear(existing.id);
+    await clearSocialHashtags(this.hashtags, 'chat', existing.id);
     return tombstoned;
   }
 }

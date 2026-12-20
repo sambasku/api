@@ -77,7 +77,12 @@ export type InboxNotificationType =
   | 'level_up'
   | 'bejelujor_access_revoked'
   | 'bejelujor_tree_deleted'
-  | 'bejelujor_invite_received';
+  | 'bejelujor_invite_received'
+  | 'bejelujor_ownership_transferred'
+  /** Bekesah baru dari user yang diikuti, hanya jika notify_bekesah. */
+  | 'bekesah_created'
+  /** Seseorang mulai mengikuti penerima (POST follow create). */
+  | 'user_followed';
 
 export type NotificationTargetKind =
   | 'article'
@@ -110,6 +115,8 @@ export type NotificationTargetKind =
   | 'karya'
   | 'tutur_adat'
   | 'comment'
+  | 'bekesah'
+  | 'user';
 
 /** CTA tap (#19). Null = fallback ke target_kind/target_id. */
 export type NotificationActionKind =
@@ -138,7 +145,9 @@ export type NotificationActionKind =
 | 'event'
 | 'karya'
 | 'tutur_adat'
-| 'comment';
+  | 'comment'
+  | 'bekesah'
+  | 'user';
 
 export interface InboxNotification {
   id: string;
@@ -527,8 +536,8 @@ bodyType: 'plain',
     };
   case 'streak_reminder':
     return {
-      title: 'Sudah lama tidak mampir',
-      body: 'Kalau sempat, isi jejak kecil hari ini ya - usul, tinjau, atau diskusi.',
+      title: 'SambasKu menunggumu!',
+      body: 'Yuk, ramaikan lagi. Satu usulan, satu tinjauan, atau satu obrolan kecil juga berarti.',
       bodyType: 'plain',
     };
   case 'level_up':
@@ -553,6 +562,24 @@ bodyType: 'plain',
     return {
       title: 'Undangan silsilah',
       body: 'Kamu diundang bergabung ke silsilah keluarga. Buka untuk terima atau tolak.',
+      bodyType: 'plain',
+    };
+  case 'bejelujor_ownership_transferred':
+    return {
+      title: 'Kamu jadi pemilik silsilah',
+      body: 'Pemilik menyerahkan silsilah ke kamu. Kamu bisa kelola anggota dan undangan.',
+      bodyType: 'plain',
+    };
+  case 'bekesah_created':
+    return {
+      title: 'Bekesah baru',
+      body: 'Seseorang yang kamu ikuti menulis Bekesah.',
+      bodyType: 'plain',
+    };
+  case 'user_followed':
+    return {
+      title: 'Pengikut baru',
+      body: 'Seseorang mengikuti kamu.',
       bodyType: 'plain',
     };
 }

@@ -113,6 +113,14 @@ export const recordCardShareResponseSchema = z.object({
   data: z.object({ recorded: z.boolean() }),
 });
 
+export const shareWordCardToFeedResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({
+    image_url: z.string().url(),
+    recorded: z.boolean(),
+  }),
+});
+
 export const listActivityResponseSchema = z.object({
   success: z.literal(true),
   data: z.array(activityItemSchema),

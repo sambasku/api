@@ -17,9 +17,13 @@ import { ilikeCompat } from '@/shared/database/drizzle/ilike-compat';
 import { isForeignKeyViolation, isUniqueViolation, isUniqueViolationOn } from '@/shared/database/drizzle/sqlite-errors';
 import {
   categories,
+  contentLinks,
   contributions,
   dialects,
   examples,
+  karyaExcerpts,
+  karyaLemmaLinks,
+  karyas,
   languages,
   lexicalRelations,
   meanings,
@@ -36,6 +40,7 @@ import {
   wordVariants,
   words,
   wordImportSessions,
+  KARYA_EXCERPT_LEMMA_LINK_RIGHTS,
 } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { wordReferenceEligibleSql } from '@/modules/content-link/domain/word-reference-eligible';
@@ -1069,6 +1074,56 @@ isNull(wgmOther.deletedAt),
 )
 .orderBy(asc(wordGroups.name), asc(wgmWord.lemma)),
 );
+
+// api#142 #6: karya + content_links ikut children batch (bukan +2 execute).
+batchKeys.push('appearsInKarya');
+batchQueries.push(
+  this.db
+    .select({
+      karyaSlug: karyas.slug,
+      karyaTitle: karyas.title,
+      excerptId: karyaExcerpts.id,
+      excerptKind: karyaExcerpts.kind,
+      text: karyaExcerpts.text,
+      start: karyaLemmaLinks.start,
+      end: karyaLemmaLinks.end,
+    })
+    .from(karyaLemmaLinks)
+    .innerJoin(karyaExcerpts, eq(karyaExcerpts.id, karyaLemmaLinks.excerptId))
+    .innerJoin(karyas, eq(karyas.id, karyaExcerpts.karyaId))
+    .where(
+      and(
+        eq(karyaLemmaLinks.wordId, wordRow.id),
+        eq(karyaLemmaLinks.status, 'active'),
+        eq(karyaExcerpts.publishStatus, 'published'),
+        isNull(karyaExcerpts.deletedAt),
+        ne(karyaExcerpts.rightsStatus, 'unknown'),
+        inArray(karyaExcerpts.rightsStatus, [...KARYA_EXCERPT_LEMMA_LINK_RIGHTS]),
+        eq(karyas.publishStatus, 'published'),
+        isNull(karyas.deletedAt),
+      ),
+    )
+    .orderBy(asc(karyas.title), asc(karyaExcerpts.createdAt), asc(karyaLemmaLinks.start))
+    .limit(50),
+);
+
+batchKeys.push('contentLinkEdges');
+batchQueries.push(
+  this.db
+    .select({
+      aKind: contentLinks.aKind,
+      aId: contentLinks.aId,
+      bKind: contentLinks.bKind,
+      bId: contentLinks.bId,
+    })
+    .from(contentLinks)
+    .where(
+      or(
+        and(eq(contentLinks.aKind, 'word'), eq(contentLinks.aId, wordRow.id)),
+        and(eq(contentLinks.bKind, 'word'), eq(contentLinks.bId, wordRow.id)),
+      ),
+    ),
+);
 }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1115,6 +1170,21 @@ memberWordId: string;
 memberNotes: string | null;
 memberLemma: string;
 }>('groups');
+    const appearsInKaryaRows = pick<{
+      karyaSlug: string;
+      karyaTitle: string;
+      excerptId: string;
+      excerptKind: string;
+      text: string;
+      start: number;
+      end: number;
+    }>('appearsInKarya');
+    const contentLinkEdgeRows = pick<{
+      aKind: string;
+      aId: string;
+      bKind: string;
+      bId: string;
+    }>('contentLinkEdges');
 
     return {
       ...toWord(wordRow),
@@ -1330,7 +1400,21 @@ memberLemma: string;
       })(),
     relatedWords: relatedRows,
     appearsIn: appearsRows,
-    appearsInKarya: [],
+    appearsInKarya: appearsInKaryaRows.map((r) => ({
+      karyaSlug: r.karyaSlug,
+      karyaTitle: r.karyaTitle,
+      excerptId: r.excerptId,
+      excerptKind: r.excerptKind,
+      start: r.start,
+      end: r.end,
+      snippet: r.text.slice(r.start, r.end),
+    })),
+    relatedContentEdges: contentLinkEdgeRows.map((r) => ({
+      aKind: r.aKind,
+      aId: r.aId,
+      bKind: r.bKind,
+      bId: r.bId,
+    })),
     // PRD relasi-lemma: kelompok makna published (array kosong saat tak ada).
     meaningGroups: groupRows
       .map((g) => ({
@@ -1404,13 +1488,16 @@ memberLemma: string;
     }
 
     const terms = searchTerms(params.q ?? '');
+    // Trigram FTS butuh ≥3 char/term (fts-word-search-index). Term pendek
+    // tidak eligible → LIKE path (bukan "FTS kosong lalu LIKE").
+    const ftsEligible = terms.some((t) => t.length >= 3);
 
     // FTS bm25 path: cursor "o:<offset>" (page 1 = tanpa cursor). Cursor id
     // plain (lama / fallback) -> LIKE words.id DESC. Offset dipilih karena
     // rank bm25 tidak bisa jadi keyset stabil; index kamus jarang berubah
     // di tengah sesi pencarian, drift offset kecil dan bisa diterima.
-    // ponytail: index error/empty -> fallback LIKE penuh di bawah, jadi
-    // kerusakan index tidak pernah bikin search mati total.
+    // api#142 #5: FTS sukses + 0 hit = halaman kosong (jangan LIKE full-scan).
+    // Index throw → fallback LIKE. Term pendek / verifier / needs_review → LIKE.
     // FTS hanya untuk korpus published publik. Mode verifikator (ada
     // pending_review di statuses) pakai LIKE supaya pending ketemu.
     const verifierBrowse = Boolean(params.statuses?.includes('pending_review'));
@@ -1419,7 +1506,7 @@ memberLemma: string;
     let ftsOffset = -1;
     if (
       this.searchIndex &&
-      terms.length > 0 &&
+      ftsEligible &&
       params.published === true &&
       !verifierBrowse &&
       !needsReviewBrowse
@@ -1432,12 +1519,18 @@ memberLemma: string;
       try {
         const hits = await this.searchIndex!.search(terms, params.limit + 1, ftsOffset);
         orderedIds = hits.map((h) => h.wordId);
-        if (orderedIds.length === 0) orderedIds = null;
       } catch {
         orderedIds = null; // index rusak -> fallback LIKE
       }
     }
 
+    // FTS eligible + 0 hit: stop di sini. LIKE %q% atas seluruh kamus = high-read.
+    if (orderedIds !== null && orderedIds.length === 0) {
+      return { items: [], nextCursor: null, hasMore: false };
+    }
+
+    // Narrow: FTS hit → hydrate by id (tanpa LIKE ulang di WHERE).
+    const usingFtsEarly = orderedIds !== null;
     const where = and(
       isNull(words.deletedAt),
       // statuses (verifikator) mengalahkan published true/false/omit
@@ -1451,7 +1544,8 @@ memberLemma: string;
       // 11-api-variasi-penulisan.md: q cocok lemma ATAU bentuk variasi
       // (mis. cari "ketex" menemukan entri "ketek"). EXISTS - bukan JOIN -
       // supaya hasil tetap satu baris per kata (cursor words.id aman).
-      terms.length > 0
+      // FTS path: teks sudah difilter index; jangan LIKE/EXISTS lagi (api#142 #5).
+      terms.length > 0 && !usingFtsEarly
         ? or(
             ...terms.flatMap((t) => [
               ilikeCompat(words.lemma, `%${escapeLike(t)}%`),

@@ -4,8 +4,8 @@ import { ShareTujumanWinUseCase } from '../../application/share-tujuman-win.use-
 import { parseTujumanSharePayload } from '../../domain/tujuman-share-payload';
 import type { TujumanPlayRecord } from '../../domain/repositories/tujuman.repository';
 
-/** PNG minimal valid untuk validator: signature + IHDR (w x h). */
-function png(width = 400, height = 300): Uint8Array {
+/** PNG minimal valid untuk validator: signature + IHDR (w x h). Default 1:1 (#524). */
+function png(width = 400, height = 400): Uint8Array {
   const b = new Uint8Array(33);
   b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
   b.set([0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52], 8);
@@ -106,7 +106,8 @@ describe('ShareTujumanWinUseCase', () => {
 
   it.each([
     ['bukan PNG', new Uint8Array(40).fill(1)],
-    ['terlalu lebar', png(5000, 300)],
+    ['bukan 1:1', png(400, 300)],
+    ['terlalu lebar', png(5000, 5000)],
     ['terlalu besar (bytes)', (() => { const b = new Uint8Array(400 * 1024); b.set(png(), 0); return b; })()],
   ])('gambar tidak valid ditolak sebelum upload: %s', async (_name, bytes) => {
     const upload = vi.fn();
@@ -117,6 +118,79 @@ describe('ShareTujumanWinUseCase', () => {
     );
     await expect(
       uc.execute({ userId: 'user1', puzzleId: 'puzzle1', bytes, mimeType: 'image/png', filename: null }),
+    ).rejects.toBeInstanceOf(BadRequestError);
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('caption non-empty masuk payload; kosong di-omit', async () => {
+    const append = vi.fn(async () => 'appended' as const);
+    const uc = new ShareTujumanWinUseCase(
+      { findPlay: vi.fn(async () => wonPlay()) },
+      { append },
+      {
+        execute: vi.fn(async () => ({
+          url: 'https://cdn.example/grid.png',
+          provider: 'github',
+          providerFileId: 'assets/tujuman/x.png',
+          sha: 'abc',
+        })),
+      },
+    );
+
+    await uc.execute({
+      userId: 'user1',
+      puzzleId: 'puzzle1',
+      bytes: png(),
+      mimeType: 'image/png',
+      filename: 'grid.png',
+      caption: '  Hebat!  ',
+    });
+    const stored = (
+      append.mock.calls[0] as unknown as [{ payload: string }]
+    )[0];
+    expect(parseTujumanSharePayload(stored.payload)).toEqual({
+      copy: 'Menyelesaikan Tujuman harian dalam 2 tebakan',
+      imageUrl: 'https://cdn.example/grid.png',
+      mode: 'daily',
+      caption: 'Hebat!',
+    });
+
+    append.mockClear();
+    await uc.execute({
+      userId: 'user1',
+      puzzleId: 'puzzle1',
+      bytes: png(),
+      mimeType: 'image/png',
+      filename: 'grid.png',
+      caption: '   ',
+    });
+    const stored2 = (
+      append.mock.calls[0] as unknown as [{ payload: string }]
+    )[0];
+    expect(parseTujumanSharePayload(stored2.payload)).toEqual({
+      copy: 'Menyelesaikan Tujuman harian dalam 2 tebakan',
+      imageUrl: 'https://cdn.example/grid.png',
+      mode: 'daily',
+    });
+    expect('caption' in JSON.parse(stored2.payload)).toBe(false);
+  });
+
+  it('caption >140 ditolak sebelum upload', async () => {
+    const upload = vi.fn();
+    const uc = new ShareTujumanWinUseCase(
+      { findPlay: vi.fn(async () => wonPlay()) },
+      { append: vi.fn() },
+      { execute: upload },
+    );
+    await expect(
+      uc.execute({
+        userId: 'user1',
+        puzzleId: 'puzzle1',
+        bytes: png(),
+        mimeType: 'image/png',
+        filename: null,
+        caption: 'x'.repeat(141),
+      }),
     ).rejects.toBeInstanceOf(BadRequestError);
     expect(upload).not.toHaveBeenCalled();
   });

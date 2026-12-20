@@ -2,7 +2,10 @@ import type { ActivityEventRepository } from '@/modules/activity/domain/reposito
 import type { UploadPublicImageUseCase } from '@/modules/public-image/application/use-cases/upload-public-image.use-case';
 import { ConflictError, NotFoundError } from '@/shared/errors/app-error';
 import { assertTujumanSharePng } from '../domain/tujuman-share-image';
-import { buildTujumanSharePayload } from '../domain/tujuman-share-payload';
+import {
+  buildTujumanSharePayload,
+  normalizeTujumanShareCaption,
+} from '../domain/tujuman-share-payload';
 import type { TujumanRepository } from '../domain/repositories/tujuman.repository';
 
 export type ShareTujumanWinResult = {
@@ -28,9 +31,11 @@ export class ShareTujumanWinUseCase {
     bytes: Uint8Array;
     mimeType: string | null;
     filename: string | null;
+    caption?: string | null;
   }): Promise<ShareTujumanWinResult> {
     // Murah dulu (tanpa query) sebelum menyentuh DB / storage.
     assertTujumanSharePng(input.bytes);
+    const caption = normalizeTujumanShareCaption(input.caption);
     const viewerKey = `u:${input.userId}`;
     const play = await this.plays.findPlay(input.puzzleId, viewerKey);
     if (!play) {
@@ -64,6 +69,7 @@ export class ShareTujumanWinUseCase {
         mode,
         tries,
         imageUrl: uploaded.url,
+        caption,
       }),
     });
 

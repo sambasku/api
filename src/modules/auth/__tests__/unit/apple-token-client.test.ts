@@ -62,6 +62,30 @@ describe('AppleTokenClient', () => {
     expect(revokeBody.get('token_type_hint')).toBe('refresh_token');
   });
 
+  it('verifyAuthorizationCode hanya tukar code, tidak revoke', async () => {
+    const { privateKey } = await generateKeyPair('ES256', { extractable: true });
+    const privateKeyPem = await exportPKCS8(privateKey);
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ refresh_token: 'rt-2', access_token: 'at-2' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+
+    const client = new AppleTokenClient({
+      clientId: 'com.iamutaki.sambasku.staging',
+      teamId: 'WXD9A97KKA',
+      keyId: '9S24T63A7S',
+      privateKeyPem,
+    });
+
+    await client.verifyAuthorizationCode('auth-code-2');
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe('https://appleid.apple.com/auth/token');
+  });
+
   it('gagal tukar code → APPLE_REVOKE_FAILED, tidak lanjut revoke', async () => {
     const { privateKey } = await generateKeyPair('ES256', { extractable: true });
     const privateKeyPem = await exportPKCS8(privateKey);

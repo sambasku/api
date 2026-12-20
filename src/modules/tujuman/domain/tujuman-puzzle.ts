@@ -1,5 +1,10 @@
 export type TujumanClueKind = 'translation' | 'definition';
 
+export type TujumanExtraClueSnapshot = {
+  kind: TujumanClueKind;
+  text: string;
+};
+
 export interface TujumanPuzzleSnapshot {
   puzzle_id: string;
   word_id: string;
@@ -7,6 +12,7 @@ export interface TujumanPuzzleSnapshot {
   letter_count: number;
   clue: string;
   clue_kind: TujumanClueKind;
+  more_clues?: TujumanExtraClueSnapshot[];
   date?: string;
   mode?: 'daily' | 'practice';
 }

@@ -27,11 +27,15 @@ function saved(slug: string): DataStatistic {
     id: '01STATISTIC00000000000001',
     slug,
     providerId: '01PROVIDER000000000000001',
+    categoryId: null,
     enabled: false,
+    geoScope: 'kecamatan',
+    outputKind: 'chart',
     chartType: 'line',
     mapVersion: 1,
     sourceAdapter: 'opendata_sambas_json_v1',
     sourceUrl: 'https://opendata.sambas.go.id/json/94',
+    sourcePageUrl: '',
     rowsPath: 'data',
     metadataTitle: 'Penduduk Jenis Kelamin',
     titleTemplate: 'Penduduk Kec. {name}',
@@ -43,6 +47,13 @@ function saved(slug: string): DataStatistic {
 
 function makeRepo(taken: Set<string>): StatisticRepository {
   return {
+    listCategories: vi.fn(),
+    findCategoryById: vi.fn(),
+    findCategoryBySlug: vi.fn(),
+    countStatisticsUsingCategory: vi.fn(),
+    createCategory: vi.fn(),
+    updateCategory: vi.fn(),
+    deleteCategory: vi.fn(),
     createProvider: vi.fn(),
     updateProvider: vi.fn(),
     findProviderById: vi.fn().mockResolvedValue({ id: '01PROVIDER000000000000001' }),
@@ -53,12 +64,15 @@ function makeRepo(taken: Set<string>): StatisticRepository {
     findStatisticById: vi.fn(),
     findStatisticBySlug: vi.fn(),
     listEnabledStatisticsPage: vi.fn(),
+    listEnabledCategoryFacets: vi.fn(),
     listAllStatistics: vi.fn(),
   };
 }
 
 const input = {
   providerId: '01PROVIDER000000000000001',
+  geoScope: 'kecamatan' as const,
+  outputKind: 'chart' as const,
   chartType: 'line' as const,
   sourceAdapter: 'opendata_sambas_json_v1',
   sourceUrl: 'https://opendata.sambas.go.id/json/94',

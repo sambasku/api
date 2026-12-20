@@ -6,16 +6,38 @@ import { resolveDiscussionNotifyRecipients } from '../../application/utils/resol
 describe('resolveDiscussionNotifyRecipients', () => {
   const actor = '01ACTOR0000000000000000000';
   const owner = '01OWNER0000000000000000000';
-  const prior = '01PRIOR0000000000000000000';
+  const parentAuthor = '01PARENTAUTHOR000000000000';
 
-  it('gabungkan prior + owner, buang aktor', () => {
+  it('top-level: pemilik saja, buang aktor', () => {
     expect(
       resolveDiscussionNotifyRecipients({
         actorId: actor,
         ownerUserId: owner,
-        priorParticipantIds: [prior, actor],
       }).sort(),
-    ).toEqual([owner, prior].sort());
+    ).toEqual([owner].sort());
+    expect(
+      resolveDiscussionNotifyRecipients({
+        actorId: owner,
+        ownerUserId: owner,
+      }),
+    ).toEqual([]);
+  });
+
+  it('balasan: pemilik + penulis induk (dedupe)', () => {
+    expect(
+      resolveDiscussionNotifyRecipients({
+        actorId: actor,
+        ownerUserId: owner,
+        parentAuthorUserId: parentAuthor,
+      }).sort(),
+    ).toEqual([owner, parentAuthor].sort());
+    expect(
+      resolveDiscussionNotifyRecipients({
+        actorId: actor,
+        ownerUserId: owner,
+        parentAuthorUserId: owner,
+      }),
+    ).toEqual([owner]);
   });
 
   it('skip anonim dan pengimpor CSV', () => {
@@ -23,28 +45,33 @@ describe('resolveDiscussionNotifyRecipients', () => {
       resolveDiscussionNotifyRecipients({
         actorId: actor,
         ownerUserId: CSV_IMPORTER_USER_ID,
-        priorParticipantIds: [ANONIM_USER_ID, prior],
+        parentAuthorUserId: parentAuthor,
       }),
-    ).toEqual([prior]);
+    ).toEqual([parentAuthor]);
+    expect(
+      resolveDiscussionNotifyRecipients({
+        actorId: actor,
+        ownerUserId: owner,
+        parentAuthorUserId: ANONIM_USER_ID,
+      }),
+    ).toEqual([owner]);
   });
 
-  it('owner null → hanya prior (minus aktor)', () => {
+  it('owner null top-level → kosong', () => {
     expect(
       resolveDiscussionNotifyRecipients({
         actorId: actor,
         ownerUserId: null,
-        priorParticipantIds: [prior],
       }),
-    ).toEqual([prior]);
+    ).toEqual([]);
   });
 
-  it('tanpa peserta lain → kosong', () => {
+  it('hanya parent (tanpa owner) → penulis induk', () => {
     expect(
       resolveDiscussionNotifyRecipients({
         actorId: actor,
-        ownerUserId: actor,
-        priorParticipantIds: [actor],
+        parentAuthorUserId: parentAuthor,
       }),
-    ).toEqual([]);
+    ).toEqual([parentAuthor]);
   });
 });

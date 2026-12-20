@@ -222,9 +222,8 @@ describe('CreateJinyeCommentUseCase', () => {
     );
   });
 
-  it('notifikasi ke owner + komentator sebelumnya; aktor di-skip', async () => {
+  it('top-level: notifikasi ke owner Jinye saja (bukan eks-komentator)', async () => {
     const OWNER = '01OWNERJINYE0000000000000';
-    const PRIOR = '01PRIORCOMMENTER00000000000';
     const ACTOR = '01NEWCOMMENTER000000000000';
     const created = makeComment({ userId: ACTOR, body: 'ikut' });
     const inbox = {
@@ -236,9 +235,6 @@ describe('CreateJinyeCommentUseCase', () => {
     const repo = emptyRepo({
       findById: vi.fn(async () => ({ ...makeJinye(), userId: OWNER })),
       createComment: vi.fn(async () => created),
-      listDistinctCommenterUserIds: vi
-        .fn()
-        .mockResolvedValue([OWNER, PRIOR, ACTOR]),
     });
     const uc = new CreateJinyeCommentUseCase(
       repo,
@@ -260,12 +256,11 @@ describe('CreateJinyeCommentUseCase', () => {
       userId: ACTOR,
       body: 'ikut',
     });
-    expect(inbox.execute).toHaveBeenCalledTimes(2);
-    expect(notify.execute).toHaveBeenCalledTimes(2);
-    const notified = new Set(
-      inbox.execute.mock.calls.map((c) => c[0].userId),
+    expect(inbox.execute).toHaveBeenCalledTimes(1);
+    expect(notify.execute).toHaveBeenCalledTimes(1);
+    expect(inbox.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: OWNER }),
     );
-    expect(notified).toEqual(new Set([OWNER, PRIOR]));
   });
 
   it('sticker_id aktif lolos; unknown ditolak; tidak boleh bareng images', async () => {

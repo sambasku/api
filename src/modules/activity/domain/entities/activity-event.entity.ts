@@ -62,6 +62,10 @@ export const ACTIVITY_EVENT_KINDS = [
   'cuisine_comment_created',
   'announcement',
   'jinye_created',
+  'bekesah_created',
+  'bekesah_reposted',
+  'bekesah_comment_created',
+  'bekesah_reacted',
   'jinye_comment_created',
   'jinye_reposted',
   'jinye_quote_created',
@@ -171,6 +175,11 @@ case 'announcement':
     case 'jinye_quote_created':
     case 'jinye_reacted':
       return 'jinye';
+    case 'bekesah_created':
+    case 'bekesah_reposted':
+    case 'bekesah_comment_created':
+    case 'bekesah_reacted':
+      return 'bekesah';
     case 'community_proposal_created':
     case 'community_published':
       return 'community';

@@ -17,6 +17,10 @@ import type { Pantun, PantunAudio, PantunReply } from '../../domain/entities/pan
 import type { PantunRepository } from '../../domain/repositories/pantun.repository';
 import { assertNotBlockedInteraction } from '@/modules/user-block/application/assert-not-blocked-interaction';
 import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
+import {
+  indexSocialHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 
 export interface CreatePantunReplyCommand {
   parentId: string;
@@ -56,6 +60,7 @@ export class CreatePantunReplyUseCase {
     private readonly notifyUser?: NotifyUserUseCase,
     private readonly pushCooldown?: ReplyPushCooldownGate,
     private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: CreatePantunReplyCommand): Promise<PantunReply> {
@@ -150,6 +155,13 @@ export class CreatePantunReplyUseCase {
       hasAudio,
     });
 
+    await indexSocialHashtags(this.hashtags, {
+      sourceKind: 'pantun_reply',
+      sourceId: reply.id,
+      authorId: reply.userId,
+      body: reply.lines.join('\n'),
+      createdAt: reply.createdAt,
+    });
     return reply;
   }
 
@@ -163,13 +175,9 @@ export class CreatePantunReplyUseCase {
     if (!this.inbox && !this.notifyUser) return;
 
     try {
-      const priorReplierIds = await this.repo.listDistinctReplierUserIds(
-        input.parentId,
-      );
       const recipientIds = resolveDiscussionNotifyRecipients({
         actorId: input.actorId,
         ownerUserId: input.ownerUserId,
-        priorParticipantIds: priorReplierIds,
       });
       if (recipientIds.length === 0) return;
 

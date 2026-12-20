@@ -15,6 +15,11 @@ import type { RecordAbuseSignalUseCase } from '@/shared/moderation/record-abuse-
 import type { ExplorationGroupNotifier } from '@/modules/wa/application/ports/exploration-group-notifier.port';
 import type { RecordActivityEventUseCase } from '@/modules/activity/application/use-cases/record-activity-event.use-case';
 import { commentFeedPayload } from '@/modules/activity/application/utils/activity-body-snippet';
+import {
+  clearSocialHashtags,
+  indexCommentHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 import type {
   TuturAdatComment,
   TuturAdatContribution,
@@ -70,6 +75,7 @@ export class CreateTuturAdatCommentUseCase {
     private readonly blocklistRepo: CommentBlocklistRepository,
     private readonly abuse?: RecordAbuseSignalUseCase,
     private readonly activityEvents?: RecordActivityEventUseCase,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(input: CreateCommentInput): Promise<TuturAdatComment> {
@@ -152,6 +158,7 @@ export class CreateTuturAdatCommentUseCase {
       }),
     });
 
+    await indexCommentHashtags(this.hashtags, created, created.createdAt);
     return created;
   }
 }
@@ -163,6 +170,7 @@ export class UpdateTuturAdatCommentUseCase {
     private readonly auditRepo: AuditLogRepository,
     private readonly blocklistRepo: CommentBlocklistRepository,
     private readonly abuse?: RecordAbuseSignalUseCase,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(input: {
@@ -208,17 +216,44 @@ export class UpdateTuturAdatCommentUseCase {
       entityId: input.commentId,
       requestId: input.requestId ?? null,
     });
+    await indexCommentHashtags(
+      this.hashtags,
+      updated,
+      updated.createdAt,
+    );
     return updated;
   }
 }
 
 export class DeleteTuturAdatCommentUseCase {
-  constructor(private readonly repo: TuturAdatRepository) {}
+  constructor(
+    private readonly repo: TuturAdatRepository,
+    private readonly hashtags?: SocialHashtagIndex,
+  ) {}
   async execute(commentId: string, userId: string): Promise<void> {
+    const existing = await this.repo.findCommentById(commentId);
+    if (
+      existing &&
+      existing.userId === userId &&
+      existing.status === 'deleted_by_author'
+    ) {
+      await clearSocialHashtags(this.hashtags, 'comment', commentId);
+      return;
+    }
     const ok = await this.repo.markCommentDeletedByAuthor(commentId, userId);
     if (!ok) {
+      const current = await this.repo.findCommentById(commentId);
+      if (
+        current &&
+        current.userId === userId &&
+        current.status === 'deleted_by_author'
+      ) {
+        await clearSocialHashtags(this.hashtags, 'comment', commentId);
+        return;
+      }
       throw new NotFoundError('COMMENT_NOT_FOUND', 'Komentar tidak ditemukan');
     }
+    await clearSocialHashtags(this.hashtags, 'comment', commentId);
   }
 }
 
@@ -226,10 +261,21 @@ export class TakedownTuturAdatCommentUseCase {
   constructor(
     private readonly repo: TuturAdatRepository,
     private readonly auditRepo: AuditLogRepository,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
   async execute(commentId: string, actorId: string): Promise<void> {
+    const existing = await this.repo.findCommentById(commentId);
+    if (existing?.status === 'taken_down') {
+      await clearSocialHashtags(this.hashtags, 'comment', commentId);
+      return;
+    }
     const ok = await this.repo.takedownComment(commentId, actorId);
     if (!ok) {
+      const current = await this.repo.findCommentById(commentId);
+      if (current?.status === 'taken_down') {
+        await clearSocialHashtags(this.hashtags, 'comment', commentId);
+        return;
+      }
       throw new NotFoundError('COMMENT_NOT_FOUND', 'Komentar tidak ditemukan');
     }
     await this.auditRepo.record({
@@ -238,6 +284,7 @@ export class TakedownTuturAdatCommentUseCase {
       entityType: 'comment',
       entityId: commentId,
     });
+    await clearSocialHashtags(this.hashtags, 'comment', commentId);
   }
 }
 

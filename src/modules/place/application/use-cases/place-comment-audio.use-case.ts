@@ -12,6 +12,10 @@ import type { RecordAbuseSignalUseCase } from '@/shared/moderation/record-abuse-
 import type { RecordActivityEventUseCase } from '@/modules/activity/application/use-cases/record-activity-event.use-case';
 import { commentFeedPayload } from '@/modules/activity/application/utils/activity-body-snippet';
 import { buildEntityCommentAudioPath } from '@/shared/comment/build-entity-comment-audio-path';
+import {
+  indexCommentHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 import { prepareEntityCommentAudioCaption } from '@/shared/comment/prepare-entity-comment-create';
 import type { PlaceComment } from '../../domain/entities/place.entity';
 import type { PlaceRepository } from '../../domain/repositories/place.repository';
@@ -36,6 +40,7 @@ export class CreatePlaceCommentAudioUseCase {
     private readonly blocklistRepo: CommentBlocklistRepository,
     private readonly abuse?: RecordAbuseSignalUseCase,
     private readonly activityEvents?: RecordActivityEventUseCase,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: CreatePlaceCommentAudioCommand): Promise<PlaceComment> {
@@ -117,6 +122,7 @@ export class CreatePlaceCommentAudioUseCase {
         hasAudio: true,
       }),
     });
+    await indexCommentHashtags(this.hashtags, created, created.createdAt);
     return created;
   }
 }

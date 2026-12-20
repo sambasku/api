@@ -256,9 +256,7 @@ describe.skipIf(!hasTestDb)('Public profile E2E v1 - GET /users/:username (19 do
     expect(body.data.items.length).toBeGreaterThanOrEqual(1);
     const item = body.data.items[0];
     expect(item).toMatchObject({
-      kind: expect.stringMatching(
-        /^(contribution|correction|comment|jinye)$/,
-      ),
+      kind: expect.stringMatching(/^(kamus|explore|sosial|avatar_update)$/),
       occurred_at: expect.any(String),
       summary: expect.any(String),
     });
@@ -294,9 +292,7 @@ describe.skipIf(!hasTestDb)('Public profile E2E v1 - GET /users/:username (19 do
     expect(body.meta).toBeDefined();
   });
 
-  it('GET /users/:username/activity?kind=correction → set Perbaikan feed', async () => {
-    // #193: chip "Perbaikan" profil = kategori Perbaikan feed beranda
-    // (kontribusi media + usulan edit), bukan `contribution` lama.
+  it('GET /users/:username/activity?kind=correction → deprecated alias kamus', async () => {
     const res = await get(
       `/api/v1/users/${contributorUsername}/activity?kind=correction`,
     );
@@ -304,6 +300,30 @@ describe.skipIf(!hasTestDb)('Public profile E2E v1 - GET /users/:username (19 do
     const body = await res.json();
     for (const item of body.data.items) {
       expect(item.kind).toBe('correction');
+    }
+    expect(body.meta).toBeDefined();
+  });
+
+  it('GET /users/:username/activity?kind=kamus → filter chip kamus', async () => {
+    const res = await get(
+      `/api/v1/users/${contributorUsername}/activity?kind=kamus`,
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    for (const item of body.data.items) {
+      expect(item.kind).toBe('kamus');
+    }
+    expect(body.meta).toBeDefined();
+  });
+
+  it('GET /users/:username/activity?kind=explore&explore_type=place → subtype', async () => {
+    const res = await get(
+      `/api/v1/users/${contributorUsername}/activity?kind=explore&explore_type=place`,
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    for (const item of body.data.items) {
+      expect(item.kind).toBe('explore');
     }
     expect(body.meta).toBeDefined();
   });

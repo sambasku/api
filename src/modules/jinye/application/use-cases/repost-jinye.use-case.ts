@@ -10,6 +10,10 @@ import type { Jinye } from '../../domain/entities/jinye.entity';
 import type { JinyeRepository } from '../../domain/repositories/jinye.repository';
 import { assertNotBlockedInteraction } from '@/modules/user-block/application/assert-not-blocked-interaction';
 import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
+import {
+  indexJinyeHashtags,
+  type JinyeHashtagIndex,
+} from '../utils/index-jinye-hashtags';
 
 /** Repost polos (toggle create). Tidak makan kuota 1/jam. Depth max 1. */
 export class RepostJinyeUseCase {
@@ -25,6 +29,8 @@ export class RepostJinyeUseCase {
       }) => Promise<void>;
     },
     private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
+    /** Repost polos: helper mengembalikan null, tag OP tidak diindeks ulang. */
+    private readonly hashtags?: JinyeHashtagIndex,
   ) {}
 
   async execute(input: {
@@ -95,6 +101,8 @@ export class RepostJinyeUseCase {
       targetId: created.id,
       dedupeKey: `jinye_repost:${input.userId}:${original.id}`,
     });
+
+    await indexJinyeHashtags(this.hashtags, created, created.createdAt);
 
     return created;
   }

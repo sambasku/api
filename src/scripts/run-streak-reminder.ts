@@ -3,7 +3,7 @@
  *
  * Memanggil `RunStreakReminderUseCase` yang sama dengan cron Worker: kirim
  * pengingat (inbox + FCM) ke user opt-in yang belum dapat reminder di hari WIB
- * itu. Jam tenang (08:00-20:00 WIB) dan kill switch dicek di use case, jadi
+ * itu. Jam tenang (16:00-22:00 WIB) dan kill switch dicek di use case, jadi
  * tick di luar jam itu hanya return `quiet_hours`. Idempoten - dedupe per user
  * per hari WIB lewat tabel notifications.
  *

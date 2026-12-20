@@ -6,7 +6,7 @@ import {
   meanings,
   searchMisses,
   votes,
-  wordViews,
+  wordViewDayTotals,
   words,
 } from '@/shared/database/drizzle/schema';
 import { searchDayWib } from '@/shared/database/drizzle/schema/search-daily.schema';
@@ -235,9 +235,12 @@ export class HotTopicsRepositoryImpl implements HotTopicsRepository {
 
   /**
    * Top lemma by unique viewers.
-   * Jendela ~24 jam: **hari WIB ini + kemarin** (data `word_views` hanya
-   * granularitas hari, bukan rolling wall-clock). Kalau slot kurang dari
-   * limit, isi sisa dari agregat 7 hari kalender WIB (tanpa duplikat).
+   * Jendela ~24 jam: **hari WIB ini + kemarin** (data harian, bukan rolling
+   * wall-clock). Kalau slot kurang dari limit, isi sisa dari agregat 7 hari
+   * kalender WIB (tanpa duplikat).
+   *
+   * Baca dari `word_view_day_totals` (rollup per word+day), bukan scan tiap
+   * baris `word_views` viewer_key - api#142 high-read ~22k di sqld.
    *
    * #372: LEFT JOIN `hot_viewed_slots` - kata yang sudah melewati masa tayang
    * 24 jam (`now >= expires_at`) dan masih dalam masa cooldown (`now < cooldown_until`)
@@ -257,38 +260,38 @@ export class HotTopicsRepositoryImpl implements HotTopicsRepository {
     const nowSec = Math.floor(nowMs / 1000);
     const windowViewsExpr =
       window <= 1
-        ? sql<number>`coalesce(sum(case when ${wordViews.day} in (${today}, ${yesterday}) then 1 else 0 end), 0)`.mapWith(
+        ? sql<number>`coalesce(sum(case when ${wordViewDayTotals.day} in (${today}, ${yesterday}) then ${wordViewDayTotals.viewers} else 0 end), 0)`.mapWith(
             Number,
           )
-        : sql<number>`count(*)`.mapWith(Number);
-    const viewsExpr = sql<number>`count(*)`.mapWith(Number);
-    const lastDayExpr = sql<string>`max(${wordViews.day})`;
+        : sql<number>`coalesce(sum(${wordViewDayTotals.viewers}), 0)`.mapWith(Number);
+    const viewsExpr = sql<number>`coalesce(sum(${wordViewDayTotals.viewers}), 0)`.mapWith(Number);
+    const lastDayExpr = sql<string>`max(${wordViewDayTotals.day})`;
     const isCooldownExpr = sql<number>`case when ${hotViewedSlots.wordId} is not null and ${nowSec} >= ${hotViewedSlots.expiresAt} and ${nowSec} < ${hotViewedSlots.cooldownUntil} then 1 else 0 end`.mapWith(
       Number,
     );
 
     const rows = await this.db
       .select({
-        wordId: wordViews.wordId,
+        wordId: wordViewDayTotals.wordId,
         lemma: words.lemma,
         windowViews: windowViewsExpr,
         views: viewsExpr,
         lastViewedDay: lastDayExpr,
         isCooldown: isCooldownExpr,
       })
-      .from(wordViews)
-      .innerJoin(words, eq(words.id, wordViews.wordId))
-      .leftJoin(hotViewedSlots, eq(hotViewedSlots.wordId, wordViews.wordId))
+      .from(wordViewDayTotals)
+      .innerJoin(words, eq(words.id, wordViewDayTotals.wordId))
+      .leftJoin(hotViewedSlots, eq(hotViewedSlots.wordId, wordViewDayTotals.wordId))
       .where(
         and(
-          gte(wordViews.day, from),
+          gte(wordViewDayTotals.day, from),
           eq(words.status, 'published'),
           isNull(words.deletedAt),
           ...withoutExcludedUsageLabels(),
         ),
       )
       .groupBy(
-        wordViews.wordId,
+        wordViewDayTotals.wordId,
         words.lemma,
         hotViewedSlots.wordId,
         hotViewedSlots.expiresAt,

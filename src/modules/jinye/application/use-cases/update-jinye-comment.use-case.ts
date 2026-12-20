@@ -17,6 +17,10 @@ import { assertCanContribute } from '@/modules/word/application/utils/assert-can
 import type { JinyeComment } from '../../domain/entities/jinye.entity';
 import type { JinyeRepository } from '../../domain/repositories/jinye.repository';
 import { normalizeAskText } from './answer-jinye-ask.use-case';
+import {
+  indexCommentHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 
 const MAX_BODY = 500;
 
@@ -38,6 +42,7 @@ export class UpdateJinyeCommentUseCase {
       'listAllActiveWords'
     >,
     private readonly abuse?: RecordAbuseSignalUseCase,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: UpdateJinyeCommentCommand): Promise<JinyeComment> {
@@ -187,6 +192,11 @@ export class UpdateJinyeCommentUseCase {
       }
     }
 
+    await indexCommentHashtags(
+      this.hashtags,
+      updated,
+      updated.createdAt,
+    );
     return updated;
   }
 }

@@ -5,6 +5,7 @@ import { migrate } from 'drizzle-orm/libsql/migrator';
 import { eq } from 'drizzle-orm';
 import * as schema from '@/shared/database/drizzle/schema';
 import { generateId } from '@/shared/utils/ulid';
+import { noopBejelujorCredentialGate } from '../../application/bejelujor-credential-gate';
 import { BejelujorMembersService } from '../../application/bejelujor-members.service';
 import { BejelujorSyncRepository } from '../../infrastructure/bejelujor-sync.repository';
 import { BejelujorSyncService } from '../../application/bejelujor-sync.service';
@@ -31,6 +32,7 @@ async function setup(opts?: {
   });
   const members = new BejelujorMembersService({
     repo,
+    credentialGate: noopBejelujorCredentialGate,
     now: () => NOW,
     publicBaseUrl: 'https://sambasku.com',
     inbox: inbox as never,

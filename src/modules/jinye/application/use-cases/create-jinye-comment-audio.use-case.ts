@@ -1,4 +1,8 @@
 import { NotFoundError } from '@/shared/errors/app-error';
+import {
+  indexCommentHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
 import type { CommentBlocklistRepository } from '@/modules/comment-blocklist/domain/repositories/comment-blocklist.repository';
 import { assertCanContribute } from '@/modules/word/application/utils/assert-can-contribute';
@@ -39,6 +43,7 @@ export class CreateJinyeCommentAudioUseCase {
     private readonly abuse?: RecordAbuseSignalUseCase,
     private readonly activityEvents?: RecordActivityEventUseCase,
     private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: CreateJinyeCommentAudioCommand): Promise<JinyeComment> {
@@ -131,6 +136,7 @@ export class CreateJinyeCommentAudioUseCase {
       }),
     });
 
+    await indexCommentHashtags(this.hashtags, created, created.createdAt);
     return created;
   }
 }

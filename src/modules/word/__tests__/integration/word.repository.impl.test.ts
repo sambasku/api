@@ -967,6 +967,24 @@ const repo = new WordRepositoryImpl(db, hasTestDb ? new FtsWordSearchIndex(getTe
     expect(hal2.hasMore).toBe(false);
   });
 
+  it('search FTS: 0 hit tidak fallback LIKE full-scan (api#142 #5)', async () => {
+    // Index palsu selalu kosong; lemma di DB cocok LIKE. Tanpa fix #5,
+    // search jatuh ke LIKE dan menemukan kata.
+    await repo.saveWithRelations(baseWord({ lemma: 'unikftsmisszzz' }), ACTOR);
+    const emptyIndex = {
+      search: async () => [] as { wordId: string; rank: number }[],
+    };
+    const repoFtsEmpty = new WordRepositoryImpl(db, emptyIndex);
+    const hasil = await repoFtsEmpty.search({
+      q: 'unikftsmisszzz',
+      limit: 10,
+      published: true,
+    });
+    expect(hasil.items).toEqual([]);
+    expect(hasil.hasMore).toBe(false);
+    expect(hasil.nextCursor).toBeNull();
+  });
+
   it('EDGE CASE: kata DRAFT tidak muncul di search publik (lemma maupun reverse)', async () => {
     await repo.saveWithRelations(baseWord({ lemma: 'publik1' }), ACTOR);
     await repo.saveWithRelations(baseWord({ lemma: 'draft1', status: 'draft' }), ACTOR);

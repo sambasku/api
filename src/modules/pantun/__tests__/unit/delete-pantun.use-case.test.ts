@@ -71,7 +71,7 @@ describe('DeletePantunUseCase', () => {
     expect(repo.markDeletedByAuthor).not.toHaveBeenCalled();
   });
 
-  it('pantun tidak ada / sudah tidak tayang → NotFoundError', async () => {
+  it('pantun tidak ada → NotFoundError', async () => {
     const uc = new DeletePantunUseCase(
       makeRepo({ findById: vi.fn().mockResolvedValue(null) }),
       audit,
@@ -79,15 +79,16 @@ describe('DeletePantunUseCase', () => {
     await expect(
       uc.execute({ id: PANTUN_ID, actorId: AUTHOR }),
     ).rejects.toBeInstanceOf(NotFoundError);
+  });
 
-    const deleted = new DeletePantunUseCase(
-      makeRepo({
-        findById: vi.fn().mockResolvedValue(makePantun({ status: 'deleted_by_author' })),
-      }),
-      audit,
-    );
+  it('sudah deleted_by_author oleh penulis → idempotent (resolve)', async () => {
+    const repo = makeRepo({
+      findById: vi.fn().mockResolvedValue(makePantun({ status: 'deleted_by_author' })),
+    });
+    const deleted = new DeletePantunUseCase(repo, audit);
     await expect(
       deleted.execute({ id: PANTUN_ID, actorId: AUTHOR }),
-    ).rejects.toBeInstanceOf(NotFoundError);
+    ).resolves.toBeUndefined();
+    expect(repo.markDeletedByAuthor).not.toHaveBeenCalled();
   });
 });

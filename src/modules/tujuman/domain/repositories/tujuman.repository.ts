@@ -1,5 +1,5 @@
 import type { TujumanGuessRow, TujumanMode, TujumanPlayStatus } from '@/shared/database/drizzle/schema/tujuman.schema';
-import type { TujumanPuzzleSnapshot } from '../tujuman-puzzle';
+import type { TujumanExtraClueSnapshot, TujumanPuzzleSnapshot } from '../tujuman-puzzle';
 
 export type TujumanPoolCandidate = {
   wordId: string;
@@ -7,6 +7,7 @@ export type TujumanPoolCandidate = {
   letterCount: number;
   clue: string;
   clueKind: 'translation' | 'definition';
+  moreClues: TujumanExtraClueSnapshot[];
 };
 
 export type TujumanPlayRecord = {
@@ -58,6 +59,9 @@ export interface TujumanRepository {
 
   listPoolCandidates(excludeWordIds: readonly string[], round: number): Promise<TujumanPoolCandidate[]>;
 
+  findLatestInProgressPractice(
+    viewerKey: string,
+  ): Promise<{ puzzleId: string } | null>;
   findPlay(puzzleId: string, viewerKey: string): Promise<TujumanPlayRecord | null>;
   ensurePlay(input: {
     puzzleId: string;

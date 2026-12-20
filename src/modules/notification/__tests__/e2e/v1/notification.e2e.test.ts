@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { config } from 'dotenv';
 import { capturedOtpDisplayCode, e2eRegisterBody} from '@/shared/testing/e2e-auth';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 const { parsed } = config({ path: '.env.test', quiet: true });
 const hasTestDb = !!parsed?.DATABASE_URL;
@@ -39,6 +39,7 @@ describe.skipIf(!hasTestDb)('Notification inbox E2E v1 (23-api-notifications.md)
   let adminToken: string;
   let contributorToken: string;
   let otherToken: string;
+  let contributorUserId: string;
 
   const request = (path: string, init: RequestInit = {}) =>
     app.request(path, {
@@ -91,6 +92,14 @@ describe.skipIf(!hasTestDb)('Notification inbox E2E v1 (23-api-notifications.md)
     adminToken = await login(`adm${stamp}@test.com`);
     contributorToken = await login(`kon${stamp}@test.com`);
     otherToken = await login(`oth${stamp}@test.com`);
+
+    const { users } = await import('@/shared/database/drizzle/schema');
+    const [contributor] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, `kon${stamp}@test.com`))
+      .limit(1);
+    contributorUserId = contributor!.id;
   });
 
   it('approve → inbox kontributor; unread; mark read; orang lain 404', async () => {
@@ -148,5 +157,58 @@ describe.skipIf(!hasTestDb)('Notification inbox E2E v1 (23-api-notifications.md)
   it('tanpa token → 401', async () => {
     expect((await get('/api/v1/notifications')).status).toBe(401);
     expect((await get('/api/v1/notifications/unread-count')).status).toBe(401);
+  });
+
+  it('unread lama tetap di halaman pertama meski ada banyak read baru (id lebih besar)', async () => {
+    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
+    const { notifications } = await import('@/shared/database/drizzle/schema');
+    const db = getTestDb();
+    await db.delete(notifications).where(eq(notifications.userId, contributorUserId));
+
+    const readAt = new Date('2026-01-01T00:00:00.000Z');
+    const createdAt = new Date('2026-01-01T00:00:00.000Z');
+    for (let i = 0; i < 22; i++) {
+      const suffix = String(i).padStart(16, '0');
+      await db.insert(notifications).values({
+        id: `01ZREAD${suffix}`.slice(0, 26),
+        userId: contributorUserId,
+        type: 'contribution_approved',
+        title: 'Sudah dibaca',
+        body: 'body',
+        targetKind: 'contribution',
+        targetId: `01ZTGTR${suffix}`.slice(0, 26),
+        readAt,
+        createdAt,
+      });
+    }
+    for (let i = 0; i < 2; i++) {
+      const suffix = String(i).padStart(15, '0');
+      await db.insert(notifications).values({
+        id: `01AUNRD${suffix}`.slice(0, 26),
+        userId: contributorUserId,
+        type: 'contribution_approved',
+        title: `Belum dibaca ${i}`,
+        body: 'body',
+        targetKind: 'contribution',
+        targetId: `01ATGTR${suffix}`.slice(0, 26),
+        readAt: null,
+        createdAt,
+      });
+    }
+
+    const unreadRes = await get('/api/v1/notifications/unread-count', contributorToken);
+    const unreadBody = (await unreadRes.json()) as { data: { unread_count: number } };
+    expect(unreadBody.data.unread_count).toBe(2);
+
+    const listRes = await get('/api/v1/notifications?limit=20', contributorToken);
+    const listBody = (await listRes.json()) as {
+      data: Array<{ id: string; read_at: string | null; title: string }>;
+    };
+    expect(listBody.data[0]?.read_at).toBeNull();
+    expect(listBody.data[1]?.read_at).toBeNull();
+    expect(listBody.data.some((row) => row.title.startsWith('Belum dibaca'))).toBe(true);
+    expect(
+      listBody.data.filter((row) => row.read_at === null).length,
+    ).toBeGreaterThanOrEqual(2);
   });
 });

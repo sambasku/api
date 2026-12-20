@@ -84,6 +84,10 @@ describe('GetPublicProfileUseCase', () => {
         verificationsDone: 34,
         commentsPublished: 5,
       },
+      isFollowing: false,
+      followersCount: 0,
+      followingCount: 0,
+      notifyBekesah: null,
     });
   });
 
@@ -138,6 +142,40 @@ describe('GetPublicProfileUseCase', () => {
       verificationsDone: 0,
       commentsPublished: 0,
     });
+  });
+
+  it('viewer yang mengikuti → is_following dan notify', async () => {
+    const repo = makeRepo({
+      id: '01JDUSERKONTRIB00000000000',
+      username: 'siti',
+      displayName: 'siti',
+      bio: null,
+      speakerStatus: null,
+      roles: [],
+      role: 'user',
+      joinedAt: JOINED,
+      avatarUrl: null,
+    });
+    const followRelation = vi.fn().mockResolvedValue({
+      isFollowing: true,
+      followersCount: 4,
+      followingCount: 2,
+      notifyBekesah: false,
+    });
+    const profile = await new GetPublicProfileUseCase(
+      repo,
+      undefined,
+      followRelation,
+    ).execute('siti', '01JDVIEWER00000000000000');
+
+    expect(followRelation).toHaveBeenCalledWith(
+      '01JDVIEWER00000000000000',
+      '01JDUSERKONTRIB00000000000',
+    );
+    expect(profile.isFollowing).toBe(true);
+    expect(profile.followersCount).toBe(4);
+    expect(profile.followingCount).toBe(2);
+    expect(profile.notifyBekesah).toBe(false);
   });
 
   it('user tidak ditemukan → 404 USER_NOT_FOUND', async () => {

@@ -1,4 +1,4 @@
-import { and, eq, isNull, ne } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { deviceTokens } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import type {
@@ -118,5 +118,29 @@ export class DeviceTokenRepositoryImpl implements DeviceTokenRepository {
         ),
       );
     return rows.map((r) => r.fcmToken);
+  }
+
+  async listActiveFcmTokensByUserIds(
+    userIds: string[],
+    platform?: DevicePlatform,
+  ): Promise<Map<string, string[]>> {
+    const out = new Map<string, string[]>();
+    if (userIds.length === 0) return out;
+    const rows = await this.db
+      .select({ userId: deviceTokens.userId, fcmToken: deviceTokens.fcmToken })
+      .from(deviceTokens)
+      .where(
+        and(
+          inArray(deviceTokens.userId, userIds),
+          isNull(deviceTokens.deletedAt),
+          platform ? eq(deviceTokens.platform, platform) : undefined,
+        ),
+      );
+    for (const row of rows) {
+      const list = out.get(row.userId) ?? [];
+      list.push(row.fcmToken);
+      out.set(row.userId, list);
+    }
+    return out;
   }
 }

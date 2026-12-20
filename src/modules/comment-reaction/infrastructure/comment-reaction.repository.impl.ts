@@ -138,49 +138,42 @@ export class CommentReactionRepositoryImpl implements CommentReactionRepository 
     inserted: boolean;
     previousKind: CommentReactionKind | null;
   }> {
-    const existing = await this.db
-      .select({ kind: commentReactions.kind })
-      .from(commentReactions)
-      .where(
-        and(
-          eq(commentReactions.targetType, input.target.targetType),
-          eq(commentReactions.targetId, input.target.targetId),
-          eq(commentReactions.userId, input.userId),
-        ),
-      )
-      .limit(1);
-
-    const previousKind =
-      (existing[0]?.kind as CommentReactionKind | undefined) ?? null;
-
-    if (previousKind === input.kind) {
-      return { inserted: false, previousKind };
-    }
-
+    // Satu statement; same-kind = setWhere no-op (tanpa tulis B-tree).
     const now = new Date();
-    if (previousKind == null) {
-      await this.db.insert(commentReactions).values({
+    const rows = await this.db
+      .insert(commentReactions)
+      .values({
         targetType: input.target.targetType,
         targetId: input.target.targetId,
         userId: input.userId,
         kind: input.kind,
         createdAt: now,
         updatedAt: null,
+      })
+      .onConflictDoUpdate({
+        target: [
+          commentReactions.userId,
+          commentReactions.targetType,
+          commentReactions.targetId,
+        ],
+        set: { kind: input.kind, updatedAt: now },
+        setWhere: sql`${commentReactions.kind} != ${input.kind}`,
+      })
+      .returning({
+        kind: commentReactions.kind,
+        updatedAt: commentReactions.updatedAt,
       });
+
+    if (rows.length === 0) {
+      return { inserted: false, previousKind: input.kind };
+    }
+    const inserted = rows[0].updatedAt == null;
+    if (inserted) {
       return { inserted: true, previousKind: null };
     }
-
-    await this.db
-      .update(commentReactions)
-      .set({ kind: input.kind, updatedAt: now })
-      .where(
-        and(
-          eq(commentReactions.targetType, input.target.targetType),
-          eq(commentReactions.targetId, input.target.targetId),
-          eq(commentReactions.userId, input.userId),
-        ),
-      );
-    return { inserted: false, previousKind };
+    const other =
+      COMMENT_REACTION_KINDS.find((k) => k !== input.kind) ?? input.kind;
+    return { inserted: false, previousKind: other };
   }
 
   async delete(input: {

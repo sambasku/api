@@ -4,6 +4,9 @@ import type { ActivityItem } from '../../domain/entities/activity-item.entity';
 import type { ListActivityUseCase } from '../../application/use-cases/list-activity.use-case';
 import type { ListForYouUseCase } from '@/modules/feed-trending/application/list-for-you.use-case';
 import type { RecordCardShareUseCase } from '../../application/use-cases/record-card-share.use-case';
+import type { ShareWordCardToFeedUseCase } from '@/modules/share/application/use-cases/share-word-card-to-feed.use-case';
+import { BadRequestError } from '@/shared/errors/app-error';
+import { WORD_CARD_SHARE_MAX_BYTES } from '@/modules/share/domain/word-card-share-image';
 import type { UpdateActivityEventVisibilityUseCase } from '../../application/use-cases/update-activity-event-visibility.use-case';
 import type {
   ListActivityQuery,
@@ -60,6 +63,7 @@ export class ActivityController {
       /** Chip Rekomendasi; absen = `category=foryou` jatuh ke perilaku Semua. */
       forYou?: ListForYouUseCase;
       recordCardShare: RecordCardShareUseCase;
+      shareWordCardToFeed?: ShareWordCardToFeedUseCase;
       updateVisibility?: UpdateActivityEventVisibilityUseCase;
     },
   ) {}
@@ -93,6 +97,12 @@ export class ActivityController {
     // per URL saja tidak boleh dipakai. Belum ada cache di API untuk route
     // ini; ini pagar buat nanti kalau ada CDN di depan.
     c.header('Vary', 'Authorization');
+    const joinHourFiltered =
+      'joinHourFiltered' in page ? Boolean(page.joinHourFiltered) : false;
+    const joinHourWib =
+      'joinHourWib' in page && typeof page.joinHourWib === 'number'
+        ? page.joinHourWib
+        : null;
     return c.json({
       success: true as const,
       data: page.items.map(toWire),
@@ -104,6 +114,11 @@ export class ActivityController {
         // atau token basi ditelan soft-auth (feed penuh). Klien login yang
         // minta exclude tapi dapat false wajib refresh token + ulang, jangan cache.
         self_excluded: Boolean(viewerId),
+        // Join-hour: hanya category=all + auth. foryou/trending tidak set.
+        join_hour_filtered: joinHourFiltered,
+        ...(joinHourFiltered && joinHourWib != null
+          ? { join_hour_wib: joinHourWib }
+          : {}),
       },
     });
   }
@@ -112,6 +127,43 @@ export class ActivityController {
     const user = c.get('user') as AuthUser;
     const { recorded } = await this.deps.recordCardShare.execute(user.user_id, wordId);
     return c.json({ success: true as const, data: { recorded } }, recorded ? 201 : 200);
+  }
+
+  async shareWordCardToFeed(c: Context, wordId: string) {
+    if (!this.deps.shareWordCardToFeed) {
+      throw new Error('shareWordCardToFeed use case belum dikonfigurasi');
+    }
+    const user = c.get('user') as AuthUser;
+    const contentLength = Number(c.req.header('content-length') ?? 0);
+    if (contentLength > WORD_CARD_SHARE_MAX_BYTES + 1024 * 1024) {
+      throw new BadRequestError('IMAGE_TOO_LARGE', 'File gambar terlalu besar (maks 5 MB)', [
+        { field: 'file', message: 'Ukuran maksimal 5 MB' },
+      ]);
+    }
+    const body = await c.req.parseBody({ all: true });
+    const part = body['file'];
+    if (!part || typeof part === 'string') {
+      throw new BadRequestError('VALIDATION_ERROR', 'Gambar kartu wajib diunggah', [
+        { field: 'file', message: 'Field multipart `file` wajib berisi gambar' },
+      ]);
+    }
+    const file = part as File;
+    const captionRaw = typeof body['caption'] === 'string' ? body['caption'] : null;
+    const data = await this.deps.shareWordCardToFeed.execute({
+      userId: user.user_id,
+      wordId,
+      bytes: new Uint8Array(await file.arrayBuffer()),
+      mimeType: file.type || null,
+      filename: file.name || null,
+      caption: captionRaw,
+    });
+    return c.json(
+      {
+        success: true as const,
+        data: { image_url: data.imageUrl, recorded: data.recorded },
+      },
+      data.recorded ? 201 : 200,
+    );
   }
 
   async updateVisibility(

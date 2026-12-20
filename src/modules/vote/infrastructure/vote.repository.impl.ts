@@ -381,62 +381,52 @@ case 'article_comment': {
     clientId?: string | null,
   ): Promise<ToggleVoteResult> {
     return this.db.transaction(async (tx) => {
-      // Vote searah kedua kali = batal. Hanya hapus baris dengan arah yang
-      // SAMA - kalau tidak kena berarti baru / beda arah → upsert di bawah.
-      const removed = await tx
-        .delete(votes)
+      // Baca dulu: cast baru jangan DELETE kosong (tekan single-writer).
+      // Searah kedua kali = unvote; beda arah = update; belum ada = insert.
+      const [existing] = await tx
+        .select({ id: votes.id, value: votes.value })
+        .from(votes)
         .where(
           and(
             eq(votes.userId, userId),
             eq(votes.entityType, target.entityType),
             eq(votes.entityId, target.entityId),
-            eq(votes.value, value),
           ),
         )
-        .returning({ id: votes.id });
+        .limit(1);
 
       let myVote: 1 | -1 | null = null;
-      if (removed.length === 0) {
-        // 0085: tahu apakah upsert ini = baris BARU (+1 ringkasan) atau
-        // ganti arah baris lama (+0) - cek existence sebelum insert.
-        const [existing] = await tx
-          .select({ id: votes.id })
-          .from(votes)
-          .where(
-            and(
-              eq(votes.userId, userId),
-              eq(votes.entityType, target.entityType),
-              eq(votes.entityId, target.entityId),
-            ),
-          )
-          .limit(1);
-        await tx
-          .insert(votes)
-          .values({
-            userId,
-            entityType: target.entityType,
-            entityId: target.entityId,
-            value,
-            clientId: clientId ?? null,
-          })
-          .onConflictDoUpdate({
-            target: [votes.userId, votes.entityType, votes.entityId],
-            set: {
-              value,
-              clientId: clientId ?? null,
-              updatedAt: new Date(),
-            },
-          });
+      if (existing && existing.value === value) {
+        await tx.delete(votes).where(eq(votes.id, existing.id));
+        myVote = null;
+        // 0101: batal vote makna = baris hilang → turunkan ringkasan.
+        if (target.entityType === 'meaning') {
+          await this.bumpMeaningVoteCount(tx, target.entityId, -1);
+        }
+      } else if (!existing) {
+        await tx.insert(votes).values({
+          userId,
+          entityType: target.entityType,
+          entityId: target.entityId,
+          value,
+          clientId: clientId ?? null,
+        });
         myVote = value;
-
-        // 0101: ringkasan deck - hanya vote makna yang punya baris di
-        // meaning_vote_counts; insert baru = +1, ganti arah = net 0.
-        if (target.entityType === 'meaning' && !existing) {
+        // Insert baru makna = +1 ringkasan deck.
+        if (target.entityType === 'meaning') {
           await this.bumpMeaningVoteCount(tx, target.entityId, 1);
         }
-      } else if (target.entityType === 'meaning') {
-        // batal vote = baris hilang.
-        await this.bumpMeaningVoteCount(tx, target.entityId, -1);
+      } else {
+        await tx
+          .update(votes)
+          .set({
+            value,
+            clientId: clientId ?? null,
+            updatedAt: new Date(),
+          })
+          .where(eq(votes.id, existing.id));
+        myVote = value;
+        // Ganti arah: jumlah baris sama → meaning_vote_counts net 0.
       }
 
       const [row] = await tx

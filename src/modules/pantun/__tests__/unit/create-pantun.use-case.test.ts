@@ -109,6 +109,36 @@ describe('CreatePantunUseCase', () => {
     });
   });
 
+  it('baris bertag tetap terindeks sebagai pantun', async () => {
+    const lines = [
+      'Pergi #gawai berjalan ke Sambas',
+      'Membeli ikan di pasar',
+      'Pulang bawa rumbas',
+      'Hatiku girang bersinar',
+    ];
+    const hashtags = {
+      indexHashtags: vi.fn().mockResolvedValue(undefined),
+      clearHashtagsForSource: vi.fn().mockResolvedValue(undefined),
+    };
+    const uc = new CreatePantunUseCase(
+      makeRepo(),
+      audit,
+      blocklist as never,
+      undefined,
+      undefined,
+      hashtags,
+    );
+    const row = await uc.execute({ userId: ACTOR, lines, rhymeScheme: 'ABAB' });
+    expect(hashtags.indexHashtags).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceKind: 'pantun',
+        sourceId: row.id,
+        authorId: ACTOR,
+        body: lines.join('\n'),
+      }),
+    );
+  });
+
   it('emisi event pantun_created', async () => {
     const safe = vi.fn().mockResolvedValue(undefined);
     const uc = new CreatePantunUseCase(makeRepo(), audit, blocklist as never, undefined, {
@@ -188,16 +218,11 @@ describe('CreatePantunReplyUseCase', () => {
   });
 });
 
-describe('CreatePantunReplyUseCase - notifikasi peserta thread', () => {
+describe('CreatePantunReplyUseCase - notifikasi balasan', () => {
   const OWNER = '01JDOWNER00000000000000001';
-  const REPLIER2 = '01JDREPLIER20000000000002';
-  const REPLIER3 = '01JDREPLIER30000000000003';
   const ACTOR4 = '01JDACTOR4000000000000004';
 
-  function buildWithNotif(opts: {
-    priorRepliers: string[];
-    maySend?: boolean;
-  }) {
+  function buildWithNotif(opts: { maySend?: boolean } = {}) {
     const inbox = { execute: vi.fn().mockResolvedValue(undefined) };
     const notifyUser = { execute: vi.fn().mockResolvedValue(undefined) };
     const pushCooldown = {
@@ -213,9 +238,6 @@ describe('CreatePantunReplyUseCase - notifikasi peserta thread', () => {
     };
     const repo = makeRepo({
       findById: vi.fn().mockResolvedValue(makePantun({ userId: OWNER })),
-      listDistinctReplierUserIds: vi
-        .fn()
-        .mockResolvedValue(opts.priorRepliers),
     });
     const uc = new CreatePantunReplyUseCase(
       repo,
@@ -231,10 +253,8 @@ describe('CreatePantunReplyUseCase - notifikasi peserta thread', () => {
     return { uc, inbox, notifyUser, pushCooldown, repo };
   }
 
-  it('user 4 membalas: pemilik + semua pembalas sebelumnya dapat inbox', async () => {
-    const { uc, inbox } = buildWithNotif({
-      priorRepliers: [REPLIER2, REPLIER3, OWNER],
-    });
+  it('balasan baru: inbox ke pemilik pantun saja', async () => {
+    const { uc, inbox } = buildWithNotif();
     await uc.execute({
       parentId: PARENT_ID,
       userId: ACTOR4,
@@ -242,40 +262,29 @@ describe('CreatePantunReplyUseCase - notifikasi peserta thread', () => {
       rhymeScheme: 'ABAB',
     });
 
-    const targets = inbox.execute.mock.calls.map(
-      (call) => (call[0] as { userId: string; type: string }).userId,
+    expect(inbox.execute).toHaveBeenCalledTimes(1);
+    expect(inbox.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: OWNER,
+        type: 'pantun_reply',
+        targetKind: 'pantun',
+      }),
     );
-    expect(targets.sort()).toEqual([OWNER, REPLIER2, REPLIER3].sort());
-    expect(
-      inbox.execute.mock.calls.every(
-        (call) =>
-          (call[0] as { type: string }).type === 'pantun_reply' &&
-          (call[0] as { targetKind: string }).targetKind === 'pantun',
-      ),
-    ).toBe(true);
   });
 
-  it('aktor tidak menerima notifikasi balasannya sendiri', async () => {
-    const { uc, inbox } = buildWithNotif({
-      priorRepliers: [ACTOR4, REPLIER2],
-    });
+  it('aktor pemilik pantun membalas → tidak self-notify', async () => {
+    const { uc, inbox } = buildWithNotif();
     await uc.execute({
       parentId: PARENT_ID,
-      userId: ACTOR4,
+      userId: OWNER,
       lines: ABAB,
       rhymeScheme: 'ABAB',
     });
-    const targets = inbox.execute.mock.calls.map(
-      (call) => (call[0] as { userId: string }).userId,
-    );
-    // Aktor keluarkan; pemilik pantun tetap peserta sah.
-    expect(targets).not.toContain(ACTOR4);
-    expect(targets.sort()).toEqual([OWNER, REPLIER2].sort());
+    expect(inbox.execute).not.toHaveBeenCalled();
   });
 
   it('push cooldown aktif → push dilewati, inbox tetap ditulis', async () => {
     const { uc, inbox, notifyUser } = buildWithNotif({
-      priorRepliers: [],
       maySend: false,
     });
     await uc.execute({

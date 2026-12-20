@@ -6,6 +6,10 @@ import {
 } from '@/shared/moderation/record-abuse-signal.use-case';
 import type { Comment } from '../../domain/entities/comment.entity';
 import type { CommentRepository } from '../../domain/repositories/comment.repository';
+import {
+  clearSocialHashtags,
+  type SocialHashtagIndex,
+} from '@/modules/hashtag/application/social-hashtag-index';
 
 export interface TakedownCommentCommand {
   commentId: string;
@@ -19,6 +23,7 @@ export class TakedownCommentUseCase {
     private readonly commentRepo: CommentRepository,
     private readonly auditRepo: AuditLogRepository,
     private readonly abuse?: RecordAbuseSignalUseCase,
+    private readonly hashtags?: SocialHashtagIndex,
   ) {}
 
   async execute(cmd: TakedownCommentCommand): Promise<Comment> {
@@ -29,6 +34,11 @@ export class TakedownCommentUseCase {
 
     const ok = await this.commentRepo.takedown(cmd.commentId, cmd.reviewerId);
     if (!ok) {
+      const current = await this.commentRepo.findById(cmd.commentId);
+      if (current?.status === 'taken_down') {
+        await clearSocialHashtags(this.hashtags, 'comment', cmd.commentId);
+        return current;
+      }
       throw new ConflictError(
         'COMMENT_ALREADY_MODERATED',
         'Komentar sudah di-takedown atau tidak lagi diterbitkan',
@@ -55,6 +65,7 @@ export class TakedownCommentUseCase {
     });
 
     const updated = await this.commentRepo.findById(cmd.commentId);
+    await clearSocialHashtags(this.hashtags, 'comment', cmd.commentId);
     return updated ?? comment;
   }
 }

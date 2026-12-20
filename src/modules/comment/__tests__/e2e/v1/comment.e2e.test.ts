@@ -215,14 +215,19 @@ describe.skipIf(!hasTestDb)('Comment E2E v1 - post-moderation (09 doc)', () => {
     expect(tdLog.entity_id).toBe(commentId);
   });
 
-  it('takedown dua kali → 409 COMMENT_ALREADY_MODERATED', async () => {
+  it('takedown dua kali → 200 idempotent (sudah taken_down)', async () => {
     const created = await post(`/api/v1/words/${wordId}/comments`, { body: 'double td' }, contributorToken);
-    const { data } = await created.json();
-    await post(`/api/v1/admin/comments/${data.id}/takedown`, {}, adminToken);
+    const createdBody = (await created.json()) as { data: { id: string } };
+    await post(`/api/v1/admin/comments/${createdBody.data.id}/takedown`, {}, adminToken);
 
-    const res = await post(`/api/v1/admin/comments/${data.id}/takedown`, {}, adminToken);
-    expect(res.status).toBe(409);
-    expect((await res.json()).error_code).toBe('COMMENT_ALREADY_MODERATED');
+    const res = await post(
+      `/api/v1/admin/comments/${createdBody.data.id}/takedown`,
+      {},
+      adminToken,
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { data: { status: string } };
+    expect(body.data.status).toBe('taken_down');
   });
 
   it('DELETE penulis → deleted_by_author (body null); user lain/admin → 403', async () => {

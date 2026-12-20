@@ -14,7 +14,10 @@ import {
   normalizeTujumanGuess,
   normalizeTujumanLemma,
 } from '../domain/normalize-guess';
-import type { TujumanPuzzleSnapshot } from '../domain/tujuman-puzzle';
+import type {
+  TujumanExtraClueSnapshot,
+  TujumanPuzzleSnapshot,
+} from '../domain/tujuman-puzzle';
 import type { TujumanPlayRecord, TujumanRepository } from '../domain/repositories/tujuman.repository';
 import { pickPoolCandidate } from './pick-pool-candidate';
 import {
@@ -36,6 +39,7 @@ export type TujumanTodayWire = {
   letter_count: number;
   clue: string;
   clue_kind: 'translation' | 'definition';
+  more_clues: TujumanExtraClueSnapshot[];
   play: TujumanPlayWire;
 } | null;
 
@@ -45,7 +49,10 @@ export type TujumanPracticeWire = {
   letter_count: number;
   clue: string;
   clue_kind: 'translation' | 'definition';
+  more_clues: TujumanExtraClueSnapshot[];
   play: TujumanPlayWire;
+  /** true bila melanjutkan latihan in_progress, bukan puzzle baru. */
+  resumed?: boolean;
 } | null;
 
 export type TujumanGuessResult = {
@@ -89,9 +96,28 @@ function publicPuzzle(
     letter_count: snapshot.letter_count,
     clue: snapshot.clue,
     clue_kind: snapshot.clue_kind,
+    more_clues: snapshot.more_clues ?? [],
     date: snapshot.date,
     mode: snapshot.mode,
     play: serializePlay(play, reveal),
+  };
+}
+
+function practiceWireFromSnapshot(
+  snapshot: TujumanPuzzleSnapshot,
+  play: TujumanPlayRecord | null,
+  resumed: boolean,
+): NonNullable<TujumanPracticeWire> {
+  const body = publicPuzzle(snapshot, play);
+  return {
+    mode: 'practice',
+    puzzle_id: body.puzzle_id,
+    letter_count: body.letter_count,
+    clue: body.clue,
+    clue_kind: body.clue_kind,
+    more_clues: body.more_clues ?? [],
+    play: body.play,
+    resumed: resumed ? true : undefined,
   };
 }
 
@@ -114,6 +140,7 @@ export class TujumanUseCases {
       letter_count: body.letter_count,
       clue: body.clue,
       clue_kind: body.clue_kind,
+      more_clues: body.more_clues ?? [],
       play: body.play,
     };
   }
@@ -122,6 +149,18 @@ export class TujumanUseCases {
     viewerKey: string,
     now: Date = new Date(),
   ): Promise<TujumanPracticeWire> {
+    const active = await this.repo.findLatestInProgressPractice(viewerKey);
+    if (active) {
+      const snapshot = await this.repo.getPuzzleSnapshot(active.puzzleId);
+      if (
+        snapshot?.mode === 'practice' &&
+        isTujumanSnapshotPlayable(snapshot)
+      ) {
+        const play = await this.repo.findPlay(active.puzzleId, viewerKey);
+        return practiceWireFromSnapshot(snapshot, play, true);
+      }
+    }
+
     const date = wibDateString(now);
     const assignment = tujumanViewerCanHoldDaily(viewerKey)
       ? await this.repo.getDailyAssignment(viewerKey, date)
@@ -143,6 +182,7 @@ export class TujumanUseCases {
       letter_count: picked.letterCount,
       clue: picked.clue,
       clue_kind: picked.clueKind,
+      more_clues: picked.moreClues,
       mode: 'practice',
     };
     await this.repo.savePuzzleSnapshot(snapshot);
@@ -152,15 +192,7 @@ export class TujumanUseCases {
       mode: 'practice',
       dailyDate: null,
     });
-    const body = publicPuzzle(snapshot, play);
-    return {
-      mode: 'practice',
-      puzzle_id: body.puzzle_id,
-      letter_count: body.letter_count,
-      clue: body.clue,
-      clue_kind: body.clue_kind,
-      play: body.play,
-    };
+    return practiceWireFromSnapshot(snapshot, play, false);
   }
 
   async submitGuess(input: {

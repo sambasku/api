@@ -31,8 +31,31 @@ export class ListRelatedContentUseCase {
   async execute(
     kind: ContentLinkKind,
     id: string,
+    /**
+     * Edge sudah diambil di children batch detail kata (api#142 #6).
+     * `[]` = tidak ada tautan (skip listForEndpoint). `undefined` = fetch
+     * seperti biasa (endpoint non-kata).
+     */
+    preloadedEdges?: Array<{
+      aKind: string;
+      aId: string;
+      bKind: string;
+      bId: string;
+    }>,
   ): Promise<ResolvedContentLink[]> {
-    const rows = await this.repo.listForEndpoint(kind, id);
+    const rows =
+      preloadedEdges !== undefined
+        ? preloadedEdges.map((e) => ({
+            id: '',
+            aKind: e.aKind as ContentLinkKind,
+            aId: e.aId,
+            bKind: e.bKind as ContentLinkKind,
+            bId: e.bId,
+            createdBy: null,
+            createdAt: new Date(0),
+            updatedAt: null,
+          }))
+        : await this.repo.listForEndpoint(kind, id);
     if (rows.length === 0) return [];
     const anchor: ContentLinkEndpoint = { kind, id };
     const endpoints = rows.map((row) => otherEndpoint(row, anchor));

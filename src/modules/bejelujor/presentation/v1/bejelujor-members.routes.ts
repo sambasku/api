@@ -17,6 +17,12 @@ const linkPersonSchema = z.object({
   user_id: z.string().trim().min(1).max(40),
 });
 
+const transferOwnershipSchema = z.object({
+  new_owner_user_id: z.string().trim().min(1).max(40),
+  password: z.string().optional(),
+  apple_authorization_code: z.string().optional(),
+});
+
 export interface BejelujorMembersRoutesDeps {
   service: BejelujorMembersService;
   authenticate: MiddlewareHandler<{ Variables: AppVariables }>;
@@ -104,6 +110,35 @@ export function createBejelujorMembersRoutes(deps: BejelujorMembersRoutesDeps) {
     const data = await deps.service.declineInvite(userIdOf(c), tokenOf(c));
     return c.json({ success: true as const, data });
   });
+
+  routes.post(
+    '/trees/:id/transfer-ownership',
+    auth,
+    rateLimit({
+      points: 5,
+      duration: 900,
+      keyFn: (c) => `bejelujor-transfer:${c.get('user')?.user_id ?? ''}`,
+    }),
+    async (c) => {
+      const raw: unknown = await c.req.json().catch(() => null);
+      const parsed = transferOwnershipSchema.safeParse(raw);
+      if (!parsed.success) {
+        throw new ValidationError([
+          { field: 'new_owner_user_id', message: 'Penerima pemilik tidak valid.' },
+        ]);
+      }
+      const data = await deps.service.transferOwnership(
+        userIdOf(c),
+        treeIdOf(c),
+        parsed.data.new_owner_user_id,
+        {
+          password: parsed.data.password,
+          appleAuthorizationCode: parsed.data.apple_authorization_code,
+        },
+      );
+      return c.json({ success: true as const, data });
+    },
+  );
 
   routes.delete('/trees/:id/members/:userId', auth, perUser(10), async (c) => {
     const target = c.req.param('userId') ?? '';

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNull, lt, sql } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import { notifications } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import type {
@@ -24,6 +24,9 @@ const conflictTargetUnqualified = [
   sql.raw('target_kind'),
   sql.raw('target_id'),
 ] as const;
+
+/** 1 = belum dibaca, 0 = sudah dibaca; dipakai urutan unread dulu lalu id DESC. */
+const unreadSortFlag = sql<number>`CASE WHEN ${notifications.readAt} IS NULL THEN 1 ELSE 0 END`;
 
 function toEntity(row: typeof notifications.$inferSelect): InboxNotification {
   return {
@@ -102,6 +105,28 @@ export class NotificationRepositoryImpl implements NotificationRepository {
   }
 
   async listByUser(userId: string, opts: NotificationListOptions): Promise<NotificationListResult> {
+    let cursorFilter: SQL | undefined;
+    if (opts.cursor) {
+      if (opts.unreadOnly) {
+        cursorFilter = lt(notifications.id, opts.cursor);
+      } else {
+        const [cursorRow] = await this.db
+          .select({ readAt: notifications.readAt })
+          .from(notifications)
+          .where(and(eq(notifications.id, opts.cursor), eq(notifications.userId, userId)))
+          .limit(1);
+        if (cursorRow) {
+          const cursorFlag = cursorRow.readAt == null ? 1 : 0;
+          cursorFilter = or(
+            sql`${unreadSortFlag} < ${cursorFlag}`,
+            and(sql`${unreadSortFlag} = ${cursorFlag}`, lt(notifications.id, opts.cursor)),
+          )!;
+        } else {
+          cursorFilter = lt(notifications.id, opts.cursor);
+        }
+      }
+    }
+
     const rows = await this.db
       .select()
       .from(notifications)
@@ -109,10 +134,14 @@ export class NotificationRepositoryImpl implements NotificationRepository {
         and(
           eq(notifications.userId, userId),
           opts.unreadOnly ? isNull(notifications.readAt) : undefined,
-          opts.cursor ? lt(notifications.id, opts.cursor) : undefined,
+          cursorFilter,
         ),
       )
-      .orderBy(desc(notifications.id))
+      .orderBy(
+        ...(opts.unreadOnly
+          ? [desc(notifications.id)]
+          : [desc(unreadSortFlag), desc(notifications.id)]),
+      )
       .limit(opts.limit + 1);
 
     const hasMore = rows.length > opts.limit;

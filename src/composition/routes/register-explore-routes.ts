@@ -122,6 +122,7 @@ import {
   createAuthTujumanRoutes,
   createPublicTujumanRoutes,
 } from "@/modules/tujuman/presentation/v1/tujuman.routes";
+import { createPublicMerangkaiRoutes } from "@/modules/merangkai/presentation/v1/merangkai.routes";
 import {
   createAdminUsahaClaimRoutes,
   createUsahaClaimRoutes,
@@ -188,12 +189,20 @@ import { createBejelujorMembersRoutes } from "@/modules/bejelujor/presentation/v
 import { createBejelujorPublicRoutes } from "@/modules/bejelujor/presentation/v1/bejelujor-public.routes";
 import { BejelujorSyncService } from "@/modules/bejelujor/application/bejelujor-sync.service";
 import { BejelujorMembersService } from "@/modules/bejelujor/application/bejelujor-members.service";
+import { createBejelujorCredentialGate } from "@/modules/bejelujor/application/bejelujor-credential-gate";
 import { BejelujorPublicService } from "@/modules/bejelujor/application/bejelujor-public.service";
 import { BejelujorSyncRepository } from "@/modules/bejelujor/infrastructure/bejelujor-sync.repository";
+import { AppleTokenClient } from "@/modules/auth/infrastructure/apple-token-client";
 
 export function registerExploreRoutes(app: OpenAPIHono<{ Variables: AppVariables }>): void {
   const bejelujorRepo = new BejelujorSyncRepository(db);
   const privateImages = createPrivateImageStorage();
+  const appleTokenClient = new AppleTokenClient({
+    clientId: env.APPLE_CLIENT_ID,
+    teamId: env.APPLE_TEAM_ID,
+    keyId: env.APPLE_KEY_ID,
+    privateKeyPem: env.APPLE_PRIVATE_KEY,
+  });
 
   // Uji unggah foto privat Bejelujor dari DevTool mobile. Tidak ada di production.
   if (shouldMountBejelujorDevRoutes(env.NODE_ENV)) {
@@ -225,6 +234,12 @@ export function registerExploreRoutes(app: OpenAPIHono<{ Variables: AppVariables
     createBejelujorMembersRoutes({
       service: new BejelujorMembersService({
         repo: bejelujorRepo,
+        credentialGate: createBejelujorCredentialGate({
+          userRepo: di.userRepo,
+          hasher: di.hasher,
+          identityRepo: di.identityRepo,
+          appleTokenClient,
+        }),
         inbox: di.recordInbox,
         notifyUser: di.notifyUser,
         activityEvents: di.activityEvents,
@@ -725,6 +740,13 @@ export function registerExploreRoutes(app: OpenAPIHono<{ Variables: AppVariables
     });
   app.route("/api/v1/tujuman", tujumanPublic());
   app.route("/api/v1/petakate", tujumanPublic());
+  app.route(
+    "/api/v1/merangkai",
+    createPublicMerangkaiRoutes({
+      controller: di.merangkaiController,
+      optionalAuthenticate: di.optionalAuthenticate,
+    }),
+  );
   app.route(
     "/api/v1/tujuman",
     createAuthTujumanRoutes({

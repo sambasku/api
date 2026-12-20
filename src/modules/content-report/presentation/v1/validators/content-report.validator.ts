@@ -1,11 +1,27 @@
 import { z } from 'zod';
 import { opaqueId } from '@/shared/validation/id';
+import { uploadCredentialsResponseSchema } from '@/modules/image/presentation/v1/validators/image.validator';
 import {
   CONTENT_REPORT_REASONS,
   CONTENT_REPORT_RESOLUTIONS,
   CONTENT_REPORT_STATUSES,
   CONTENT_REPORT_TARGETS,
 } from '@/shared/database/drizzle/schema/content-reports.schema';
+
+export const contentReportUploadTokenQuerySchema = z.object({
+  folder: z
+    .string({ error: 'Folder upload tidak valid' })
+    .trim()
+    .refine((v) => v === '/content-reports', { error: 'Folder upload tidak valid' }),
+});
+
+export const contentReportEvidenceImageSchema = z.object({
+  url: z.url('Alamat gambar tidak valid'),
+  provider_file_id: z
+    .string({ error: 'Alamat gambar tidak valid' })
+    .trim()
+    .min(1, 'Alamat gambar tidak valid'),
+});
 
 export const submitContentReportBodySchema = z.object({
   target_type: z.enum(CONTENT_REPORT_TARGETS),
@@ -17,7 +33,16 @@ export const submitContentReportBodySchema = z.object({
     .max(500, 'Catatan maksimal 500 karakter')
     .optional()
     .nullable(),
+  evidence_images: z
+    .array(contentReportEvidenceImageSchema, {
+      error: 'Lampiran tidak boleh lebih dari 3 gambar',
+    })
+    .max(3, 'Lampiran tidak boleh lebih dari 3 gambar')
+    .optional()
+    .default([]),
 });
+
+export { uploadCredentialsResponseSchema };
 
 export type SubmitContentReportBody = z.infer<typeof submitContentReportBodySchema>;
 
@@ -78,6 +103,15 @@ export const contentReportItemSchema = z.object({
   display_name: z.string().nullable(),
   reason_code: z.enum(CONTENT_REPORT_REASONS),
   note: z.string().nullable(),
+  reporter_evidence: z
+    .array(
+      z.object({
+        url: z.string(),
+        provider_file_id: z.string(),
+      }),
+    )
+    .optional()
+    .default([]),
   status: z.enum(CONTENT_REPORT_STATUSES),
   resolution: z.enum(CONTENT_REPORT_RESOLUTIONS).nullable(),
   resolution_note: z.string().nullable(),

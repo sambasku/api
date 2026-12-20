@@ -1919,6 +1919,139 @@
       "when": 1802066000000,
       "tag": "0273_legal-privacy-tencent-2026-12-17",
       "breakpoints": true
+    },
+    {
+      "idx": 274,
+      "version": "6",
+      "when": 1802152400000,
+      "tag": "0274_hashtags",
+      "breakpoints": true
+    },
+    {
+      "idx": 275,
+      "version": "6",
+      "when": 1802238800000,
+      "tag": "0275_hashtag_quota",
+      "breakpoints": true
+    },
+    {
+      "idx": 276,
+      "version": "6",
+      "when": 1802238801000,
+      "tag": "0276_word_view_day_totals",
+      "breakpoints": true
+    },
+    {
+      "idx": 277,
+      "version": "6",
+      "when": 1802238802000,
+      "tag": "0277_language_word_counts",
+      "breakpoints": true
+    },
+    {
+      "idx": 278,
+      "version": "6",
+      "when": 1802238803000,
+      "tag": "0278_activity_events_public_feed_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 279,
+      "version": "6",
+      "when": 1802238804000,
+      "tag": "0279_activity_events_public_actor_feed_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 280,
+      "version": "6",
+      "when": 1802238805000,
+      "tag": "0280_hub_content_search_fts",
+      "breakpoints": true
+    },
+    {
+      "idx": 281,
+      "version": "6",
+      "when": 1802238806000,
+      "tag": "0281_jinye_public_user_created_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 282,
+      "version": "6",
+      "when": 1802238807000,
+      "tag": "0282_fts_au_skip_unchanged",
+      "breakpoints": true
+    },
+    {
+      "idx": 283,
+      "version": "6",
+      "when": 1802238808000,
+      "tag": "0283_user_follows",
+      "breakpoints": true
+    },
+    {
+      "idx": 284,
+      "version": "6",
+      "when": 1802238809000,
+      "tag": "0284_bekesah",
+      "breakpoints": true
+    },
+    {
+      "idx": 285,
+      "version": "6",
+      "when": 1802238810000,
+      "tag": "0285_bekesah_engagement",
+      "breakpoints": true
+    },
+    {
+      "idx": 286,
+      "version": "6",
+      "when": 1802238811000,
+      "tag": "0286_activity_events_occurred_hour_wib",
+      "breakpoints": true
+    },
+    {
+      "idx": 287,
+      "version": "6",
+      "when": 1802238812000,
+      "tag": "0287_content_reports_reporter_evidence",
+      "breakpoints": true
+    },
+    {
+      "idx": 288,
+      "version": "6",
+      "when": 1802238813000,
+      "tag": "0288_data_statistics_geo_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 289,
+      "version": "6",
+      "when": 1802238814000,
+      "tag": "0289_data_statistics_source_page_url",
+      "breakpoints": true
+    },
+    {
+      "idx": 290,
+      "version": "6",
+      "when": 1802238815000,
+      "tag": "0290_statistic_categories",
+      "breakpoints": true
+    },
+    {
+      "idx": 291,
+      "version": "6",
+      "when": 1802238816000,
+      "tag": "0291_merangkai",
+      "breakpoints": true
+    },
+    {
+      "idx": 292,
+      "version": "6",
+      "when": 1802238817000,
+      "tag": "0292_merangkai_v11",
+      "breakpoints": true
     }
   ]
 }

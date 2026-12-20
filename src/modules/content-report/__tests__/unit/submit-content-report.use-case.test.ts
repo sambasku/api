@@ -204,6 +204,43 @@ describe('SubmitContentReportUseCase', () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
+  it('evidence pada target non-user → BadRequest EVIDENCE_NOT_ALLOWED', async () => {
+    const { reports, audit } = makeDeps();
+    const err = await new SubmitContentReportUseCase(reports, audit)
+      .execute({
+        ...baseCmd,
+        evidenceImages: [
+          { url: 'https://cdn.example/a.webp', provider_file_id: 'f1' },
+        ],
+      })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(BadRequestError);
+    expect((err as BadRequestError).errorCode).toBe('EVIDENCE_NOT_ALLOWED');
+  });
+
+  it('laporan user dengan evidence → reporterEvidence tersimpan', async () => {
+    const { reports, audit } = makeDeps({
+      target: {
+        ownerId: AUTHOR,
+        body: null,
+        imageUrls: null,
+        status: 'active',
+        username: 'budi',
+        displayName: 'Budi',
+      },
+    });
+    const evidence = [{ url: 'https://cdn.example/a.webp', provider_file_id: 'f1' }];
+    await new SubmitContentReportUseCase(reports, audit).execute({
+      ...baseCmd,
+      targetType: 'user',
+      targetId: AUTHOR,
+      evidenceImages: evidence,
+    });
+    expect(reports.create).toHaveBeenCalledWith(
+      expect.objectContaining({ reporterEvidence: evidence }),
+    );
+  });
+
   it('voice_participant diterima sebagai target type', async () => {
     const { reports, audit } = makeDeps({
       target: {

@@ -5,6 +5,10 @@ import { NotFoundError } from '@/shared/errors/app-error';
 import type { PublicImageStoragePort } from '@/modules/public-image/application/ports/public-image-storage.port';
 import { removeJinyeSourcedWordImages } from '../utils/remove-jinye-sourced-word-images';
 import type { JinyeRepository } from '../../domain/repositories/jinye.repository';
+import {
+  clearJinyeHashtags,
+  type JinyeHashtagIndex,
+} from '../utils/index-jinye-hashtags';
 
 export class DeleteJinyeUseCase {
   constructor(
@@ -20,6 +24,7 @@ export class DeleteJinyeUseCase {
       'rejectPending'
     >,
     private readonly publicImageStorage?: PublicImageStoragePort,
+    private readonly hashtags?: JinyeHashtagIndex,
   ) {}
 
   async execute(input: {
@@ -31,8 +36,21 @@ export class DeleteJinyeUseCase {
     if (!row || row.userId !== input.userId) {
       throw new NotFoundError('JINYE_NOT_FOUND', 'Jinye tidak ditemukan');
     }
+    if (row.status === 'deleted_by_author') {
+      await clearJinyeHashtags(this.hashtags, input.id);
+      return;
+    }
     const ok = await this.repo.markDeletedByAuthor(input.id, input.userId);
     if (!ok) {
+      const current = await this.repo.findById(input.id);
+      if (
+        current &&
+        current.userId === input.userId &&
+        current.status === 'deleted_by_author'
+      ) {
+        await clearJinyeHashtags(this.hashtags, input.id);
+        return;
+      }
       throw new NotFoundError('JINYE_NOT_FOUND', 'Jinye tidak ditemukan');
     }
 
@@ -53,5 +71,7 @@ export class DeleteJinyeUseCase {
       newData: { status: 'deleted_by_author' },
       requestId: input.requestId ?? null,
     });
+
+    await clearJinyeHashtags(this.hashtags, input.id);
   }
 }

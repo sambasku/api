@@ -4,6 +4,8 @@
  */
 export interface AppleTokenClientPort {
   isConfigured(): boolean;
+  /** Tukar code → token; bukti user memegang sesi Apple (tanpa revoke). */
+  verifyAuthorizationCode(authorizationCode: string): Promise<void>;
   /** Tukar code → refresh/access token, lalu revoke di Apple. */
   revokeWithAuthorizationCode(authorizationCode: string): Promise<void>;
 }

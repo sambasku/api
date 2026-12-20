@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, notExists, notInArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, notExists, notInArray, or, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { applyBlocklistFilter } from '@/modules/comment-blocklist/application/utils/apply-blocklist-filter';
 import type { CommentBlocklistRepository } from '@/modules/comment-blocklist/domain/repositories/comment-blocklist.repository';
@@ -20,7 +20,11 @@ import {
 import type { TujumanGuessRow, TujumanPlayStatus } from '@/shared/database/drizzle/schema/tujuman.schema';
 import { feedSafeUsageLabelsSql } from '@/shared/database/drizzle/usage-label-filters';
 import { generateId } from '@/shared/utils/ulid';
-import { clueGrams, pickSanitizedClue } from '../domain/clue';
+import {
+  clueGrams,
+  pickPrimaryAndMoreClues,
+  type ClueMeaningCandidate,
+} from '../domain/clue';
 import type { TujumanPuzzleSnapshot } from '../domain/tujuman-puzzle';
 import { TUJUMAN_HISTORY_ROUND_KEY } from '../domain/tujuman-puzzle';
 import type {
@@ -356,12 +360,14 @@ export class TujumanRepositoryImpl implements TujumanRepository {
     const wordIds = rows.map((r) => r.id);
     const clueRows = await this.db
       .select({
+        meaningId: meanings.id,
         wordId: meanings.wordId,
         definition: meanings.definition,
         translationText: meaningTranslations.translationText,
         orderIndex: meanings.orderIndex,
         langCode: languages.code,
         isHaveDefinition: meanings.isHaveDefinition,
+        isHaveTranslation: meanings.isHaveTranslation,
         meaningVerified: meanings.isVerified,
         meaningStatus: meanings.status,
       })
@@ -384,47 +390,71 @@ export class TujumanRepositoryImpl implements TujumanRepository {
       )
       .orderBy(meanings.wordId, meanings.orderIndex);
 
-    const clueByWord = new Map<
+    const meaningByKey = new Map<
       string,
-      { translation: string | null; definition: string | null }
+      ClueMeaningCandidate & { orderIndex: number }
     >();
-    for (const id of wordIds) {
-      clueByWord.set(id, { translation: null, definition: null });
-    }
     for (const row of clueRows) {
-      const entry = clueByWord.get(row.wordId);
-      if (!entry) continue;
-      if (!entry.translation && row.langCode === 'id' && row.translationText) {
-        entry.translation = row.translationText;
+      const key = `${row.wordId}:${row.meaningId}`;
+      let entry = meaningByKey.get(key);
+      if (!entry) {
+        entry = {
+          translation: null,
+          definition: null,
+          orderIndex: row.orderIndex,
+        };
+        meaningByKey.set(key, entry);
       }
-      if (!entry.definition && row.isHaveDefinition && row.definition !== '-') {
-        entry.definition = row.definition;
+      if (
+        row.isHaveTranslation &&
+        row.langCode === 'id' &&
+        row.translationText
+      ) {
+        entry.translation ??= row.translationText;
+      }
+      if (row.isHaveDefinition && row.definition !== '-') {
+        entry.definition ??= row.definition;
       }
     }
 
-    const banned = await this.bannedClueTerms(
-      [...clueByWord.values()].flatMap((entry) =>
-        [entry.translation, entry.definition].filter((text): text is string => !!text),
-      ),
+    const candidatesByWord = new Map<string, ClueMeaningCandidate[]>();
+    const seenMeaning = new Set<string>();
+    for (const row of clueRows) {
+      const key = `${row.wordId}:${row.meaningId}`;
+      if (seenMeaning.has(key)) continue;
+      seenMeaning.add(key);
+      const meaning = meaningByKey.get(key);
+      if (!meaning) continue;
+      const list = candidatesByWord.get(row.wordId) ?? [];
+      list.push({
+        translation: meaning.translation,
+        definition: meaning.definition,
+      });
+      candidatesByWord.set(row.wordId, list);
+    }
+
+    const allRawTexts = [...meaningByKey.values()].flatMap((entry) =>
+      [entry.translation, entry.definition].filter((text): text is string => !!text),
     );
+    const banned = await this.bannedClueTerms(allRawTexts);
 
     const out: TujumanPoolCandidate[] = [];
     for (const row of rows) {
-      const clues = clueByWord.get(row.id);
-      if (!clues) continue;
-      const picked = pickSanitizedClue(
+      const candidates = candidatesByWord.get(row.id) ?? [];
+      if (candidates.length === 0) continue;
+      const picked = pickPrimaryAndMoreClues(
         row.lemma,
-        clues.translation,
-        clues.definition,
+        candidates,
         (sanitized) => !clueHitsBanned(sanitized, banned),
       );
-      if (!picked) continue;
+      if (!picked.primary) continue;
       out.push({
         wordId: row.id,
         lemma: row.lemma,
         letterCount: row.letterCount,
-        clue: picked.clue,
-        clueKind: picked.clue_kind,
+        clue: picked.primary.clue,
+        clueKind: picked.primary.clue_kind,
+        moreClues: picked.moreClues,
       });
     }
     return out;
@@ -496,6 +526,24 @@ export class TujumanRepositoryImpl implements TujumanRepository {
       .where(and(...conditions));
 
     return this.attachClues(rows);
+  }
+
+  async findLatestInProgressPractice(
+    viewerKey: string,
+  ): Promise<{ puzzleId: string } | null> {
+    const [row] = await this.db
+      .select({ puzzleId: tujumanPlays.puzzleId })
+      .from(tujumanPlays)
+      .where(
+        and(
+          eq(tujumanPlays.viewerKey, viewerKey),
+          eq(tujumanPlays.mode, 'practice'),
+          eq(tujumanPlays.status, 'in_progress'),
+        ),
+      )
+      .orderBy(desc(tujumanPlays.updatedAt))
+      .limit(1);
+    return row ? { puzzleId: row.puzzleId } : null;
   }
 
   async findPlay(puzzleId: string, viewerKey: string): Promise<TujumanPlayRecord | null> {

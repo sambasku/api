@@ -58,6 +58,7 @@ export function createPublicUserRoutes(deps: {
   routes.use('*', rateLimit({ points: 100, duration: 60 }));
   if (deps.softAuthenticate) {
     routes.use('/:username/activity', deps.softAuthenticate);
+    routes.use('/:username', deps.softAuthenticate);
     routes.use('/suggest', deps.softAuthenticate);
   }
 
@@ -81,7 +82,7 @@ export function createPublicUserRoutes(deps: {
     method: 'get',
     path: '/:username',
     tags: ['Users'],
-    summary: 'Profil publik by username (tanpa auth, tanpa PII)',
+    summary: 'Profil publik by username (auth opsional, tanpa PII)',
     request: { params: publicProfileParamsSchema },
     responses: {
       200: { description: 'Profil publik', content: json(publicProfileResponseSchema) },

@@ -2,6 +2,9 @@
 import { SuggestMentionUsersUseCase } from "@/modules/user/application/use-cases/suggest-mention-users.use-case";
 import { env } from "@/shared/config/env";
 import { client, db } from "@/shared/database/drizzle/client";
+import { IndexHashtagsService } from "@/modules/hashtag/application/index-hashtags.service";
+import { HashtagIndexRepositoryImpl } from "@/modules/hashtag/infrastructure/hashtag-index.repository.impl";
+import { logger } from "@/shared/logging/logger";
 import { bindCanContributeLookup } from "@/modules/word/application/utils/assert-can-contribute";
 import { lookupCanContribute } from "@/modules/word/application/utils/can-contribute-lookup";
 import {
@@ -392,6 +395,9 @@ import { ShareTujumanWinUseCase } from "@/modules/tujuman/application/share-tuju
 import { TujumanShareReaderImpl } from "@/modules/tujuman/infrastructure/tujuman-share.reader.impl";
 import { UploadPublicImageUseCase } from "@/modules/public-image/application/use-cases/upload-public-image.use-case";
 import { TujumanController } from "@/modules/tujuman/presentation/v1/tujuman.controller";
+import { MerangkaiRepositoryImpl } from "@/modules/merangkai/infrastructure/merangkai.repository.impl";
+import { MerangkaiUseCases } from "@/modules/merangkai/application/merangkai.use-cases";
+import { MerangkaiController } from "@/modules/merangkai/presentation/v1/merangkai.controller";
 import { UsahaClaimRepositoryImpl } from "@/modules/usaha-claim/infrastructure/usaha-claim.repository.impl";
 import { UsahaClaimUseCases } from "@/modules/usaha-claim/application/usaha-claim.use-cases";
 import { UsahaClaimController } from "@/modules/usaha-claim/presentation/v1/usaha-claim.controller";
@@ -479,7 +485,14 @@ import {
   UpdateDataStatisticUseCase,
 } from "@/modules/statistics/application/use-cases/admin-statistic.use-cases";
 import {
+  CreateStatisticCategoryUseCase,
+  DeleteStatisticCategoryUseCase,
+  ListStatisticCategoriesUseCase,
+  UpdateStatisticCategoryUseCase,
+} from "@/modules/statistics/application/use-cases/admin-statistic-category.use-cases";
+import {
   GetStatisticUseCase,
+  ListEnabledStatisticCategoryFacetsUseCase,
   ListEnabledStatisticsUseCase,
 } from "@/modules/statistics/application/use-cases/get-statistic.use-case";
 import { StatisticsController } from "@/modules/statistics/presentation/v1/statistics.controller";
@@ -631,6 +644,15 @@ import { BlockUserUseCase } from "@/modules/user-block/application/use-cases/blo
 import { UnblockUserUseCase } from "@/modules/user-block/application/use-cases/unblock-user.use-case";
 import { ListMyBlocksUseCase } from "@/modules/user-block/application/use-cases/list-my-blocks.use-case";
 import { UserBlockController } from "@/modules/user-block/presentation/v1/user-block.controller";
+import { UserFollowRepositoryImpl } from "@/modules/user-follow/infrastructure/user-follow.repository.impl";
+import { FollowUserUseCase } from "@/modules/user-follow/application/use-cases/follow-user.use-case";
+import { UnfollowUserUseCase } from "@/modules/user-follow/application/use-cases/unfollow-user.use-case";
+import { UpdateFollowNotifyUseCase } from "@/modules/user-follow/application/use-cases/update-follow-notify.use-case";
+import {
+  ListFollowersUseCase,
+  ListFollowingUseCase,
+} from "@/modules/user-follow/application/use-cases/list-follows.use-case";
+import { UserFollowController } from "@/modules/user-follow/presentation/v1/user-follow.controller";
 import { JinyeAuthorMuteRepositoryImpl } from "@/modules/jinye-author-mute/infrastructure/jinye-author-mute.repository.impl";
 import { MuteJinyeAuthorUseCase } from "@/modules/jinye-author-mute/application/use-cases/mute-jinye-author.use-case";
 import { UnmuteJinyeAuthorUseCase } from "@/modules/jinye-author-mute/application/use-cases/unmute-jinye-author.use-case";
@@ -704,6 +726,15 @@ import { ChangeHistoryRepositoryImpl } from '@/modules/change-history/infrastruc
 // ---- Composition root: rakit semua dependency (manual DI, api-base-stack.md Section 2) ----
 bindCanContributeLookup(lookupCanContribute);
 export const userRepo = new UserRepositoryImpl(db);
+export const indexHashtags = new IndexHashtagsService(
+  new HashtagIndexRepositoryImpl(db),
+  () => new Date(),
+  (info) =>
+    logger.info({
+      event: "hashtag_index_hourly_cap",
+      ...info,
+    }),
+);
 export const refreshTokenRepo = new RefreshTokenRepositoryImpl(db);
 export const otpRepo = new EmailVerificationOtpRepositoryImpl(db);
 export const resetTokenRepo = new PasswordResetTokenRepositoryImpl(db);
@@ -711,8 +742,9 @@ export const deviceTokenRepo = new DeviceTokenRepositoryImpl(db);
 export const pushSender = createPushSender();
 export const notificationRepo = new NotificationRepositoryImpl(db);
 export const userBlockRepo = new UserBlockRepositoryImpl(db);
+export const userFollowRepo = new UserFollowRepositoryImpl(db);
 export const userBlockController = new UserBlockController({
-  block: new BlockUserUseCase(userBlockRepo, userRepo),
+  block: new BlockUserUseCase(userBlockRepo, userRepo, userFollowRepo),
   unblock: new UnblockUserUseCase(userBlockRepo),
   list: new ListMyBlocksUseCase(userBlockRepo),
 });
@@ -737,6 +769,17 @@ export const recordInbox = new RecordInboxNotificationUseCase(
   notificationRepo,
   userBlockRepo,
 );
+export const userFollowController = new UserFollowController({
+  follow: new FollowUserUseCase(userFollowRepo, userRepo, userBlockRepo, {
+    inbox: recordInbox,
+    push: notifyUser,
+    users: userRepo,
+  }),
+  unfollow: new UnfollowUserUseCase(userFollowRepo, userRepo),
+  updateNotify: new UpdateFollowNotifyUseCase(userFollowRepo, userRepo),
+  listFollowing: new ListFollowingUseCase(userFollowRepo, userRepo),
+  listFollowers: new ListFollowersUseCase(userFollowRepo, userRepo),
+});
 export const notificationPushCooldownRepo = new NotificationPushCooldownRepositoryImpl(
   db,
 );
@@ -1148,8 +1191,8 @@ export const wordController = new WordController({
   replaceRelated: replaceContentLinks,
   create: createWordUseCase,
   update: new UpdateWordUseCase(wordRepo, auditRepo, syncLiveWordContributions),
-  getById: new GetWordByIdUseCase(wordRepo, karyaRepo),
-  getByLemma: new GetWordByLemmaUseCase(wordRepo, karyaRepo),
+  getById: new GetWordByIdUseCase(wordRepo),
+  getByLemma: new GetWordByLemmaUseCase(wordRepo),
   wordOfDay: getWordOfDayUseCase,
   search: new SearchWordsUseCase(
     wordRepo,
@@ -1384,6 +1427,7 @@ export const placeController = new PlaceController(
       recordAbuseSignal,
       activityEvents,
       stickerRepo,
+      indexHashtags,
     ),
     createCommentAudio: new CreatePlaceCommentAudioUseCase(
       placeRepo,
@@ -1392,15 +1436,17 @@ export const placeController = new PlaceController(
       commentBlocklistRepo,
       recordAbuseSignal,
       activityEvents,
+      indexHashtags,
     ),
     updateComment: new UpdatePlaceCommentUseCase(
       placeRepo,
       auditRepo,
       commentBlocklistRepo,
       recordAbuseSignal,
+      indexHashtags,
     ),
-    deleteComment: new DeletePlaceCommentUseCase(placeRepo),
-    takedownComment: new TakedownPlaceCommentUseCase(placeRepo, auditRepo),
+    deleteComment: new DeletePlaceCommentUseCase(placeRepo, indexHashtags),
+    takedownComment: new TakedownPlaceCommentUseCase(placeRepo, auditRepo, indexHashtags),
     ugcLemmaLinks: ugcCommentLemmaRepo,
   },
 );
@@ -1439,8 +1485,13 @@ export const regionController = new RegionController(
 
 export const statisticRepo = new StatisticRepositoryImpl(db);
 export const statisticsController = new StatisticsController(
-  new GetStatisticUseCase(statisticRepo),
+  new GetStatisticUseCase(statisticRepo, regionRepo),
   new ListEnabledStatisticsUseCase(statisticRepo),
+  new ListEnabledStatisticCategoryFacetsUseCase(statisticRepo),
+  new ListStatisticCategoriesUseCase(statisticRepo),
+  new CreateStatisticCategoryUseCase(statisticRepo),
+  new UpdateStatisticCategoryUseCase(statisticRepo),
+  new DeleteStatisticCategoryUseCase(statisticRepo),
   new CreateDataProviderUseCase(statisticRepo),
   new UpdateDataProviderUseCase(statisticRepo),
   new ListDataProvidersUseCase(statisticRepo),
@@ -1480,6 +1531,7 @@ export const eventController = new EventController(
       recordAbuseSignal,
       activityEvents,
       stickerRepo,
+      indexHashtags,
     ),
     createCommentAudio: new CreateEventCommentAudioUseCase(
       eventRepo,
@@ -1488,15 +1540,17 @@ export const eventController = new EventController(
       commentBlocklistRepo,
       recordAbuseSignal,
       activityEvents,
+      indexHashtags,
     ),
     updateComment: new UpdateEventCommentUseCase(
       eventRepo,
       auditRepo,
       commentBlocklistRepo,
       recordAbuseSignal,
+      indexHashtags,
     ),
-    deleteComment: new DeleteEventCommentUseCase(eventRepo),
-    takedownComment: new TakedownEventCommentUseCase(eventRepo, auditRepo),
+    deleteComment: new DeleteEventCommentUseCase(eventRepo, indexHashtags),
+    takedownComment: new TakedownEventCommentUseCase(eventRepo, auditRepo, indexHashtags),
     ugcLemmaLinks: ugcCommentLemmaRepo,
   },
   {
@@ -1575,6 +1629,7 @@ export const usahaController = new UsahaController(
       recordAbuseSignal,
       activityEvents,
       stickerRepo,
+      indexHashtags,
     ),
     createCommentAudio: new CreateUsahaCommentAudioUseCase(
       usahaRepo,
@@ -1583,15 +1638,17 @@ export const usahaController = new UsahaController(
       commentBlocklistRepo,
       recordAbuseSignal,
       activityEvents,
+      indexHashtags,
     ),
     updateComment: new UpdateUsahaCommentUseCase(
       usahaRepo,
       auditRepo,
       commentBlocklistRepo,
       recordAbuseSignal,
+      indexHashtags,
     ),
-    deleteComment: new DeleteUsahaCommentUseCase(usahaRepo),
-    takedownComment: new TakedownUsahaCommentUseCase(usahaRepo, auditRepo),
+    deleteComment: new DeleteUsahaCommentUseCase(usahaRepo, indexHashtags),
+    takedownComment: new TakedownUsahaCommentUseCase(usahaRepo, auditRepo, indexHashtags),
     ugcLemmaLinks: ugcCommentLemmaRepo,
   },
 );
@@ -1694,7 +1751,8 @@ export const karyaCommentController = new KaryaCommentController({
     recordAbuseSignal,
     activityEvents,
     stickerRepo,
-  ),
+      indexHashtags,
+    ),
   createCommentAudio: new CreateKaryaCommentAudioUseCase(
     karyaRepo,
     pronunciationStorage,
@@ -1702,15 +1760,17 @@ export const karyaCommentController = new KaryaCommentController({
     commentBlocklistRepo,
     recordAbuseSignal,
     activityEvents,
-  ),
+      indexHashtags,
+    ),
   updateComment: new UpdateKaryaCommentUseCase(
     karyaRepo,
     auditRepo,
     commentBlocklistRepo,
     recordAbuseSignal,
-  ),
-  deleteComment: new DeleteKaryaCommentUseCase(karyaRepo),
-  takedownComment: new TakedownKaryaCommentUseCase(karyaRepo, auditRepo),
+      indexHashtags,
+    ),
+  deleteComment: new DeleteKaryaCommentUseCase(karyaRepo, indexHashtags),
+  takedownComment: new TakedownKaryaCommentUseCase(karyaRepo, auditRepo, indexHashtags),
   ugcLemmaLinks: ugcCommentLemmaRepo,
 });
 export const kreatorController = new KreatorController(
@@ -1748,6 +1808,11 @@ export const tujumanController = new TujumanController(
   ),
   new TujumanShareReaderImpl(db),
 );
+export const merangkaiUseCases = new MerangkaiUseCases(
+  new MerangkaiRepositoryImpl(db),
+  env.MERANGKAI_DAILY_SECRET ?? 'dev-merangkai-daily',
+);
+export const merangkaiController = new MerangkaiController(merangkaiUseCases);
 export const usahaClaimUseCases = new UsahaClaimUseCases(
   usahaClaimRepo,
   usahaRepo,
@@ -1810,6 +1875,7 @@ export const culinaryController = new CulinaryController(
       recordAbuseSignal,
       activityEvents,
       stickerRepo,
+      indexHashtags,
     ),
     createCommentAudio: new CreateCuisineCommentAudioUseCase(
       culinaryRepo,
@@ -1818,15 +1884,17 @@ export const culinaryController = new CulinaryController(
       commentBlocklistRepo,
       recordAbuseSignal,
       activityEvents,
+      indexHashtags,
     ),
     updateComment: new UpdateCuisineCommentUseCase(
       culinaryRepo,
       auditRepo,
       commentBlocklistRepo,
       recordAbuseSignal,
+      indexHashtags,
     ),
-    deleteComment: new DeleteCuisineCommentUseCase(culinaryRepo),
-    takedownComment: new TakedownCuisineCommentUseCase(culinaryRepo, auditRepo),
+    deleteComment: new DeleteCuisineCommentUseCase(culinaryRepo, indexHashtags),
+    takedownComment: new TakedownCuisineCommentUseCase(culinaryRepo, auditRepo, indexHashtags),
     ugcLemmaLinks: ugcCommentLemmaRepo,
   },
   recordEntityChange,
@@ -2081,15 +2149,17 @@ export const photoCommentController = new PhotoCommentController({
       notifyUser,
       pushCooldown: photoCommentPushCooldown,
     },
-  ),
+      indexHashtags,
+    ),
   updateComment: new UpdatePhotoCommentUseCase(
     photoCommentRepo,
     auditRepo,
     commentBlocklistRepo,
     recordAbuseSignal,
-  ),
-  deleteComment: new DeletePhotoCommentUseCase(photoCommentRepo),
-  takedownComment: new TakedownPhotoCommentUseCase(photoCommentRepo, auditRepo),
+      indexHashtags,
+    ),
+  deleteComment: new DeletePhotoCommentUseCase(photoCommentRepo, indexHashtags),
+  takedownComment: new TakedownPhotoCommentUseCase(photoCommentRepo, auditRepo, indexHashtags),
   ugcLemmaLinks: ugcCommentLemmaRepo,
 });
 export const welcomeCommentRepo = new WelcomeCommentRepositoryImpl(db);
@@ -2107,15 +2177,17 @@ export const welcomeCommentController = new WelcomeCommentController({
     notifyUser,
     welcomeCommentPushCooldown,
     userBlockRepo,
-  ),
+      indexHashtags,
+    ),
   update: new UpdateWelcomeCommentUseCase(
     welcomeCommentRepo,
     auditRepo,
     commentBlocklistRepo,
     recordAbuseSignal,
-  ),
-  delete: new DeleteWelcomeCommentUseCase(welcomeCommentRepo),
-  takedown: new TakedownWelcomeCommentUseCase(welcomeCommentRepo, auditRepo),
+      indexHashtags,
+    ),
+  delete: new DeleteWelcomeCommentUseCase(welcomeCommentRepo, indexHashtags),
+  takedown: new TakedownWelcomeCommentUseCase(welcomeCommentRepo, auditRepo, indexHashtags),
   users: userRepo,
 });
 export const discussionReplyPushCooldown = new DiscussionReplyPushCooldownGate(
@@ -2159,7 +2231,8 @@ export const commentController = new CommentController({
     activityEvents,
     stickerRepo,
     explorationGroupNotifier,
-  ),
+      indexHashtags,
+    ),
   createAudio: new CreateCommentAudioUseCase(
     commentRepo,
     wordRepo,
@@ -2173,7 +2246,8 @@ export const commentController = new CommentController({
     recordAbuseSignal,
     activityEvents,
     explorationGroupNotifier,
-  ),
+      indexHashtags,
+    ),
   attachImage: new AttachCommentImageUseCase(
     commentRepo,
     auditRepo,
@@ -2197,7 +2271,7 @@ export const commentController = new CommentController({
     recordAbuseSignal,
   ),
   listByWord: new ListWordCommentsUseCase(commentRepo),
-  delete: new DeleteCommentUseCase(commentRepo, auditRepo),
+  delete: new DeleteCommentUseCase(commentRepo, auditRepo, indexHashtags),
   update: new UpdateCommentUseCase(
     commentRepo,
     wordRepo,
@@ -2205,7 +2279,8 @@ export const commentController = new CommentController({
     commentBlocklistRepo,
     recordAbuseSignal,
     ugcCommentLemmaRepo,
-  ),
+      indexHashtags,
+    ),
   editHistory: new GetCommentEditHistoryUseCase(commentRepo),
   listAdmin: new ListAdminCommentsUseCase(commentRepo),
   listMine: new ListMyCommentsUseCase(commentRepo),
@@ -2213,7 +2288,8 @@ export const commentController = new CommentController({
     commentRepo,
     auditRepo,
     recordAbuseSignal,
-  ),
+      indexHashtags,
+    ),
   uncensor: new UncensorCommentUseCase(commentRepo, auditRepo),
   createUploadCredentials: commentUploadCredentials,
 });
@@ -2237,8 +2313,10 @@ export const bookmarkController = new BookmarkController({
 
 export const publicUserRepo = new PublicUserRepositoryImpl(db);
 export const userController = new UserController({
-  getPublicProfile: new GetPublicProfileUseCase(publicUserRepo, (userId) =>
-    aboutRepo.findActiveSponsorshipByUserId(userId),
+  getPublicProfile: new GetPublicProfileUseCase(
+    publicUserRepo,
+    (userId) => aboutRepo.findActiveSponsorshipByUserId(userId),
+    (viewerId, userId) => userFollowRepo.relationForViewer(viewerId, userId),
   ),
   getPublicActivity: new GetPublicActivityUseCase(
     publicUserRepo,

@@ -66,15 +66,21 @@ export function registerTuturAdatRoutes(
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
       di.activityEvents,
+      di.indexHashtags,
     ),
     updateComment: new UpdateTuturAdatCommentUseCase(
       repo,
       di.auditRepo,
       di.commentBlocklistRepo,
       di.recordAbuseSignal,
+      di.indexHashtags,
     ),
-    deleteComment: new DeleteTuturAdatCommentUseCase(repo),
-    takedownComment: new TakedownTuturAdatCommentUseCase(repo, di.auditRepo),
+    deleteComment: new DeleteTuturAdatCommentUseCase(repo, di.indexHashtags),
+    takedownComment: new TakedownTuturAdatCommentUseCase(
+      repo,
+      di.auditRepo,
+      di.indexHashtags,
+    ),
     submitContribution: new SubmitTuturAdatContributionUseCase(
       repo,
       di.auditRepo,

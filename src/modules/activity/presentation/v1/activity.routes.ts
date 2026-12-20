@@ -11,6 +11,7 @@ import {
   listActivityQuerySchema,
   listActivityResponseSchema,
   recordCardShareResponseSchema,
+  shareWordCardToFeedResponseSchema,
   updateActivityVisibilityBodySchema,
   updateActivityVisibilityResponseSchema,
 } from './validators/activity.validator';
@@ -119,18 +120,16 @@ export function createCardShareRoutes(deps: {
   const routes = createOpenApiApp();
   // ponytail: tanpa gate scope klien; scope baru butuh token ulang di app lama.
   // Dampak maksimal: baris feed palsu milik user sendiri, dibatasi dedupe 24 jam + rate limit.
-  routes.use(
-    '/:id/card-shares',
-    deps.authenticate,
-    rateLimit({
-      points: 30,
-      duration: 3600,
-      keyFn: (c) => {
-        const user = (c.get('user') as AuthUser | undefined) ?? null;
-        return `card-share:${user?.user_id ?? 'unknown'}`;
-      },
-    }),
-  );
+  const cardShareRateLimit = rateLimit({
+    points: 30,
+    duration: 3600,
+    keyFn: (c) => {
+      const user = (c.get('user') as AuthUser | undefined) ?? null;
+      return `card-share:${user?.user_id ?? 'unknown'}`;
+    },
+  });
+  routes.use('/:id/card-shares', deps.authenticate, cardShareRateLimit);
+  routes.use('/:id/card-shares/feed', deps.authenticate, cardShareRateLimit);
 
   const recordRoute = createRoute({
     method: 'post',
@@ -152,6 +151,34 @@ export function createCardShareRoutes(deps: {
 
   routes.openapi(recordRoute, ((c: any) =>
     deps.controller.recordCardShare(c, c.req.valid('param').id)) as never);
+
+  const feedRoute = createRoute({
+    method: 'post',
+    path: '/:id/card-shares/feed',
+    tags: ['Activity', 'Words'],
+    summary: 'Bagikan kartu kata ke linimasa dengan gambar (login)',
+    description:
+      'Unggah PNG kartu hasil render app. Menulis/memperbarui event `card_shared` ' +
+      'hari itu (dedupe per user+kata per hari); gambar + caption opsional di payload.',
+    request: { params: z.object({ id: opaqueId }) },
+    responses: {
+      201: {
+        description: 'Tercatat (baris word_card_shares baru)',
+        content: json(shareWordCardToFeedResponseSchema),
+      },
+      200: {
+        description: 'Event diperbarui (sudah tercatat 24 jam terakhir)',
+        content: json(shareWordCardToFeedResponseSchema),
+      },
+      400: { description: 'Validasi / gambar tidak valid', content: json(errorResponseSchema) },
+      401: { description: 'Token tidak ada/invalid', content: json(errorResponseSchema) },
+      404: { description: 'Kata tidak ditemukan', content: json(errorResponseSchema) },
+      429: { description: 'Rate limit', content: json(errorResponseSchema) },
+    },
+  });
+
+  routes.openapi(feedRoute, ((c: any) =>
+    deps.controller.shareWordCardToFeed(c, c.req.valid('param').id)) as never);
 
   return routes;
 }

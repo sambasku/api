@@ -65,12 +65,14 @@ export class TujumanController {
       ]);
     }
     const file = part as File;
+    const captionRaw = typeof body['caption'] === 'string' ? body['caption'] : null;
     const data = await this.shareWinUc.execute({
       userId,
       puzzleId,
       bytes: new Uint8Array(await file.arrayBuffer()),
       mimeType: file.type || null,
       filename: file.name || null,
+      caption: captionRaw,
     });
     return c.json({
       success: true as const,
@@ -90,12 +92,17 @@ export class TujumanController {
         id: share.id,
         mode: share.mode,
         copy: share.copy,
+        caption: share.caption ?? null,
         image_url: share.imageUrl,
         occurred_at: share.occurredAt.toISOString(),
         actor: {
           username: share.actor.username,
           display_name: share.actor.displayName,
           avatar_url: share.actor.avatarUrl,
+          is_verifier: share.actor.isVerifier,
+          is_sponsor: share.actor.isSponsor,
+          sponsor_tier: share.actor.sponsorTier,
+          displayed_role_badge: share.actor.displayedRoleBadge,
         },
       },
     });

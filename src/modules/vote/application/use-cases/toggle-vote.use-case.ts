@@ -113,38 +113,45 @@ export class ToggleVoteUseCase {
     );
 
     if (result.myVote !== null) {
-      // Event feed: vote tayang sebagai aktivitas. targetWordId diresolve
-      // best-effort; vote comment punya wordId lewat komentar induk, vote
-      // meaning lewat makna induk.
+      // Satu resolve pemilik/lemma untuk feed + notify (hindari query ganda).
       const feedTargetTypes: VoteTargetType[] = ['comment', 'meaning'];
-      if (this.activityEvents && feedTargetTypes.includes(targetType)) {
-        const resolved = await this.voteRepo
-          .resolveWordOwnerForVoteTarget({ entityType: targetType, entityId: targetId })
-          .catch(() => null);
-        if (resolved?.wordId) {
-          // Copy feed dibekukan di momen kejadian (#94): arah dari nilai vote
-          // final (bukan live read saat render) - flip arah menimpa lewat
-          // dedupe key sama. Format selaras publicSummary profil.
-          const payload =
-            result.myVote === -1
-              ? `"${resolved.lemma}" perlu dicek ulang`
-              : `"${resolved.lemma}" sudah pas`;
-          await this.activityEvents.safe({
-            kind: targetType === 'meaning' ? 'vote_meaning' : 'vote_comment',
-            actorId: cmd.userId,
-            targetWordId: resolved.wordId,
-            targetId,
-            // Satu event per user+target terakhir: flip arah menimpa copy.
-            dedupeKey: `vote:${cmd.userId}:${targetType}:${targetId}`,
-            payload,
-          });
-        }
+      const resolved =
+        this.activityEvents || this.inbox || this.notifyUser
+          ? await this.voteRepo
+              .resolveWordOwnerForVoteTarget({
+                entityType: targetType,
+                entityId: targetId,
+              })
+              .catch(() => null)
+          : null;
+      if (
+        this.activityEvents &&
+        feedTargetTypes.includes(targetType) &&
+        resolved?.wordId
+      ) {
+        // Copy feed dibekukan di momen kejadian (#94): arah dari nilai vote
+        // final (bukan live read saat render) - flip arah menimpa lewat
+        // dedupe key sama. Format selaras publicSummary profil.
+        const payload =
+          result.myVote === -1
+            ? `"${resolved.lemma}" perlu dicek ulang`
+            : `"${resolved.lemma}" sudah pas`;
+        await this.activityEvents.safe({
+          kind: targetType === 'meaning' ? 'vote_meaning' : 'vote_comment',
+          actorId: cmd.userId,
+          targetWordId: resolved.wordId,
+          targetId,
+          // Satu event per user+target terakhir: flip arah menimpa copy.
+          dedupeKey: `vote:${cmd.userId}:${targetType}:${targetId}`,
+          payload,
+        });
       }
       await this.notifyWordOwner({
         actorId: cmd.userId,
         targetType,
         targetId,
         value: result.myVote,
+        resolved,
       });
     } else if (
       this.activityEvents &&
@@ -190,14 +197,21 @@ export class ToggleVoteUseCase {
     targetType: VoteTargetType;
     targetId: string;
     value: 1 | -1;
+    /** Hasil resolve dari execute - hindari query ulang. */
+    resolved?: Awaited<
+      ReturnType<VoteRepository['resolveWordOwnerForVoteTarget']>
+    > | null;
   }): Promise<void> {
     if (!this.inbox && !this.notifyUser) return;
 
     try {
-      const resolved = await this.voteRepo.resolveWordOwnerForVoteTarget({
-        entityType: input.targetType,
-        entityId: input.targetId,
-      });
+      const resolved =
+        input.resolved !== undefined
+          ? input.resolved
+          : await this.voteRepo.resolveWordOwnerForVoteTarget({
+              entityType: input.targetType,
+              entityId: input.targetId,
+            });
       if (!resolved?.ownerUserId) return;
       if (resolved.ownerUserId === input.actorId) return;
       if (
