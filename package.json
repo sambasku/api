@@ -21,6 +21,7 @@
     "seed:reference": "tsx src/scripts/seed-reference.ts",
     "seed:achievements": "tsx src/scripts/seed-achievements.ts",
     "scan:achievements": "tsx src/scripts/scan-achievements.ts",
+    "audit:merangkai-pool": "tsx src/scripts/audit-merangkai-pool.ts",
     "sync:feed-trending": "tsx src/scripts/sync-feed-trending.ts",
     "sync:hashtag-trending": "tsx src/scripts/sync-hashtag-trending.ts",
     "sync:hot-viewed-slots": "tsx src/scripts/sync-hot-viewed-slots.ts",

@@ -1,0 +1,46 @@
+import { describe, it, expect, vi } from 'vitest';
+import { MerangkaiUseCases } from '../../application/merangkai.use-cases';
+import type { MerangkaiRepository, MerangkaiSessionRecord } from '../../domain/repositories/merangkai.repository';
+
+function session(overrides: Partial<MerangkaiSessionRecord> = {}): MerangkaiSessionRecord {
+  const now = new Date('2026-01-01T12:00:00Z');
+  return {
+    id: 'sess1',
+    viewerKey: 'd:dev',
+    mode: 'challenge',
+    status: 'in_progress',
+    board: Array(36).fill('A'),
+    found: [],
+    privateState: { pool_normalized: ['KATA'], reserve_queue: [] },
+    targetCount: 5,
+    endsAt: new Date('2026-01-01T12:01:00Z'),
+    comboStreak: 0,
+    lastWordAt: null,
+    expiresAt: new Date(now.getTime() + 3600_000),
+    ...overrides,
+  };
+}
+
+describe('MerangkaiUseCases syncSessionLifecycle', () => {
+  it('GET session marks challenge lost when endsAt passed', async () => {
+    const row = session({
+      endsAt: new Date('2026-01-01T11:59:00Z'),
+    });
+    const updateSession = vi.fn(async () => {});
+    const repo = {
+      findSession: vi.fn(async () => row),
+      updateSession,
+    } as unknown as MerangkaiRepository;
+
+    const uc = new MerangkaiUseCases(repo);
+    const wire = await uc.getSession({
+      sessionId: row.id,
+      viewerKey: row.viewerKey,
+      now: new Date('2026-01-01T12:00:00Z'),
+    });
+
+    expect(updateSession).toHaveBeenCalledOnce();
+    expect(wire.status).toBe('lost');
+    expect(wire.seconds_remaining).toBe(0);
+  });
+});

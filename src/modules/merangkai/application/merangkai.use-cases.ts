@@ -118,7 +118,7 @@ export class MerangkaiUseCases {
     if (!row) {
       throw new NotFoundError('SESSION_NOT_FOUND', 'Sesi Merangkai tidak ditemukan.');
     }
-    this.refreshExpired(row, now);
+    await this.syncSessionLifecycle(row, now);
     const base = this.toStartWire(row, now);
     return {
       ...base,
@@ -149,7 +149,7 @@ export class MerangkaiUseCases {
     if (!row) {
       throw new NotFoundError('SESSION_NOT_FOUND', 'Sesi Merangkai tidak ditemukan.');
     }
-  this.refreshExpired(row, now);
+    await this.syncSessionLifecycle(row, now);
 
     if (row.status !== 'in_progress') {
       const fail: MerangkaiSubmitWire = { ok: false, code: 'SESSION_GONE' };
@@ -162,30 +162,6 @@ export class MerangkaiUseCases {
     }
 
     if (row.expiresAt.getTime() <= now.getTime()) {
-      const fail: MerangkaiSubmitWire = { ok: false, code: 'SESSION_GONE' };
-      await this.repo.saveSubmit({
-        submitId: input.submitId,
-        sessionId: row.id,
-        response: fail,
-      });
-      return fail;
-    }
-
-    if (
-      row.mode === 'challenge' &&
-      row.endsAt &&
-      row.endsAt.getTime() <= now.getTime()
-    ) {
-      await this.repo.updateSession({
-        id: row.id,
-        board: row.board,
-        found: row.found,
-        privateState: row.privateState,
-        status: 'lost',
-        comboStreak: row.comboStreak,
-        lastWordAt: row.lastWordAt,
-        endsAt: row.endsAt,
-      });
       const fail: MerangkaiSubmitWire = { ok: false, code: 'SESSION_GONE' };
       await this.repo.saveSubmit({
         submitId: input.submitId,
@@ -386,14 +362,34 @@ export class MerangkaiUseCases {
     return Math.max(0, Math.ceil((row.endsAt.getTime() - now.getTime()) / 1000));
   }
 
-  private refreshExpired(
+  /** Persist expired session TTL atau challenge timeout (timer server). */
+  private async syncSessionLifecycle(
     row: NonNullable<Awaited<ReturnType<MerangkaiRepository['findSession']>>>,
     now: Date,
-  ): void {
+  ): Promise<void> {
     if (row.status !== 'in_progress') return;
+    let next: MerangkaiSessionStatus | null = null;
     if (row.expiresAt.getTime() <= now.getTime()) {
-      row.status = 'expired';
+      next = 'expired';
+    } else if (
+      row.mode === 'challenge' &&
+      row.endsAt &&
+      row.endsAt.getTime() <= now.getTime()
+    ) {
+      next = 'lost';
     }
+    if (!next) return;
+    row.status = next;
+    await this.repo.updateSession({
+      id: row.id,
+      board: row.board,
+      found: row.found,
+      privateState: row.privateState,
+      status: next,
+      comboStreak: row.comboStreak,
+      lastWordAt: row.lastWordAt,
+      endsAt: row.endsAt,
+    });
   }
 
   private toStartWire(
