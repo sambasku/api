@@ -3,6 +3,7 @@ import type { AppDatabase } from '@/shared/database/drizzle/client';
 import {
   dataProviders,
   dataStatistics,
+  statisticCategories,
 } from '@/shared/database/drizzle/schema/data-statistics.schema';
 import { ConflictError } from '@/shared/errors/app-error';
 import { generateId } from '@/shared/utils/ulid';
@@ -12,19 +13,25 @@ import type {
   DataProvider,
   DataStatistic,
   DataStatisticWithProvider,
+  StatisticCategory,
+  StatisticCategoryFacet,
+  StatisticCategoryRef,
 } from '../domain/entities/statistic.entity';
 import type {
   CreateDataProviderInput,
   CreateDataStatisticInput,
+  CreateStatisticCategoryInput,
   ListEnabledStatisticsPageInput,
   ListEnabledStatisticsPageResult,
   StatisticRepository,
   UpdateDataProviderInput,
   UpdateDataStatisticInput,
+  UpdateStatisticCategoryInput,
 } from '../domain/repositories/statistic.repository';
 
 type ProviderRow = typeof dataProviders.$inferSelect;
 type StatisticRow = typeof dataStatistics.$inferSelect;
+type CategoryRow = typeof statisticCategories.$inferSelect;
 
 /** Filter daftar publik: hanya `join.local.entity`; legacy entity NULL = kecamatan saja. */
 function sqlGeoScopeCatalogFilter(scope: StatisticGeoEntity): SQL {
@@ -50,11 +57,28 @@ function mapProvider(row: ProviderRow): DataProvider {
   };
 }
 
+function mapCategory(row: CategoryRow): StatisticCategory {
+  return {
+    id: row.id,
+    slug: row.slug,
+    label: row.label,
+    sortOrder: row.sortOrder,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt ?? null,
+  };
+}
+
+function mapCategoryRef(row: CategoryRow | null | undefined): StatisticCategoryRef | null {
+  if (!row) return null;
+  return { slug: row.slug, label: row.label };
+}
+
 function mapStatistic(row: StatisticRow): DataStatistic {
   return {
     id: row.id,
     slug: row.slug,
     providerId: row.providerId,
+    categoryId: row.categoryId ?? null,
     enabled: row.enabled === 1,
     geoScope: row.geoScope as DataStatistic['geoScope'],
     outputKind: row.outputKind as DataStatistic['outputKind'],
@@ -77,8 +101,104 @@ function isUniqueError(e: unknown): boolean {
   return msg.includes('UNIQUE') || msg.includes('unique');
 }
 
+function withProviderCategory(
+  statistic: StatisticRow,
+  provider: ProviderRow,
+  category: CategoryRow | null | undefined,
+): DataStatisticWithProvider {
+  return {
+    ...mapStatistic(statistic),
+    provider: mapProvider(provider),
+    category: mapCategoryRef(category),
+  };
+}
+
 export class StatisticRepositoryImpl implements StatisticRepository {
   constructor(private readonly db: AppDatabase) {}
+
+  async listCategories(): Promise<StatisticCategory[]> {
+    const rows = await this.db
+      .select()
+      .from(statisticCategories)
+      .orderBy(statisticCategories.sortOrder, statisticCategories.label);
+    return rows.map(mapCategory);
+  }
+
+  async findCategoryById(id: string): Promise<StatisticCategory | null> {
+    const [row] = await this.db
+      .select()
+      .from(statisticCategories)
+      .where(eq(statisticCategories.id, id))
+      .limit(1);
+    return row ? mapCategory(row) : null;
+  }
+
+  async findCategoryBySlug(slug: string): Promise<StatisticCategory | null> {
+    const [row] = await this.db
+      .select()
+      .from(statisticCategories)
+      .where(eq(statisticCategories.slug, slug))
+      .limit(1);
+    return row ? mapCategory(row) : null;
+  }
+
+  async countStatisticsUsingCategory(categoryId: string): Promise<number> {
+    const [row] = await this.db
+      .select({ n: sql<number>`count(*)` })
+      .from(dataStatistics)
+      .where(eq(dataStatistics.categoryId, categoryId));
+    return Number(row?.n ?? 0);
+  }
+
+  async createCategory(input: CreateStatisticCategoryInput): Promise<StatisticCategory> {
+    const id = generateId();
+    try {
+      await this.db.insert(statisticCategories).values({
+        id,
+        slug: input.slug,
+        label: input.label,
+        sortOrder: input.sortOrder ?? 0,
+      });
+    } catch (e) {
+      if (isUniqueError(e)) {
+        throw new ConflictError('CATEGORY_SLUG_TAKEN', 'Slug kategori sudah dipakai');
+      }
+      throw e;
+    }
+    const created = await this.findCategoryById(id);
+    if (!created) throw new Error('Category create gagal');
+    return created;
+  }
+
+  async updateCategory(input: UpdateStatisticCategoryInput): Promise<StatisticCategory | null> {
+    const existing = await this.findCategoryById(input.id);
+    if (!existing) return null;
+    const values: Partial<typeof statisticCategories.$inferInsert> = { updatedAt: new Date() };
+    if (input.slug !== undefined) values.slug = input.slug;
+    if (input.label !== undefined) values.label = input.label;
+    if (input.sortOrder !== undefined) values.sortOrder = input.sortOrder;
+    try {
+      await this.db
+        .update(statisticCategories)
+        .set(values)
+        .where(eq(statisticCategories.id, input.id));
+    } catch (e) {
+      if (isUniqueError(e)) {
+        throw new ConflictError('CATEGORY_SLUG_TAKEN', 'Slug kategori sudah dipakai');
+      }
+      throw e;
+    }
+    return this.findCategoryById(input.id);
+  }
+
+  async deleteCategory(id: string): Promise<boolean> {
+    const n = await this.countStatisticsUsingCategory(id);
+    if (n > 0) return false;
+    const res = await this.db
+      .delete(statisticCategories)
+      .where(eq(statisticCategories.id, id));
+    return (res.rowsAffected ?? 0) > 0;
+  }
 
   async createProvider(input: CreateDataProviderInput): Promise<DataProvider> {
     const id = generateId();
@@ -136,6 +256,7 @@ export class StatisticRepositoryImpl implements StatisticRepository {
         id,
         slug: input.slug,
         providerId: input.providerId,
+        categoryId: input.categoryId ?? null,
         enabled: input.enabled ? 1 : 0,
         geoScope: input.geoScope,
         outputKind: input.outputKind,
@@ -165,6 +286,7 @@ export class StatisticRepositoryImpl implements StatisticRepository {
     if (!existing) return null;
     const values: Partial<typeof dataStatistics.$inferInsert> = { updatedAt: new Date() };
     if (input.providerId !== undefined) values.providerId = input.providerId;
+    if (input.categoryId !== undefined) values.categoryId = input.categoryId;
     if (input.enabled !== undefined) values.enabled = input.enabled ? 1 : 0;
     if (input.geoScope !== undefined) values.geoScope = input.geoScope;
     if (input.outputKind !== undefined) values.outputKind = input.outputKind;
@@ -204,13 +326,15 @@ export class StatisticRepositoryImpl implements StatisticRepository {
       .select({
         statistic: dataStatistics,
         provider: dataProviders,
+        category: statisticCategories,
       })
       .from(dataStatistics)
       .innerJoin(dataProviders, eq(dataStatistics.providerId, dataProviders.id))
+      .leftJoin(statisticCategories, eq(dataStatistics.categoryId, statisticCategories.id))
       .where(eq(dataStatistics.slug, slug))
       .limit(1);
     if (!row) return null;
-    return { ...mapStatistic(row.statistic), provider: mapProvider(row.provider) };
+    return withProviderCategory(row.statistic, row.provider, row.category);
   }
 
   async listEnabledStatisticsPage(
@@ -219,6 +343,9 @@ export class StatisticRepositoryImpl implements StatisticRepository {
     const conds: SQL[] = [eq(dataStatistics.enabled, 1)];
     if (input.geoScope) {
       conds.push(sqlGeoScopeCatalogFilter(input.geoScope));
+    }
+    if (input.categorySlug) {
+      conds.push(eq(statisticCategories.slug, input.categorySlug));
     }
     const rawQ = input.q?.trim();
     // Relevansi: kecocokan di judul (0) di atas kecocokan hanya di provider (1).
@@ -260,19 +387,20 @@ export class StatisticRepositoryImpl implements StatisticRepository {
       .select({
         statistic: dataStatistics,
         provider: dataProviders,
+        category: statisticCategories,
         rank: sql<number>`${rank}`.as('rel'),
       })
       .from(dataStatistics)
       .innerJoin(dataProviders, eq(dataStatistics.providerId, dataProviders.id))
+      .leftJoin(statisticCategories, eq(dataStatistics.categoryId, statisticCategories.id))
       .where(and(...conds))
       .orderBy(sql`rel asc`, desc(dataStatistics.createdAt), desc(dataStatistics.id))
       .limit(input.limit + 1);
     const hasMore = rows.length > input.limit;
     const page = hasMore ? rows.slice(0, input.limit) : rows;
-    const items = page.map((r) => ({
-      ...mapStatistic(r.statistic),
-      provider: mapProvider(r.provider),
-    }));
+    const items = page.map((r) =>
+      withProviderCategory(r.statistic, r.provider, r.category),
+    );
     const last = page[page.length - 1];
     return {
       items,
@@ -283,15 +411,37 @@ export class StatisticRepositoryImpl implements StatisticRepository {
     };
   }
 
+  async listEnabledCategoryFacets(): Promise<StatisticCategoryFacet[]> {
+    const rows = await this.db
+      .select({
+        slug: statisticCategories.slug,
+        label: statisticCategories.label,
+        sortOrder: statisticCategories.sortOrder,
+        count: sql<number>`count(${dataStatistics.id})`.as('cnt'),
+      })
+      .from(statisticCategories)
+      .innerJoin(dataStatistics, eq(dataStatistics.categoryId, statisticCategories.id))
+      .where(eq(dataStatistics.enabled, 1))
+      .groupBy(statisticCategories.id)
+      .orderBy(statisticCategories.sortOrder, statisticCategories.label);
+    return rows.map((r) => ({
+      slug: r.slug,
+      label: r.label,
+      count: Number(r.count),
+    }));
+  }
+
   async listAllStatistics(): Promise<DataStatisticWithProvider[]> {
     const rows = await this.db
       .select({
         statistic: dataStatistics,
         provider: dataProviders,
+        category: statisticCategories,
       })
       .from(dataStatistics)
       .innerJoin(dataProviders, eq(dataStatistics.providerId, dataProviders.id))
+      .leftJoin(statisticCategories, eq(dataStatistics.categoryId, statisticCategories.id))
       .orderBy(desc(dataStatistics.createdAt));
-    return rows.map((r) => ({ ...mapStatistic(r.statistic), provider: mapProvider(r.provider) }));
+    return rows.map((r) => withProviderCategory(r.statistic, r.provider, r.category));
   }
 }

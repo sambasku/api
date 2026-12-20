@@ -27,6 +27,7 @@ function saved(slug: string): DataStatistic {
     id: '01STATISTIC00000000000001',
     slug,
     providerId: '01PROVIDER000000000000001',
+    categoryId: null,
     enabled: false,
     geoScope: 'kecamatan',
     outputKind: 'chart',
@@ -46,6 +47,13 @@ function saved(slug: string): DataStatistic {
 
 function makeRepo(taken: Set<string>): StatisticRepository {
   return {
+    listCategories: vi.fn(),
+    findCategoryById: vi.fn(),
+    findCategoryBySlug: vi.fn(),
+    countStatisticsUsingCategory: vi.fn(),
+    createCategory: vi.fn(),
+    updateCategory: vi.fn(),
+    deleteCategory: vi.fn(),
     createProvider: vi.fn(),
     updateProvider: vi.fn(),
     findProviderById: vi.fn().mockResolvedValue({ id: '01PROVIDER000000000000001' }),
@@ -56,6 +64,7 @@ function makeRepo(taken: Set<string>): StatisticRepository {
     findStatisticById: vi.fn(),
     findStatisticBySlug: vi.fn(),
     listEnabledStatisticsPage: vi.fn(),
+    listEnabledCategoryFacets: vi.fn(),
     listAllStatistics: vi.fn(),
   };
 }

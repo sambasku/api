@@ -542,6 +542,8 @@ export function applyOps(
   const results: OpResult[] = [];
   const history: HistoryEntry[] = [];
   const conflicted: ConflictEntry[] = [];
+  /** Rev baris saat entitas pertama kali disentuh dalam batch push ini. */
+  const batchEntryRev = new Map<string, number>();
   const changed: ApplyResult['changed'] = {
     tree: false,
     persons: [],
@@ -561,7 +563,9 @@ export function applyOps(
     }
     seen.add(op.op_id);
     const before = snapshotBefore(model, op);
-    // Konflik: klien mengedit dari rev lama. Apply tetap (LWW); laporkan saja.
+    // Konflik: klien mengedit dari rev lama (sebelum batch ini). Apply tetap
+    // (LWW); laporkan saja. Rev yang naik dari op lain dalam batch yang sama
+    // tidak dianggap konflik (satu user, beberapa edit berurutan).
     if (
       op.action === 'upsert' &&
       op.entity !== 'tree' &&
@@ -569,15 +573,21 @@ export function applyOps(
       typeof before === 'object' &&
       before !== null &&
       'rev' in before &&
-      typeof (before as { rev: unknown }).rev === 'number' &&
-      op.base_rev < (before as { rev: number }).rev
+      typeof (before as { rev: unknown }).rev === 'number'
     ) {
-      conflicted.push({
-        entity: op.entity,
-        id: keyOf(op),
-        mine: { ...(op.fields ?? {}) },
-        theirs: before,
-      });
+      const entityKey = keyOf(op);
+      if (!batchEntryRev.has(entityKey)) {
+        batchEntryRev.set(entityKey, (before as { rev: number }).rev);
+      }
+      const baselineRev = batchEntryRev.get(entityKey)!;
+      if (op.base_rev < baselineRev) {
+        conflicted.push({
+          entity: op.entity,
+          id: entityKey,
+          mine: { ...(op.fields ?? {}) },
+          theirs: before,
+        });
+      }
     }
     const { code, changed: didChange } = applyOp(model, op, ctx);
     results.push({ op_id: op.op_id, code, changed: didChange, duplicate: false });

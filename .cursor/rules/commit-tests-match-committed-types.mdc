@@ -1,0 +1,41 @@
+---
+description: Sebelum commit/push API, test mock dan tsc harus match tipe di commit (bukan WIP entity/repo lokal)
+globs: api/src/**/*.ts,api/src/**/__tests__/**
+alwaysApply: false
+---
+
+# API commit: test mengikuti tipe yang ikut di-commit
+
+`noUnusedLocals` + CI `pnpm typecheck` membaca **seluruh** proyek. Test file
+yang di-commit wajib selaras dengan **interface yang sama** di commit itu.
+
+## Aturan
+
+1. **`makeRepo` / mock repository** - hanya method yang ada di
+   `StatisticRepository` **pada branch yang akan di-push**. Jangan sisakan
+   `listCategories` di test kalau commit belum menambah kategori ke interface.
+2. **`makeRow` / fixture entity** - hanya field yang ada di
+   `DataStatisticWithProvider` di commit itu. Jangan `categoryId` / `category`
+   kalau entity commit belum punya kolom itu.
+3. **WIP lokal** - `statistic.repository.ts` / entity dengan kategori di disk
+   tapi tidak di commit membuat `tsc` lokal palsu. Sebelum push slice sempit:
+   `git stash push -m wip -- <file wip>` lalu `pnpm exec tsc --noEmit`, atau
+   verifikasi dengan `git show HEAD:path` + test yang akan di-commit.
+
+## Gate cepat (statistik)
+
+```bash
+cd api
+pnpm exec tsc --noEmit
+pnpm exec vitest run src/modules/statistics/__tests__/unit/
+```
+
+## Slice commit statistik
+
+| Commit berisi | Jangan di test commit yang sama |
+| --- | --- |
+| URL template + `get-statistic` | Field/mock kategori |
+| Kategori (migration + repo + routes) | Boleh `categoryId`, `listCategories` |
+
+Kalau ragu: `git diff --cached --name-only` lalu pastikan test hanya assert
+perilaku file dalam daftar itu.

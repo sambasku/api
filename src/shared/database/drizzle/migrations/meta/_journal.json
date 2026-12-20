@@ -2031,6 +2031,13 @@
       "when": 1802238814000,
       "tag": "0289_data_statistics_source_page_url",
       "breakpoints": true
+    },
+    {
+      "idx": 290,
+      "version": "6",
+      "when": 1802238815000,
+      "tag": "0290_statistic_categories",
+      "breakpoints": true
     }
   ]
 }

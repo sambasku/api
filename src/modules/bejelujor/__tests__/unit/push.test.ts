@@ -100,6 +100,23 @@ describe('BejelujorSyncService.push', () => {
     expect(JSON.parse(history[0]!.beforeJson!).name).toBe('Y');
   });
 
+  it('dua op berturut pada orang sama dalam satu push: tidak conflicted palsu', async () => {
+    const ctx = await setup();
+    const { service, ids } = ctx;
+    const res = await service.push(OWNER, ids.tree, {
+      ops: [
+        op({ entity: 'person', action: 'upsert', id: ids.a, base_rev: 1, fields: { name: 'A1' } }),
+        op({ entity: 'person', action: 'upsert', id: ids.a, base_rev: 1, fields: { nickname: 'A2' } }),
+      ],
+    });
+    expect(res.rejected).toEqual([]);
+    expect(res.conflicted).toEqual([]);
+    expect(res.applied).toHaveLength(2);
+    const row = await personRow(ctx, ids.a);
+    expect(row.name).toBe('A1');
+    expect(row.nickname).toBe('A2');
+  });
+
   it('base_rev lama: apply tetap dan conflicted terisi', async () => {
     const ctx = await setup();
     const { service, ids } = ctx;

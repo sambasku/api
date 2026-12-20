@@ -18,7 +18,7 @@ import {
   probeAstV2,
   sanitizeAstForWire,
 } from '../../domain/ast-v2';
-import type { DataProvider } from '../../domain/entities/statistic.entity';
+import type { DataProvider, StatisticCategoryRef } from '../../domain/entities/statistic.entity';
 import type {
   ListEnabledStatisticsPageInput,
   StatisticRepository,
@@ -62,6 +62,7 @@ export type GetStatisticResult =
       metadataTitle: string;
       titleTemplate: string;
       originUrl: string | null;
+      category: StatisticCategoryRef | null;
       provider: Pick<DataProvider, 'name' | 'url' | 'logoUrl' | 'description'>;
       astJson: string;
       astWire: Record<string, unknown>;
@@ -273,6 +274,7 @@ export class GetStatisticUseCase {
       metadataTitle: row.metadataTitle,
       titleTemplate: row.titleTemplate,
       originUrl,
+      category: row.category,
       provider: {
         name: row.provider.name,
         url: row.provider.url,
@@ -314,6 +316,7 @@ export class GetStatisticUseCase {
         metadataTitle: row.metadataTitle,
         titleTemplate: row.titleTemplate,
         originUrl,
+        category: row.category,
         provider: {
           name: row.provider.name,
           url: row.provider.url,
@@ -358,6 +361,7 @@ export class GetStatisticUseCase {
       metadataTitle: row.metadataTitle,
       titleTemplate: row.titleTemplate,
       originUrl,
+      category: row.category,
       provider: {
         name: row.provider.name,
         url: row.provider.url,
@@ -383,12 +387,21 @@ function splitStatisticDetailQuery(
   };
 }
 
+export class ListEnabledStatisticCategoryFacetsUseCase {
+  constructor(private readonly repo: StatisticRepository) {}
+
+  execute() {
+    return this.repo.listEnabledCategoryFacets();
+  }
+}
+
 export class ListEnabledStatisticsUseCase {
   constructor(private readonly repo: StatisticRepository) {}
 
   async execute(input: ListEnabledStatisticsPageInput) {
     const { items: rows, nextCursor } = await this.repo.listEnabledStatisticsPage({
       geoScope: input.geoScope,
+      categorySlug: input.categorySlug,
       q: input.q,
       before: input.before,
       limit: input.limit,
@@ -401,6 +414,7 @@ export class ListEnabledStatisticsUseCase {
       mapVersion: s.mapVersion,
       metadataTitle: s.metadataTitle,
       titleTemplate: s.titleTemplate,
+      category: s.category,
       provider: {
         name: s.provider.name,
         url: s.provider.url,

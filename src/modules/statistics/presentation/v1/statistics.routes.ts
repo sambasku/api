@@ -8,10 +8,16 @@ import { errorResponseSchema } from '@/shared/openapi/error-response.schema';
 import type { AppVariables } from '@/shared/types';
 import type { StatisticsController } from './statistics.controller';
 import {
+  adminCategoryItemResponseSchema,
+  adminCategoryListResponseSchema,
   adminStatisticItemResponseSchema,
   adminStatisticListResponseSchema,
+  categoryIdParamSchema,
+  createCategoryBodySchema,
   createProviderBodySchema,
   createStatisticBodySchema,
+  statisticCategoryListResponseSchema,
+  updateCategoryBodySchema,
   providerIdParamSchema,
   providerItemResponseSchema,
   providerListResponseSchema,
@@ -45,6 +51,19 @@ export function createPublicStatisticsRoutes(deps: { controller: StatisticsContr
     },
   });
 
+  const categoriesRoute = createRoute({
+    method: 'get',
+    path: '/categories',
+    tags: ['Statistics'],
+    summary: 'Facet kategori untuk filter katalog (hanya yang punya master enabled)',
+    responses: {
+      200: {
+        description: 'Daftar kategori + jumlah',
+        content: json(statisticCategoryListResponseSchema),
+      },
+    },
+  });
+
   const getRoute = createRoute({
     method: 'get',
     path: '/{slug}',
@@ -64,6 +83,7 @@ export function createPublicStatisticsRoutes(deps: { controller: StatisticsContr
   });
 
   routes.openapi(listRoute, (c) => deps.controller.listPublic(c, c.req.valid('query')) as never);
+  routes.openapi(categoriesRoute, (c) => deps.controller.listPublicCategories(c) as never);
   routes.openapi(getRoute, (c) =>
     deps.controller.getBySlug(
       c,
@@ -115,6 +135,57 @@ export function createAdminStatisticsRoutes(deps: {
     },
     responses: {
       200: { description: 'Provider diperbarui', content: json(providerItemResponseSchema) },
+      404: { description: 'Tidak ditemukan', content: json(errorResponseSchema) },
+    },
+  });
+
+  const listCategoriesRoute = createRoute({
+    method: 'get',
+    path: '/categories',
+    tags: ['Admin Statistics'],
+    summary: 'List kategori statistik',
+    responses: {
+      200: { description: 'Daftar kategori', content: json(adminCategoryListResponseSchema) },
+    },
+  });
+
+  const createCategoryRoute = createRoute({
+    method: 'post',
+    path: '/categories',
+    tags: ['Admin Statistics'],
+    summary: 'Buat kategori statistik',
+    request: { body: { content: { 'application/json': { schema: createCategoryBodySchema } } } },
+    responses: {
+      200: { description: 'Kategori dibuat', content: json(adminCategoryItemResponseSchema) },
+      400: { description: 'Validasi gagal', content: json(errorResponseSchema) },
+      409: { description: 'Slug bentrok', content: json(errorResponseSchema) },
+    },
+  });
+
+  const updateCategoryRoute = createRoute({
+    method: 'patch',
+    path: '/categories/{id}',
+    tags: ['Admin Statistics'],
+    summary: 'Edit kategori statistik',
+    request: {
+      params: categoryIdParamSchema,
+      body: { content: { 'application/json': { schema: updateCategoryBodySchema } } },
+    },
+    responses: {
+      200: { description: 'Kategori diperbarui', content: json(adminCategoryItemResponseSchema) },
+      404: { description: 'Tidak ditemukan', content: json(errorResponseSchema) },
+    },
+  });
+
+  const deleteCategoryRoute = createRoute({
+    method: 'delete',
+    path: '/categories/{id}',
+    tags: ['Admin Statistics'],
+    summary: 'Hapus kategori (bila tidak dipakai master)',
+    request: { params: categoryIdParamSchema },
+    responses: {
+      200: { description: 'Terhapus', content: json(z.object({ success: z.literal(true), data: z.object({ ok: z.literal(true) }) })) },
+      400: { description: 'Masih dipakai', content: json(errorResponseSchema) },
       404: { description: 'Tidak ditemukan', content: json(errorResponseSchema) },
     },
   });
@@ -172,6 +243,16 @@ export function createAdminStatisticsRoutes(deps: {
     },
   });
 
+  routes.openapi(listCategoriesRoute, (c) => deps.controller.listCategoriesAdmin(c) as never);
+  routes.openapi(createCategoryRoute, (c) =>
+    deps.controller.createCategory(c, c.req.valid('json')) as never,
+  );
+  routes.openapi(updateCategoryRoute, (c) =>
+    deps.controller.updateCategory(c, c.req.valid('param').id, c.req.valid('json')) as never,
+  );
+  routes.openapi(deleteCategoryRoute, (c) =>
+    deps.controller.deleteCategory(c, c.req.valid('param').id) as never,
+  );
   routes.openapi(listProvidersRoute, (c) => deps.controller.listProviders(c) as never);
   routes.openapi(createProviderRoute, (c) =>
     deps.controller.createProvider(c, c.req.valid('json')) as never,

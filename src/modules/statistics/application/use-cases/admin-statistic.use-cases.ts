@@ -18,6 +18,7 @@ import type {
   UpdateDataProviderInput,
   UpdateDataStatisticInput,
 } from '../../domain/repositories/statistic.repository';
+import { resolveOptionalCategoryId } from './admin-statistic-category.use-cases';
 import {
   parseSourceUrlMapFromAstJson,
   probeIdWilayahFromMap,
@@ -238,13 +239,19 @@ export class CreateDataStatisticUseCase {
         { field: 'provider_id', message: 'Pilih provider yang masih ada' },
       ]);
     }
+    const categoryId = await resolveOptionalCategoryId(this.repo, input.categoryId);
     const slug = await uniqueSlug(this.repo, input.metadataTitle);
     try {
-      return await this.repo.createStatistic({ ...input, slug });
+      return await this.repo.createStatistic({
+        ...input,
+        categoryId: categoryId ?? null,
+        slug,
+      });
     } catch (e) {
       if (e instanceof ConflictError && e.errorCode === 'STATISTIC_SLUG_TAKEN') {
         return this.repo.createStatistic({
           ...input,
+          categoryId: categoryId ?? null,
           slug: `${slugifyStatistic(input.metadataTitle)}-${Date.now()}`,
         });
       }
@@ -301,7 +308,11 @@ export class UpdateDataStatisticUseCase {
         ]);
       }
     }
-    const updated = await this.repo.updateStatistic(input);
+    const categoryId = await resolveOptionalCategoryId(this.repo, input.categoryId);
+    const updated = await this.repo.updateStatistic({
+      ...input,
+      ...(categoryId !== undefined ? { categoryId } : {}),
+    });
     if (!updated) {
       throw new NotFoundError('STATISTIC_NOT_FOUND', 'Statistik tidak ditemukan');
     }

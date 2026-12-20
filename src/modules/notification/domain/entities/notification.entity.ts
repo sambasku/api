@@ -79,7 +79,9 @@ export type InboxNotificationType =
   | 'bejelujor_tree_deleted'
   | 'bejelujor_invite_received'
   /** Bekesah baru dari user yang diikuti, hanya jika notify_bekesah. */
-  | 'bekesah_created';
+  | 'bekesah_created'
+  /** Seseorang mulai mengikuti penerima (POST follow create). */
+  | 'user_followed';
 
 export type NotificationTargetKind =
   | 'article'
@@ -112,7 +114,8 @@ export type NotificationTargetKind =
   | 'karya'
   | 'tutur_adat'
   | 'comment'
-  | 'bekesah';
+  | 'bekesah'
+  | 'user';
 
 /** CTA tap (#19). Null = fallback ke target_kind/target_id. */
 export type NotificationActionKind =
@@ -141,8 +144,9 @@ export type NotificationActionKind =
 | 'event'
 | 'karya'
 | 'tutur_adat'
-| 'comment'
-| 'bekesah';
+  | 'comment'
+  | 'bekesah'
+  | 'user';
 
 export interface InboxNotification {
   id: string;
@@ -563,6 +567,12 @@ bodyType: 'plain',
     return {
       title: 'Bekesah baru',
       body: 'Seseorang yang kamu ikuti menulis Bekesah.',
+      bodyType: 'plain',
+    };
+  case 'user_followed':
+    return {
+      title: 'Pengikut baru',
+      body: 'Seseorang mengikuti kamu.',
       bodyType: 'plain',
     };
 }

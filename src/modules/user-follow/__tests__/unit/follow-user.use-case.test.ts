@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { FollowUserUseCase } from '../../application/use-cases/follow-user.use-case';
+import {
+  FollowUserUseCase,
+  type FollowUserNotifyDeps,
+} from '../../application/use-cases/follow-user.use-case';
 import { UnfollowUserUseCase } from '../../application/use-cases/unfollow-user.use-case';
 import { UpdateFollowNotifyUseCase } from '../../application/use-cases/update-follow-notify.use-case';
 import { ListFollowingUseCase } from '../../application/use-cases/list-follows.use-case';
@@ -15,9 +18,26 @@ const TARGET = '01JDFOLLOWEE000000000001';
 const targetUser = {
   id: TARGET,
   username: 'siti',
+  displayName: 'Siti',
   deletedAt: null,
   isActive: true,
 };
+
+const actorUser = {
+  id: ACTOR,
+  username: 'budi',
+  displayName: 'Budi',
+};
+
+function makeNotify() {
+  return {
+    inbox: { execute: vi.fn().mockResolvedValue(undefined) },
+    push: { execute: vi.fn().mockResolvedValue(undefined) },
+    users: {
+      findById: vi.fn().mockResolvedValue(actorUser),
+    },
+  } as unknown as FollowUserNotifyDeps;
+}
 
 function makeFollows(created = true) {
   return {
@@ -103,24 +123,56 @@ describe('FollowUserUseCase', () => {
   it('sukses create', async () => {
     const follows = makeFollows();
     const blocks = makeBlocks();
-    const result = await new FollowUserUseCase(follows, makeUsers(), blocks).execute(
-      ACTOR,
-      'siti',
-    );
+    const notify = makeNotify();
+    const result = await new FollowUserUseCase(
+      follows,
+      makeUsers(),
+      blocks,
+      notify,
+    ).execute(ACTOR, 'siti');
     expect(blocks.isBlockedEitherWay).toHaveBeenCalledWith(ACTOR, TARGET);
     expect(follows.create).toHaveBeenCalledWith(ACTOR, TARGET);
     expect(result.created).toBe(true);
     expect(result.username).toBe('siti');
     expect(result.follow.notifyBekesah).toBe(false);
+    expect(notify.inbox.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: TARGET,
+        type: 'user_followed',
+        targetKind: 'user',
+        targetId: ACTOR,
+        actorId: ACTOR,
+        body: 'Budi mengikuti kamu.',
+        actionKind: 'user',
+        actionValue: 'budi',
+        refreshOnConflict: true,
+      }),
+    );
+    expect(notify.push.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: TARGET,
+        actorId: ACTOR,
+        body: 'Budi mengikuti kamu.',
+        data: expect.objectContaining({
+          type: 'user_followed',
+          action_value: 'budi',
+        }),
+      }),
+    );
   });
 
-  it('sudah mengikuti → created false', async () => {
+  it('sudah mengikuti → created false, tanpa notif', async () => {
     const follows = makeFollows(false);
-    const result = await new FollowUserUseCase(follows, makeUsers(), makeBlocks()).execute(
-      ACTOR,
-      'siti',
-    );
+    const notify = makeNotify();
+    const result = await new FollowUserUseCase(
+      follows,
+      makeUsers(),
+      makeBlocks(),
+      notify,
+    ).execute(ACTOR, 'siti');
     expect(result.created).toBe(false);
+    expect(notify.inbox.execute).not.toHaveBeenCalled();
+    expect(notify.push.execute).not.toHaveBeenCalled();
   });
 });
 

@@ -482,7 +482,14 @@ import {
   UpdateDataStatisticUseCase,
 } from "@/modules/statistics/application/use-cases/admin-statistic.use-cases";
 import {
+  CreateStatisticCategoryUseCase,
+  DeleteStatisticCategoryUseCase,
+  ListStatisticCategoriesUseCase,
+  UpdateStatisticCategoryUseCase,
+} from "@/modules/statistics/application/use-cases/admin-statistic-category.use-cases";
+import {
   GetStatisticUseCase,
+  ListEnabledStatisticCategoryFacetsUseCase,
   ListEnabledStatisticsUseCase,
 } from "@/modules/statistics/application/use-cases/get-statistic.use-case";
 import { StatisticsController } from "@/modules/statistics/presentation/v1/statistics.controller";
@@ -738,13 +745,6 @@ export const userBlockController = new UserBlockController({
   unblock: new UnblockUserUseCase(userBlockRepo),
   list: new ListMyBlocksUseCase(userBlockRepo),
 });
-export const userFollowController = new UserFollowController({
-  follow: new FollowUserUseCase(userFollowRepo, userRepo, userBlockRepo),
-  unfollow: new UnfollowUserUseCase(userFollowRepo, userRepo),
-  updateNotify: new UpdateFollowNotifyUseCase(userFollowRepo, userRepo),
-  listFollowing: new ListFollowingUseCase(userFollowRepo, userRepo),
-  listFollowers: new ListFollowersUseCase(userFollowRepo, userRepo),
-});
 export const jinyeAuthorMuteRepo = new JinyeAuthorMuteRepositoryImpl(db);
 export const jinyeAuthorMuteController = new JinyeAuthorMuteController({
   mute: new MuteJinyeAuthorUseCase(jinyeAuthorMuteRepo, userRepo),
@@ -766,6 +766,17 @@ export const recordInbox = new RecordInboxNotificationUseCase(
   notificationRepo,
   userBlockRepo,
 );
+export const userFollowController = new UserFollowController({
+  follow: new FollowUserUseCase(userFollowRepo, userRepo, userBlockRepo, {
+    inbox: recordInbox,
+    push: notifyUser,
+    users: userRepo,
+  }),
+  unfollow: new UnfollowUserUseCase(userFollowRepo, userRepo),
+  updateNotify: new UpdateFollowNotifyUseCase(userFollowRepo, userRepo),
+  listFollowing: new ListFollowingUseCase(userFollowRepo, userRepo),
+  listFollowers: new ListFollowersUseCase(userFollowRepo, userRepo),
+});
 export const notificationPushCooldownRepo = new NotificationPushCooldownRepositoryImpl(
   db,
 );
@@ -1473,6 +1484,11 @@ export const statisticRepo = new StatisticRepositoryImpl(db);
 export const statisticsController = new StatisticsController(
   new GetStatisticUseCase(statisticRepo, regionRepo),
   new ListEnabledStatisticsUseCase(statisticRepo),
+  new ListEnabledStatisticCategoryFacetsUseCase(statisticRepo),
+  new ListStatisticCategoriesUseCase(statisticRepo),
+  new CreateStatisticCategoryUseCase(statisticRepo),
+  new UpdateStatisticCategoryUseCase(statisticRepo),
+  new DeleteStatisticCategoryUseCase(statisticRepo),
   new CreateDataProviderUseCase(statisticRepo),
   new UpdateDataProviderUseCase(statisticRepo),
   new ListDataProvidersUseCase(statisticRepo),

@@ -11,10 +11,22 @@ import type {
   UpdateDataStatisticUseCase,
 } from '../../application/use-cases/admin-statistic.use-cases';
 import type {
+  CreateStatisticCategoryUseCase,
+  DeleteStatisticCategoryUseCase,
+  ListStatisticCategoriesUseCase,
+  UpdateStatisticCategoryUseCase,
+} from '../../application/use-cases/admin-statistic-category.use-cases';
+import type {
   GetStatisticUseCase,
+  ListEnabledStatisticCategoryFacetsUseCase,
   ListEnabledStatisticsUseCase,
 } from '../../application/use-cases/get-statistic.use-case';
-import type { DataProvider, DataStatistic } from '../../domain/entities/statistic.entity';
+import type {
+  DataProvider,
+  DataStatistic,
+  StatisticCategory,
+  StatisticCategoryRef,
+} from '../../domain/entities/statistic.entity';
 import type {
   createProviderBodySchema,
   createStatisticBodySchema,
@@ -22,6 +34,21 @@ import type {
   updateProviderBodySchema,
   updateStatisticBodySchema,
 } from './validators/statistics.validator';
+
+function serializeCategoryRef(c: StatisticCategoryRef | null) {
+  return c ? { slug: c.slug, label: c.label } : null;
+}
+
+function serializeCategory(c: StatisticCategory) {
+  return {
+    id: c.id,
+    slug: c.slug,
+    label: c.label,
+    sort_order: c.sortOrder,
+    created_at: Math.floor(c.createdAt.getTime() / 1000),
+    updated_at: c.updatedAt ? Math.floor(c.updatedAt.getTime() / 1000) : null,
+  };
+}
 
 function serializeProvider(p: DataProvider) {
   return {
@@ -40,6 +67,7 @@ function serializeStatistic(s: DataStatistic) {
     id: s.id,
     slug: s.slug,
     provider_id: s.providerId,
+    category_id: s.categoryId,
     enabled: s.enabled,
     geo_scope: s.geoScope,
     output_kind: s.outputKind,
@@ -61,6 +89,11 @@ export class StatisticsController {
   constructor(
     private readonly getUc: GetStatisticUseCase,
     private readonly listEnabledUc: ListEnabledStatisticsUseCase,
+    private readonly listCategoryFacetsUc: ListEnabledStatisticCategoryFacetsUseCase,
+    private readonly listCategoriesAdminUc: ListStatisticCategoriesUseCase,
+    private readonly createCategoryUc: CreateStatisticCategoryUseCase,
+    private readonly updateCategoryUc: UpdateStatisticCategoryUseCase,
+    private readonly deleteCategoryUc: DeleteStatisticCategoryUseCase,
     private readonly createProviderUc: CreateDataProviderUseCase,
     private readonly updateProviderUc: UpdateDataProviderUseCase,
     private readonly listProvidersUc: ListDataProvidersUseCase,
@@ -74,6 +107,7 @@ export class StatisticsController {
     c: Context<{ Variables: AppVariables }>,
     query: {
       geo_scope?: 'kabupaten' | 'kecamatan' | 'desa';
+      category?: string;
       q?: string;
       before?: string;
       limit: number;
@@ -82,6 +116,7 @@ export class StatisticsController {
     return this.listEnabledUc
       .execute({
         geoScope: query.geo_scope,
+        categorySlug: query.category,
         q: query.q,
         before: query.before,
         limit: query.limit,
@@ -99,6 +134,7 @@ export class StatisticsController {
             map_version: s.mapVersion,
             metadata_title: s.metadataTitle,
             title_template: s.titleTemplate,
+            category: serializeCategoryRef(s.category),
             provider: {
               name: s.provider.name,
               url: s.provider.url,
@@ -107,6 +143,15 @@ export class StatisticsController {
             },
           })),
         },
+      }),
+    );
+  }
+
+  listPublicCategories(c: Context<{ Variables: AppVariables }>) {
+    return this.listCategoryFacetsUc.execute().then((items) =>
+      c.json({
+        success: true as const,
+        data: { items },
       }),
     );
   }
@@ -139,6 +184,7 @@ export class StatisticsController {
           metadata_title: data.metadataTitle,
           title_template: data.titleTemplate,
           origin_url: data.originUrl,
+          category: serializeCategoryRef(data.category),
           provider: {
             name: data.provider.name,
             url: data.provider.url,
@@ -152,6 +198,40 @@ export class StatisticsController {
         },
       });
     });
+  }
+
+  listCategoriesAdmin(c: Context<{ Variables: AppVariables }>) {
+    return this.listCategoriesAdminUc.execute().then((items) =>
+      c.json({
+        success: true as const,
+        data: { items: items.map(serializeCategory) },
+      }),
+    );
+  }
+
+  createCategory(
+    c: Context<{ Variables: AppVariables }>,
+    body: { slug: string; label: string; sort_order?: number },
+  ) {
+    return this.createCategoryUc
+      .execute({ slug: body.slug, label: body.label, sortOrder: body.sort_order })
+      .then((item) => c.json({ success: true as const, data: serializeCategory(item) }));
+  }
+
+  updateCategory(
+    c: Context<{ Variables: AppVariables }>,
+    id: string,
+    body: { slug?: string; label?: string; sort_order?: number },
+  ) {
+    return this.updateCategoryUc
+      .execute({ id, slug: body.slug, label: body.label, sortOrder: body.sort_order })
+      .then((item) => c.json({ success: true as const, data: serializeCategory(item) }));
+  }
+
+  deleteCategory(c: Context<{ Variables: AppVariables }>, id: string) {
+    return this.deleteCategoryUc.execute(id).then(() =>
+      c.json({ success: true as const, data: { ok: true as const } }),
+    );
   }
 
   listProviders(c: Context<{ Variables: AppVariables }>) {
@@ -219,6 +299,7 @@ export class StatisticsController {
     return this.createStatisticUc
       .execute({
         providerId: body.provider_id,
+        categoryId: body.category_id,
         enabled: body.enabled,
         geoScope: body.geo_scope,
         outputKind: body.output_kind,
@@ -244,6 +325,7 @@ export class StatisticsController {
       .execute({
         id,
         providerId: body.provider_id,
+        categoryId: body.category_id,
         enabled: body.enabled,
         geoScope: body.geo_scope,
         outputKind: body.output_kind,
