@@ -18,6 +18,7 @@ export const uploadPublicImageQuerySchema = z.object({
       'jinye',
       'bekesah',
       'tujuman',
+      'word_card',
       'achievement',
     ])
     .default('word'),

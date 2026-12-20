@@ -107,3 +107,8 @@ export function buildBekesahImagePath(mimeType: string): string {
 export function buildTujumanImagePath(mimeType: string): string {
   return `assets/tujuman/${generateId()}.${extensionForImageMime(mimeType)}`;
 }
+
+/** Path kartu kosakata yang dibagikan ke linimasa: assets/word-card/<ulid>.<ext> */
+export function buildWordCardShareImagePath(mimeType: string): string {
+  return `assets/word-card/${generateId()}.${extensionForImageMime(mimeType)}`;
+}

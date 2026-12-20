@@ -29,6 +29,10 @@ import {
   tujumanShareFeedText,
 } from '@/modules/tujuman/domain/tujuman-share-payload';
 import {
+  parseWordCardSharePayload,
+  wordCardShareFeedText,
+} from '@/modules/share/domain/word-card-share-payload';
+import {
   PUBLIC_FEED_HIDDEN_EVENT_KINDS,
   PUBLIC_PROFILE_HIDDEN_EVENT_KINDS,
   type ActivityCursor,
@@ -537,6 +541,8 @@ export class ActivityEventFeedRepositoryImpl {
       const frozen = row.payload?.trim() || null;
       const tujumanShare =
         kind === 'tujuman_shared' ? parseTujumanSharePayload(frozen) : null;
+      const wordCardShare =
+        kind === 'card_shared' ? parseWordCardSharePayload(frozen) : null;
       const goingBody =
         kind === 'event_going'
           ? eventGoingActivityBody(row.eventName, row.eventStartsAt)
@@ -567,7 +573,7 @@ export class ActivityEventFeedRepositoryImpl {
         lemma,
         targetType: navTarget?.type ?? null,
         visibility: row.visibility === 'owner_only' ? 'owner_only' : 'public',
-        previewImageUrl: tujumanShare?.imageUrl ?? null,
+        previewImageUrl: tujumanShare?.imageUrl ?? wordCardShare?.imageUrl ?? null,
         // #512: mode mainan untuk fallback nav game (tanpa gambar).
         mode: tujumanShare
           ? tujumanShare.mode
@@ -578,7 +584,9 @@ export class ActivityEventFeedRepositoryImpl {
             : null,
         summary: tujumanShare
           ? tujumanShareFeedText(tujumanShare)
-          : goingBody
+          : wordCardShare
+            ? wordCardShareFeedText(wordCardShare, lemma)
+            : goingBody
           ? goingBody
           : jinyeCopy
             ? jinyeCopy
@@ -1557,9 +1565,13 @@ sql`(${activityEvents.kind} <> 'tutur_adat_comment_created' or ${tuturAdatEntrie
         : null;
     const tujumanShare =
       kind === 'tujuman_shared' ? parseTujumanSharePayload(frozen) : null;
+    const wordCardShare =
+      kind === 'card_shared' ? parseWordCardSharePayload(frozen) : null;
     const body =
       tujumanShare
         ? tujumanShareFeedText(tujumanShare)
+        : wordCardShare
+          ? wordCardShareFeedText(wordCardShare, lemma)
         : isAnnouncement
         ? ''
         : goingBody
@@ -1693,7 +1705,8 @@ kind === 'place_photo_added' || kind === 'place_published' || kind === 'place_vi
       body: isAnnouncement ? announcementTitle : body,
       subtitle,
       target,
-      previewImageUrl: tujumanShare?.imageUrl ?? preview.previewImageUrl,
+      previewImageUrl:
+        tujumanShare?.imageUrl ?? wordCardShare?.imageUrl ?? preview.previewImageUrl,
       previewImageCount: preview.previewImageCount,
       previewAudioUrl: preview.previewAudioUrl,
       previewAudioDurationMs: preview.previewAudioDurationMs,
