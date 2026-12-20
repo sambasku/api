@@ -206,11 +206,9 @@ export class CreateDiscussionReplyAudioUseCase {
     if (!this.inbox && !this.notifyUser) return;
 
     try {
-      const priorReplierIds = await this.repo.listDistinctReplierUserIds(input.discussionId);
       const recipientIds = resolveDiscussionNotifyRecipients({
         actorId: input.actorId,
         ownerUserId: input.ownerUserId,
-        priorParticipantIds: priorReplierIds,
       });
       if (recipientIds.length === 0) return;
 

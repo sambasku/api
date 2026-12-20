@@ -126,11 +126,13 @@ export class CreateWelcomeCommentUseCase {
       blocklistRepo: this.blocklistRepo,
       abuse: this.abuse,
     });
+    let parentAuthorUserId: string | null = null;
     const parentId = await resolveCommentParentId({
       rawParentId: input.parentId,
       hostId: joined.id,
       findParent: async (id) => {
         const p = await this.repo.findCommentById(id);
+        if (p) parentAuthorUserId = p.userId;
         return p
           ? {
               id: p.id,
@@ -175,6 +177,7 @@ export class CreateWelcomeCommentUseCase {
       joinedUserId: joined.id,
       joinedUsername: joined.username,
       joinedDisplayName: joined.displayName?.trim() || joined.username,
+      parentAuthorUserId,
       actorId: input.userId,
       commentBody:
         created.body || (prepared.stickerId ? 'mengirim stiker' : ''),
@@ -188,19 +191,17 @@ export class CreateWelcomeCommentUseCase {
     joinedUserId: string;
     joinedUsername: string;
     joinedDisplayName: string;
+    parentAuthorUserId: string | null;
     actorId: string;
     commentBody: string;
   }): Promise<void> {
     if (!this.inbox && !this.notifyUser) return;
 
     try {
-      const priorParticipantIds = await this.repo.listDistinctCommenterUserIds(
-        input.joinedUserId,
-      );
       const recipientIds = resolveDiscussionNotifyRecipients({
         actorId: input.actorId,
         ownerUserId: input.joinedUserId,
-        priorParticipantIds,
+        parentAuthorUserId: input.parentAuthorUserId,
       });
       if (recipientIds.length === 0) return;
 

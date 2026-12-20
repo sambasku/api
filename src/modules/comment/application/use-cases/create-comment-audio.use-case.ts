@@ -59,7 +59,15 @@ function truncateSnippet(text: string, max = COMMENT_SNIPPET_MAX): string {
   return `${trimmed.slice(0, max - 1).trimEnd()}...`;
 }
 
-function wordCommentBody(displayName: string, lemma: string, snippet: string): string {
+function wordCommentBody(
+  displayName: string,
+  lemma: string,
+  snippet: string,
+  isReply: boolean,
+): string {
+  if (isReply) {
+    return `${displayName} membalas komentar di "${lemma}": ${snippet}`;
+  }
   return `${displayName} juga berkomentar di "${lemma}": ${snippet}`;
 }
 
@@ -115,11 +123,13 @@ export class CreateCommentAudioUseCase {
       );
     }
 
+    let parentAuthorUserId: string | null = null;
     const parentId = await resolveCommentParentId({
       rawParentId: cmd.parentId,
       hostId: cmd.wordId,
       findParent: async (id) => {
         const p = await this.commentRepo.findById(id);
+        if (p) parentAuthorUserId = p.userId;
         return p ? { id: p.id, hostId: p.wordId, parentId: p.parentId ?? null, status: p.status } : null;
       },
     });
@@ -210,6 +220,7 @@ export class CreateCommentAudioUseCase {
       wordId: cmd.wordId,
       lemma: word.lemma,
       ownerUserId: word.createdBy,
+      parentAuthorUserId,
       actorId: cmd.userId,
       commentBody: comment.body,
     });
@@ -237,17 +248,17 @@ export class CreateCommentAudioUseCase {
     wordId: string;
     lemma: string;
     ownerUserId: string | null;
+    parentAuthorUserId: string | null;
     actorId: string;
     commentBody: string;
   }): Promise<void> {
     if (!this.inbox && !this.notifyUser) return;
 
     try {
-      const priorCommenterIds = await this.commentRepo.listDistinctCommenterUserIds(input.wordId);
       const recipientIds = resolveDiscussionNotifyRecipients({
         actorId: input.actorId,
         ownerUserId: input.ownerUserId,
-        priorParticipantIds: priorCommenterIds,
+        parentAuthorUserId: input.parentAuthorUserId,
       });
       if (recipientIds.length === 0) return;
 
@@ -263,7 +274,8 @@ export class CreateCommentAudioUseCase {
         input.commentBody.trim().length > 0
           ? truncateSnippet(input.commentBody)
           : VOICE_SNIPPET;
-      const body = wordCommentBody(displayName, input.lemma, snippet);
+      const isReply = Boolean(input.parentAuthorUserId);
+      const body = wordCommentBody(displayName, input.lemma, snippet, isReply);
       const title = WORD_COMMENT_TITLE;
 
       for (const userId of recipientIds) {

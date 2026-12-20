@@ -9,7 +9,6 @@ import type { DiscussionRepository } from '../../domain/repositories/discussion.
 import type { Discussion, DiscussionReply } from '../../domain/entities/discussion.entity';
 import type { AuditLogRepository } from '@/modules/audit/domain/repositories/audit-log.repository';
 import type { CommentBlocklistRepository } from '@/modules/comment-blocklist/domain/repositories/comment-blocklist.repository';
-import { CSV_IMPORTER_USER_ID } from '@/shared/constants/csv-importer';
 
 const DISCUSSION_ID = '01JDDISC000000000000000001';
 const OWNER = '01JDOWNER00000000000000001';
@@ -112,7 +111,7 @@ describe('CreateDiscussionReplyUseCase', () => {
     ).rejects.toBeInstanceOf(ConflictError);
   });
 
-  it('balasan → inbox + push ke pemilik & peserta; aktor & sistem di-skip; cooldown disentuh', async () => {
+  it('balasan → inbox + push ke pemilik thread saja; cooldown disentuh', async () => {
     const inbox = { execute: vi.fn().mockResolvedValue(undefined) };
     const notifyUser = { execute: vi.fn().mockResolvedValue(undefined) };
     const pushCooldown = {
@@ -127,11 +126,7 @@ describe('CreateDiscussionReplyUseCase', () => {
       }),
     };
     const audit = { record: vi.fn().mockResolvedValue(undefined) };
-    const repo = makeRepo({
-      listDistinctReplierUserIds: vi
-        .fn()
-        .mockResolvedValue([OWNER, OTHER, ACTOR, CSV_IMPORTER_USER_ID]),
-    });
+    const repo = makeRepo();
 
     const uc = new CreateDiscussionReplyUseCase(
       repo,
@@ -149,9 +144,9 @@ describe('CreateDiscussionReplyUseCase', () => {
       body: 'Artinya buka toko pagi-pagi',
     });
 
-    expect(inbox.execute).toHaveBeenCalledTimes(2);
-    expect(notifyUser.execute).toHaveBeenCalledTimes(2);
-    expect(pushCooldown.touchAfterSend).toHaveBeenCalledTimes(2);
+    expect(inbox.execute).toHaveBeenCalledTimes(1);
+    expect(notifyUser.execute).toHaveBeenCalledTimes(1);
+    expect(pushCooldown.touchAfterSend).toHaveBeenCalledTimes(1);
 
     expect(inbox.execute).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -166,7 +161,7 @@ describe('CreateDiscussionReplyUseCase', () => {
     );
     expect(notifyUser.execute).toHaveBeenCalledWith(
       expect.objectContaining({
-        userId: OTHER,
+        userId: OWNER,
         data: expect.objectContaining({
           type: 'discussion_reply',
           target_kind: 'discussion',
@@ -185,7 +180,7 @@ describe('CreateDiscussionReplyUseCase', () => {
     };
 
     const uc = new CreateDiscussionReplyUseCase(
-      makeRepo({ listDistinctReplierUserIds: vi.fn().mockResolvedValue([OWNER, OTHER]) }),
+      makeRepo(),
       { record: vi.fn().mockResolvedValue(undefined) } as unknown as AuditLogRepository,
       { listAllActiveWords: vi.fn().mockResolvedValue([]) } as unknown as CommentBlocklistRepository,
       {
@@ -206,7 +201,7 @@ describe('CreateDiscussionReplyUseCase', () => {
       body: 'Balasan singkat',
     });
 
-    expect(inbox.execute).toHaveBeenCalledTimes(2);
+    expect(inbox.execute).toHaveBeenCalledTimes(1);
     expect(notifyUser.execute).not.toHaveBeenCalled();
     expect(pushCooldown.touchAfterSend).not.toHaveBeenCalled();
   });
@@ -221,7 +216,6 @@ describe('CreateDiscussionReplyUseCase', () => {
     const mentionBody = 'Setuju @pemilik, makanya cek juga @budi';
     const uc = new CreateDiscussionReplyUseCase(
       makeRepo({
-        listDistinctReplierUserIds: vi.fn().mockResolvedValue([OWNER, OTHER]),
         createReply: vi.fn().mockResolvedValue(makeReply({ body: mentionBody })),
         findReplyById: vi.fn().mockResolvedValue(makeReply({ body: mentionBody })),
       }),
@@ -263,11 +257,11 @@ describe('CreateDiscussionReplyUseCase', () => {
       body: mentionBody,
     });
 
-    // Peserta (OWNER + OTHER) dapat notif balasan; hanya non-peserta yang dapat mention.
+    // Pemilik thread dapat notif balasan; non-peserta @mention dapat notif mention.
     expect(inbox.execute).toHaveBeenCalledWith(
       expect.objectContaining({ userId: OWNER, type: 'discussion_reply' }),
     );
-    expect(inbox.execute).toHaveBeenCalledWith(
+    expect(inbox.execute).not.toHaveBeenCalledWith(
       expect.objectContaining({ userId: OTHER, type: 'discussion_reply' }),
     );
     expect(inbox.execute).not.toHaveBeenCalledWith(
@@ -279,9 +273,9 @@ describe('CreateDiscussionReplyUseCase', () => {
         type: 'discussion_mention',
       }),
     );
-    // Total inbox: 2 reply + 1 mention (non-peserta) = 3, bukan 4.
-    expect(inbox.execute).toHaveBeenCalledTimes(3);
-    expect(notifyUser.execute).toHaveBeenCalledTimes(3);
+    // Total inbox: 1 reply (pemilik) + 1 mention (non-peserta) = 2.
+    expect(inbox.execute).toHaveBeenCalledTimes(2);
+    expect(notifyUser.execute).toHaveBeenCalledTimes(2);
   });
 
   it('sticker_id aktif lolos; unknown ditolak; stiker-only OK', async () => {

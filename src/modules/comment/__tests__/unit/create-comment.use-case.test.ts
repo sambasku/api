@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 import { ConflictError, NotFoundError, ValidationError } from '@/shared/errors/app-error';
-import { CSV_IMPORTER_USER_ID } from '@/shared/constants/csv-importer';
 import { CreateCommentUseCase } from '../../application/use-cases/create-comment.use-case';
 import { DeleteCommentUseCase } from '../../application/use-cases/delete-comment.use-case';
 import { TakedownCommentUseCase } from '../../application/use-cases/takedown-comment.use-case';
@@ -164,11 +163,10 @@ describe('CreateCommentUseCase', () => {
     );
   });
 
-  it('notif inbox + push ke prior commenter dan owner (bukan aktor / CSV)', async () => {
+  it('top-level: notif inbox + push ke pemilik konten saja (bukan aktor / eks-komentator)', async () => {
     const commentRepo = {
       create: vi.fn().mockResolvedValue(makeComment({ body: 'Halo semua' })),
       findById: vi.fn().mockResolvedValue(makeComment({ body: 'Halo semua' })),
-      listDistinctCommenterUserIds: vi.fn().mockResolvedValue([AUTHOR, OTHER, CSV_IMPORTER_USER_ID]),
     };
     const wordRepo = {
       findById: vi.fn().mockResolvedValue({
@@ -213,18 +211,13 @@ describe('CreateCommentUseCase', () => {
     });
 
     const expectedBody = 'John Doe juga berkomentar di "makatn": Halo semua';
-    expect(inbox.execute).toHaveBeenCalledTimes(2);
-    expect(notifyUser.execute).toHaveBeenCalledTimes(2);
-    expect(pushCooldown.touchAfterSend).toHaveBeenCalledTimes(2);
-
-    const inboxUserIds = inbox.execute.mock.calls
-      .map((c: unknown[]) => (c[0] as { userId: string }).userId)
-      .sort();
-    expect(inboxUserIds).toEqual([OTHER, OWNER].sort());
+    expect(inbox.execute).toHaveBeenCalledTimes(1);
+    expect(notifyUser.execute).toHaveBeenCalledTimes(1);
+    expect(pushCooldown.touchAfterSend).toHaveBeenCalledTimes(1);
 
     expect(inbox.execute).toHaveBeenCalledWith(
       expect.objectContaining({
-        userId: OTHER,
+        userId: OWNER,
         type: 'word_comment',
         targetKind: 'word',
         targetId: WORD,
@@ -255,14 +248,13 @@ describe('CreateCommentUseCase', () => {
     const commentRepo = {
       create: vi.fn().mockResolvedValue(makeComment({ body: 'lagi' })),
       findById: vi.fn().mockResolvedValue(makeComment({ body: 'lagi' })),
-      listDistinctCommenterUserIds: vi.fn().mockResolvedValue([AUTHOR, OTHER]),
     };
     const wordRepo = {
       findById: vi.fn().mockResolvedValue({
         id: WORD,
         status: 'published',
         lemma: 'makatn',
-        createdBy: null,
+        createdBy: OTHER,
       }),
     };
     const auditRepo = { record: vi.fn() };
@@ -302,7 +294,6 @@ describe('CreateCommentUseCase', () => {
     const commentRepo = {
       create: vi.fn().mockResolvedValue(makeComment({ body: mentionBody })),
       findById: vi.fn().mockResolvedValue(makeComment({ body: mentionBody })),
-      listDistinctCommenterUserIds: vi.fn().mockResolvedValue([AUTHOR, OWNER]),
     };
     const wordRepo = {
       findById: vi.fn().mockResolvedValue({
@@ -384,7 +375,6 @@ describe('CreateCommentUseCase', () => {
     const commentRepo = {
       create: vi.fn().mockResolvedValue(makeComment()),
       findById: vi.fn().mockResolvedValue(makeComment()),
-      listDistinctCommenterUserIds: vi.fn().mockRejectedValue(new Error('db down')),
     };
     const wordRepo = {
       findById: vi.fn().mockResolvedValue({
@@ -403,13 +393,75 @@ describe('CreateCommentUseCase', () => {
       auditRepo as never,
       blocklistRepo as never,
       undefined,
-      { execute: vi.fn() } as never,
+      { execute: vi.fn().mockRejectedValue(new Error('inbox down')) } as never,
       { execute: vi.fn() } as never,
     );
 
     await expect(
       uc.execute({ wordId: WORD, userId: AUTHOR, role: 'contributor', body: 'ok' }),
     ).resolves.toMatchObject({ id: '01JDCOMMENTMAKATN00000000A' });
+  });
+
+  it('balasan: notif ke pemilik konten + penulis induk', async () => {
+    const PARENT_COMMENT = '01JDCOMPARENT000000000000A';
+    const commentRepo = {
+      create: vi.fn().mockResolvedValue(makeComment({ body: 'Balasan C' })),
+      findById: vi.fn().mockImplementation(async (id: string) => {
+        if (id === PARENT_COMMENT) {
+          return makeComment({ id: PARENT_COMMENT, userId: OTHER, body: 'Komentar B' });
+        }
+        return makeComment({ body: 'Balasan C' });
+      }),
+    };
+    const wordRepo = {
+      findById: vi.fn().mockResolvedValue({
+        id: WORD,
+        status: 'published',
+        lemma: 'makatn',
+        createdBy: OWNER,
+      }),
+    };
+    const inbox = { execute: vi.fn().mockResolvedValue(undefined) };
+    const notifyUser = { execute: vi.fn().mockResolvedValue(undefined) };
+    const pushCooldown = {
+      maySend: vi.fn().mockResolvedValue(true),
+      touchAfterSend: vi.fn().mockResolvedValue(undefined),
+    };
+    const uc = new CreateCommentUseCase(
+      commentRepo as never,
+      wordRepo as never,
+      { record: vi.fn() } as never,
+      { listAllActiveWords: vi.fn().mockResolvedValue([]) } as never,
+      {
+        findById: vi.fn().mockResolvedValue({
+          id: AUTHOR,
+          displayName: 'Citra',
+          username: 'citra',
+        }),
+      } as never,
+      inbox as never,
+      notifyUser as never,
+      pushCooldown as never,
+    );
+
+    await uc.execute({
+      wordId: WORD,
+      userId: AUTHOR,
+      role: 'contributor',
+      body: 'Balasan C',
+      parentId: PARENT_COMMENT,
+    });
+
+    const notified = new Set(
+      inbox.execute.mock.calls.map((c: unknown[]) => (c[0] as { userId: string }).userId),
+    );
+    expect(notified).toEqual(new Set([OWNER, OTHER]));
+    expect(inbox.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: OTHER,
+        body: expect.stringContaining('membalas komentar'),
+      }),
+    );
   });
 });
 
