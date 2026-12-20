@@ -5,6 +5,7 @@ import type { ActivityEventKind } from '../../domain/entities/activity-event.ent
 import {
   encodeActivityCursor,
   FEED_CATEGORY_KINDS,
+  PUBLIC_FEED_HIDDEN_COMMENT_EVENT_KINDS,
   PUBLIC_FEED_HIDDEN_EVENT_KINDS,
   PUBLIC_PROFILE_HIDDEN_EVENT_KINDS,
   type ActivityCursor,
@@ -189,5 +190,12 @@ it('FEED_CATEGORY_KINDS.all === null (bukan [])', () => {
   it('repost Bekesah sembunyi di beranda, tetap boleh di profil', () => {
     expect(PUBLIC_FEED_HIDDEN_EVENT_KINDS).toContain('bekesah_reposted');
     expect(PUBLIC_PROFILE_HIDDEN_EVENT_KINDS).not.toContain('bekesah_reposted');
+  });
+
+  it('komentar sembunyi di beranda, tetap boleh di timeline profil', () => {
+    for (const kind of PUBLIC_FEED_HIDDEN_COMMENT_EVENT_KINDS) {
+      expect(PUBLIC_FEED_HIDDEN_EVENT_KINDS).toContain(kind);
+      expect(PUBLIC_PROFILE_HIDDEN_EVENT_KINDS).not.toContain(kind);
+    }
   });
 });

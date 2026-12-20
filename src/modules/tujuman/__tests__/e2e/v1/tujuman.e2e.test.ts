@@ -570,6 +570,101 @@ describe.skipIf(!hasTestDb)('Tujuman API', () => {
     expect(winBody.data.solution).toBe(snap.lemma);
   });
 
+  it('GET practice melanjutkan sesi in_progress lalu puzzle baru setelah menang', async () => {
+    const device = 'tujuman-e2e-practice-resume';
+    const res1 = await app.request('/api/v1/tujuman/practice', {
+      headers: { 'X-Device-Id': device },
+    });
+    expect(res1.status).toBe(200);
+    const body1 = (await res1.json()) as {
+      data: {
+        puzzle_id: string;
+        resumed?: boolean;
+        play: { guesses: unknown[]; status: string };
+      } | null;
+    };
+    expect(body1.data).not.toBeNull();
+    expect(body1.data!.resumed).toBeUndefined();
+    const puzzleId = body1.data!.puzzle_id;
+
+    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
+    const { appSettings } = await import('@/shared/database/drizzle/schema');
+    const { eq } = await import('drizzle-orm');
+    const { tujumanPuzzleSettingKey } = await import(
+      '@/modules/tujuman/domain/tujuman-puzzle'
+    );
+    const db = getTestDb();
+    const [stored] = await db
+      .select({ value: appSettings.value })
+      .from(appSettings)
+      .where(eq(appSettings.key, tujumanPuzzleSettingKey(puzzleId)))
+      .limit(1);
+    const snap = JSON.parse(stored?.value ?? '{}') as { lemma?: string };
+    const wrong = snap.lemma === 'BUKU' ? 'JATI' : 'BUKU';
+
+    const guessRes = await app.request('/api/v1/tujuman/guess', {
+      method: 'POST',
+      headers: {
+        'X-Device-Id': device,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        puzzle_id: puzzleId,
+        guess: wrong,
+        guess_id: ulid26('01TUJUMANPRACTICEG1'),
+      }),
+    });
+    expect(guessRes.status).toBe(200);
+    const guessBody = (await guessRes.json()) as {
+      data: { play_status: string; remaining: number };
+    };
+    expect(guessBody.data.play_status).toBe('in_progress');
+    expect(guessBody.data.remaining).toBe(5);
+
+    const res2 = await app.request('/api/v1/tujuman/practice', {
+      headers: { 'X-Device-Id': device },
+    });
+    expect(res2.status).toBe(200);
+    const body2 = (await res2.json()) as {
+      data: {
+        puzzle_id: string;
+        resumed?: boolean;
+        play: { guesses: unknown[] };
+      } | null;
+    };
+    expect(body2.data!.puzzle_id).toBe(puzzleId);
+    expect(body2.data!.resumed).toBe(true);
+    expect(body2.data!.play.guesses.length).toBe(1);
+
+    const winRes = await app.request('/api/v1/tujuman/guess', {
+      method: 'POST',
+      headers: {
+        'X-Device-Id': device,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        puzzle_id: puzzleId,
+        guess: snap.lemma,
+        guess_id: ulid26('01TUJUMANPRACTICEG2'),
+      }),
+    });
+    expect(winRes.status).toBe(200);
+    const winBody = (await winRes.json()) as {
+      data: { play_status: string };
+    };
+    expect(winBody.data.play_status).toBe('won');
+
+    const res3 = await app.request('/api/v1/tujuman/practice', {
+      headers: { 'X-Device-Id': device },
+    });
+    expect(res3.status).toBe(200);
+    const body3 = (await res3.json()) as {
+      data: { puzzle_id: string; resumed?: boolean } | null;
+    };
+    expect(body3.data!.puzzle_id).not.toBe(puzzleId);
+    expect(body3.data!.resumed).toBeUndefined();
+  });
+
   it('GET today tanpa lemma di wire', async () => {
     const res = await app.request('/api/v1/tujuman/today', {
       headers: { 'X-Device-Id': 'tujuman-e2e-today-dev01' },

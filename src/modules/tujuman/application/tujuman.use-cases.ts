@@ -51,6 +51,8 @@ export type TujumanPracticeWire = {
   clue_kind: 'translation' | 'definition';
   more_clues: TujumanExtraClueSnapshot[];
   play: TujumanPlayWire;
+  /** true bila melanjutkan latihan in_progress, bukan puzzle baru. */
+  resumed?: boolean;
 } | null;
 
 export type TujumanGuessResult = {
@@ -101,6 +103,24 @@ function publicPuzzle(
   };
 }
 
+function practiceWireFromSnapshot(
+  snapshot: TujumanPuzzleSnapshot,
+  play: TujumanPlayRecord | null,
+  resumed: boolean,
+): NonNullable<TujumanPracticeWire> {
+  const body = publicPuzzle(snapshot, play);
+  return {
+    mode: 'practice',
+    puzzle_id: body.puzzle_id,
+    letter_count: body.letter_count,
+    clue: body.clue,
+    clue_kind: body.clue_kind,
+    more_clues: body.more_clues ?? [],
+    play: body.play,
+    resumed: resumed ? true : undefined,
+  };
+}
+
 export class TujumanUseCases {
   constructor(private readonly repo: TujumanRepository) {}
 
@@ -129,6 +149,18 @@ export class TujumanUseCases {
     viewerKey: string,
     now: Date = new Date(),
   ): Promise<TujumanPracticeWire> {
+    const active = await this.repo.findLatestInProgressPractice(viewerKey);
+    if (active) {
+      const snapshot = await this.repo.getPuzzleSnapshot(active.puzzleId);
+      if (
+        snapshot?.mode === 'practice' &&
+        isTujumanSnapshotPlayable(snapshot)
+      ) {
+        const play = await this.repo.findPlay(active.puzzleId, viewerKey);
+        return practiceWireFromSnapshot(snapshot, play, true);
+      }
+    }
+
     const date = wibDateString(now);
     const assignment = tujumanViewerCanHoldDaily(viewerKey)
       ? await this.repo.getDailyAssignment(viewerKey, date)
@@ -160,16 +192,7 @@ export class TujumanUseCases {
       mode: 'practice',
       dailyDate: null,
     });
-    const body = publicPuzzle(snapshot, play);
-    return {
-      mode: 'practice',
-      puzzle_id: body.puzzle_id,
-      letter_count: body.letter_count,
-      clue: body.clue,
-      clue_kind: body.clue_kind,
-      more_clues: body.more_clues ?? [],
-      play: body.play,
-    };
+    return practiceWireFromSnapshot(snapshot, play, false);
   }
 
   async submitGuess(input: {

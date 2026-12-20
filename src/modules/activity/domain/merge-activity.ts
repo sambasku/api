@@ -23,6 +23,24 @@ export type FeedCategory =
   | 'foryou';
 
 /**
+ * Komentar: tidak tayang di feed beranda (semua chip activity); tetap di
+ * timeline profil publik actor.
+ */
+export const PUBLIC_FEED_HIDDEN_COMMENT_EVENT_KINDS = [
+  'comment_created',
+  'article_comment_created',
+  'tutur_adat_comment_created',
+  'event_comment_created',
+  'karya_comment_created',
+  'place_comment_created',
+  'usaha_comment_created',
+  'cuisine_comment_created',
+  'photo_comment_created',
+  'jinye_comment_created',
+  'welcome_comment_created',
+] as const satisfies readonly ActivityEventKind[];
+
+/**
  * Kind yang tidak tayang di feed beranda (kategori Semua).
  * Event tetap dicatat; filter read-time.
  */
@@ -45,6 +63,7 @@ export const PUBLIC_FEED_HIDDEN_EVENT_KINDS = [
   // Dicatat untuk notif nanti. Disembunyikan di beranda dan profil.
   'bekesah_comment_created',
   'bekesah_reacted',
+  ...PUBLIC_FEED_HIDDEN_COMMENT_EVENT_KINDS,
 ] as const satisfies readonly ActivityEventKind[];
 
 /**

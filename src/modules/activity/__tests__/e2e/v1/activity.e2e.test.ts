@@ -301,18 +301,33 @@ let pendingLemma = '';
       'vote_up',
       'vote_down',
       'verification',
+      'comment',
     ]);
     for (const item of body.data) {
       expect(hiddenKinds.has(item.kind)).toBe(false);
     }
 
-    // #190: target baris komentar = id KATA (bisa dibuka), bukan id komentar
-    // (pernah salah kirim targetId -> detail 404 "tidak ditemukan").
-    const commentRow = body.data.find((i) => i.kind === 'comment');
-    expect(commentRow).toBeTruthy();
-    expect(commentRow!.target?.type).toBe('word');
-    expect(commentRow!.target?.id).toBe(sharedWordId);
-    expect(commentRow!.body).toBe('komentar feed aktivitas');
+    const profileRes = await get(
+      `/api/v1/users/${ownUsername}/activity?kind=comment&limit=50`,
+    );
+    expect(profileRes.status).toBe(200);
+    const profileBody = (await profileRes.json()) as {
+      data: {
+        items: Array<{
+          kind: string;
+          summary: string;
+          word_id: string | null;
+          target_type: string | null;
+        }>;
+      };
+    };
+    const profileComment = profileBody.data.items.find(
+      (i) => i.summary === 'komentar feed aktivitas',
+    );
+    expect(profileComment).toBeTruthy();
+    expect(profileComment!.kind).toBe('comment');
+    expect(profileComment!.target_type).toBe('word');
+    expect(profileComment!.word_id).toBe(sharedWordId);
 
       const welcome = body.data.find((i) => i.kind === 'welcome');
       expect(welcome).toBeTruthy();

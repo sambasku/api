@@ -59,6 +59,9 @@ export interface TujumanRepository {
 
   listPoolCandidates(excludeWordIds: readonly string[], round: number): Promise<TujumanPoolCandidate[]>;
 
+  findLatestInProgressPractice(
+    viewerKey: string,
+  ): Promise<{ puzzleId: string } | null>;
   findPlay(puzzleId: string, viewerKey: string): Promise<TujumanPlayRecord | null>;
   ensurePlay(input: {
     puzzleId: string;

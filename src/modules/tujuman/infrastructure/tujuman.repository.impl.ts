@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, notExists, notInArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, notExists, notInArray, or, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { applyBlocklistFilter } from '@/modules/comment-blocklist/application/utils/apply-blocklist-filter';
 import type { CommentBlocklistRepository } from '@/modules/comment-blocklist/domain/repositories/comment-blocklist.repository';
@@ -526,6 +526,24 @@ export class TujumanRepositoryImpl implements TujumanRepository {
       .where(and(...conditions));
 
     return this.attachClues(rows);
+  }
+
+  async findLatestInProgressPractice(
+    viewerKey: string,
+  ): Promise<{ puzzleId: string } | null> {
+    const [row] = await this.db
+      .select({ puzzleId: tujumanPlays.puzzleId })
+      .from(tujumanPlays)
+      .where(
+        and(
+          eq(tujumanPlays.viewerKey, viewerKey),
+          eq(tujumanPlays.mode, 'practice'),
+          eq(tujumanPlays.status, 'in_progress'),
+        ),
+      )
+      .orderBy(desc(tujumanPlays.updatedAt))
+      .limit(1);
+    return row ? { puzzleId: row.puzzleId } : null;
   }
 
   async findPlay(puzzleId: string, viewerKey: string): Promise<TujumanPlayRecord | null> {
