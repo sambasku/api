@@ -49,6 +49,7 @@ export const inboxNotificationTypeSchema = z.enum([
   'bejelujor_access_revoked',
   'bejelujor_tree_deleted',
   'bejelujor_invite_received',
+  'bejelujor_ownership_transferred',
   'bekesah_created',
   'user_followed',
 ]);

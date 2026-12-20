@@ -6,6 +6,7 @@ import { eq } from 'drizzle-orm';
 import * as schema from '@/shared/database/drizzle/schema';
 import { ForbiddenError, NotFoundError, ValidationError } from '@/shared/errors/app-error';
 import { generateId } from '@/shared/utils/ulid';
+import { noopBejelujorCredentialGate } from '../../application/bejelujor-credential-gate';
 import { BejelujorMembersService } from '../../application/bejelujor-members.service';
 import { BejelujorSyncRepository } from '../../infrastructure/bejelujor-sync.repository';
 import { BejelujorSyncService } from '../../application/bejelujor-sync.service';
@@ -22,6 +23,7 @@ async function setup() {
   const sync = new BejelujorSyncService({ repo, now: () => NOW });
   const members = new BejelujorMembersService({
     repo,
+    credentialGate: noopBejelujorCredentialGate,
     now: () => NOW,
     publicBaseUrl: 'https://sambasku.com',
   });
@@ -153,6 +155,61 @@ describe('BejelujorMembersService', () => {
     });
     expect(pushed.applied).toHaveLength(1);
     expect(pushed.rejected).toEqual([]);
+  });
+
+  it('transferOwnership: editor jadi pemilik, mantan pemilik jadi editor', async () => {
+    const { sync, members, repo } = await setup();
+    const body = miniTree();
+    await sync.createFromSnapshot('user-owner', body);
+    const invite = await members.createInvite('user-owner', body.tree.id, 'editor');
+    await members.acceptInvite('user-editor', invite.token);
+
+    const result = await members.transferOwnership(
+      'user-owner',
+      body.tree.id,
+      'user-editor',
+      {},
+    );
+    expect(result).toEqual({ new_owner_user_id: 'user-editor', my_role: 'editor' });
+
+    const tree = await repo.findTree(body.tree.id);
+    expect(tree?.ownerUserId).toBe('user-editor');
+
+    const former = await repo.findMembership(body.tree.id, 'user-owner');
+    const nue = await repo.findMembership(body.tree.id, 'user-editor');
+    expect(former?.role).toBe('editor');
+    expect(nue?.role).toBe('owner');
+
+    const ownerPull = await sync.pull('user-owner', body.tree.id, 0);
+    expect(ownerPull.my_role).toBe('editor');
+    const newOwnerPull = await sync.pull('user-editor', body.tree.id, 0);
+    expect(newOwnerPull.my_role).toBe('owner');
+  });
+
+  it('transferOwnership: viewer bisa jadi pemilik', async () => {
+    const { sync, members, repo } = await setup();
+    const body = miniTree();
+    await sync.createFromSnapshot('user-owner', body);
+    const invite = await members.createInvite('user-owner', body.tree.id, 'viewer');
+    await members.acceptInvite('user-viewer', invite.token);
+
+    await members.transferOwnership('user-owner', body.tree.id, 'user-viewer', {});
+    expect((await repo.findTree(body.tree.id))?.ownerUserId).toBe('user-viewer');
+    expect((await repo.findMembership(body.tree.id, 'user-viewer'))?.role).toBe('owner');
+  });
+
+  it('transferOwnership: tolak bukan anggota dan diri sendiri', async () => {
+    const { sync, members } = await setup();
+    const body = miniTree();
+    await sync.createFromSnapshot('user-owner', body);
+
+    await expect(
+      members.transferOwnership('user-owner', body.tree.id, 'user-stranger', {}),
+    ).rejects.toBeInstanceOf(ValidationError);
+
+    await expect(
+      members.transferOwnership('user-owner', body.tree.id, 'user-owner', {}),
+    ).rejects.toMatchObject({ errorCode: 'SAME_USER' });
   });
 
   it('revoke anggota: membership hilang, pull 404', async () => {

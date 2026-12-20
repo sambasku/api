@@ -1111,6 +1111,62 @@ export class BejelujorSyncRepository {
     return (result.rowsAffected ?? 0) > 0;
   }
 
+  /**
+   * Serah pemilik silsilah: `owner_user_id` + role membership dalam satu batch.
+   * Pemilik lama jadi editor; penerima (anggota aktif) jadi owner.
+   */
+  async transferTreeOwnership(
+    treeId: string,
+    fromUserId: string,
+    toUserId: string,
+    now: string,
+  ): Promise<boolean> {
+    const tree = await this.findTree(treeId);
+    if (!tree || tree.deletedAt || tree.ownerUserId !== fromUserId) return false;
+
+    const [fromMember, toMember] = await Promise.all([
+      this.findMembership(treeId, fromUserId),
+      this.findMembership(treeId, toUserId),
+    ]);
+    if (!fromMember || fromMember.role !== 'owner') return false;
+    if (!toMember || toMember.role === 'owner') return false;
+
+    const [treeResult, fromResult, toResult] = await this.db.batch([
+      this.db
+        .update(bjTrees)
+        .set({ ownerUserId: toUserId, updatedAt: now })
+        .where(and(eq(bjTrees.id, treeId), eq(bjTrees.ownerUserId, fromUserId))),
+      this.db
+        .update(bjTreeMembers)
+        .set({ role: 'editor' })
+        .where(
+          and(
+            eq(bjTreeMembers.treeId, treeId),
+            eq(bjTreeMembers.userId, fromUserId),
+            eq(bjTreeMembers.role, 'owner'),
+            isNull(bjTreeMembers.revokedAt),
+          ),
+        ),
+      this.db
+        .update(bjTreeMembers)
+        .set({ role: 'owner' })
+        .where(
+          and(
+            eq(bjTreeMembers.treeId, treeId),
+            eq(bjTreeMembers.userId, toUserId),
+            isNull(bjTreeMembers.revokedAt),
+            sql`${bjTreeMembers.role} != 'owner'`,
+          ),
+        ),
+    ]);
+
+    const touched =
+      (treeResult.rowsAffected ?? 0) > 0 &&
+      (fromResult.rowsAffected ?? 0) > 0 &&
+      (toResult.rowsAffected ?? 0) > 0;
+    return touched;
+  }
+
   /** Riwayat push, terbaru dulu. Retention default 180 hari. */
   async listHistory(
     treeId: string,

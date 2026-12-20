@@ -14,7 +14,10 @@ import {
   normalizeTujumanGuess,
   normalizeTujumanLemma,
 } from '../domain/normalize-guess';
-import type { TujumanPuzzleSnapshot } from '../domain/tujuman-puzzle';
+import type {
+  TujumanExtraClueSnapshot,
+  TujumanPuzzleSnapshot,
+} from '../domain/tujuman-puzzle';
 import type { TujumanPlayRecord, TujumanRepository } from '../domain/repositories/tujuman.repository';
 import { pickPoolCandidate } from './pick-pool-candidate';
 import {
@@ -36,6 +39,7 @@ export type TujumanTodayWire = {
   letter_count: number;
   clue: string;
   clue_kind: 'translation' | 'definition';
+  more_clues: TujumanExtraClueSnapshot[];
   play: TujumanPlayWire;
 } | null;
 
@@ -45,6 +49,7 @@ export type TujumanPracticeWire = {
   letter_count: number;
   clue: string;
   clue_kind: 'translation' | 'definition';
+  more_clues: TujumanExtraClueSnapshot[];
   play: TujumanPlayWire;
 } | null;
 
@@ -89,6 +94,7 @@ function publicPuzzle(
     letter_count: snapshot.letter_count,
     clue: snapshot.clue,
     clue_kind: snapshot.clue_kind,
+    more_clues: snapshot.more_clues ?? [],
     date: snapshot.date,
     mode: snapshot.mode,
     play: serializePlay(play, reveal),
@@ -114,6 +120,7 @@ export class TujumanUseCases {
       letter_count: body.letter_count,
       clue: body.clue,
       clue_kind: body.clue_kind,
+      more_clues: body.more_clues ?? [],
       play: body.play,
     };
   }
@@ -143,6 +150,7 @@ export class TujumanUseCases {
       letter_count: picked.letterCount,
       clue: picked.clue,
       clue_kind: picked.clueKind,
+      more_clues: picked.moreClues,
       mode: 'practice',
     };
     await this.repo.savePuzzleSnapshot(snapshot);
@@ -159,6 +167,7 @@ export class TujumanUseCases {
       letter_count: body.letter_count,
       clue: body.clue,
       clue_kind: body.clue_kind,
+      more_clues: body.more_clues ?? [],
       play: body.play,
     };
   }

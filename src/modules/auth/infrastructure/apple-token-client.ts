@@ -27,7 +27,51 @@ export class AppleTokenClient implements AppleTokenClientPort {
     );
   }
 
+  async verifyAuthorizationCode(authorizationCode: string): Promise<void> {
+    await this.exchangeAuthorizationCode(authorizationCode, {
+      emptyCode: 'Konfirmasi Sign in with Apple dulu untuk melanjutkan.',
+      exchangeFailed: 'Gagal memverifikasi Sign in with Apple. Coba lagi.',
+      missingToken: 'Gagal memverifikasi Sign in with Apple. Coba lagi.',
+    });
+  }
+
   async revokeWithAuthorizationCode(authorizationCode: string): Promise<void> {
+    const exchanged = await this.exchangeAuthorizationCode(authorizationCode, {
+      emptyCode: 'Konfirmasi Sign in with Apple dulu sebelum menghapus akun.',
+      exchangeFailed: 'Gagal memverifikasi Sign in with Apple. Coba lagi dari layar Hapus akun.',
+      missingToken: 'Gagal memverifikasi Sign in with Apple. Coba lagi dari layar Hapus akun.',
+    });
+
+    const clientSecret = await this.createClientSecret();
+    const clientId = this.opts.clientId!.trim();
+
+    const revokeRes = await fetch(APPLE_REVOKE_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        token: exchanged.token,
+        token_type_hint: exchanged.tokenTypeHint,
+      }).toString(),
+    });
+
+    if (!revokeRes.ok) {
+      throw new BadGatewayError(
+        'APPLE_REVOKE_FAILED',
+        'Gagal mencabut akses Apple. Coba lagi dari layar Hapus akun.',
+      );
+    }
+  }
+
+  private async exchangeAuthorizationCode(
+    authorizationCode: string,
+    messages: {
+      emptyCode: string;
+      exchangeFailed: string;
+      missingToken: string;
+    },
+  ): Promise<{ token: string; tokenTypeHint: 'refresh_token' | 'access_token' }> {
     if (!this.isConfigured()) {
       throw new ServiceUnavailableError(
         'APPLE_AUTH_UNAVAILABLE',
@@ -37,10 +81,7 @@ export class AppleTokenClient implements AppleTokenClientPort {
 
     const code = authorizationCode.trim();
     if (!code) {
-      throw new BadRequestError(
-        'APPLE_REAUTH_REQUIRED',
-        'Konfirmasi Sign in with Apple dulu sebelum menghapus akun.',
-      );
+      throw new BadRequestError('APPLE_REAUTH_REQUIRED', messages.emptyCode);
     }
 
     const clientSecret = await this.createClientSecret();
@@ -58,10 +99,7 @@ export class AppleTokenClient implements AppleTokenClientPort {
     });
 
     if (!tokenRes.ok) {
-      throw new BadGatewayError(
-        'APPLE_REVOKE_FAILED',
-        'Gagal memverifikasi Sign in with Apple. Coba lagi dari layar Hapus akun.',
-      );
+      throw new BadGatewayError('APPLE_REVOKE_FAILED', messages.exchangeFailed);
     }
 
     const tokenJson = (await tokenRes.json()) as {
@@ -70,31 +108,13 @@ export class AppleTokenClient implements AppleTokenClientPort {
     };
     const refreshToken = tokenJson.refresh_token?.trim();
     const accessToken = tokenJson.access_token?.trim();
-    const token = refreshToken || accessToken;
-    if (!token) {
-      throw new BadGatewayError(
-        'APPLE_REVOKE_FAILED',
-        'Gagal memverifikasi Sign in with Apple. Coba lagi dari layar Hapus akun.',
-      );
+    if (refreshToken) {
+      return { token: refreshToken, tokenTypeHint: 'refresh_token' };
     }
-
-    const revokeRes = await fetch(APPLE_REVOKE_URL, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        client_id: clientId,
-        client_secret: clientSecret,
-        token,
-        token_type_hint: refreshToken ? 'refresh_token' : 'access_token',
-      }).toString(),
-    });
-
-    if (!revokeRes.ok) {
-      throw new BadGatewayError(
-        'APPLE_REVOKE_FAILED',
-        'Gagal mencabut akses Apple. Coba lagi dari layar Hapus akun.',
-      );
+    if (accessToken) {
+      return { token: accessToken, tokenTypeHint: 'access_token' };
     }
+    throw new BadGatewayError('APPLE_REVOKE_FAILED', messages.missingToken);
   }
 
   private async createClientSecret(): Promise<string> {

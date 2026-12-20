@@ -309,6 +309,31 @@ describe.skipIf(!hasTestDb)('Tujuman API', () => {
     expect(ids.has(WORD_JATI)).toBe(true);
   });
 
+  it('pool BUKU punya more_clues terjemahan/definisi tanpa substring lemma', async () => {
+    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
+    const { appSettingsRepo, commentBlocklistRepo } = await import(
+      '@/composition/container'
+    );
+    const { TujumanRepositoryImpl } = await import(
+      '@/modules/tujuman/infrastructure/tujuman.repository.impl'
+    );
+    const repo = new TujumanRepositoryImpl(
+      getTestDb(),
+      appSettingsRepo,
+      commentBlocklistRepo,
+    );
+    const candidates = await repo.listPoolCandidates([], 1);
+    const hit = candidates.find((c) => c.wordId === WORD_BUKU);
+    expect(hit).toBeDefined();
+    expect(hit!.clueKind).toBe('translation');
+    expect(hit!.moreClues.length).toBeGreaterThanOrEqual(1);
+    const lemma = hit!.lemma.toLowerCase();
+    for (const extra of hit!.moreClues) {
+      expect(extra.text.toLowerCase()).not.toContain(lemma);
+    }
+    expect(hit!.clue.toLowerCase()).not.toContain(lemma);
+  });
+
   it('GET today heal assignment lemma non-huruf seperti siange', async () => {
     const { getTestDb } = await import('@/shared/database/drizzle/test-client');
     const { tujumanDailyAssignments, appSettings } = await import(

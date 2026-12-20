@@ -3,6 +3,7 @@ import type { RecordActivityEventUseCase } from '@/modules/activity/application/
 import type { RecordInboxNotificationUseCase } from '@/modules/notification/application/use-cases/record-inbox-notification.use-case';
 import type { NotifyUserUseCase } from '@/modules/device/application/use-cases/notify-user.use-case';
 import { generateId } from '@/shared/utils/ulid';
+import type { BejelujorCredentialGate } from './bejelujor-credential-gate';
 import type { BejelujorSyncRepository } from '../infrastructure/bejelujor-sync.repository';
 
 const INVITE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -11,6 +12,7 @@ export type InviteRole = 'editor' | 'viewer';
 
 export interface BejelujorMembersServiceDeps {
   repo: BejelujorSyncRepository;
+  credentialGate: BejelujorCredentialGate;
   now?: () => string;
   /** Base URL untuk path undangan (tanpa slash akhir). */
   publicBaseUrl?: string;
@@ -21,6 +23,7 @@ export interface BejelujorMembersServiceDeps {
 
 export class BejelujorMembersService {
   private readonly repo: BejelujorSyncRepository;
+  private readonly credentialGate: BejelujorCredentialGate;
   private readonly now: () => string;
   private readonly publicBaseUrl: string;
   private readonly inbox?: RecordInboxNotificationUseCase;
@@ -29,6 +32,7 @@ export class BejelujorMembersService {
 
   constructor(deps: BejelujorMembersServiceDeps) {
     this.repo = deps.repo;
+    this.credentialGate = deps.credentialGate;
     this.now = deps.now ?? (() => new Date().toISOString());
     this.publicBaseUrl = (deps.publicBaseUrl ?? 'https://sambasku.com').replace(/\/$/, '');
     this.inbox = deps.inbox;
@@ -346,6 +350,55 @@ export class BejelujorMembersService {
     return { user_id: targetUserId };
   }
 
+  async transferOwnership(
+    actorId: string,
+    treeId: string,
+    newOwnerUserId: string,
+    credentials: { password?: string | null; appleAuthorizationCode?: string | null },
+  ) {
+    const membership = await this.requireOwner(treeId, actorId);
+    const tree = await this.repo.findTree(treeId);
+    if (!tree || tree.deletedAt) {
+      throw new NotFoundError('TREE_NOT_FOUND', 'Silsilah tidak ditemukan.');
+    }
+    if (tree.ownerUserId !== actorId) {
+      throw new ForbiddenError('FORBIDDEN_ROLE', 'Hanya pemilik yang bisa menyerahkan silsilah.');
+    }
+
+    const target = newOwnerUserId.trim();
+    if (!target) {
+      throw new ValidationError([{ field: 'new_owner_user_id', message: 'Penerima wajib dipilih.' }]);
+    }
+    if (target === actorId) {
+      throw new ForbiddenError('SAME_USER', 'Kamu sudah pemilik silsilah ini.');
+    }
+
+    const targetMembership = await this.repo.findMembership(treeId, target);
+    if (!targetMembership) {
+      throw new ValidationError([
+        {
+          field: 'new_owner_user_id',
+          message: 'Penerima harus anggota aktif silsilah ini.',
+        },
+      ]);
+    }
+    if (targetMembership.role === 'owner') {
+      throw new ForbiddenError('ALREADY_OWNER', 'Orang itu sudah pemilik silsilah ini.');
+    }
+
+    await this.credentialGate.assert(actorId, credentials);
+
+    const now = this.now();
+    const ok = await this.repo.transferTreeOwnership(treeId, actorId, target, now);
+    if (!ok) {
+      throw new NotFoundError('TRANSFER_FAILED', 'Serah pemilik gagal. Coba lagi.');
+    }
+
+    await this.notifyOwnershipTransferred(actorId, treeId, membership.title, target);
+
+    return { new_owner_user_id: target, my_role: 'editor' as const };
+  }
+
   private inviteUrl(token: string): string {
     return `${this.publicBaseUrl}/bejelujur/invite/${token}`;
   }
@@ -373,6 +426,46 @@ export class BejelujorMembersService {
       );
     }
     return membership;
+  }
+
+  private async notifyOwnershipTransferred(
+    actorId: string,
+    treeId: string,
+    title: string,
+    newOwnerUserId: string,
+  ): Promise<void> {
+    const path = `/bejelujor/${treeId}`;
+    if (this.inbox) {
+      await this.inbox.execute({
+        userId: newOwnerUserId,
+        actorId,
+        type: 'bejelujor_ownership_transferred',
+        targetKind: 'bejelujor_tree',
+        targetId: treeId,
+        actionKind: 'bejelujor_tree',
+        actionValue: path,
+        title: 'Kamu jadi pemilik silsilah',
+        body: `Pemilik menyerahkan silsilah "${title}" ke kamu. Kamu bisa kelola anggota dan undangan.`,
+      });
+    }
+    if (this.notifyUser) {
+      try {
+        await this.notifyUser.execute({
+          userId: newOwnerUserId,
+          actorId,
+          title: 'Kamu jadi pemilik silsilah',
+          body: `Kamu jadi pemilik silsilah "${title}".`,
+          data: {
+            target_kind: 'bejelujor_tree',
+            target_id: treeId,
+            action_kind: 'bejelujor_tree',
+            action_value: path,
+          },
+        });
+      } catch {
+        // Best-effort.
+      }
+    }
   }
 
   private async notifyRevoked(

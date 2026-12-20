@@ -78,6 +78,7 @@ export type InboxNotificationType =
   | 'bejelujor_access_revoked'
   | 'bejelujor_tree_deleted'
   | 'bejelujor_invite_received'
+  | 'bejelujor_ownership_transferred'
   /** Bekesah baru dari user yang diikuti, hanya jika notify_bekesah. */
   | 'bekesah_created'
   /** Seseorang mulai mengikuti penerima (POST follow create). */
@@ -561,6 +562,12 @@ bodyType: 'plain',
     return {
       title: 'Undangan silsilah',
       body: 'Kamu diundang bergabung ke silsilah keluarga. Buka untuk terima atau tolak.',
+      bodyType: 'plain',
+    };
+  case 'bejelujor_ownership_transferred':
+    return {
+      title: 'Kamu jadi pemilik silsilah',
+      body: 'Pemilik menyerahkan silsilah ke kamu. Kamu bisa kelola anggota dan undangan.',
       bodyType: 'plain',
     };
   case 'bekesah_created':
