@@ -13,6 +13,8 @@ import {
   MERANGKAI_MAX_WORD_LEN,
   MERANGKAI_MIN_WORD_LEN,
   MERANGKAI_POOL_MIN_COUNT,
+  MERANGKAI_MAX_SUBMITS_PER_SESSION_WINDOW,
+  MERANGKAI_SUBMIT_WINDOW_MS,
 } from '../domain/merangkai-constants';
 import {
   isValidHexPath,
@@ -171,6 +173,12 @@ export class MerangkaiUseCases {
       return fail;
     }
 
+    const since = new Date(now.getTime() - MERANGKAI_SUBMIT_WINDOW_MS);
+    const recentSubmits = await this.repo.countSubmitsSince(row.id, since);
+    if (recentSubmits >= MERANGKAI_MAX_SUBMITS_PER_SESSION_WINDOW) {
+      return { ok: false, code: 'SUBMIT_THROTTLED' };
+    }
+
     if (!isValidHexPath(input.cells)) {
       const fail: MerangkaiSubmitWire = { ok: false, code: 'BAD_PATH' };
       await this.repo.saveSubmit({
@@ -182,7 +190,7 @@ export class MerangkaiUseCases {
     }
 
     if (input.cells.length > MERANGKAI_MAX_WORD_LEN) {
-      const fail: MerangkaiSubmitWire = { ok: false, code: 'BAD_PATH' };
+      const fail: MerangkaiSubmitWire = { ok: false, code: 'TOO_LONG' };
       await this.repo.saveSubmit({
         submitId: input.submitId,
         sessionId: row.id,

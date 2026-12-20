@@ -21,5 +21,9 @@ export const MERANGKAI_COMBO_BONUS_SECONDS = 5;
 /** Skip dict miss if same lemma logged within window. */
 export const MERANGKAI_MISS_DEDUPE_MS = 5_000;
 
+/** Max baris merangkai_submits per sesi dalam jendela (anti spam submit). */
+export const MERANGKAI_SUBMIT_WINDOW_MS = 60 * 60 * 1000;
+export const MERANGKAI_MAX_SUBMITS_PER_SESSION_WINDOW = 300;
+
 /** Gate pool audit: minimum lemmas eligible for Merangkai. */
 export const MERANGKAI_POOL_MIN_COUNT = 500;

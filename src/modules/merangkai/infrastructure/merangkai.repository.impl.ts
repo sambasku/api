@@ -1,4 +1,4 @@
-import { and, eq, isNull, notExists, sql } from 'drizzle-orm';
+import { and, eq, gte, isNull, notExists, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import {
   commentBlocklistWords,
@@ -275,6 +275,19 @@ export class MerangkaiRepositoryImpl implements MerangkaiRepository {
         updatedAt: new Date(),
       })
       .where(eq(merangkaiSessions.id, input.id));
+  }
+
+  async countSubmitsSince(sessionId: string, since: Date): Promise<number> {
+    const [row] = await this.db
+      .select({ n: sql<number>`count(*)` })
+      .from(merangkaiSubmits)
+      .where(
+        and(
+          eq(merangkaiSubmits.sessionId, sessionId),
+          gte(merangkaiSubmits.createdAt, since),
+        ),
+      );
+    return Number(row?.n ?? 0);
   }
 
   async findSubmit(submitId: string): Promise<MerangkaiSubmitResponseWire | null> {

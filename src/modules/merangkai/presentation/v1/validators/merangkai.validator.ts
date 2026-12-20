@@ -11,7 +11,12 @@ export const merangkaiStartBodySchema = z.object({
 
 export const merangkaiSubmitBodySchema = z.object({
   submit_id: z.string().length(26),
-  cells: z.array(hexCellSchema).min(1).max(8),
+  cells: z
+    .array(hexCellSchema, {
+      error: 'Pilih minimal satu hex.',
+    })
+    .min(1, 'Pilih minimal satu hex.')
+    .max(8, 'Maksimal 8 huruf per kata.'),
 });
 
 export const merangkaiSessionParamsSchema = z.object({

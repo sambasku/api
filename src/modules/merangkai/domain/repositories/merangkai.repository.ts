@@ -57,6 +57,7 @@ export interface MerangkaiRepository {
     endsAt: Date | null;
   }): Promise<void>;
   findSubmit(submitId: string): Promise<MerangkaiSubmitResponseWire | null>;
+  countSubmitsSince(sessionId: string, since: Date): Promise<number>;
   saveSubmit(input: {
     submitId: string;
     sessionId: string;
