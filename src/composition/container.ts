@@ -1810,6 +1810,7 @@ export const tujumanController = new TujumanController(
 );
 export const merangkaiUseCases = new MerangkaiUseCases(
   new MerangkaiRepositoryImpl(db),
+  env.MERANGKAI_DAILY_SECRET ?? 'dev-merangkai-daily',
 );
 export const merangkaiController = new MerangkaiController(merangkaiUseCases);
 export const usahaClaimUseCases = new UsahaClaimUseCases(

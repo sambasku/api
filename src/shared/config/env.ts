@@ -235,6 +235,9 @@ const envSchema = z.object({
       const t = (v ?? '').trim();
       return t === '' ? undefined : t;
     }),
+
+  /** Seed deterministik board tantangan harian Merangkai (WIB). */
+  MERANGKAI_DAILY_SECRET: z.string().min(8).optional(),
 });
 
 const parsed = envSchema.parse(process.env);

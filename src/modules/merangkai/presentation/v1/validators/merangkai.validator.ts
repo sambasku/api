@@ -6,7 +6,15 @@ const hexCellSchema = z.tuple([
 ]);
 
 export const merangkaiStartBodySchema = z.object({
-  mode: z.enum(['free', 'challenge']),
+  mode: z.enum(['free', 'challenge', 'challenge_daily']),
+});
+
+export const merangkaiDailyLeaderboardQuerySchema = z.object({
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Format date harus YYYY-MM-DD')
+    .optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(25),
 });
 
 export const merangkaiSubmitBodySchema = z.object({

@@ -119,7 +119,7 @@ describe.skipIf(!hasTestDb)('Merangkai use cases e2e', () => {
       })),
     );
 
-    uc = new MerangkaiUseCases(new MerangkaiRepositoryImpl(db));
+    uc = new MerangkaiUseCases(new MerangkaiRepositoryImpl(db), 'e2e-daily-secret');
     (uc as { _rng?: () => number })._rng = testRng(99);
   });
 
@@ -131,7 +131,10 @@ describe.skipIf(!hasTestDb)('Merangkai use cases e2e', () => {
     const { MerangkaiRepositoryImpl } = await import(
       '@/modules/merangkai/infrastructure/merangkai.repository.impl'
     );
-    const localUc = new MerangkaiUseCases(new MerangkaiRepositoryImpl(getTestDb()));
+    const localUc = new MerangkaiUseCases(
+      new MerangkaiRepositoryImpl(getTestDb()),
+      'e2e-daily-secret',
+    );
     const data = await localUc.startSession({
       mode: 'free',
       viewerKey: `d:${DEVICE}`,
@@ -151,7 +154,10 @@ describe.skipIf(!hasTestDb)('Merangkai use cases e2e', () => {
     const { MerangkaiRepositoryImpl } = await import(
       '@/modules/merangkai/infrastructure/merangkai.repository.impl'
     );
-    const localUc = new MerangkaiUseCases(new MerangkaiRepositoryImpl(getTestDb()));
+    const localUc = new MerangkaiUseCases(
+      new MerangkaiRepositoryImpl(getTestDb()),
+      'e2e-daily-secret',
+    );
     const start = await localUc.startSession({
       mode: 'free',
       viewerKey: `d:${DEVICE}-idem`,
@@ -183,7 +189,10 @@ describe.skipIf(!hasTestDb)('Merangkai use cases e2e', () => {
     const { MerangkaiRepositoryImpl } = await import(
       '@/modules/merangkai/infrastructure/merangkai.repository.impl'
     );
-    const localUc = new MerangkaiUseCases(new MerangkaiRepositoryImpl(getTestDb()));
+    const localUc = new MerangkaiUseCases(
+      new MerangkaiRepositoryImpl(getTestDb()),
+      'e2e-daily-secret',
+    );
     const start = await localUc.startSession({
       mode: 'free',
       viewerKey: `d:${DEVICE}-miss`,

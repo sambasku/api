@@ -1,8 +1,11 @@
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { generateId } from '@/shared/utils/ulid';
 
-export const MERANGKAI_MODES = ['free', 'challenge'] as const;
+export const MERANGKAI_MODES = ['free', 'challenge', 'challenge_daily'] as const;
 export type MerangkaiMode = (typeof MERANGKAI_MODES)[number];
+
+export const MERANGKAI_REFILL_STYLES = ['replace', 'longsor'] as const;
+export type MerangkaiRefillStyle = (typeof MERANGKAI_REFILL_STYLES)[number];
 
 export const MERANGKAI_SESSION_STATUSES = [
   'in_progress',
@@ -51,6 +54,10 @@ export const merangkaiSessions = sqliteTable(
     comboStreak: integer('combo_streak').notNull().default(0),
     lastWordAt: integer('last_word_at', { mode: 'timestamp' }),
     expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
+    dailyDate: text('daily_date'),
+    refillStyle: text('refill_style', { enum: MERANGKAI_REFILL_STYLES })
+      .notNull()
+      .default('replace'),
     createdAt: integer('created_at', { mode: 'timestamp' })
       .notNull()
       .$defaultFn(() => new Date()),
@@ -61,6 +68,46 @@ export const merangkaiSessions = sqliteTable(
   (t) => [
     index('merangkai_sessions_viewer_idx').on(t.viewerKey),
     index('merangkai_sessions_status_idx').on(t.status),
+    index('merangkai_sessions_daily_viewer_idx').on(t.dailyDate, t.viewerKey),
+  ],
+);
+
+export const merangkaiDailyBoards = sqliteTable('merangkai_daily_boards', {
+  dailyDate: text('daily_date').primaryKey(),
+  boardJson: text('board_json', { mode: 'json' })
+    .$type<string[]>()
+    .notNull(),
+  privateStateJson: text('private_state_json', { mode: 'json' })
+    .$type<MerangkaiPrivateState>()
+    .notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const merangkaiDailyLeaderboard = sqliteTable(
+  'merangkai_daily_leaderboard',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => generateId()),
+    dailyDate: text('daily_date').notNull(),
+    viewerKey: text('viewer_key').notNull(),
+    userId: text('user_id'),
+    foundCount: integer('found_count').notNull(),
+    secondsRemaining: integer('seconds_remaining').notNull(),
+    status: text('status', { enum: MERANGKAI_SESSION_STATUSES }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex('merangkai_daily_lb_date_viewer_uidx').on(t.dailyDate, t.viewerKey),
+    index('merangkai_daily_lb_date_rank_idx').on(
+      t.dailyDate,
+      t.foundCount,
+      t.secondsRemaining,
+    ),
   ],
 );
 

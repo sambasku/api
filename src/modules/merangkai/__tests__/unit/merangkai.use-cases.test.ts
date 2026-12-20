@@ -17,9 +17,13 @@ function session(overrides: Partial<MerangkaiSessionRecord> = {}): MerangkaiSess
     comboStreak: 0,
     lastWordAt: null,
     expiresAt: new Date(now.getTime() + 3600_000),
+    dailyDate: null,
+    refillStyle: 'replace',
     ...overrides,
   };
 }
+
+const TEST_DAILY_SECRET = 'test-merangkai-daily-secret';
 
 describe('MerangkaiUseCases submit throttle', () => {
   it('returns SUBMIT_THROTTLED when session submit cap reached', async () => {
@@ -30,7 +34,7 @@ describe('MerangkaiUseCases submit throttle', () => {
       countSubmitsSince: vi.fn(async () => 300),
     } as unknown as MerangkaiRepository;
 
-    const uc = new MerangkaiUseCases(repo);
+    const uc = new MerangkaiUseCases(repo, TEST_DAILY_SECRET);
     const res = await uc.submitWord({
       sessionId: row.id,
       viewerKey: row.viewerKey,
@@ -54,7 +58,7 @@ describe('MerangkaiUseCases syncSessionLifecycle', () => {
       updateSession,
     } as unknown as MerangkaiRepository;
 
-    const uc = new MerangkaiUseCases(repo);
+    const uc = new MerangkaiUseCases(repo, TEST_DAILY_SECRET);
     const wire = await uc.getSession({
       sessionId: row.id,
       viewerKey: row.viewerKey,

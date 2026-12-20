@@ -1,11 +1,14 @@
-import { and, eq, gte, isNull, notExists, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull, notExists, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
 import {
   commentBlocklistWords,
   contributions,
+  merangkaiDailyBoards,
+  merangkaiDailyLeaderboard,
   merangkaiDictMisses,
   merangkaiSessions,
   merangkaiSubmits,
+  users,
   words,
   wordVariants,
 } from '@/shared/database/drizzle/schema';
@@ -20,6 +23,7 @@ import { generateId } from '@/shared/utils/ulid';
 import { toMerangkaiPoolWord } from '../domain/merangkai-pool-word';
 import type {
   LemmaLookup,
+  MerangkaiDailyLeaderboardRow,
   MerangkaiRepository,
   MerangkaiSessionRecord,
 } from '../domain/repositories/merangkai.repository';
@@ -41,7 +45,17 @@ function toSession(row: typeof merangkaiSessions.$inferSelect): MerangkaiSession
     comboStreak: row.comboStreak,
     lastWordAt: row.lastWordAt,
     expiresAt: row.expiresAt,
+    dailyDate: row.dailyDate,
+    refillStyle: row.refillStyle,
   };
+}
+
+function scoreBetter(
+  a: { foundCount: number; secondsRemaining: number },
+  b: { foundCount: number; secondsRemaining: number },
+): boolean {
+  if (a.foundCount !== b.foundCount) return a.foundCount > b.foundCount;
+  return a.secondsRemaining > b.secondsRemaining;
 }
 
 export class MerangkaiRepositoryImpl implements MerangkaiRepository {
@@ -208,6 +222,132 @@ export class MerangkaiRepositoryImpl implements MerangkaiRepository {
       });
   }
 
+  async getDailyBoard(dailyDate: string) {
+    const [row] = await this.db
+      .select()
+      .from(merangkaiDailyBoards)
+      .where(eq(merangkaiDailyBoards.dailyDate, dailyDate))
+      .limit(1);
+    if (!row) return null;
+    return {
+      board: row.boardJson,
+      privateState: row.privateStateJson,
+    };
+  }
+
+  async tryInsertDailyBoard(input: {
+    dailyDate: string;
+    board: string[];
+    privateState: MerangkaiPrivateState;
+  }) {
+    const payload = {
+      board: input.board,
+      privateState: input.privateState,
+    };
+    const inserted = await this.db
+      .insert(merangkaiDailyBoards)
+      .values({
+        dailyDate: input.dailyDate,
+        boardJson: input.board,
+        privateStateJson: input.privateState,
+        createdAt: new Date(),
+      })
+      .onConflictDoNothing()
+      .returning({ dailyDate: merangkaiDailyBoards.dailyDate });
+    if (inserted.length > 0) return payload;
+    return null;
+  }
+
+  async upsertDailyLeaderboardEntry(input: {
+    dailyDate: string;
+    viewerKey: string;
+    userId: string | null;
+    foundCount: number;
+    secondsRemaining: number;
+    status: MerangkaiSessionStatus;
+  }): Promise<void> {
+    const [existing] = await this.db
+      .select()
+      .from(merangkaiDailyLeaderboard)
+      .where(
+        and(
+          eq(merangkaiDailyLeaderboard.dailyDate, input.dailyDate),
+          eq(merangkaiDailyLeaderboard.viewerKey, input.viewerKey),
+        ),
+      )
+      .limit(1);
+    const now = new Date();
+    if (!existing) {
+      await this.db.insert(merangkaiDailyLeaderboard).values({
+        id: generateId(),
+        dailyDate: input.dailyDate,
+        viewerKey: input.viewerKey,
+        userId: input.userId,
+        foundCount: input.foundCount,
+        secondsRemaining: input.secondsRemaining,
+        status: input.status,
+        updatedAt: now,
+      });
+      return;
+    }
+    if (
+      !scoreBetter(
+        {
+          foundCount: input.foundCount,
+          secondsRemaining: input.secondsRemaining,
+        },
+        {
+          foundCount: existing.foundCount,
+          secondsRemaining: existing.secondsRemaining,
+        },
+      )
+    ) {
+      return;
+    }
+    await this.db
+      .update(merangkaiDailyLeaderboard)
+      .set({
+        foundCount: input.foundCount,
+        secondsRemaining: input.secondsRemaining,
+        status: input.status,
+        userId: input.userId ?? existing.userId,
+        updatedAt: now,
+      })
+      .where(eq(merangkaiDailyLeaderboard.id, existing.id));
+  }
+
+  async listDailyLeaderboard(
+    dailyDate: string,
+    limit: number,
+  ): Promise<MerangkaiDailyLeaderboardRow[]> {
+    const rows = await this.db
+      .select({
+        viewerKey: merangkaiDailyLeaderboard.viewerKey,
+        foundCount: merangkaiDailyLeaderboard.foundCount,
+        secondsRemaining: merangkaiDailyLeaderboard.secondsRemaining,
+        status: merangkaiDailyLeaderboard.status,
+        username: users.username,
+        displayName: users.displayName,
+      })
+      .from(merangkaiDailyLeaderboard)
+      .leftJoin(users, eq(merangkaiDailyLeaderboard.userId, users.id))
+      .where(eq(merangkaiDailyLeaderboard.dailyDate, dailyDate))
+      .orderBy(
+        desc(merangkaiDailyLeaderboard.foundCount),
+        desc(merangkaiDailyLeaderboard.secondsRemaining),
+      )
+      .limit(limit);
+    return rows.map((row, i) => ({
+      rank: i + 1,
+      viewerKey: row.viewerKey,
+      username: row.username,
+      displayName: row.displayName,
+      foundCount: row.foundCount,
+      secondsRemaining: row.secondsRemaining,
+      status: row.status,
+    }));
+  }
+
   async insertSession(input: {
     viewerKey: string;
     mode: import('@/shared/database/drizzle/schema/merangkai.schema').MerangkaiMode;
@@ -216,6 +356,8 @@ export class MerangkaiRepositoryImpl implements MerangkaiRepository {
     targetCount: number | null;
     endsAt: Date | null;
     expiresAt: Date;
+    dailyDate?: string | null;
+    refillStyle?: import('@/shared/database/drizzle/schema/merangkai.schema').MerangkaiRefillStyle;
   }): Promise<MerangkaiSessionRecord> {
     const id = generateId();
     const now = new Date();
@@ -232,6 +374,8 @@ export class MerangkaiRepositoryImpl implements MerangkaiRepository {
       comboStreak: 0,
       lastWordAt: null,
       expiresAt: input.expiresAt,
+      dailyDate: input.dailyDate ?? null,
+      refillStyle: input.refillStyle ?? 'replace',
       createdAt: now,
       updatedAt: now,
     });

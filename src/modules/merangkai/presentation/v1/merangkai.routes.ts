@@ -8,6 +8,7 @@ import { viewerKey } from '@/shared/http/viewer-key';
 import type { AppVariables } from '@/shared/types';
 import type { MerangkaiController } from './merangkai.controller';
 import {
+  merangkaiDailyLeaderboardQuerySchema,
   merangkaiSessionParamsSchema,
   merangkaiStartBodySchema,
   merangkaiSubmitBodySchema,
@@ -26,6 +27,24 @@ export function createPublicMerangkaiRoutes(deps: {
   const routes = createOpenApiApp();
   routes.use('*', rateLimit({ points: 120, duration: 60 }));
   routes.use('*', deps.optionalAuthenticate);
+
+  routes.openapi(
+    createRoute({
+      method: 'get',
+      path: '/leaderboard/daily',
+      tags: ['Merangkai'],
+      summary: 'Papan peringkat tantangan harian',
+      request: { query: merangkaiDailyLeaderboardQuerySchema },
+      responses: {
+        200: { description: 'Daftar peringkat', content: json(okUnknown) },
+      },
+    }),
+    (c) =>
+      deps.controller.getDailyLeaderboard(
+        c,
+        c.req.valid('query'),
+      ) as never,
+  );
 
   routes.openapi(
     createRoute({

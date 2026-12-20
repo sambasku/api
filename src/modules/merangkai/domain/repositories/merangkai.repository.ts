@@ -2,6 +2,7 @@ import type {
   MerangkaiFoundRow,
   MerangkaiMode,
   MerangkaiPrivateState,
+  MerangkaiRefillStyle,
   MerangkaiSessionStatus,
   MerangkaiSubmitResponseWire,
 } from '@/shared/database/drizzle/schema/merangkai.schema';
@@ -25,6 +26,18 @@ export type MerangkaiSessionRecord = {
   comboStreak: number;
   lastWordAt: Date | null;
   expiresAt: Date;
+  dailyDate: string | null;
+  refillStyle: MerangkaiRefillStyle;
+};
+
+export type MerangkaiDailyLeaderboardRow = {
+  rank: number;
+  viewerKey: string;
+  username: string | null;
+  displayName: string | null;
+  foundCount: number;
+  secondsRemaining: number;
+  status: MerangkaiSessionStatus;
 };
 
 export interface MerangkaiRepository {
@@ -36,6 +49,26 @@ export interface MerangkaiRepository {
     sessionId: string;
     skipIfRecentMs?: number;
   }): Promise<void>;
+  getDailyBoard(
+    dailyDate: string,
+  ): Promise<{ board: string[]; privateState: MerangkaiPrivateState } | null>;
+  tryInsertDailyBoard(input: {
+    dailyDate: string;
+    board: string[];
+    privateState: MerangkaiPrivateState;
+  }): Promise<{ board: string[]; privateState: MerangkaiPrivateState } | null>;
+  upsertDailyLeaderboardEntry(input: {
+    dailyDate: string;
+    viewerKey: string;
+    userId: string | null;
+    foundCount: number;
+    secondsRemaining: number;
+    status: MerangkaiSessionStatus;
+  }): Promise<void>;
+  listDailyLeaderboard(
+    dailyDate: string,
+    limit: number,
+  ): Promise<MerangkaiDailyLeaderboardRow[]>;
   insertSession(input: {
     viewerKey: string;
     mode: MerangkaiMode;
@@ -44,6 +77,8 @@ export interface MerangkaiRepository {
     targetCount: number | null;
     endsAt: Date | null;
     expiresAt: Date;
+    dailyDate?: string | null;
+    refillStyle?: MerangkaiRefillStyle;
   }): Promise<MerangkaiSessionRecord>;
   findSession(id: string, viewerKey: string): Promise<MerangkaiSessionRecord | null>;
   updateSession(input: {
