@@ -419,6 +419,30 @@ describe('CreateJinyeCommentUseCase', () => {
     expect(out.answerVerified).toBe(false);
   });
 
+  it('as_answer pakai body_original bila ask_lemma tersensor di wire', async () => {
+    const answerAsk = answerAskDouble();
+    const repo = emptyRepo({
+      findById: vi.fn(async () => ({
+        ...makeJinye(),
+        askLemma: '***',
+        bodyOriginal: 'batang',
+      })),
+    });
+    const uc = withAnswerAsk(repo, answerAsk);
+    await uc.execute({
+      jinyeId: JINYE_ID,
+      userId: ACTOR,
+      body: 'pohon tinggi',
+      asAnswer: true,
+    });
+    expect(answerAsk.assertReady).toHaveBeenCalledWith(
+      expect.objectContaining({ lemma: 'batang' }),
+    );
+    expect(answerAsk.commit).toHaveBeenCalledWith(
+      expect.objectContaining({ lemma: 'batang' }),
+    );
+  });
+
   it('tanpa flag tidak menulis makna', async () => {
     const answerAsk = answerAskDouble();
     const repo = emptyRepo({

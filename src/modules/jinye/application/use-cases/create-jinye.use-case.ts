@@ -26,6 +26,11 @@ import {
   jinyeHashtagText,
   type JinyeHashtagIndex,
 } from '../utils/index-jinye-hashtags';
+import {
+  buildJinyeAskCensorTerms,
+  censorJinyeAskLemma,
+  type JinyeAskLemmaLookup,
+} from '../utils/jinye-ask-lemma-guard';
 
 const MAX_BODY = 500;
 const MAX_IMAGES = 4;
@@ -78,6 +83,7 @@ export class CreateJinyeUseCase {
     private readonly notifyUser?: NotifyUserUseCase,
     private readonly userBlocks?: Pick<UserBlockRepository, 'isBlockedEitherWay'>,
     private readonly hashtags?: JinyeHashtagIndex,
+    private readonly askLemmaLookup?: JinyeAskLemmaLookup,
   ) {}
 
   async execute(cmd: CreateJinyeCommand): Promise<Jinye> {
@@ -94,14 +100,15 @@ export class CreateJinyeUseCase {
       }
     }
 
-    const askLemma = cmd.askLemma?.trim() || null;
-    if (askLemma && (askLemma.length > 80 || /[\r\n]/.test(askLemma))) {
+    const rawAskLemma = cmd.askLemma?.trim() || null;
+    if (rawAskLemma && (rawAskLemma.length > 80 || /[\r\n]/.test(rawAskLemma))) {
       throw new ValidationError([
         { field: 'ask_lemma', message: 'Tulis satu kata, maksimal 80 karakter.' },
       ]);
     }
 
-    let body = askLemma ?? (cmd.body ?? '').trim();
+    let storedAskLemma: string | null = null;
+    let body = rawAskLemma ?? (cmd.body ?? '').trim();
     if (body.length > MAX_BODY) {
       throw new ValidationError([
         { field: 'body', message: `Teks maksimal ${MAX_BODY} karakter` },
@@ -147,7 +154,7 @@ export class CreateJinyeUseCase {
       }
     }
 
-    if (askLemma && (images.length > 0 || cmd.hasPendingAudio)) {
+    if (rawAskLemma && (images.length > 0 || cmd.hasPendingAudio)) {
       throw new ValidationError([
         {
           field: 'ask_lemma',
@@ -172,15 +179,33 @@ export class CreateJinyeUseCase {
         abuse: this.abuse,
         entityType: 'jinye',
         requestId: cmd.requestId,
-        field: 'body',
-        minMeaningfulChars: askLemma ? 1 : 2,
+        field: rawAskLemma ? 'ask_lemma' : 'body',
+        minMeaningfulChars: rawAskLemma ? 1 : 2,
       });
       const blocked = await this.blocklistRepo.listAllActiveWords();
-      const filtered = applyBlocklistFilter(quality, blocked);
-      if (filtered !== quality) {
-        bodyOriginal = quality;
+      if (rawAskLemma) {
+        if (!this.askLemmaLookup) {
+          throw new ValidationError([
+            {
+              field: 'ask_lemma',
+              message: 'Tanya arti belum tersedia. Coba lagi nanti ya.',
+            },
+          ]);
+        }
+        const wordMeta =
+          await this.askLemmaLookup.findActiveLemmaForCensor(quality);
+        const terms = buildJinyeAskCensorTerms(blocked, quality, wordMeta);
+        const censored = censorJinyeAskLemma(quality, terms);
+        body = censored.filtered;
+        storedAskLemma = censored.filtered;
+        bodyOriginal = censored.bodyOriginal;
+      } else {
+        const filtered = applyBlocklistFilter(quality, blocked);
+        if (filtered !== quality) {
+          bodyOriginal = quality;
+        }
+        body = filtered;
       }
-      body = filtered;
     }
 
     const created = await this.repo.create({
@@ -189,7 +214,7 @@ export class CreateJinyeUseCase {
       bodyOriginal,
       canvasColor,
       textColor,
-      askLemma,
+      askLemma: storedAskLemma,
       images: images.map((i) => ({
         url: i.url.trim(),
         providerFileId: i.providerFileId.trim(),
@@ -229,7 +254,7 @@ export class CreateJinyeUseCase {
       }),
     });
 
-    if (created.body && !askLemma) {
+    if (created.body && !rawAskLemma) {
       await this.notifyMentionedUsers({
         jinyeId: created.id,
         actorId: cmd.userId,

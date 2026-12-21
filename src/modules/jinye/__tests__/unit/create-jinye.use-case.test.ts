@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { applyBlocklistFilter } from '@/modules/comment-blocklist/application/utils/apply-blocklist-filter';
 import { RateLimitedError, ValidationError } from '@/shared/errors/app-error';
 import { CreateJinyeUseCase } from '../../application/use-cases/create-jinye.use-case';
+import type { JinyeAskLemmaLookup } from '../../application/utils/jinye-ask-lemma-guard';
 import type { Jinye } from '../../domain/entities/jinye.entity';
 import type { JinyeRepository } from '../../domain/repositories/jinye.repository';
 
@@ -20,6 +22,10 @@ vi.mock(
 );
 
 const ACTOR = '01ACTORJINYE00000000000000';
+
+const askLemmaLookup: JinyeAskLemmaLookup = {
+  findActiveLemmaForCensor: vi.fn(async () => null),
+};
 
 function makeJinye(overrides: Partial<Jinye> = {}): Jinye {
   return {
@@ -428,6 +434,13 @@ describe('CreateJinyeUseCase', () => {
       { listAllActiveWords: vi.fn(async () => []) },
       undefined,
       activity,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      askLemmaLookup,
     );
     await expect(
       uc.execute({
@@ -578,10 +591,95 @@ describe('CreateJinyeUseCase', () => {
       undefined,
       userRepo as never,
       inbox as never,
+      undefined,
+      undefined,
+      undefined,
+      askLemmaLookup,
     );
 
     await uc.execute({ userId: ACTOR, askLemma: 'batang' });
     expect(inbox.execute).not.toHaveBeenCalled();
     expect(userRepo.findMentionableByUsernames).not.toHaveBeenCalled();
+  });
+
+  it('ask_lemma tersensor blocklist, askLemma sama dengan body, body_original asli', async () => {
+    vi.mocked(applyBlocklistFilter).mockImplementation((text, blocked) => {
+      let out = text;
+      for (const raw of blocked) {
+        const word = raw.trim();
+        if (!word) continue;
+        const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp(
+          `(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`,
+          'giu',
+        );
+        out = out.replace(re, '***');
+      }
+      return out;
+    });
+    const created = makeJinye({ body: '***', askLemma: '***', bodyOriginal: 'bodoh' });
+    const create = vi.fn(async () => created);
+    const repo = {
+      create,
+      findLatestCreatedAtByUser: vi.fn(async () => null),
+      findLatestQuotaConsumingCreatedAtByUser: vi.fn(async () => null),
+      purgeViewsForAuthorExcept: vi.fn(async () => 0),
+    } as unknown as JinyeRepository;
+    const uc = new CreateJinyeUseCase(
+      repo,
+      { record: vi.fn(async () => undefined) } as never,
+      { listAllActiveWords: vi.fn(async () => ['bodoh']) },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      askLemmaLookup,
+    );
+    await uc.execute({ userId: ACTOR, askLemma: 'bodoh' });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: '***',
+        askLemma: '***',
+        bodyOriginal: 'bodoh',
+      }),
+    );
+  });
+
+  it('ask_lemma published di kamus tetap lolos create', async () => {
+    vi.mocked(askLemmaLookup.findActiveLemmaForCensor).mockResolvedValueOnce({
+      id: '01WORD0000000000000000001',
+      status: 'published',
+      usageLabels: [],
+    });
+    const created = makeJinye({ body: 'makan', askLemma: 'makan' });
+    const create = vi.fn(async () => created);
+    const repo = {
+      create,
+      findLatestCreatedAtByUser: vi.fn(async () => null),
+      findLatestQuotaConsumingCreatedAtByUser: vi.fn(async () => null),
+      purgeViewsForAuthorExcept: vi.fn(async () => 0),
+    } as unknown as JinyeRepository;
+    const uc = new CreateJinyeUseCase(
+      repo,
+      { record: vi.fn(async () => undefined) } as never,
+      { listAllActiveWords: vi.fn(async () => []) },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      askLemmaLookup,
+    );
+    await uc.execute({ userId: ACTOR, askLemma: 'makan' });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ body: 'makan', askLemma: 'makan' }),
+    );
   });
 });
