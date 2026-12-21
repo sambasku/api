@@ -888,6 +888,23 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
       di.notifyUser,
       di.userBlockRepo,
       indexHashtags,
+      {
+        findActiveLemmaForCensor: async (normalizedLemma) => {
+          const languageId = await di.wordRepo.findLanguageIdByCode('SBS');
+          if (!languageId) return null;
+          const hit = await di.wordRepo.findActiveByLemma(
+            languageId,
+            normalizedLemma,
+          );
+          if (!hit) return null;
+          const word = await di.wordRepo.findById(hit.id);
+          return {
+            id: hit.id,
+            status: hit.status,
+            usageLabels: word?.usageLabels ?? [],
+          };
+        },
+      },
     ),
     getCreateQuota: new GetJinyeCreateQuotaUseCase(jinyeRepo),
     listPublished: new ListPublishedJinyeUseCase(jinyeRepo, di.userRepo),

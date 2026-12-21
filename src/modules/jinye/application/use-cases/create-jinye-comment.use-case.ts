@@ -18,6 +18,7 @@ import { resolveDiscussionNotifyRecipients } from '@/modules/comment/application
 import { assertNotBlockedInteraction } from '@/modules/user-block/application/assert-not-blocked-interaction';
 import type { UserBlockRepository } from '@/modules/user-block/domain/repositories/user-block.repository';
 import type { AnswerJinyeAskUseCase } from './answer-jinye-ask.use-case';
+import { jinyeAskLemmaForAnswer } from '../utils/jinye-ask-lemma-guard';
 import {
   indexCommentHashtags,
   type SocialHashtagIndex,
@@ -189,6 +190,7 @@ export class CreateJinyeCommentUseCase {
     }
 
     const answering = cmd.asAnswer === true && !!jinye.askLemma;
+    const answerLemma = jinyeAskLemmaForAnswer(jinye);
     if (answering) {
       if (!this.answerAsk) {
         throw new ValidationError([
@@ -198,7 +200,7 @@ export class CreateJinyeCommentUseCase {
       await this.answerAsk.assertReady({
         jinyeId: cmd.jinyeId,
         userId: cmd.userId,
-        lemma: jinye.askLemma ?? '',
+        lemma: answerLemma,
         body,
         parentId,
         hasSticker: !!stickerId,
@@ -232,7 +234,7 @@ export class CreateJinyeCommentUseCase {
           commentId: created.id,
           userId: cmd.userId,
           roles: cmd.roles ?? [],
-          lemma: jinye.askLemma ?? '',
+          lemma: answerLemma,
           body,
           requestId: cmd.requestId,
         });
