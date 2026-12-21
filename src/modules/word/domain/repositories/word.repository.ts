@@ -199,6 +199,8 @@ export interface SearchParams {
   q: string;
   limit: number;
   cursor?: string;
+  /** contains (default) = substring utuh q; tokens_any = OR per token. */
+  qMatch?: 'contains' | 'tokens_any';
   searchIn?: 'lemma' | 'translation';
   translationLanguageId?: string;
   /** filter jenis entri: word | idiom | peribahasa | ungkapan */

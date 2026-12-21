@@ -768,6 +768,7 @@ export class WordController {
       q: query.q,
       limit: query.limit,
       cursor: query.cursor,
+      qMatch: query.q_match,
       searchIn: query.search_in,
       translationLanguageId: query.translation_language_id,
       wordType: query.word_type,

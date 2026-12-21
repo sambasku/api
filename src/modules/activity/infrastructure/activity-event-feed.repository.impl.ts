@@ -449,8 +449,6 @@ export class ActivityEventFeedRepositoryImpl {
     excludeUserId?: string,
     kinds?: ActivityEventKind[] | null,
     viewerId?: string | null,
-    /** Auth + category=all: filter jam WIB daftar. Null = tanpa filter jam. */
-    joinHourWib?: number | null,
   ): Promise<ActivityItem[]> {
     // #56: event superseded (usulan yang ceritanya sudah jadi verifikasi)
     // tidak tayang di feed home - profil (listByActor) tetap memuatnya.
@@ -469,7 +467,6 @@ export class ActivityEventFeedRepositoryImpl {
       undefined,
       false,
       viewerId,
-      joinHourWib,
     );
     return this.buildItems(rows);
   }
@@ -761,7 +758,6 @@ export class ActivityEventFeedRepositoryImpl {
     hiddenKinds?: readonly ActivityEventKind[],
     includeOwnerOnly = false,
     viewerId?: string | null,
-    joinHourWib?: number | null,
   ) {
     const occurredAt = activityEvents.occurredAt;
     const conds = this.baseConditions(excludeUserId, actorId);
@@ -793,16 +789,6 @@ export class ActivityEventFeedRepositoryImpl {
     }
     if (kinds && kinds.length > 0) {
       conds.push(inArray(activityEvents.kind, kinds));
-    }
-    // Auth + Semua: bucket jam daftar WIB. Pengumuman selalu lolos.
-    // Rekomendasi/trending tidak memanggil listFeed dengan joinHourWib.
-    if (joinHourWib != null) {
-      conds.push(
-        or(
-          eq(activityEvents.occurredHourWib, joinHourWib),
-          eq(activityEvents.kind, 'announcement'),
-        )!,
-      );
     }
 
     if (before) {

@@ -18,12 +18,8 @@ import type { SearchIndexHit } from '../domain/ports/search-index-hit';
 export class FtsWordSearchIndex implements WordSearchIndex {
   constructor(private readonly client: Client) {}
 
-  async search(terms: string[], limit: number, offset = 0): Promise<SearchIndexHit[]> {
-    const usable = terms.filter((t) => t.length >= 3);
-    if (usable.length === 0) return [];
-    // Term dikutip ganda supaya token trigram dipakai literal (bukan
-    // dipecah ulang). Kutip dihapus - term sudah token bersih.
-    const match = usable.map((t) => `"${t.replaceAll('"', '')}"`).join(' OR ');
+  async search(ftsMatch: string, limit: number, offset = 0): Promise<SearchIndexHit[]> {
+    if (!ftsMatch.trim()) return [];
     const rs = await this.client.execute({
       sql: `SELECT word_id, rank FROM (
               SELECT word_id, rank, row_number() OVER (PARTITION BY word_id ORDER BY rank) rn
@@ -33,7 +29,7 @@ export class FtsWordSearchIndex implements WordSearchIndex {
                 ORDER BY rank
               )
             ) WHERE rn = 1 ORDER BY rank LIMIT ? OFFSET ?`,
-      args: [match, limit, offset],
+      args: [ftsMatch, limit, offset],
     });
     return rs.rows.map((row) => ({
       wordId: String(row.word_id),

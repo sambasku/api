@@ -114,12 +114,14 @@ import {
   toWordImage,
 } from './word-row-mappers';
 import {
+  buildWordSearchFtsMatch,
   childStatusOf,
   contributionStatusOf,
   escapeLike,
   mapMediaViolation,
-  searchTerms,
+  resolveWordSearchMatch,
   verificationCols,
+  wordSearchFtsEligible,
   type Tx,
 } from './word-repo-helpers';
 
@@ -1487,10 +1489,9 @@ memberLemma: string;
       return this.searchByTranslation(params);
     }
 
-    const terms = searchTerms(params.q ?? '');
-    // Trigram FTS butuh ≥3 char/term (fts-word-search-index). Term pendek
-    // tidak eligible → LIKE path (bukan "FTS kosong lalu LIKE").
-    const ftsEligible = terms.some((t) => t.length >= 3);
+    const resolved = resolveWordSearchMatch(params.q ?? '', params.qMatch ?? 'contains');
+    const { qMatch, phrase, terms } = resolved;
+    const ftsEligible = wordSearchFtsEligible(resolved);
 
     // FTS bm25 path: cursor "o:<offset>" (page 1 = tanpa cursor). Cursor id
     // plain (lama / fallback) -> LIKE words.id DESC. Offset dipilih karena
@@ -1517,8 +1518,11 @@ memberLemma: string;
     let orderedIds: string[] | null = null;
     if (ftsOffset >= 0) {
       try {
-        const hits = await this.searchIndex!.search(terms, params.limit + 1, ftsOffset);
-        orderedIds = hits.map((h) => h.wordId);
+        const ftsMatch = buildWordSearchFtsMatch(resolved);
+        if (ftsMatch) {
+          const hits = await this.searchIndex!.search(ftsMatch, params.limit + 1, ftsOffset);
+          orderedIds = hits.map((h) => h.wordId);
+        }
       } catch {
         orderedIds = null; // index rusak -> fallback LIKE
       }
@@ -1545,13 +1549,18 @@ memberLemma: string;
       // (mis. cari "ketex" menemukan entri "ketek"). EXISTS - bukan JOIN -
       // supaya hasil tetap satu baris per kata (cursor words.id aman).
       // FTS path: teks sudah difilter index; jangan LIKE/EXISTS lagi (api#142 #5).
-      terms.length > 0 && !usingFtsEarly
-        ? or(
-            ...terms.flatMap((t) => [
-              ilikeCompat(words.lemma, `%${escapeLike(t)}%`),
-              sql`EXISTS (SELECT 1 FROM ${wordVariants} v WHERE v.word_id = ${words.id} AND v.deleted_at IS NULL AND lower(v.form) LIKE ${`%${escapeLike(t)}%`})`,
-            ]),
-          )
+      !usingFtsEarly && (qMatch === 'contains' ? phrase.length > 0 : terms.length > 0)
+        ? qMatch === 'contains'
+          ? or(
+              ilikeCompat(words.lemma, `%${escapeLike(phrase)}%`),
+              sql`EXISTS (SELECT 1 FROM ${wordVariants} v WHERE v.word_id = ${words.id} AND v.deleted_at IS NULL AND lower(v.form) LIKE ${`%${escapeLike(phrase)}%`})`,
+            )
+          : or(
+              ...terms.flatMap((t) => [
+                ilikeCompat(words.lemma, `%${escapeLike(t)}%`),
+                sql`EXISTS (SELECT 1 FROM ${wordVariants} v WHERE v.word_id = ${words.id} AND v.deleted_at IS NULL AND lower(v.form) LIKE ${`%${escapeLike(t)}%`})`,
+              ]),
+            )
         : undefined,
       params.wordType ? eq(words.wordType, params.wordType) : undefined,
       params.isVerified === undefined ? undefined : eq(words.isVerified, params.isVerified),
@@ -2107,7 +2116,8 @@ memberLemma: string;
   }
 
   private async searchByTranslation(params: SearchParams): Promise<CursorPage<WordSummary>> {
-    const terms = searchTerms(params.q ?? '');
+    const resolved = resolveWordSearchMatch(params.q ?? '', params.qMatch ?? 'contains');
+    const { qMatch, phrase, terms } = resolved;
     const where = and(
       isNull(words.deletedAt),
       params.statuses?.length
@@ -2125,9 +2135,13 @@ memberLemma: string;
         : eq(meanings.status, 'published'),
       ne(meaningTranslations.translationText, '-'),
       isNull(meaningTranslations.deletedAt),
-      terms.length > 0
-        ? or(...terms.map((t) => ilikeCompat(meaningTranslations.translationText, `%${escapeLike(t)}%`)))
-        : undefined,
+      qMatch === 'contains'
+        ? phrase.length > 0
+          ? ilikeCompat(meaningTranslations.translationText, `%${escapeLike(phrase)}%`)
+          : undefined
+        : terms.length > 0
+          ? or(...terms.map((t) => ilikeCompat(meaningTranslations.translationText, `%${escapeLike(t)}%`)))
+          : undefined,
       params.translationLanguageId
         ? eq(meaningTranslations.languageId, params.translationLanguageId)
         : undefined,

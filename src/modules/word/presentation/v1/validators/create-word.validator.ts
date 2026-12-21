@@ -733,6 +733,8 @@ export const searchWordsQuerySchema = z.object({
     .optional(),
   // lemma = Sambas→Indonesia (default); translation = Indonesia→Sambas
   search_in: z.enum(['lemma', 'translation']).default('lemma'),
+  /** contains (default) = substring utuh q; tokens_any = OR per kata (legacy). */
+  q_match: z.enum(['contains', 'tokens_any']).default('contains'),
   translation_language_id: z.string().length(26).optional(),
   word_type: z.enum(['word', 'idiom', 'peribahasa', 'ungkapan']).optional(),
   is_verified: queryBooleanSchema,
