@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'd
 import { alias } from 'drizzle-orm/sqlite-core';
 import { activityEvents, articleComments, bekesah, comments, articles, contributions, cuisineComments, cuisines, discussions, eventComments, events, jinye, jinyeComments, karyaComments, karyas, kreators, layanans, pantunReplies, pantuns, photoComments, placeComments, places, searchMisses, sponsorships, tuturAdatComments, tuturAdatEntries, usahaComments, users, usahas, votes, welcomeComments, wordAudios, wordImages, words } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
+import { coerceSqliteTimestamp } from '@/shared/database/drizzle/sqlite-timestamp';
 import {
   actorNotMutedOnJinyeActivity,
   authorNotBlockedByViewer,
@@ -1688,7 +1689,7 @@ kind === 'place_photo_added' || kind === 'place_published' || kind === 'place_vi
     return {
       id: `${wire}:${row.id}`,
       kind: wire as ActivityKind,
-      createdAt: row.occurredAt,
+      createdAt: coerceSqliteTimestamp(row.occurredAt) ?? new Date(0),
       actor,
       // #124: announcement pakai title human-readable; kind lain copy beku.
       body: isAnnouncement ? announcementTitle : body,
