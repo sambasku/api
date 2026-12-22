@@ -31,7 +31,7 @@ import {
   buildLeveling,
 } from '@/modules/leveling/domain/leveling';
 import {
-  STREAK_ACTIVITY_KINDS,
+  STREAK_EXCLUDED_KINDS,
   STREAK_WINDOW_DAYS,
   computeStreakDays,
   wibDateKey,
@@ -247,8 +247,8 @@ export class PublicUserRepositoryImpl implements PublicUserRepository {
     const windowStartSec = Math.floor(
       (Date.now() - STREAK_WINDOW_DAYS * 24 * 3600 * 1000) / 1000,
     );
-    const streakKindsSql = sql.join(
-      STREAK_ACTIVITY_KINDS.map((k) => sql`${k}`),
+    const streakExcludedKindsSql = sql.join(
+      STREAK_EXCLUDED_KINDS.map((k) => sql`${k}`),
       sql`, `,
     );
 
@@ -525,13 +525,16 @@ export class PublicUserRepositoryImpl implements PublicUserRepository {
         select coalesce((
           select json_group_array(day_key)
           from (
-            select distinct
-              date(occurred_at, 'unixepoch', '+7 hours') as day_key
+            select date(occurred_at, 'unixepoch', '+7 hours') as day_key
             from activity_events
             where actor_id = ${userId}
-              and hidden_at is null
               and occurred_at >= ${windowStartSec}
-              and kind in (${streakKindsSql})
+              and kind not in (${streakExcludedKindsSql})
+            union
+            select day_key
+            from user_activity_days
+            where user_id = ${userId}
+              and day_key >= ${wibDateKey(windowStartSec * 1000)}
           )
         ), '[]') as streak_day_keys
       ) as stk`);

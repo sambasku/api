@@ -60,6 +60,27 @@ describe('computeStreakDays', () => {
     expect(computeStreakDays(days, '2026-10-28')).toBe(2);
   });
 
+  it('hari ini belum selesai: bolong kemarin masih ditutup grace', () => {
+    // Laporan arsa_irfandi: aktif 17, 18, 20; dilihat 22 sebelum beraktivitas.
+    const days = new Set(['2026-12-17', '2026-12-18', '2026-12-20']);
+    expect(computeStreakDays(days, '2026-12-22')).toBe(3);
+  });
+
+  it('dua hari penuh terlewat tetap putus', () => {
+    const days = new Set(['2026-12-17', '2026-12-18', '2026-12-20']);
+    expect(computeStreakDays(days, '2026-12-23')).toBe(0);
+  });
+
+  it('streak lebih dari 90 hari tidak mentok', () => {
+    const days = new Set<string>();
+    let key = '2026-12-22';
+    for (let i = 0; i < 200; i++) {
+      days.add(key);
+      key = prevDateKey(key);
+    }
+    expect(computeStreakDays(days, '2026-12-22')).toBe(200);
+  });
+
   it('kosong total = 0', () => {
     expect(computeStreakDays(new Set(), '2026-10-28')).toBe(0);
   });

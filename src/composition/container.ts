@@ -14,6 +14,8 @@ import {
   scheduleAuthenticatedSideEffect,
 } from "@/shared/middlewares/authenticate.middleware";
 import { createTouchLastSeen } from "@/modules/auth/infrastructure/touch-last-seen";
+import { createMarkActivityDay } from "@/modules/leveling/infrastructure/mark-activity-day";
+import { createRecordActivityDayMiddleware } from "@/modules/leveling/presentation/record-activity-day.middleware";
 import { createRequireApprovedClientMiddleware } from "@/shared/middlewares/require-approved-client.middleware";
 import { createRequireLegalConsentMiddleware } from "@/shared/middlewares/require-legal-consent.middleware";
 import { ApiClientRepositoryImpl } from "@/modules/developer-oauth/infrastructure/api-client.repository.impl";
@@ -966,6 +968,9 @@ export const authController = new AuthController({
 });
 
 export const touchLastSeen = createTouchLastSeen(db);
+export const recordActivityDay = createRecordActivityDayMiddleware(
+  createMarkActivityDay(db),
+);
 export const onAuthenticated = (
   userId: string,
   c: Parameters<typeof scheduleAuthenticatedSideEffect>[0],
