@@ -154,6 +154,40 @@ describe.skipIf(!hasTestDb)('List Words A-Z E2E v1 (18 doc) - GET /api/v1/words'
     expect(after).toBe(before);
   });
 
+  it('kata dengan sebagian makna menunggu tetap ditemukan tamu, tanpa search-miss (mobile#596)', async () => {
+    const { meanings, meaningTranslations, searchMisses, words } = await import(
+      '@/shared/database/drizzle/schema'
+    );
+    const wordId = ulid26('01E3EWKEMPONAN');
+    const verified = ulid26('01E3EMNVERIFIED');
+    const waiting = ulid26('01E3EMNWAITING');
+    await db.insert(words).values({
+      id: wordId,
+      languageId: SMB,
+      lemma: 'Kemponan',
+      status: 'published',
+      isVerified: false,
+    });
+    await db.insert(meanings).values([
+      { id: waiting, wordId, wordClassId: NOMINA, definition: '-', orderIndex: 1, status: 'published', isVerified: false },
+      { id: verified, wordId, wordClassId: NOMINA, definition: '-', orderIndex: 2, status: 'published', isVerified: true },
+    ]);
+    await db.insert(meaningTranslations).values([
+      { id: ulid26('01E3ETRWAITING'), meaningId: waiting, languageId: IDN, translationText: 'celaka kerena', translationType: 'direct' },
+      { id: ulid26('01E3ETRVERIFIED'), meaningId: verified, languageId: IDN, translationText: 'celaka karena', translationType: 'direct' },
+    ]);
+    const before = (await db.select().from(searchMisses)).length;
+
+    for (const path of ['/api/v1/words?q=kemponan', '/api/v1/words/search?q=kemponan']) {
+      const res = await get(path);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { data: Array<{ id: string; sense: string | null }> };
+      expect(body.data.map((w) => w.id)).toEqual([wordId]);
+      expect(body.data[0]!.sense).toBe('[n] celaka karena');
+    }
+    expect((await db.select().from(searchMisses)).length).toBe(before);
+  });
+
   it('cursor invalid → 400 VALIDATION_ERROR details cursor; limit 0 → 400', async () => {
     const bad = await get('/api/v1/words?cursor=bukan-cursor%21%21');
     expect(bad.status).toBe(400);

@@ -37,6 +37,23 @@ describe.skipIf(!hasTestDb)('Query plan hemat rows read (0083)', () => {
     expect(p).not.toContain('TEMP B-TREE');
   });
 
+  it('listAtoZ publik (trustedOnly): tetap words_status_az_idx, EXISTS makna lewat index', async () => {
+    const p = await plan(
+      `select id from words
+       where deleted_at is null and status = 'published'
+         and (is_verified = 1 or exists (
+           select 1 from meanings m
+           where m.word_id = words.id and m.status = 'published'
+             and m.is_verified = 1 and m.deleted_at is null))
+       order by lower(lemma), id
+       limit 21`,
+    );
+    expect(p).toContain('words_status_az_idx');
+    expect(p).toMatch(/SEARCH m USING INDEX meanings_word_/);
+    expect(p).not.toContain('SCAN');
+    expect(p).not.toContain('TEMP B-TREE');
+  });
+
   it('listLatest feed beranda: SEARCH words_published_approved_idx, tanpa TEMP B-TREE', async () => {
     const p = await plan(
       `select id from words

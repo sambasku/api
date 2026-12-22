@@ -28,7 +28,7 @@ describe('ListWordsUseCase', () => {
       category: undefined,
       cursor: { lemma: 'kete', id: 'B'.repeat(26) },
       published: true,
-      isVerified: true,
+      trustedOnly: true,
     });
     expect(result.meta).toEqual({
       limit: 20,
@@ -61,11 +61,11 @@ describe('ListWordsUseCase', () => {
       category: undefined,
       cursor: undefined,
       published: true,
-      isVerified: true,
+      trustedOnly: true,
     });
   });
 
-  it('verifikator → statuses pending_review+published, tanpa isVerified', async () => {
+  it('verifikator → statuses pending_review+published, tanpa trustedOnly', async () => {
     const listAtoZ = vi.fn().mockResolvedValue({ items: [], nextCursor: null, hasMore: false });
     const uc = new ListWordsUseCase({ listAtoZ } as unknown as WordRepository);
     await uc.execute({ q: '', limit: 10, viewerRoles: ['reviewer'], isVerified: false });
@@ -74,15 +74,15 @@ describe('ListWordsUseCase', () => {
         statuses: ['published', 'pending_review'],
       }),
     );
-    expect(listAtoZ.mock.calls[0]![0]).not.toHaveProperty('isVerified');
+    expect(listAtoZ.mock.calls[0]![0]).not.toHaveProperty('trustedOnly');
   });
 
-  it('kontributor non-verifikator → published + isVerified (kamus publik)', async () => {
+  it('kontributor non-verifikator → published + trustedOnly (kamus publik)', async () => {
     const listAtoZ = vi.fn().mockResolvedValue({ items: [], nextCursor: null, hasMore: false });
     const uc = new ListWordsUseCase({ listAtoZ } as unknown as WordRepository);
     await uc.execute({ q: '', limit: 10, viewerRoles: ['contributor'] });
     expect(listAtoZ).toHaveBeenCalledWith(
-      expect.objectContaining({ published: true, isVerified: true }),
+      expect.objectContaining({ published: true, trustedOnly: true }),
     );
     expect(listAtoZ.mock.calls[0]![0]).not.toHaveProperty('statuses');
   });

@@ -43,7 +43,10 @@ import {
   KARYA_EXCERPT_LEMMA_LINK_RIGHTS,
 } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
-import { wordReferenceEligibleSql } from '@/modules/content-link/domain/word-reference-eligible';
+import {
+  wordReferenceEligibleSql,
+  wordTrustedSql,
+} from '@/modules/content-link/domain/word-reference-eligible';
 import type { WordSearchIndex } from '../domain/ports/word-search-index';
 import {
   publicAccountDisplayName,
@@ -1564,6 +1567,7 @@ memberLemma: string;
         : undefined,
       params.wordType ? eq(words.wordType, params.wordType) : undefined,
       params.isVerified === undefined ? undefined : eq(words.isVerified, params.isVerified),
+      params.trustedOnly ? wordTrustedSql(words) : undefined,
       // Kategori publik (multi OR / tunggal compat).
       publicCategoryExistsSql(
         resolvePublicCategoryFilter({
@@ -1668,7 +1672,7 @@ memberLemma: string;
       }
     }
 
-    await this.attachListGlosses(page);
+    await this.attachListGlosses(page, params.trustedOnly);
 
     // FTS path: cursor offset berikutnya; LIKE path: id item terakhir (kontrak lama).
     const nextCursor =
@@ -1715,7 +1719,7 @@ memberLemma: string;
         and(
           eq(wgmWord.id, wgmOther.wordId),
           eq(wgmWord.status, 'published'),
-          eq(wgmWord.isVerified, true),
+          wordTrustedSql(wgmWord),
           isNull(wgmWord.deletedAt),
         ),
       )
@@ -1748,7 +1752,7 @@ memberLemma: string;
         sense: null,
       });
     }
-    if (out.length > 0) await this.attachListGlosses(out);
+    if (out.length > 0) await this.attachListGlosses(out, true);
     return out;
   }
 
@@ -1814,7 +1818,7 @@ memberLemma: string;
     const letter = params.letter?.trim().toLowerCase();
     // Browse tanpa q: jangan ekspos kasar/diskriminatif di listing publik.
     // `letter` = prefix A-Z (panel beranda); `q` = contains (kotak filter).
-    // Gate publik: published + verified. Verifikator: statuses (pending+published).
+    // Gate publik: published + trustedOnly. Verifikator: statuses (pending+published).
     const where = and(
       isNull(words.deletedAt),
       params.referenceEligible
@@ -1828,6 +1832,7 @@ memberLemma: string;
       params.referenceEligible || params.isVerified === undefined
         ? undefined
         : eq(words.isVerified, params.isVerified),
+      params.trustedOnly ? wordTrustedSql(words) : undefined,
       // Filter kategori + kelengkapan media (EXISTS, 1 baris/kata).
       publicCategoryExistsSql(
         resolvePublicCategoryFilter({
@@ -1878,7 +1883,7 @@ memberLemma: string;
       sense: null,
     }));
 
-    await this.attachListGlosses(page);
+    await this.attachListGlosses(page, params.trustedOnly);
 
     const last = page[page.length - 1];
     return {
@@ -1892,8 +1897,9 @@ memberLemma: string;
    * Gloss daftar A-Z / search: `[n] makan,[v] santap`.
    * Semua makna published × terjemahan valid, urut orderIndex makna lalu id terjemahan.
    * Batch (bukan N+1) - pola sama attachSenses feed.
+   * `verifiedOnly` (pembaca publik): makna menunggu tidak ikut gloss.
    */
-  private async attachListGlosses(page: WordSummary[]): Promise<void> {
+  private async attachListGlosses(page: WordSummary[], verifiedOnly = false): Promise<void> {
     if (page.length === 0) return;
 
     const meaningRows = await this.db
@@ -1911,6 +1917,7 @@ memberLemma: string;
           ),
           isNull(meanings.deletedAt),
           eq(meanings.status, 'published'),
+          verifiedOnly ? eq(meanings.isVerified, true) : undefined,
         ),
       )
       .orderBy(asc(meanings.orderIndex), asc(meanings.id));
@@ -2147,6 +2154,8 @@ memberLemma: string;
         : undefined,
       params.wordType ? eq(words.wordType, params.wordType) : undefined,
       params.isVerified === undefined ? undefined : eq(words.isVerified, params.isVerified),
+      // Publik: cocokkan hanya ke makna terverifikasi (mobile#596), otomatis kata tepercaya.
+      params.trustedOnly ? eq(meanings.isVerified, true) : undefined,
       publicCategoryExistsSql(
         resolvePublicCategoryFilter({
           category: params.category,
@@ -2211,7 +2220,7 @@ memberLemma: string;
       sense: null,
     }));
 
-    await this.attachListGlosses(page);
+    await this.attachListGlosses(page, params.trustedOnly);
 
     return {
       items: page,
