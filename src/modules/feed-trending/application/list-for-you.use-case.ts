@@ -8,6 +8,7 @@ import type {
   FeedTrendingFeedRepository,
   TrendingFeedRow,
 } from '../domain/feed-trending-feed.repository';
+import { coerceSqliteTimestamp } from '@/shared/database/drizzle/sqlite-timestamp';
 
 /** Batas total satu sesi scroll Rekomendasi (H16): habis = selesai, bukan infinite. */
 export const FYP_MAX_ITEMS = 100;
@@ -62,7 +63,7 @@ function toItem(row: TrendingFeedRow): ActivityItem {
   const [reason, label] = REASON_BODY[row.reason];
   const base = {
     id: `fyp_${row.entityType}:${row.entityId}`,
-    createdAt: row.createdAt,
+    createdAt: coerceSqliteTimestamp(row.createdAt) ?? new Date(0),
     actor: null,
     reason,
     previewImageUrl: row.previewImageUrl,

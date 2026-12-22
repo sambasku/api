@@ -14,6 +14,7 @@ import {
   words,
 } from '@/shared/database/drizzle/schema';
 import type { AppDatabase } from '@/shared/database/drizzle/client';
+import { mapSqliteTimestamp } from '@/shared/database/drizzle/sqlite-timestamp';
 import { feedExcludedUsageLabelClauses } from '@/shared/database/drizzle/usage-label-filters';
 import { stripMarkdown } from '@/shared/markdown/markdown.utils';
 import { TOP_PER_TYPE } from '../domain/feed-trending-score';
@@ -86,7 +87,7 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
         ...cols,
         title: sql<string | null>`${words.lemma}`.mapWith((v) => v as string | null),
         slug: sql<string | null>`null`.mapWith((v) => v as string | null),
-        createdAt: sql<Date | null>`${words.createdAt}`.mapWith((v) => v as Date | null),
+        createdAt: sql<Date | null>`${words.createdAt}`.mapWith(mapSqliteTimestamp),
         previewImageUrl: sql<string | null>`null`.mapWith((v) => v as string | null),
       })
       .from(feedTrending)
@@ -106,7 +107,7 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
         ...cols,
         title: sql<string | null>`${places.name}`.mapWith((v) => v as string | null),
         slug: sql<string | null>`${places.slug}`.mapWith((v) => v as string | null),
-        createdAt: sql<Date | null>`${places.createdAt}`.mapWith((v) => v as Date | null),
+        createdAt: sql<Date | null>`${places.createdAt}`.mapWith(mapSqliteTimestamp),
         previewImageUrl: sql<string | null>`(
           select pi.url from place_images pi
           where pi.place_id = ${places.id} and pi.hidden_at is null
@@ -130,7 +131,7 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
         ...cols,
         title: sql<string | null>`${cuisines.name}`.mapWith((v) => v as string | null),
         slug: sql<string | null>`${cuisines.slug}`.mapWith((v) => v as string | null),
-        createdAt: sql<Date | null>`${cuisines.createdAt}`.mapWith((v) => v as Date | null),
+        createdAt: sql<Date | null>`${cuisines.createdAt}`.mapWith(mapSqliteTimestamp),
         previewImageUrl: sql<string | null>`json_extract(${cuisines.imagesJson}, '$[0].url')`.mapWith(
           (v) => v as string | null,
         ),
@@ -151,7 +152,7 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
         ...cols,
         title: sql<string | null>`${karyas.title}`.mapWith((v) => v as string | null),
         slug: sql<string | null>`${karyas.slug}`.mapWith((v) => v as string | null),
-        createdAt: sql<Date | null>`${karyas.createdAt}`.mapWith((v) => v as Date | null),
+        createdAt: sql<Date | null>`${karyas.createdAt}`.mapWith(mapSqliteTimestamp),
         previewImageUrl: sql<string | null>`${karyas.coverUrl}`.mapWith(
           (v) => v as string | null,
         ),
@@ -172,7 +173,7 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
         ...cols,
         title: sql<string | null>`${usahas.name}`.mapWith((v) => v as string | null),
         slug: sql<string | null>`${usahas.slug}`.mapWith((v) => v as string | null),
-        createdAt: sql<Date | null>`${usahas.createdAt}`.mapWith((v) => v as Date | null),
+        createdAt: sql<Date | null>`${usahas.createdAt}`.mapWith(mapSqliteTimestamp),
         previewImageUrl: sql<string | null>`${usahas.coverUrl}`.mapWith(
           (v) => v as string | null,
         ),
@@ -193,7 +194,7 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
         ...cols,
         title: sql<string | null>`${articles.title}`.mapWith((v) => v as string | null),
         slug: sql<string | null>`${articles.slug}`.mapWith((v) => v as string | null),
-        createdAt: sql<Date | null>`${articles.publishedAt}`.mapWith((v) => v as Date | null),
+        createdAt: sql<Date | null>`${articles.publishedAt}`.mapWith(mapSqliteTimestamp),
         previewImageUrl: sql<string | null>`${articles.coverUrl}`.mapWith(
           (v) => v as string | null,
         ),
@@ -214,7 +215,7 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
         ...cols,
         title: sql<string | null>`${events.name}`.mapWith((v) => v as string | null),
         slug: sql<string | null>`${events.slug}`.mapWith((v) => v as string | null),
-        createdAt: sql<Date | null>`${events.publishedAt}`.mapWith((v) => v as Date | null),
+        createdAt: sql<Date | null>`${events.publishedAt}`.mapWith(mapSqliteTimestamp),
         previewImageUrl: sql<string | null>`json_extract(${events.posterUrls}, '$[0]')`.mapWith(
           (v) => v as string | null,
         ),
@@ -239,7 +240,7 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
           (v) => v as string | null,
         ),
         slug: sql<string | null>`${pantuns.id}`.mapWith((v) => v as string | null),
-        createdAt: sql<Date | null>`${pantuns.createdAt}`.mapWith((v) => v as Date | null),
+        createdAt: sql<Date | null>`${pantuns.createdAt}`.mapWith(mapSqliteTimestamp),
         previewImageUrl: sql<string | null>`null`.mapWith((v) => v as string | null),
       })
       .from(feedTrending)
@@ -255,7 +256,7 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
         title: sql<string | null>`${tuturAdatEntries.title}`.mapWith((v) => v as string | null),
         slug: sql<string | null>`${tuturAdatEntries.slug}`.mapWith((v) => v as string | null),
         createdAt: sql<Date | null>`${tuturAdatEntries.publishedAt}`.mapWith(
-          (v) => v as Date | null,
+          mapSqliteTimestamp,
         ),
         previewImageUrl: sql<string | null>`null`.mapWith((v) => v as string | null),
       })
@@ -277,9 +278,7 @@ export class FeedTrendingFeedRepositoryImpl implements FeedTrendingFeedRepositor
           (v) => v as string | null,
         ),
         slug: sql<string | null>`${bekesah.id}`.mapWith((v) => v as string | null),
-        createdAt: sql<Date | null>`${bekesah.createdAt}`.mapWith(
-          (v) => v as Date | null,
-        ),
+        createdAt: sql<Date | null>`${bekesah.createdAt}`.mapWith(mapSqliteTimestamp),
         previewImageUrl: sql<string | null>`null`.mapWith((v) => v as string | null),
       })
       .from(feedTrending)
