@@ -1,8 +1,4 @@
-import { eq } from 'drizzle-orm';
-import { users } from '@/shared/database/drizzle/schema';
-import type { AppDatabase } from '@/shared/database/drizzle/client';
 import { ValidationError } from '@/shared/errors/app-error';
-import { wibHour } from '@/modules/app-engagement/domain/wib';
 import type { ActivityItem } from '../../domain/entities/activity-item.entity';
 import {
   ACTIVITY_DEFAULT_LIMIT,
@@ -18,9 +14,9 @@ export type ListActivityPage = {
   items: ActivityItem[];
   nextCursor: string | null;
   hasMore: boolean;
-  /** True = auth + category=all, filter jam daftar aktif. */
+  /** Selalu false: filter jam daftar sudah dicabut. Field tetap untuk klien lama. */
   joinHourFiltered: boolean;
-  /** Jam WIB (0-23) yang dipakai filter; null bila tidak difilter. */
+  /** Selalu null: filter jam daftar sudah dicabut. */
   joinHourWib: number | null;
 };
 
@@ -31,14 +27,13 @@ export type ListActivityInput = {
   excludeUserId?: string;
   /** #193: kategori chips feed. `all` (default) = tanpa filter kind. */
   category?: FeedCategory;
-  /** Viewer login: sembunyikan actor yang diblokir + (Semua) filter jam daftar. */
+  /** Viewer login: sembunyikan actor yang diblokir. */
   viewerId?: string | null;
 };
 
 export class ListActivityUseCase {
   constructor(
     private readonly eventFeedRepo: Pick<ActivityEventFeedRepositoryImpl, 'listFeed'>,
-    private readonly db?: AppDatabase,
   ) {}
 
   async execute(input: ListActivityInput): Promise<ListActivityPage> {
@@ -67,19 +62,6 @@ export class ListActivityUseCase {
     // menambah kondisi SQL - [] = filter mati diam-diam.)
     const kinds = FEED_CATEGORY_KINDS[category];
 
-    // Join-hour hanya Semua + Bearer sah. foryou/chip lain / tamu: null.
-    let joinHourWib: number | null = null;
-    if (viewerId && category === 'all' && this.db) {
-      const [row] = await this.db
-        .select({ createdAt: users.createdAt })
-        .from(users)
-        .where(eq(users.id, viewerId))
-        .limit(1);
-      if (row?.createdAt) {
-        joinHourWib = wibHour(row.createdAt);
-      }
-    }
-
     // Sumber: activity_events (write-through log) - satu query menggantikan
     // agregasi 11 sumber (#86). Logika merge/censor/blocklist feed lama tidak
     // diperlukan lagi: visibility dicek read-time di repo event.
@@ -89,7 +71,6 @@ export class ListActivityUseCase {
       excludeUserId,
       kinds,
       viewerId,
-      joinHourWib,
     );
 
     const hasMore = items.length > limit;
@@ -104,8 +85,8 @@ export class ListActivityUseCase {
       items: page,
       nextCursor,
       hasMore,
-      joinHourFiltered: joinHourWib != null,
-      joinHourWib,
+      joinHourFiltered: false,
+      joinHourWib: null,
     };
   }
 }

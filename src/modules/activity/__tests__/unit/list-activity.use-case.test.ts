@@ -62,7 +62,6 @@ describe('ListActivityUseCase - feed dari activity_events', () => {
       undefined,
       null,
       undefined,
-      null,
     );
   });
 
@@ -99,7 +98,6 @@ describe('ListActivityUseCase - feed dari activity_events', () => {
       'u1',
       null,
       undefined,
-      null,
     );
   });
 
@@ -121,7 +119,6 @@ describe('ListActivityUseCase - kategori feed (#193)', () => {
       undefined,
       null,
       undefined,
-      null,
     );
   });
 
@@ -134,7 +131,6 @@ describe('ListActivityUseCase - kategori feed (#193)', () => {
       undefined,
       ['user_joined', 'user_avatar_updated', 'welcome_comment_created'],
       undefined,
-      null,
     );
   });
 

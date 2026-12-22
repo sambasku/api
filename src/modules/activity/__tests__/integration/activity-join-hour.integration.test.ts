@@ -17,10 +17,10 @@ const ID_H10 = '01JOINHOUREVENT000000010';
 const ID_ANN = '01JOINHOUREVENT00000ANN1';
 
 /**
- * Auth + category=all filter jam WIB daftar.
- * Rekomendasi/trending tidak pakai joinHourWib (assert lewat listFeed tanpa jam).
+ * Feed beranda tidak lagi filter jam WIB daftar.
+ * Kolom occurred_hour_wib tetap ditulis saat append.
  */
-describe.skipIf(!hasTestDb)('activity feed join-hour (integration)', () => {
+describe.skipIf(!hasTestDb)('activity feed tanpa filter jam (integration)', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let db: any;
   let eventRepo: ActivityEventRepositoryImpl;
@@ -28,7 +28,6 @@ describe.skipIf(!hasTestDb)('activity feed join-hour (integration)', () => {
 
   // 14:30 WIB = 07:30 UTC
   const joinAt = new Date('2026-06-15T07:30:00.000Z');
-  const hour14 = wibHour(joinAt); // 14
   const atHour14 = new Date('2026-12-18T07:15:00.000Z'); // 14:15 WIB
   const atHour10 = new Date('2026-12-18T03:15:00.000Z'); // 10:15 WIB
 
@@ -144,60 +143,41 @@ describe.skipIf(!hasTestDb)('activity feed join-hour (integration)', () => {
     expect(row0?.hour).toBe(0);
   });
 
-  it('listFeed(joinHourWib) hanya jam H + announcement luar jam', async () => {
+  it('listFeed auth tampil user_joined jam 10 dan 14 sekaligus', async () => {
     const items = await feedRepo.listFeed(
       20,
       undefined,
       undefined,
       null,
       VIEWER,
-      hour14,
     );
     const ids = items.map((i) => i.id);
     expect(ids.some((id) => id.includes(ID_H14) || id.endsWith(ID_H14))).toBe(
+      true,
+    );
+    expect(ids.some((id) => id.includes(ID_H10) || id.endsWith(ID_H10))).toBe(
       true,
     );
     expect(ids.some((id) => id.includes(ID_ANN) || id.endsWith(ID_ANN))).toBe(
       true,
     );
-    expect(ids.some((id) => id.includes(ID_H10) || id.endsWith(ID_H10))).toBe(
-      false,
-    );
   });
 
-  it('listFeed tanpa joinHourWib (tamu / foryou path) tampil semua jam', async () => {
-    const items = await feedRepo.listFeed(20, undefined, undefined, null, null);
-    const ids = items.map((i) => i.id);
-    expect(ids.some((id) => id.includes(ID_H14) || id.endsWith(ID_H14))).toBe(
-      true,
-    );
-    expect(ids.some((id) => id.includes(ID_H10) || id.endsWith(ID_H10))).toBe(
-      true,
-    );
-  });
-
-  it('ListActivityUseCase auth+all set joinHourFiltered dari users.created_at', async () => {
-    const page = await new ListActivityUseCase(feedRepo, db).execute({
+  it('ListActivityUseCase auth+all tidak filter jam; joinHourFiltered false', async () => {
+    const page = await new ListActivityUseCase(feedRepo).execute({
       limit: 20,
       viewerId: VIEWER,
       excludeUserId: VIEWER,
       category: 'all',
     });
-    expect(page.joinHourFiltered).toBe(true);
-    expect(page.joinHourWib).toBe(14);
-    const ids = page.items.map((i) => i.id);
-    expect(ids.some((id) => id.includes(ID_H10) || id.endsWith(ID_H10))).toBe(
-      false,
-    );
-  });
-
-  it('ListActivityUseCase category lain tidak filter jam', async () => {
-    const page = await new ListActivityUseCase(feedRepo, db).execute({
-      limit: 20,
-      viewerId: VIEWER,
-      category: 'joined',
-    });
     expect(page.joinHourFiltered).toBe(false);
     expect(page.joinHourWib).toBeNull();
+    const ids = page.items.map((i) => i.id);
+    expect(ids.some((id) => id.includes(ID_H10) || id.endsWith(ID_H10))).toBe(
+      true,
+    );
+    expect(ids.some((id) => id.includes(ID_H14) || id.endsWith(ID_H14))).toBe(
+      true,
+    );
   });
 });

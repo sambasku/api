@@ -622,7 +622,7 @@ export function registerCommunityRoutes(app: OpenAPIHono<{ Variables: AppVariabl
   const activityRepo = new ActivityRepositoryImpl(db);
   const uploadPublicImage = new UploadPublicImageUseCase(di.publicImageStorage);
   const activityController = new ActivityController({
-    list: new ListActivityUseCase(di.activityEventFeedRepo, db),
+    list: new ListActivityUseCase(di.activityEventFeedRepo),
     forYou: new ListForYouUseCase(
       new FeedTrendingFeedRepositoryImpl(db),
       di.activityEventFeedRepo,

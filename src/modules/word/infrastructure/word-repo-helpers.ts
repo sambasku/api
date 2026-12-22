@@ -16,9 +16,58 @@ export function escapeLike(q: string): string {
   return q.replace(/[\\%_]/g, (m) => `\\${m}`);
 }
 
+/** Cara cocokkan `q` di GET /words/search (mobile#579). */
+export type WordSearchQMatch = 'contains' | 'tokens_any';
+
 /** Pencarian natural: "paddas aek" = cocok %paddas% ATAU %aek% (max 5 token). */
 export function searchTerms(q: string): string[] {
   return [...new Set(q.trim().toLowerCase().split(/\s+/).filter(Boolean))].slice(0, 5);
+}
+
+export interface ResolvedWordSearchMatch {
+  qMatch: WordSearchQMatch;
+  /** Frasa trim lowercase (mode contains). */
+  phrase: string;
+  /** Token unik max 5 (mode tokens_any). */
+  terms: string[];
+}
+
+export function resolveWordSearchMatch(
+  q: string,
+  qMatch: WordSearchQMatch = 'contains',
+): ResolvedWordSearchMatch {
+  const trimmed = q.trim();
+  if (qMatch === 'tokens_any') {
+    return {
+      qMatch,
+      phrase: trimmed.toLowerCase(),
+      terms: searchTerms(q),
+    };
+  }
+  return {
+    qMatch: 'contains',
+    phrase: trimmed.toLowerCase(),
+    terms: trimmed ? [trimmed.toLowerCase()] : [],
+  };
+}
+
+/** Trigram FTS butuh ≥3 char (satu frasa atau salah satu token). */
+export function wordSearchFtsEligible(resolved: ResolvedWordSearchMatch): boolean {
+  if (resolved.qMatch === 'contains') {
+    return resolved.phrase.length >= 3;
+  }
+  return resolved.terms.some((t) => t.length >= 3);
+}
+
+/** Ekspresi MATCH FTS5; null = caller pakai LIKE path. */
+export function buildWordSearchFtsMatch(resolved: ResolvedWordSearchMatch): string | null {
+  if (resolved.qMatch === 'contains') {
+    if (resolved.phrase.length < 3) return null;
+    return `"${resolved.phrase.replaceAll('"', '')}"`;
+  }
+  const usable = resolved.terms.filter((t) => t.length >= 3);
+  if (usable.length === 0) return null;
+  return usable.map((t) => `"${t.replaceAll('"', '')}"`).join(' OR ');
 }
 
 /**

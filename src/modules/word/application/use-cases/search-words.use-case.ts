@@ -12,6 +12,7 @@ export interface SearchWordsQuery {
   q: string;
   limit: number;
   cursor?: string;
+  qMatch?: 'contains' | 'tokens_any';
   searchIn?: 'lemma' | 'translation';
   translationLanguageId?: string;
   wordType?: string;

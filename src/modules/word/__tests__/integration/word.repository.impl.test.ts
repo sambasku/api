@@ -924,7 +924,16 @@ const repo = new WordRepositoryImpl(db, hasTestDb ? new FtsWordSearchIndex(getTe
     expect(terfilter.items).toHaveLength(1);
   });
 
-  it('search natural: multi-kata OR per term (lemma, variasi, terjemahan)', async () => {
+  it('search contains: multi-kata = substring utuh (bukan OR per token)', async () => {
+    await repo.saveWithRelations(baseWord({ lemma: 'paddas' }), ACTOR);
+    await repo.saveWithRelations(baseWord({ lemma: 'pinaek' }), ACTOR);
+    await repo.saveWithRelations(baseWord({ lemma: 'paddas aek' }), ACTOR);
+
+    const hasil = await repo.search({ q: 'paddas aek', limit: 10, published: true });
+    expect(hasil.items.map((w) => w.lemma)).toEqual(['paddas aek']);
+  });
+
+  it('search tokens_any: multi-kata OR per term (lemma, variasi, terjemahan)', async () => {
     await repo.saveWithRelations(baseWord({ lemma: 'paddas' }), ACTOR);
     const pinaek = await repo.saveWithRelations(baseWord({ lemma: 'pinaek' }), ACTOR);
     // "pinaek" cocok lewat variasi "aek" - kata dalam DB tanpa match lemma langsung
@@ -938,12 +947,21 @@ const repo = new WordRepositoryImpl(db, hasTestDb ? new FtsWordSearchIndex(getTe
       ACTOR,
     );
 
-    // "paddas aek" → dua kata Sambas (satu lewat lemma, satu lewat variasi)
-    const hasil = await repo.search({ q: 'paddas aek', limit: 10, published: true });
+    const hasil = await repo.search({
+      q: 'paddas aek',
+      qMatch: 'tokens_any',
+      limit: 10,
+      published: true,
+    });
     expect(hasil.items.map((w) => w.lemma).sort()).toEqual(['paddas', 'pinaek']);
 
-    // reverse: "nasi minum" → terjemahan cocok salah satu term
-    const reverse = await repo.search({ q: 'nasi minum', searchIn: 'translation', limit: 10, published: true });
+    const reverse = await repo.search({
+      q: 'nasi minum',
+      qMatch: 'tokens_any',
+      searchIn: 'translation',
+      limit: 10,
+      published: true,
+    });
     expect(reverse.items.map((w) => w.lemma)).toEqual(['nasi']);
   });
 
@@ -952,16 +970,30 @@ const repo = new WordRepositoryImpl(db, hasTestDb ? new FtsWordSearchIndex(getTe
     await repo.saveWithRelations(baseWord({ lemma: 'paddas' }), ACTOR); // match 1 term
     await repo.saveWithRelations(baseWord({ lemma: 'aek' }), ACTOR); // match 1 term
 
-    const hasil = await repo.search({ q: 'paddas aek', limit: 10, published: true });
+    const hasil = await repo.search({
+      q: 'paddas aek',
+      qMatch: 'tokens_any',
+      limit: 10,
+      published: true,
+    });
     expect(hasil.items.map((w) => w.lemma)).toContain('paddas aek');
-    // Kata yang cocok kedua term harus di atas yang cocok satu term.
     expect(hasil.items[0].lemma).toBe('paddas aek');
     expect(hasil.items).toHaveLength(3);
-    // Pagination offset FTS konsisten: page 2 = 2 item sisanya.
-    const hal1 = await repo.search({ q: 'paddas aek', limit: 1, published: true });
+    const hal1 = await repo.search({
+      q: 'paddas aek',
+      qMatch: 'tokens_any',
+      limit: 1,
+      published: true,
+    });
     expect(hal1.hasMore).toBe(true);
     expect(hal1.nextCursor).toMatch(/^o:\d+$/);
-    const hal2 = await repo.search({ q: 'paddas aek', limit: 5, cursor: hal1.nextCursor!, published: true });
+    const hal2 = await repo.search({
+      q: 'paddas aek',
+      qMatch: 'tokens_any',
+      limit: 5,
+      cursor: hal1.nextCursor!,
+      published: true,
+    });
     expect(hal2.items.map((w) => w.lemma)).not.toContain('paddas aek');
     expect(hal2.items).toHaveLength(2);
     expect(hal2.hasMore).toBe(false);
