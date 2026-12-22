@@ -122,11 +122,11 @@ describe('SearchWordsUseCase - perluasan kelompok makna (PRD relasi-lemma)', () 
 });
 
 describe('SearchWordsUseCase - gate publik vs verifikator', () => {
-  it('tamu / non-verifikator → published + isVerified (abaikan query klien)', async () => {
+  it('tamu / non-verifikator → published + trustedOnly (abaikan query klien)', async () => {
     const { useCase, wordRepo } = makeDeps({ items: [] });
     await useCase.execute({ ...QUERY, isVerified: false });
     expect(wordRepo.search).toHaveBeenCalledWith(
-      expect.objectContaining({ published: true, isVerified: true }),
+      expect.objectContaining({ published: true, trustedOnly: true }),
     );
     const args = vi.mocked(wordRepo.search).mock.calls[0]![0] as unknown as Record<
       string,
@@ -151,7 +151,7 @@ describe('SearchWordsUseCase - gate publik vs verifikator', () => {
       string,
       unknown
     >;
-    expect(args).not.toHaveProperty('isVerified');
+    expect(args).not.toHaveProperty('trustedOnly');
     expect(args).not.toHaveProperty('published');
   });
 });

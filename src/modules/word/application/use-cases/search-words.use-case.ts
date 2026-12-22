@@ -86,7 +86,7 @@ export class SearchWordsUseCase {
       ...wordQuery,
       ...(gate.statuses
         ? { statuses: gate.statuses }
-        : { published: true, ...(gate.isVerified === true ? { isVerified: true } : {}) }),
+        : { published: true, ...(gate.trustedOnly ? { trustedOnly: true } : {}) }),
     });
 
     // Counter + miss hanya saat commit (bukan ketikan typeahead).

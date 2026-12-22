@@ -52,7 +52,7 @@ export class ListWordsUseCase {
     }
 
     const gate = publicReadGate(query.viewerRoles);
-    // Query is_verified dari klien diabaikan; gate publik memaksa verified.
+    // Query is_verified dari klien diabaikan; gate publik memaksa trustedOnly.
     // reference_eligible = filter picker tautan; abaikan gate verifikator.
     const enrichment = {
       category: query.category?.trim() || undefined,
@@ -81,7 +81,7 @@ export class ListWordsUseCase {
             ...enrichment,
             cursor,
             ...(gate.statuses ? { statuses: gate.statuses } : { published: true }),
-            ...(gate.isVerified === true ? { isVerified: true } : {}),
+            ...(gate.trustedOnly ? { trustedOnly: true } : {}),
           },
     );
 

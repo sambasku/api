@@ -20,18 +20,21 @@ export function isVerifierRole(role: string | string[]): boolean {
 export const VERIFIER_VISIBLE_STATUSES: WordStatus[] = ['published', 'pending_review'];
 
 /** Gate baca publik vs verifikator (search / list / detail).
- * Publik: `status=published` + `is_verified` (kamus). Makna menunggu
- * disaring di `filterMeaningsForPublicDetail` (bukan di sini).
+ * Publik: `status=published` + minimal satu makna terverifikasi (mobile#596).
+ * `words.is_verified` = SEMUA makna terverifikasi, jadi hanya badge: satu
+ * makna menunggu tidak boleh menghilangkan kata dari pencarian. Makna
+ * menunggu disaring di `filterMeaningsForPublicDetail` (detail) dan di repo
+ * lewat `trustedOnly` (list / search).
  */
 export function publicReadGate(roles?: string | string[]): {
   statuses?: WordStatus[];
   published?: boolean;
-  isVerified?: boolean;
+  trustedOnly?: boolean;
 } {
   if (roles && isVerifierRole(roles)) {
     return { statuses: VERIFIER_VISIBLE_STATUSES };
   }
-  return { published: true, isVerified: true };
+  return { published: true, trustedOnly: true };
 }
 
 export interface PublicationDecision {
