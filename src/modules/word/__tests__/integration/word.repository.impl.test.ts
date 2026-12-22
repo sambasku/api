@@ -1355,6 +1355,88 @@ const repo = new WordRepositoryImpl(db, hasTestDb ? new FtsWordSearchIndex(getTe
     expect(all.items.map((w) => w.lemma).sort()).toEqual(['drafseo', 'tayang']);
   });
 
+  describe('trustedOnly: kata bermakna campuran (mobile#596)', () => {
+    const meaningOf = (text: string, orderIndex: number) => ({
+      wordClassId: NOMINA,
+      definition: '-',
+      isHaveDefinition: false,
+      orderIndex,
+      translations: [
+        { languageId: IDN, translationText: text, translationType: 'direct' as const },
+      ],
+    });
+
+    async function seedMixed() {
+      const campuran = await repo.saveWithRelations(
+        baseWord({
+          lemma: 'kemponan',
+          meanings: [meaningOf('celaka kerena', 1), meaningOf('celaka karena', 2)],
+        }),
+        ACTOR,
+      );
+      const menunggu = await repo.saveWithRelations(
+        baseWord({ lemma: 'kemponan baru', meanings: [meaningOf('celaka menunggu', 1)] }),
+        ACTOR,
+      );
+      const rows = await db
+        .select({ id: meanings.id })
+        .from(meanings)
+        .where(eq(meanings.wordId, campuran.id))
+        .orderBy(meanings.orderIndex);
+      await repo.setMeaningVerified(rows[1]!.id, {
+        isVerified: true,
+        verifiedBy: ACTOR,
+        verifiedAt: new Date(),
+      });
+      const [word] = await db.select().from(words).where(eq(words.id, campuran.id));
+      expect(word!.isVerified).toBe(false);
+      return { campuran, menunggu };
+    }
+
+    it('listAtoZ: muncul, gloss hanya makna terverifikasi, kata menunggu tidak ikut', async () => {
+      const { campuran } = await seedMixed();
+      const page = await repo.listAtoZ({ q: 'kemponan', limit: 10, trustedOnly: true });
+      expect(page.items.map((w) => w.id)).toEqual([campuran.id]);
+      expect(page.items[0]!.sense).toBe('[n] celaka karena');
+      expect(page.items[0]!.isVerified).toBe(false);
+    });
+
+    it('search lemma: jalur FTS dan LIKE sama-sama menemukan', async () => {
+      const { campuran } = await seedMixed();
+      const likeRepo = new WordRepositoryImpl(db);
+      for (const r of [repo, likeRepo]) {
+        const page = await r.search({
+          q: 'kemponan',
+          limit: 10,
+          published: true,
+          trustedOnly: true,
+        });
+        expect(page.items.map((w) => w.id)).toEqual([campuran.id]);
+        expect(page.items[0]!.sense).toBe('[n] celaka karena');
+      }
+    });
+
+    it('search translation: hanya cocok ke makna terverifikasi', async () => {
+      const { campuran } = await seedMixed();
+      const cari = (q: string) =>
+        repo.search({ q, limit: 10, published: true, trustedOnly: true, searchIn: 'translation' });
+      expect((await cari('celaka karena')).items.map((w) => w.id)).toEqual([campuran.id]);
+      expect((await cari('celaka kerena')).items).toEqual([]);
+      expect((await cari('celaka menunggu')).items).toEqual([]);
+    });
+
+    it('tanpa trustedOnly (verifikator): semua kata dan semua makna tetap terlihat', async () => {
+      await seedMixed();
+      const page = await repo.listAtoZ({
+        q: 'kemponan',
+        limit: 10,
+        statuses: ['published', 'pending_review'],
+      });
+      expect(page.items.map((w) => w.lemma)).toEqual(['kemponan', 'kemponan baru']);
+      expect(page.items[0]!.sense).toBe('[n] celaka kerena,[n] celaka karena');
+    });
+  });
+
   it('listAtoZ: sense = [kode] terjemahan dipisah koma lintas makna', async () => {
     const VERBA = ulid26('01TESTWCVERBA');
     await db.insert(wordClasses).values({ id: VERBA, code: 'v', name: 'Verba' });

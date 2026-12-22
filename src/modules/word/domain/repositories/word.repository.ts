@@ -208,6 +208,12 @@ export interface SearchParams {
   /** filter verifikasi (Section 22) */
   isVerified?: boolean;
   /**
+   * Pembaca publik (mobile#596): kata terverifikasi penuh ATAU punya makna
+   * terverifikasi; cuplikan arti dan kecocokan terjemahan hanya dari makna
+   * terverifikasi.
+   */
+  trustedOnly?: boolean;
+  /**
    * Filter tayang (panel admin Kata). Publik selalu `true`.
    * - true  → hanya published
    * - false → selain published (draft/pending_review/rejected)
@@ -256,6 +262,12 @@ export interface ListAtoZParams {
   wordType?: string;
   /** Omit = semua yang tayang. Sitemap web mengirim true. */
   isVerified?: boolean;
+  /**
+   * Pembaca publik (mobile#596): kata terverifikasi penuh ATAU punya makna
+   * terverifikasi; cuplikan arti dan kecocokan terjemahan hanya dari makna
+   * terverifikasi.
+   */
+  trustedOnly?: boolean;
   /**
    * Filter status eksplisit (verifikator: published + pending_review).
    * Default publik: hanya published (lewat eq status di repo).
