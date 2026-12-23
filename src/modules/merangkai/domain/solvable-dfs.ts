@@ -9,16 +9,36 @@ import {
   type HexCell,
 } from './hex-grid';
 
+const prefixCache = new WeakMap<ReadonlySet<string>, Set<string>>();
+
+function prefixesOf(poolSet: ReadonlySet<string>): Set<string> {
+  let prefixes = prefixCache.get(poolSet);
+  if (!prefixes) {
+    prefixes = new Set<string>();
+    for (const word of poolSet) {
+      const max = Math.min(word.length, MERANGKAI_MAX_WORD_LEN);
+      for (let len = 1; len <= max; len++) prefixes.add(word.slice(0, len));
+    }
+    prefixCache.set(poolSet, prefixes);
+  }
+  return prefixes;
+}
+
 /**
  * Returns true if board has at least one path spelling a word in poolSet
  * that is not already in foundSet.
+ *
+ * Cabang dipangkas begitu rantai bukan awalan kata mana pun. Tanpa ini satu
+ * papan bisa menelusuri jutaan rantai dan menembus batas CPU Workers.
  */
 export function hasSolvableWord(
   board: readonly string[],
   poolSet: ReadonlySet<string>,
   foundSet: ReadonlySet<string>,
 ): boolean {
+  const prefixes = prefixesOf(poolSet);
   const dfs = (cell: HexCell, path: string, used: Set<string>): boolean => {
+    if (!prefixes.has(path)) return false;
     if (
       path.length >= MERANGKAI_MIN_WORD_LEN &&
       poolSet.has(path) &&

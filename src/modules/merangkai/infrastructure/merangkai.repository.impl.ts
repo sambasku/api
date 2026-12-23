@@ -405,8 +405,9 @@ export class MerangkaiRepositoryImpl implements MerangkaiRepository {
     comboStreak: number;
     lastWordAt: Date | null;
     endsAt: Date | null;
+    submit?: { submitId: string; response: MerangkaiSubmitResponseWire };
   }): Promise<void> {
-    await this.db
+    const update = this.db
       .update(merangkaiSessions)
       .set({
         boardJson: input.board,
@@ -419,6 +420,19 @@ export class MerangkaiRepositoryImpl implements MerangkaiRepository {
         updatedAt: new Date(),
       })
       .where(eq(merangkaiSessions.id, input.id));
+    if (!input.submit) {
+      await update;
+      return;
+    }
+    await this.db.batch([
+      this.db.insert(merangkaiSubmits).values({
+        submitId: input.submit.submitId,
+        sessionId: input.id,
+        responseJson: input.submit.response,
+        createdAt: new Date(),
+      }),
+      update,
+    ]);
   }
 
   async countSubmitsSince(sessionId: string, since: Date): Promise<number> {

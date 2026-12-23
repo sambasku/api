@@ -11,6 +11,8 @@ import { registerUgcCommentLemmaRoutes } from './routes/register-ugc-comment-lem
 import * as di from './container';
 
 export function registerRoutes(app: OpenAPIHono<{ Variables: AppVariables }>): void {
+  // Sebelum semua route: aktivitas apa pun mengisi hari streak.
+  app.use('/api/v1/*', di.recordActivityDay);
   registerCoreRoutes(app);
   registerDictionaryRoutes(app);
   registerExploreRoutes(app);

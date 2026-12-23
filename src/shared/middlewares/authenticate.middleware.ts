@@ -23,9 +23,12 @@ function unauthorized(c: Context, error_code: string, message: string) {
 }
 
 function scheduleBackground(c: Context, task: Promise<unknown>) {
-  const executionCtx = (
-    c as Context & { executionCtx?: { waitUntil?: (p: Promise<unknown>) => void } }
-  ).executionCtx;
+  let executionCtx: { waitUntil?: (p: Promise<unknown>) => void } | undefined;
+  try {
+    executionCtx = c.executionCtx;
+  } catch {
+    // Node: getter Hono melempar bila tidak ada ExecutionContext.
+  }
   const safe = task.catch(() => undefined);
   if (executionCtx?.waitUntil) {
     executionCtx.waitUntil(safe);

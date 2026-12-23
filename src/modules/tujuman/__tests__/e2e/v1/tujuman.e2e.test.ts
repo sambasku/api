@@ -758,6 +758,26 @@ describe.skipIf(!hasTestDb)('Tujuman API', () => {
     expect(body.data.tiles).toEqual(['correct', 'correct', 'correct', 'correct']);
   });
 
+  it('retry tebakan menang dengan guess_id sama tetap dapat hasil menang', async () => {
+    const guess = (guessId: string) =>
+      app.request('/api/v1/tujuman/guess', {
+        method: 'POST',
+        headers: { 'X-Device-Id': DEVICE_WIN, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ puzzle_id: PUZZLE_ID, guess: 'BUKU', guess_id: guessId }),
+      });
+
+    const retry = await guess(GUESS_WIN);
+    expect(retry.status).toBe(200);
+    const body = (await retry.json()) as {
+      data: { play_status: string; solution: string | null };
+    };
+    expect(body.data.play_status).toBe('won');
+    expect(body.data.solution).toBe('BUKU');
+
+    const other = await guess(ulid26('01TUJUMANGUESSWIN2'));
+    expect(other.status).toBe(409);
+  });
+
   it('dua device beda puzzle, device yang sama stabil', async () => {
     const { getTestDb } = await import('@/shared/database/drizzle/test-client');
     const { words, meanings, meaningTranslations } = await import(

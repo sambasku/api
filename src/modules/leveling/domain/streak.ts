@@ -1,52 +1,22 @@
+import type { ActivityEventKind } from '@/modules/activity/domain/entities/activity-event.entity';
+
 /**
  * Streak consecutive WIB + 1 hari grace.
  * Spek: docs/LEVELING_AND_STREAK_IMPLEMENT.md §8
+ *
+ * Aturan: aktivitas apa pun mengisi hari streak. Sumbernya gabungan
+ * `activity_events` (semua kind kecuali daftar di bawah, termasuk yang sudah
+ * di-hide) dan `user_activity_days` (aksi tulis tanpa event).
  */
 
-/** Kind activity_events yang mengisi hari aktif streak. */
-export const STREAK_ACTIVITY_KINDS = [
-  'contribution_submitted',
-  'suggestion_created',
-  'suggestion_selfapply',
-  'suggestion_applied',
-  'word_created',
-  'word_verified',
-  'contribution_image',
-  'contribution_audio',
-  'contribution_pron',
-  'contribution_example',
-  'place_photo_added',
-  'cuisine_photo_added',
-  'usaha_published',
-  'layanan_published',
-  'cuisine_published',
-  'place_published',
-  'event_published',
-  'pantun_created',
-  'pantun_reply_created',
-  'discussion_created',
-  'article_published',
-  'article_comment_created',
-  'tutur_adat_published',
-  'tutur_adat_comment_created',
-  'comment_created',
-  'event_comment_created',
-  'karya_comment_created',
-  'place_comment_created',
-  'photo_comment_created',
-  'usaha_comment_created',
-  'cuisine_comment_created',
-  'welcome_comment_created',
-  'place_visited',
-  'usaha_visited',
-  'card_shared',
-  'jinye_created',
-  'jinye_comment_created',
-  'jinye_reposted',
-  'jinye_quote_created',
-] as const;
+/** Kind yang bukan aksi pengguna; selain ini semua kind mengisi hari streak. */
+export const STREAK_EXCLUDED_KINDS = [
+  'search_miss',
+  'user_joined',
+] as const satisfies readonly ActivityEventKind[];
 
-export const STREAK_WINDOW_DAYS = 90;
+/** Batas baca riwayat; streak lebih panjang dari ini mentok di angka ini. */
+export const STREAK_WINDOW_DAYS = 400;
 
 /** Offset WIB dari UTC dalam jam. */
 export const WIB_OFFSET_HOURS = 7;
@@ -78,6 +48,7 @@ export function prevDateKey(key: string): string {
  * - Hari dengan aktivitas: streak++
  * - Satu hari bolong: pakai grace, lanjut
  * - Dua hari bolong berurutan: stop
+ * - Hari ini belum selesai: kosong hari ini tidak dihitung bolong
  */
 export function computeStreakDays(
   activeDayKeys: ReadonlySet<string>,
@@ -86,7 +57,7 @@ export function computeStreakDays(
   if (activeDayKeys.size === 0) return 0;
 
   let streak = 0;
-  let cursor = todayKey;
+  let cursor = activeDayKeys.has(todayKey) ? todayKey : prevDateKey(todayKey);
   let graceUsed = false;
   // Batasi iterasi window + sedikit buffer
   for (let i = 0; i < STREAK_WINDOW_DAYS + 2; i++) {
