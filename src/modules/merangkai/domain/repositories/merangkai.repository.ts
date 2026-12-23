@@ -90,6 +90,8 @@ export interface MerangkaiRepository {
     comboStreak: number;
     lastWordAt: Date | null;
     endsAt: Date | null;
+    /** Ditulis atomik dengan sesi supaya retry `submit_id` selalu ketemu. */
+    submit?: { submitId: string; response: MerangkaiSubmitResponseWire };
   }): Promise<void>;
   findSubmit(submitId: string): Promise<MerangkaiSubmitResponseWire | null>;
   countSubmitsSince(sessionId: string, since: Date): Promise<number>;

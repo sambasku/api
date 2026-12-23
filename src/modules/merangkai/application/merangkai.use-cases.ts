@@ -433,20 +433,6 @@ export class MerangkaiUseCases {
       status = 'won';
     }
 
-    await this.repo.updateSession({
-      id: row.id,
-      board,
-      found,
-      privateState: {
-        pool_normalized: row.privateState.pool_normalized,
-        reserve_queue: reserveQueue,
-      },
-      status,
-      comboStreak,
-      lastWordAt: now,
-      endsAt,
-    });
-
     const response: MerangkaiSubmitWire = {
       ok: true,
       word_length: normalized.length,
@@ -468,11 +454,27 @@ export class MerangkaiUseCases {
         : {}),
     };
 
-    await this.repo.saveSubmit({
-      submitId: input.submitId,
-      sessionId: row.id,
-      response,
-    });
+    try {
+      await this.repo.updateSession({
+        id: row.id,
+        board,
+        found,
+        privateState: {
+          pool_normalized: row.privateState.pool_normalized,
+          reserve_queue: reserveQueue,
+        },
+        status,
+        comboStreak,
+        lastWordAt: now,
+        endsAt,
+        submit: { submitId: input.submitId, response },
+      });
+    } catch (err) {
+      // Retry dengan submit_id sama menang duluan: pakai hasilnya.
+      const winner = await this.repo.findSubmit(input.submitId);
+      if (winner) return winner as MerangkaiSubmitWire;
+      throw err;
+    }
 
     row.status = status;
     row.found = found;

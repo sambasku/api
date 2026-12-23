@@ -78,6 +78,8 @@ describe.skipIf(!hasTestDb)('Merangkai use cases e2e', () => {
         combo_streak integer NOT NULL DEFAULT 0,
         last_word_at integer,
         expires_at integer NOT NULL,
+        daily_date text,
+        refill_style text NOT NULL DEFAULT 'replace',
         created_at integer NOT NULL,
         updated_at integer NOT NULL
       );
@@ -100,6 +102,22 @@ describe.skipIf(!hasTestDb)('Merangkai use cases e2e', () => {
       CREATE UNIQUE INDEX IF NOT EXISTS merangkai_dict_misses_lemma_uidx
         ON merangkai_dict_misses (normalized_lemma);
     `);
+
+    // test.db lama bisa menyimpan tabel dari sebelum migration 0292.
+    const { rows: columns } = await getTestClient().execute(
+      'PRAGMA table_info(merangkai_sessions)',
+    );
+    if (!columns.some((col) => col.name === 'daily_date')) {
+      await getTestClient().executeMultiple(`
+        ALTER TABLE merangkai_sessions ADD daily_date text;
+        ALTER TABLE merangkai_sessions ADD refill_style text NOT NULL DEFAULT 'replace';
+      `);
+    }
+
+    // Tidak ikut truncateAll; submit_id lama membuat run berikutnya kena cache.
+    await getTestClient().executeMultiple(
+      'DELETE FROM merangkai_submits; DELETE FROM merangkai_sessions;',
+    );
 
     const db = getTestDb();
     await truncateAll(db);
@@ -179,6 +197,33 @@ describe.skipIf(!hasTestDb)('Merangkai use cases e2e', () => {
       rng: testRng(11),
     });
     expect(second).toEqual(first);
+  });
+
+  it('kata valid: retry submit_id sama tidak dihitung dua kali', async () => {
+    const { getTestDb } = await import('@/shared/database/drizzle/test-client');
+    const { merangkaiSessions } = await import('@/shared/database/drizzle/schema');
+    const { eq } = await import('drizzle-orm');
+    const viewerKey = `d:${DEVICE}-retry`;
+    const start = await uc.startSession({ mode: 'free', viewerKey });
+    const lemma = LEMMAS[0]!.toUpperCase();
+    await getTestDb()
+      .update(merangkaiSessions)
+      .set({ boardJson: [...lemma.padEnd(36, 'X')] })
+      .where(eq(merangkaiSessions.id, start.session_id));
+    const body = {
+      sessionId: start.session_id,
+      viewerKey,
+      submitId: ulid26('01MERANGKAISUBRETRY'),
+      cells: [...lemma].map((_, c) => ({ r: 0, c })),
+    };
+
+    const first = await uc.submitWord(body);
+    const second = await uc.submitWord(body);
+
+    expect(first).toMatchObject({ ok: true, found_count: 1 });
+    expect(second).toEqual(first);
+    const after = await uc.getSession({ sessionId: start.session_id, viewerKey });
+    expect(after.found_count).toBe(1);
   });
 
   it('NOT_IN_DICT does not include forbidden keys', async () => {
