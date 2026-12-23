@@ -226,13 +226,7 @@ export class TujumanUseCases {
       dailyDate: snapshot.date ?? null,
     });
 
-    if (play.status !== 'in_progress') {
-      throw new ConflictError(
-        'ALREADY_FINISHED',
-        'Puzzle ini sudah selesai',
-      );
-    }
-
+    // Sebelum cek selesai: retry tebakan penutup harus dapat hasil aslinya.
     const prior = await this.repo.findGuessInPlay(play.id, input.guessId);
     if (prior) {
       const fresh =
@@ -246,6 +240,13 @@ export class TujumanUseCases {
           (await this.repo.findPlay(input.puzzleId, input.viewerKey)) ?? play;
         return replayFromRow(row, fresh, snapshot);
       }
+    }
+
+    if (play.status !== 'in_progress') {
+      throw new ConflictError(
+        'ALREADY_FINISHED',
+        'Puzzle ini sudah selesai',
+      );
     }
 
     const normalized = normalizeTujumanGuess(input.guess);
