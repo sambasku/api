@@ -1,0 +1,64 @@
+name: Update Achievement Copy (manual)
+# Sekali jalan: ganti title/description katalog achievement yang masih memakai
+# teks seed lama. Default dry run (hanya mencetak lama -> baru); menulis hanya
+# saat apply=true. Idempotent, baris yang sudah dikurasi admin dilewati.
+# Jalankan berurutan: staging dulu, lalu production.
+#
+# CLI: gh workflow run update-achievement-copy.yml --ref staging -f target=staging
+#      gh workflow run update-achievement-copy.yml --ref staging -f target=staging -f apply=true
+#      gh workflow run update-achievement-copy.yml --ref main -f target=production
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Database target'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+      apply:
+        description: 'Tulis perubahan (kosong = dry run)'
+        required: true
+        default: false
+        type: boolean
+
+concurrency:
+  group: update-achievement-copy-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  update-copy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Update staging
+        if: inputs.target == 'staging'
+        run: pnpm db:update-achievement-copy ${{ inputs.apply && '--apply' || '' }}
+        env:
+          NODE_ENV: staging
+          DATABASE_URL: ${{ secrets.DB_STAGING_TURSO_URL }}
+          DATABASE_AUTH_TOKEN: ${{ secrets.DB_STAGING_TURSO_AUTH_TOKEN }}
+          JWT_PRIVATE_KEY: dummy
+          JWT_PUBLIC_KEY: dummy
+          CORS_ALLOWED_ORIGINS: https://console-sambasku-staging.iamutaki.com
+      - name: Update production
+        if: inputs.target == 'production'
+        run: pnpm db:update-achievement-copy ${{ inputs.apply && '--apply' || '' }}
+        env:
+          NODE_ENV: production
+          DATABASE_URL: ${{ secrets.DB_PRODUCTION_TURSO_URL }}
+          DATABASE_AUTH_TOKEN: ${{ secrets.DB_PRODUCTION_TURSO_AUTH_TOKEN }}
+          JWT_PRIVATE_KEY: dummy
+          JWT_PUBLIC_KEY: dummy
+          CORS_ALLOWED_ORIGINS: https://sambasku.com,https://console.sambasku.com
