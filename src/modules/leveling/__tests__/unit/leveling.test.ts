@@ -9,6 +9,7 @@ import {
   SCARCITY_MULT_UNCOMMON,
   buildLeveling,
   levelForPoints,
+  levelingToWire,
   nextLevelPoints,
   pointsForContributionEntity,
   pointsForVoteReceived,
@@ -110,5 +111,6 @@ describe('buildLeveling', () => {
     expect(l.nextLevelPoints).toBe(2800);
     expect(l.titleCode).toBe('penjaga-jejak');
     expect(l.streakDays).toBe(6);
+    expect(levelingToWire(l).streak_active_today).toBe(false);
   });
 });

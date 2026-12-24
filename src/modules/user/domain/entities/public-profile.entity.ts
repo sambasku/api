@@ -18,6 +18,7 @@ export interface PublicProfileLeveling {
   accuracy: number;
   depth: number;
   streakDays: number;
+  streakActiveToday: boolean;
 }
 
 export interface PublicProfile {

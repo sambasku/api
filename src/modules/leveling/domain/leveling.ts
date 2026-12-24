@@ -138,6 +138,8 @@ export interface LevelingWire {
   accuracy: number;
   depth: number;
   streakDays: number;
+  /** Hari ini (WIB) sudah ada aktivitas; klien memakainya untuk warna streak. */
+  streakActiveToday: boolean;
 }
 
 export interface LevelingScoreInput {
@@ -147,6 +149,7 @@ export interface LevelingScoreInput {
   accuracy: number;
   depth: number;
   streakDays?: number;
+  streakActiveToday?: boolean;
 }
 
 export function buildLeveling(input: LevelingScoreInput): LevelingWire {
@@ -161,6 +164,7 @@ export function buildLeveling(input: LevelingScoreInput): LevelingWire {
     accuracy: Math.max(0, Math.floor(input.accuracy)),
     depth: Math.max(0, Math.floor(input.depth)),
     streakDays: Math.max(0, Math.floor(input.streakDays ?? 0)),
+    streakActiveToday: input.streakActiveToday ?? false,
   };
 }
 
@@ -175,5 +179,6 @@ export function levelingToWire(l: LevelingWire) {
     accuracy: l.accuracy,
     depth: l.depth,
     streak_days: l.streakDays,
+    streak_active_today: l.streakActiveToday,
   };
 }

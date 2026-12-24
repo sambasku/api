@@ -33,13 +33,15 @@ describe.skipIf(!hasTestDb)('Streak E2E - aktivitas apa pun menyalakan api', () 
       },
     });
 
-  const streakOf = async (name: string): Promise<number> => {
+  const levelingOf = async (name: string) => {
     const { PublicUserRepositoryImpl } = await import(
       '@/modules/user/infrastructure/public-user.repository.impl'
     );
     const stats = await new PublicUserRepositoryImpl(db).loadStats(ids[name]!);
-    return stats.leveling.streakDays;
+    return stats.leveling;
   };
+  const streakOf = async (name: string): Promise<number> =>
+    (await levelingOf(name)).streakDays;
 
   beforeAll(async () => {
     const { getTestDb } = await import('@/shared/database/drizzle/test-client');
@@ -152,6 +154,26 @@ describe.skipIf(!hasTestDb)('Streak E2E - aktivitas apa pun menyalakan api', () 
     await db.insert(schema.activityEvents).values(events);
     await db.insert(schema.userActivityDays).values(days);
     expect(await streakOf('strkriwayat')).toBe(120);
+  });
+
+  it('streakActiveToday false kalau terakhir aktif kemarin, true setelah aktif hari ini', async () => {
+    const { prevDateKey, wibDateKey } = await import('../../../domain/streak');
+    const userId = ids.strkriwayat;
+    await db.delete(schema.activityEvents).where(eq(schema.activityEvents.actorId, userId));
+    await db.delete(schema.userActivityDays).where(eq(schema.userActivityDays.userId, userId));
+    const today = wibDateKey(Date.now());
+
+    await db.insert(schema.userActivityDays).values({ userId, dayKey: prevDateKey(today) });
+    expect(await levelingOf('strkriwayat')).toMatchObject({
+      streakDays: 1,
+      streakActiveToday: false,
+    });
+
+    await db.insert(schema.userActivityDays).values({ userId, dayKey: today });
+    expect(await levelingOf('strkriwayat')).toMatchObject({
+      streakDays: 2,
+      streakActiveToday: true,
+    });
   });
 
   it('daftar akun bukan aktivitas', async () => {

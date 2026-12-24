@@ -241,6 +241,7 @@ describe.skipIf(!hasTestDb)('Public profile E2E v1 - GET /users/:username (19 do
       accuracy: expect.any(Number),
       depth: expect.any(Number),
       streak_days: expect.any(Number),
+      streak_active_today: expect.any(Boolean),
     });
     expect(body.data.leveling.level).toBeGreaterThanOrEqual(1);
     expect(body.data.leveling.level).toBeLessThanOrEqual(15);
