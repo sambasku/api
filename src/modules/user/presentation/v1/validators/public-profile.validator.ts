@@ -56,6 +56,7 @@ export const publicProfileResponseSchema = z.object({
       accuracy: z.number().int().nonnegative(),
       depth: z.number().int().nonnegative(),
       streak_days: z.number().int().nonnegative(),
+      streak_active_today: z.boolean(),
     }),
     is_following: z.boolean(),
     followers_count: z.number().int().nonnegative(),

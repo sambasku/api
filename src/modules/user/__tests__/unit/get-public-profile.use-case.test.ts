@@ -29,6 +29,7 @@ function makeRepo(
       accuracy: 42,
       depth: 8,
       streakDays: 0,
+      streakActiveToday: false,
     },
     ...statsOverride,
   };

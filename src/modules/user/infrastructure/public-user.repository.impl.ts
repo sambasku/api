@@ -568,10 +568,9 @@ export class PublicUserRepositoryImpl implements PublicUserRepository {
       pantunCount +
       articleCount +
       jinyeCount;
-    const streakDays = computeStreakDays(
-      parseStreakDayKeys(row?.streakDayKeysJson),
-      wibDateKey(Date.now()),
-    );
+    const streakDayKeys = parseStreakDayKeys(row?.streakDayKeysJson);
+    const todayKey = wibDateKey(Date.now());
+    const streakDays = computeStreakDays(streakDayKeys, todayKey);
 
     return {
       contributionsApproved: wordsCount + corrections,
@@ -585,6 +584,7 @@ export class PublicUserRepositoryImpl implements PublicUserRepository {
         accuracy: verificationsNonSelf + corrections,
         depth: row?.depthCount ?? 0,
         streakDays,
+        streakActiveToday: streakDayKeys.has(todayKey),
       }),
     };
   }

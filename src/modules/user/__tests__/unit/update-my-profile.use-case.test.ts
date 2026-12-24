@@ -88,6 +88,7 @@ describe('GetMyProfileUseCase', () => {
         accuracy: 0,
         depth: 0,
         streakDays: 0,
+        streakActiveToday: false,
       },
     });
   });
