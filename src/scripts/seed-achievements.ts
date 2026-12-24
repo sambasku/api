@@ -13,12 +13,15 @@ import { resolve } from 'node:path';
  * kontribusi kata tier, suara, contoh, verifikasi, komentar, diskusi.
  * Plus bingkai role staf (`istana-alwatzikhoebillah` = reviewer/admin/root).
  *
+ * Judul/deskripsi baris yang sudah ada TIDAK disentuh (bisa dikurasi admin);
+ * untuk itu pakai `pnpm db:update-achievement-copy`.
+ *
  * Award TIDAK diberikan di sini - jalankan Scan di console / cron /
  * `pnpm scan:achievements` untuk backfill.
  */
 const CDN = 'https://cdn.jsdelivr.net/gh/sambasku/images@main/assets/achievements';
 
-const SEED_ACHIEVEMENTS: Array<{
+export const SEED_ACHIEVEMENTS: Array<{
   code: string;
   title: string;
   description: string;
@@ -31,8 +34,8 @@ const SEED_ACHIEVEMENTS: Array<{
 }> = [
   {
     code: 'angkatan-ke-1',
-    title: 'Angkatan Ke-1',
-    description: 'Terdaftar sebagai pengguna SambasKu pada angkatan pertama',
+    title: 'Anggota Tahun Pertama',
+    description: 'Mendaftar di SambasKu pada tahun 2026.',
     category: 'kohort',
     rewardType: 'profile_border',
     badgeUrl: `${CDN}/angkatan-ke-1.png`,
@@ -43,9 +46,8 @@ const SEED_ACHIEVEMENTS: Array<{
   },
   {
     code: 'istana-alwatzikhoebillah',
-    title: 'Istana Alwatzikhoebillah',
-    description:
-      'Bingkai khusus untuk verifikator, admin, dan root (bukan kontributor saja)',
+    title: 'Bingkai Tim SambasKu',
+    description: 'Khusus untuk verifikator dan admin SambasKu.',
     category: 'kualitas',
     rewardType: 'profile_border',
     badgeUrl: `${CDN}/istana-alwatzikhoebillah.png`,
@@ -56,8 +58,8 @@ const SEED_ACHIEVEMENTS: Array<{
   },
   {
     code: 'beta-tester',
-    title: 'Beta Tester',
-    description: 'Pengguna awal yang mengikuti fase closed testing',
+    title: 'Penguji Awal',
+    description: 'Mendaftar saat aplikasi masih tahap uji coba.',
     category: 'kohort',
     rewardType: 'badge',
     badgeUrl: `${CDN}/beta-tester.png`,
@@ -69,7 +71,7 @@ const SEED_ACHIEVEMENTS: Array<{
   {
     code: 'kata-pertama',
     title: 'Kata Pertama',
-    description: 'Satu usulan kata yang disetujui',
+    description: '1 kata usulanmu disetujui.',
     category: 'kontribusi',
     rewardType: 'badge',
     badgeUrl: `${CDN}/kata-pertama.png`,
@@ -83,8 +85,8 @@ const SEED_ACHIEVEMENTS: Array<{
   },
   {
     code: 'kata-panjang',
-    title: 'Kata Panjang',
-    description: 'Sepuluh usulan kata yang disetujui',
+    title: '10 Kata',
+    description: '10 kata usulanmu disetujui.',
     category: 'kontribusi',
     rewardType: 'badge',
     badgeUrl: `${CDN}/kata-panjang.png`,
@@ -98,8 +100,8 @@ const SEED_ACHIEVEMENTS: Array<{
   },
   {
     code: 'kata-tokoh',
-    title: 'Kata Tokoh',
-    description: 'Lima puluh usulan kata yang disetujui',
+    title: '50 Kata',
+    description: '50 kata usulanmu disetujui.',
     category: 'kontribusi',
     rewardType: 'badge',
     badgeUrl: `${CDN}/kata-tokoh.png`,
@@ -113,8 +115,8 @@ const SEED_ACHIEVEMENTS: Array<{
   },
   {
     code: 'suara-penutur',
-    title: 'Suara Penutur',
-    description: 'Lima pelafalan yang disetujui',
+    title: '5 Rekaman Suara',
+    description: '5 rekaman pelafalanmu disetujui.',
     category: 'kontribusi',
     rewardType: 'badge',
     badgeUrl: `${CDN}/suara-penutur.png`,
@@ -128,8 +130,8 @@ const SEED_ACHIEVEMENTS: Array<{
   },
   {
     code: 'contoh-berguna',
-    title: 'Contoh Berguna',
-    description: 'Sepuluh contoh kalimat yang disetujui',
+    title: '10 Contoh Kalimat',
+    description: '10 contoh kalimatmu disetujui.',
     category: 'kontribusi',
     rewardType: 'badge',
     badgeUrl: `${CDN}/contoh-berguna.png`,
@@ -143,8 +145,8 @@ const SEED_ACHIEVEMENTS: Array<{
   },
   {
     code: 'penjaga-pintu',
-    title: 'Penjaga Pintu',
-    description: 'Dua puluh lima keputusan verifikasi',
+    title: '25 Verifikasi',
+    description: 'Memeriksa 25 usulan dari pengguna lain.',
     category: 'kualitas',
     rewardType: 'badge',
     badgeUrl: `${CDN}/penjaga-pintu.png`,
@@ -154,8 +156,8 @@ const SEED_ACHIEVEMENTS: Array<{
   },
   {
     code: 'penjaga-agung',
-    title: 'Penjaga Agung',
-    description: 'Dua ratus lima puluh keputusan verifikasi',
+    title: '250 Verifikasi',
+    description: 'Memeriksa 250 usulan dari pengguna lain.',
     category: 'kualitas',
     rewardType: 'badge',
     badgeUrl: `${CDN}/penjaga-agung.png`,
@@ -165,8 +167,8 @@ const SEED_ACHIEVEMENTS: Array<{
   },
   {
     code: 'bercakap',
-    title: 'Bercakap',
-    description: 'Sepuluh komentar yang tayang',
+    title: '10 Komentar',
+    description: '10 komentarmu sudah tayang.',
     category: 'komunitas',
     rewardType: 'badge',
     badgeUrl: `${CDN}/bercakap.png`,
@@ -176,8 +178,8 @@ const SEED_ACHIEVEMENTS: Array<{
   },
   {
     code: 'betanyar',
-    title: 'Betanyar',
-    description: 'Tiga ruang diskusi yang disetujui',
+    title: '3 Diskusi',
+    description: '3 ruang diskusi buatanmu disetujui.',
     category: 'komunitas',
     rewardType: 'badge',
     badgeUrl: `${CDN}/betanyar.png`,
@@ -187,8 +189,8 @@ const SEED_ACHIEVEMENTS: Array<{
   },
   {
     code: 'penyambung',
-    title: 'Penyambung',
-    description: 'Dua puluh balasan diskusi yang tayang',
+    title: '20 Balasan Diskusi',
+    description: 'Membalas diskusi 20 kali.',
     category: 'komunitas',
     rewardType: 'badge',
     badgeUrl: `${CDN}/penyambung.png`,
@@ -198,8 +200,8 @@ const SEED_ACHIEVEMENTS: Array<{
   },
   {
     code: 'peringkat-juara',
-    title: 'Juara Mingguan',
-    description: 'Pernah juara papan peringkat minggu (rank 1)',
+    title: 'Juara 1 Mingguan',
+    description: 'Pernah peringkat 1 di papan peringkat mingguan.',
     category: 'momen',
     rewardType: 'badge',
     badgeUrl: `${CDN}/peringkat-juara.png`,
@@ -212,8 +214,8 @@ const SEED_ACHIEVEMENTS: Array<{
   },
   {
     code: 'peringkat-tiga-besar',
-    title: 'Tiga Besar Mingguan',
-    description: 'Pernah rank 2 atau 3 di papan peringkat minggu',
+    title: '3 Besar Mingguan',
+    description: 'Pernah peringkat 2 atau 3 di papan peringkat mingguan.',
     category: 'momen',
     rewardType: 'badge',
     badgeUrl: `${CDN}/peringkat-tiga-besar.png`,
@@ -226,8 +228,8 @@ const SEED_ACHIEVEMENTS: Array<{
   },
   {
     code: 'peringkat-sepuluh',
-    title: 'Sepuluh Besar Mingguan',
-    description: 'Pernah rank 4 sampai 10 di papan peringkat minggu',
+    title: '10 Besar Mingguan',
+    description: 'Pernah peringkat 4-10 di papan peringkat mingguan.',
     category: 'momen',
     rewardType: 'badge',
     badgeUrl: `${CDN}/peringkat-sepuluh.png`,
@@ -240,8 +242,8 @@ const SEED_ACHIEVEMENTS: Array<{
   },
   {
     code: 'peringkat-papan',
-    title: 'Masuk Papan Mingguan',
-    description: 'Pernah rank 11 sampai 30 di papan peringkat minggu',
+    title: '30 Besar Mingguan',
+    description: 'Pernah peringkat 11-30 di papan peringkat mingguan.',
     category: 'momen',
     rewardType: 'badge',
     badgeUrl: `${CDN}/peringkat-papan.png`,

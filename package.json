@@ -45,6 +45,7 @@
     "db:backfill-jinye-images": "tsx src/scripts/backfill-jinye-images.ts",
     "db:backfill-lemma-example-translations": "tsx src/scripts/backfill-lemma-example-translations.ts",
     "db:backfill-unverify-empty-words": "tsx src/scripts/backfill-unverify-empty-words.ts",
+    "db:update-achievement-copy": "tsx src/scripts/update-achievement-copy.ts",
     "db:dedupe-meanings": "tsx src/scripts/dedupe-meanings.ts",
     "db:fold-lemma-case": "tsx src/scripts/fold-lemma-case.ts"
   },
