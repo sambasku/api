@@ -1,4 +1,5 @@
 import type { PushMessage } from '../application/ports/push-sender.port';
+import { pushBodyText } from './push-body';
 
 export type FcmTarget = { token: string } | { topic: string };
 
@@ -57,7 +58,8 @@ export function buildFcmMessagePayload(target: FcmTarget, message: PushMessage) 
       ...target,
       notification: {
         title: message.title,
-        body: message.body,
+        // Tray OS tidak merender HTML/Markdown; inbox tetap memakai body asli.
+        body: pushBodyText(message.body, message.bodyType),
         ...(message.imageUrl ? { image: message.imageUrl } : {}),
       },
       ...(message.imageUrl
