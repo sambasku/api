@@ -4,6 +4,7 @@ import type { NotificationRepository } from '@/modules/notification/domain/repos
 import type { DeviceTokenRepository } from '../../domain/repositories/device-token.repository';
 import { clampAppIconBadge } from '../app-icon-badge';
 import type { PushSenderPort } from '../ports/push-sender.port';
+import { revokeDeadTokens } from '../revoke-dead-tokens';
 
 /** Push diam (tanpa banner) agar badge icon sinkron lintas device setelah mark-read. */
 export class SyncUserInboxBadgeUseCase {
@@ -28,6 +29,7 @@ export class SyncUserInboxBadgeUseCase {
 
     const unread = await this.notificationRepo.countUnread(userId);
     const badge = clampAppIconBadge(unread);
-    await this.pushSender.sendBadgeSync(tokens, badge, unread);
+    const result = await this.pushSender.sendBadgeSync(tokens, badge, unread);
+    await revokeDeadTokens(this.deviceTokenRepo, result);
   }
 }

@@ -5,6 +5,7 @@ import type { UserBlockRepository } from '@/modules/user-block/domain/repositori
 import type { DeviceTokenRepository } from '../../domain/repositories/device-token.repository';
 import { clampAppIconBadge } from '../app-icon-badge';
 import type { PushSenderPort } from '../ports/push-sender.port';
+import { revokeDeadTokens } from '../revoke-dead-tokens';
 
 export interface NotifyUserCommand {
   userId: string;
@@ -97,6 +98,8 @@ export class NotifyUserUseCase {
         success: result.success.length,
         failed: result.failed.length,
       });
+
+      await revokeDeadTokens(this.deviceTokenRepo, result);
     } catch (err) {
       log('error', 'push fan-out failed', {
         user_id: cmd.userId,

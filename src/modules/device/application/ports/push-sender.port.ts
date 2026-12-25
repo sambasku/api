@@ -12,6 +12,8 @@ export interface PushMessage {
 export interface PushSendResult {
   success: string[];
   failed: string[];
+  /** Bagian dari `failed`: token yang dinyatakan mati oleh FCM. */
+  unregistered: string[];
 }
 
 /** Port kirim push (FCM). Impl no-op jika kredensial belum di-set. */
