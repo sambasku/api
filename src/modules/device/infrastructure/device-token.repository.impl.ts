@@ -103,6 +103,17 @@ export class DeviceTokenRepositoryImpl implements DeviceTokenRepository {
     return updated.length;
   }
 
+  async revokeByFcmTokens(fcmTokens: string[]): Promise<number> {
+    if (fcmTokens.length === 0) return 0;
+    const now = new Date();
+    const updated = await this.db
+      .update(deviceTokens)
+      .set({ deletedAt: now, updatedAt: now })
+      .where(and(inArray(deviceTokens.fcmToken, fcmTokens), isNull(deviceTokens.deletedAt)))
+      .returning({ id: deviceTokens.id });
+    return updated.length;
+  }
+
   async listActiveFcmTokensByUserId(
     userId: string,
     platform?: DevicePlatform,

@@ -169,6 +169,7 @@ describe('ProcessCampaignDeliveryUseCase selected with image', () => {
 
     const deviceTokenRepo = {
       listActiveFcmTokensByUserId: vi.fn(),
+      revokeByFcmTokens: vi.fn().mockResolvedValue(0),
       listActiveFcmTokensByUserIds: vi
         .fn()
         .mockResolvedValue(new Map([['01USER00000000000000000002', ['token-a']]])),
@@ -176,7 +177,7 @@ describe('ProcessCampaignDeliveryUseCase selected with image', () => {
 
     const pushSender: PushSenderPort = {
       isConfigured: true,
-      send: vi.fn().mockResolvedValue({ success: ['token-a'], failed: [] }),
+      send: vi.fn().mockResolvedValue({ success: ['token-a'], failed: [], unregistered: [] }),
       sendToTopic: vi.fn(),
       sendBadgeSync: vi.fn(),
     };
@@ -242,6 +243,7 @@ describe('ProcessCampaignDeliveryUseCase selected', () => {
 
     const deviceTokenRepo = {
       listActiveFcmTokensByUserId: vi.fn(),
+      revokeByFcmTokens: vi.fn().mockResolvedValue(0),
       listActiveFcmTokensByUserIds: vi
         .fn()
         .mockResolvedValue(new Map([['01USER00000000000000000002', ['token-a']]])),
@@ -249,7 +251,11 @@ describe('ProcessCampaignDeliveryUseCase selected', () => {
 
     const pushSender: PushSenderPort = {
       isConfigured: true,
-      send: vi.fn().mockResolvedValue({ success: ['token-a'], failed: [] }),
+      send: vi.fn().mockResolvedValue({
+        success: ['token-a'],
+        failed: ['token-mati'],
+        unregistered: ['token-mati'],
+      }),
       sendToTopic: vi.fn(),
       sendBadgeSync: vi.fn(),
     };
@@ -263,6 +269,8 @@ describe('ProcessCampaignDeliveryUseCase selected', () => {
     const result = await uc.execute({ campaignId: c.id });
     expect(notificationRepo.createMany).toHaveBeenCalled();
     expect(deviceTokenRepo.listActiveFcmTokensByUserIds).toHaveBeenCalled();
+    expect(deviceTokenRepo.revokeByFcmTokens).toHaveBeenCalledTimes(1);
+    expect(deviceTokenRepo.revokeByFcmTokens).toHaveBeenCalledWith(['token-mati']);
     expect(pushSender.send).toHaveBeenCalled();
     expect(result.done).toBe(true);
   });
@@ -318,6 +326,7 @@ describe('Campaign targetPlatform abstraction', () => {
     } as unknown as NotificationRepository;
     const deviceTokenRepo = {
       listActiveFcmTokensByUserId: vi.fn(),
+      revokeByFcmTokens: vi.fn().mockResolvedValue(0),
     } as unknown as DeviceTokenRepository;
     const pushSender: PushSenderPort = {
       isConfigured: true,
@@ -385,13 +394,14 @@ describe('Campaign targetPlatform abstraction', () => {
     } as unknown as NotificationRepository;
     const deviceTokenRepo = {
       listActiveFcmTokensByUserId: vi.fn(),
+      revokeByFcmTokens: vi.fn().mockResolvedValue(0),
       listActiveFcmTokensByUserIds: vi
         .fn()
         .mockResolvedValue(new Map([['01USER00000000000000000002', ['ios-token-1']]])),
     } as unknown as DeviceTokenRepository;
     const pushSender: PushSenderPort = {
       isConfigured: true,
-      send: vi.fn().mockResolvedValue({ success: ['ios-token-1'], failed: [] }),
+      send: vi.fn().mockResolvedValue({ success: ['ios-token-1'], failed: [], unregistered: [] }),
       sendToTopic: vi.fn(),
       sendBadgeSync: vi.fn(),
     };

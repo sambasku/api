@@ -3,6 +3,7 @@ import type { AuditLogRepository } from '@/modules/audit/domain/repositories/aud
 import type { NotificationRepository } from '@/modules/notification/domain/repositories/notification.repository';
 import type { DeviceTokenRepository } from '@/modules/device/domain/repositories/device-token.repository';
 import type { PushSenderPort } from '@/modules/device/application/ports/push-sender.port';
+import { revokeDeadTokens } from '@/modules/device/application/revoke-dead-tokens';
 import {
   buildCampaignPushData,
   campaignFcmTopicForPlatform,
@@ -408,6 +409,7 @@ export class ProcessCampaignDeliveryUseCase {
       let pushFailed = skipped.length;
       const sentIds: string[] = [];
       const failedByError = new Map<string, string[]>();
+      const unregistered: string[] = [];
 
       if (withTokens.length > 0) {
         const action = campaignInboxAction(campaign);
@@ -435,6 +437,7 @@ export class ProcessCampaignDeliveryUseCase {
               imageUrl: campaign.imageUrl ?? undefined,
               data: buildCampaignPushData(campaign),
             });
+            unregistered.push(...result.unregistered);
             if (result.success.length > 0) {
               sentIds.push(recipient.id);
               pushSuccess += result.success.length;
@@ -454,6 +457,9 @@ export class ProcessCampaignDeliveryUseCase {
             pushFailed += 1;
           }
         }
+
+        // Sekali per chunk, bukan 1 query per penerima.
+        await revokeDeadTokens(this.deviceTokenRepo, { unregistered });
       }
 
       if (sentIds.length > 0) {

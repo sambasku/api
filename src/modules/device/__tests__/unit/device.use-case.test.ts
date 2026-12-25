@@ -19,6 +19,7 @@ function makeDeviceRepo(overrides: Partial<DeviceTokenRepository> = {}): DeviceT
     })),
     revoke: vi.fn().mockResolvedValue(true),
     revokeAllForUser: vi.fn().mockResolvedValue(2),
+    revokeByFcmTokens: vi.fn().mockResolvedValue(1),
     listActiveFcmTokensByUserId: vi.fn().mockResolvedValue(['fcm-a', 'fcm-b']),
     listActiveFcmTokensByUserIds: vi.fn().mockResolvedValue(new Map()),
     ...overrides,
@@ -192,7 +193,7 @@ describe('NotifyUserUseCase', () => {
     const repo = makeDeviceRepo();
     const push: PushSenderPort = {
       isConfigured: true,
-      send: vi.fn().mockResolvedValue({ success: ['fcm-a', 'fcm-b'], failed: [] }),
+      send: vi.fn().mockResolvedValue({ success: ['fcm-a', 'fcm-b'], failed: [], unregistered: [] }),
       sendToTopic: vi.fn(),
       sendBadgeSync: vi.fn(),
     };
@@ -207,5 +208,29 @@ describe('NotifyUserUseCase', () => {
       ['fcm-a', 'fcm-b'],
       expect.objectContaining({ title: 'Kontribusi disetujui' }),
     );
+    expect(repo.revokeByFcmTokens).not.toHaveBeenCalled();
+  });
+
+  it('hanya mencabut token yang unregistered', async () => {
+    const repo = makeDeviceRepo({
+      listActiveFcmTokensByUserId: vi.fn().mockResolvedValue(['fcm-ok', 'fcm-mati', 'fcm-gagal']),
+    });
+    const push: PushSenderPort = {
+      isConfigured: true,
+      send: vi.fn().mockResolvedValue({
+        success: ['fcm-ok'],
+        failed: ['fcm-mati', 'fcm-gagal'],
+        unregistered: ['fcm-mati'],
+      }),
+      sendToTopic: vi.fn(),
+      sendBadgeSync: vi.fn(),
+    };
+    await new NotifyUserUseCase(repo, push).execute({
+      userId: '01USERULID0000000000000000',
+      title: 't',
+      body: 'b',
+    });
+    expect(repo.revokeByFcmTokens).toHaveBeenCalledTimes(1);
+    expect(repo.revokeByFcmTokens).toHaveBeenCalledWith(['fcm-mati']);
   });
 });
