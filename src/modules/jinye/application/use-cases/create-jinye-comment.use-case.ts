@@ -28,6 +28,7 @@ const MAX_BODY = 500;
 const MAX_IMAGES = 4;
 const SNIPPET_MAX = 80;
 const REPLY_TITLE = 'Balasan Jinye baru';
+const REPLY_TITLE_OWNER = 'Balasan Jimu baru';
 const STICKER_SNIPPET = 'mengirim stiker';
 
 function truncateSnippet(text: string, max = SNIPPET_MAX): string {
@@ -320,6 +321,8 @@ export class CreateJinyeCommentUseCase {
       const body = `${actorName} juga membalas di "${topic}": ${snippet}`;
 
       for (const userId of recipientIds) {
+        const title =
+          userId === input.jinyeOwnerId ? REPLY_TITLE_OWNER : REPLY_TITLE;
         if (this.inbox) {
           await this.inbox.execute({
             userId,
@@ -327,7 +330,7 @@ export class CreateJinyeCommentUseCase {
             targetKind: 'jinye',
             targetId: input.jinyeId,
             actorId: input.actorId,
-            title: REPLY_TITLE,
+            title,
             body,
             refreshOnConflict: true,
             actionKind: 'jinye',
@@ -337,7 +340,7 @@ export class CreateJinyeCommentUseCase {
         if (this.notifyUser) {
           await this.notifyUser.execute({
             userId,
-            title: REPLY_TITLE,
+            title,
             body,
             actorId: input.actorId,
             data: {

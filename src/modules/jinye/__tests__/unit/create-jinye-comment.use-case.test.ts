@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { applyBlocklistFilter } from '@/modules/comment-blocklist/application/utils/apply-blocklist-filter';
 import { NotFoundError, ValidationError } from '@/shared/errors/app-error';
 import { CreateJinyeCommentUseCase } from '../../application/use-cases/create-jinye-comment.use-case';
 import type { Jinye, JinyeComment } from '../../domain/entities/jinye.entity';
@@ -215,10 +216,86 @@ describe('CreateJinyeCommentUseCase', () => {
         type: 'jinye_comment',
         actionKind: 'jinye',
         actionValue: JINYE_ID,
+        title: 'Balasan Jimu baru',
       }),
     );
     expect(notify.execute).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: OWNER }),
+      expect.objectContaining({
+        userId: OWNER,
+        title: 'Balasan Jimu baru',
+      }),
+    );
+  });
+
+  it('balasan: owner dapat judul Jimu; penulis induk tetap Jinye', async () => {
+    const OWNER = '01OWNERJINYE0000000000000';
+    const PARENT_AUTHOR = '01PARENTAUTHOR00000000000';
+    const ACTOR = '01REPLYACTOR0000000000000';
+    const parent = makeComment({
+      id: '01PARENTCOMMENT0000000001',
+      userId: PARENT_AUTHOR,
+      parentId: null,
+    });
+    const created = makeComment({
+      userId: ACTOR,
+      parentId: parent.id,
+      body: 'setuju',
+    });
+    const inbox = {
+      execute: vi.fn(async (_payload: { userId: string; title: string }) => undefined),
+    };
+    const notify = {
+      execute: vi.fn(async (_payload: { userId: string; title: string }) => undefined),
+    };
+    const repo = emptyRepo({
+      findById: vi.fn(async () => ({ ...makeJinye(), userId: OWNER })),
+      findCommentById: vi.fn(async () => parent),
+      createComment: vi.fn(async () => created),
+    });
+    const uc = new CreateJinyeCommentUseCase(
+      repo,
+      { record: vi.fn(async () => undefined) } as never,
+      { listAllActiveWords: vi.fn(async () => []) },
+      undefined,
+      undefined,
+      {
+        findById: vi.fn(async () => ({
+          displayName: 'Citra',
+          username: 'citra',
+        })),
+      } as never,
+      inbox as never,
+      notify as never,
+    );
+    await uc.execute({
+      jinyeId: JINYE_ID,
+      userId: ACTOR,
+      body: 'setuju',
+      parentId: parent.id,
+    });
+    expect(inbox.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: OWNER,
+        title: 'Balasan Jimu baru',
+      }),
+    );
+    expect(inbox.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: PARENT_AUTHOR,
+        title: 'Balasan Jinye baru',
+      }),
+    );
+    expect(notify.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: OWNER,
+        title: 'Balasan Jimu baru',
+      }),
+    );
+    expect(notify.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: PARENT_AUTHOR,
+        title: 'Balasan Jinye baru',
+      }),
     );
   });
 
@@ -495,6 +572,350 @@ describe('CreateJinyeCommentUseCase', () => {
       }),
     ).rejects.toThrow('makna gagal');
     expect(removeFreshComment).toHaveBeenCalledWith('01JINYECOMMENT000000000001');
+  });
+
+  it('menolak body terlalu panjang, foto terlalu banyak, body kosong, parent hilang', async () => {
+    const uc = new CreateJinyeCommentUseCase(
+      emptyRepo(),
+      { record: vi.fn() } as never,
+      { listAllActiveWords: vi.fn(async () => []) },
+    );
+    await expect(
+      uc.execute({ jinyeId: JINYE_ID, userId: ACTOR, body: 'x'.repeat(501) }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      uc.execute({
+        jinyeId: JINYE_ID,
+        userId: ACTOR,
+        body: 'foto',
+        images: Array.from({ length: 5 }, (_, i) => ({
+          url: `https://cdn.jsdelivr.net/gh/sambasku/images@main/assets/jinye/f${i}.jpg`,
+          providerFileId: `assets/jinye/f${i}.jpg`,
+          publicUrl: null,
+          contentWarnings: [],
+        })),
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      uc.execute({ jinyeId: JINYE_ID, userId: ACTOR, body: '   ' }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      uc.execute({
+        jinyeId: JINYE_ID,
+        userId: ACTOR,
+        body: 'balas',
+        parentId: '01MISSINGPARENT00000000001',
+      }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('stiker tanpa repo ditolak; findUsableByUser dipakai bila ada', async () => {
+    const noRepo = new CreateJinyeCommentUseCase(
+      emptyRepo(),
+      { record: vi.fn() } as never,
+      { listAllActiveWords: vi.fn(async () => []) },
+    );
+    await expect(
+      noRepo.execute({
+        jinyeId: JINYE_ID,
+        userId: ACTOR,
+        body: '',
+        stickerId: 'cheer',
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+
+    const stickerRepo = {
+      findUsableByUser: vi.fn(async () => ({
+        id: 'cheer',
+        imageUrl: 'https://cdn.example/cheer.png',
+        playOnce: false,
+      })),
+      findActiveById: vi.fn(),
+    };
+    const repo = emptyRepo({
+      createComment: vi.fn(async () => makeComment({ body: '', stickerId: 'cheer' })),
+    });
+    const uc = new CreateJinyeCommentUseCase(
+      repo,
+      { record: vi.fn() } as never,
+      { listAllActiveWords: vi.fn(async () => []) },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      stickerRepo as never,
+    );
+    await uc.execute({
+      jinyeId: JINYE_ID,
+      userId: ACTOR,
+      stickerId: 'cheer',
+    });
+    expect(stickerRepo.findUsableByUser).toHaveBeenCalledWith('cheer', ACTOR);
+    expect(stickerRepo.findActiveById).not.toHaveBeenCalled();
+
+    await expect(
+      uc.execute({
+        jinyeId: JINYE_ID,
+        userId: ACTOR,
+        stickerId: 'cheer',
+        images: [
+          {
+            url: 'https://cdn.jsdelivr.net/gh/sambasku/images@main/assets/jinye/a.jpg',
+            providerFileId: 'assets/jinye/a.jpg',
+            publicUrl: null,
+            contentWarnings: [],
+          },
+        ],
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('blocklist menyimpan body_original; userBlocks dipanggil', async () => {
+    vi.mocked(applyBlocklistFilter).mockReturnValueOnce('***');
+    const userBlocks = { isBlockedEitherWay: vi.fn(async () => false) };
+    const createComment = vi.fn(async () => makeComment({ body: '***' }));
+    const repo = emptyRepo({
+      findById: vi.fn(async () => ({
+        ...makeJinye(),
+        userId: '01OWNERJINYE0000000000000',
+      })),
+      createComment,
+    });
+    const uc = new CreateJinyeCommentUseCase(
+      repo,
+      { record: vi.fn() } as never,
+      { listAllActiveWords: vi.fn(async () => ['kasar']) },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      userBlocks,
+    );
+    await uc.execute({
+      jinyeId: JINYE_ID,
+      userId: ACTOR,
+      body: 'kasar',
+    });
+    expect(userBlocks.isBlockedEitherWay).toHaveBeenCalled();
+    expect(createComment).toHaveBeenCalledWith(
+      expect.objectContaining({ body: '***', bodyOriginal: 'kasar' }),
+    );
+  });
+
+  it('as_answer tanpa answerAsk ditolak', async () => {
+    const repo = emptyRepo({
+      findById: vi.fn(async () => ({ ...makeJinye(), askLemma: 'batang' })),
+    });
+    const uc = new CreateJinyeCommentUseCase(
+      repo,
+      { record: vi.fn() } as never,
+      { listAllActiveWords: vi.fn(async () => []) },
+    );
+    await expect(
+      uc.execute({
+        jinyeId: JINYE_ID,
+        userId: ACTOR,
+        body: 'pohon',
+        asAnswer: true,
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('owner komen sendiri: tidak kirim notif', async () => {
+    const inbox = { execute: vi.fn(async () => undefined) };
+    const uc = new CreateJinyeCommentUseCase(
+      emptyRepo(),
+      { record: vi.fn() } as never,
+      { listAllActiveWords: vi.fn(async () => []) },
+      undefined,
+      undefined,
+      undefined,
+      inbox as never,
+    );
+    await uc.execute({ jinyeId: JINYE_ID, userId: ACTOR, body: 'diri' });
+    expect(inbox.execute).not.toHaveBeenCalled();
+  });
+
+  it('notif: fallback nama, snippet panjang, foto/stiker, inbox atau push saja, catch error', async () => {
+    const OWNER = '01OWNERJINYE0000000000000';
+    const long = 'kata '.repeat(30);
+    const inbox = { execute: vi.fn(async () => undefined) };
+    const notify = { execute: vi.fn(async () => undefined) };
+    const repo = emptyRepo({
+      findById: vi.fn(async () => ({
+        ...makeJinye(),
+        userId: OWNER,
+        body: long,
+      })),
+      createComment: vi.fn(async () =>
+        makeComment({ userId: '01COMMENTER00000000000000', body: long }),
+      ),
+    });
+    const uc = new CreateJinyeCommentUseCase(
+      repo,
+      { record: vi.fn() } as never,
+      { listAllActiveWords: vi.fn(async () => []) },
+      undefined,
+      undefined,
+      { findById: vi.fn(async () => null) } as never,
+      inbox as never,
+      notify as never,
+    );
+    await uc.execute({
+      jinyeId: JINYE_ID,
+      userId: '01COMMENTER00000000000000',
+      body: long,
+    });
+    expect(inbox.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.stringContaining('Seseorang juga membalas'),
+      }),
+    );
+
+    const inboxOnly = { execute: vi.fn(async () => undefined) };
+    const photoRepo = emptyRepo({
+      findById: vi.fn(async () => ({ ...makeJinye(), userId: OWNER, body: '' })),
+      createComment: vi.fn(async () =>
+        makeComment({
+          userId: '01COMMENTER00000000000000',
+          body: '',
+          images: [
+            {
+              url: 'https://cdn.jsdelivr.net/gh/sambasku/images@main/assets/jinye/a.jpg',
+              providerFileId: 'assets/jinye/a.jpg',
+              publicUrl: null,
+              contentWarnings: [],
+            },
+          ],
+        }),
+      ),
+    });
+    const photoUc = new CreateJinyeCommentUseCase(
+      photoRepo,
+      { record: vi.fn() } as never,
+      { listAllActiveWords: vi.fn(async () => []) },
+      undefined,
+      undefined,
+      {
+        findById: vi.fn(async () => ({ displayName: '  ', username: 'citra' })),
+      } as never,
+      inboxOnly as never,
+    );
+    await photoUc.execute({
+      jinyeId: JINYE_ID,
+      userId: '01COMMENTER00000000000000',
+      body: 'dengan foto',
+      images: [
+        {
+          url: 'https://cdn.jsdelivr.net/gh/sambasku/images@main/assets/jinye/a.jpg',
+          providerFileId: 'assets/jinye/a.jpg',
+          publicUrl: null,
+          contentWarnings: [],
+        },
+      ],
+    });
+    expect(inboxOnly.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.stringContaining('citra juga membalas di "Jinye": Foto'),
+      }),
+    );
+
+    const notifyOnly = { execute: vi.fn(async () => undefined) };
+    const stickerRepo = {
+      findActiveById: vi.fn(async () => ({
+        id: 'cheer',
+        imageUrl: 'https://cdn.example/cheer.png',
+        playOnce: false,
+      })),
+    };
+    const stickerCommentRepo = emptyRepo({
+      findById: vi.fn(async () => ({ ...makeJinye(), userId: OWNER })),
+      createComment: vi.fn(async () =>
+        makeComment({
+          userId: '01COMMENTER00000000000000',
+          body: '',
+          stickerId: 'cheer',
+        }),
+      ),
+    });
+    const stickerUc = new CreateJinyeCommentUseCase(
+      stickerCommentRepo,
+      { record: vi.fn() } as never,
+      { listAllActiveWords: vi.fn(async () => []) },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      notifyOnly as never,
+      stickerRepo as never,
+    );
+    await stickerUc.execute({
+      jinyeId: JINYE_ID,
+      userId: '01COMMENTER00000000000000',
+      body: '',
+      stickerId: 'cheer',
+    });
+    expect(notifyOnly.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.stringContaining('mengirim stiker'),
+      }),
+    );
+
+    const throwingInbox = {
+      execute: vi.fn(async () => {
+        throw new Error('inbox down');
+      }),
+    };
+    const throwUc = new CreateJinyeCommentUseCase(
+      emptyRepo({
+        findById: vi.fn(async () => ({ ...makeJinye(), userId: OWNER })),
+      }),
+      { record: vi.fn() } as never,
+      { listAllActiveWords: vi.fn(async () => []) },
+      undefined,
+      undefined,
+      undefined,
+      throwingInbox as never,
+    );
+    await expect(
+      throwUc.execute({
+        jinyeId: JINYE_ID,
+        userId: '01COMMENTER00000000000000',
+        body: 'tetap sukses',
+      }),
+    ).resolves.toBeTruthy();
+
+    const throwingNotify = {
+      execute: vi.fn(async () => {
+        throw 'notify down';
+      }),
+    };
+    const throwNotifyUc = new CreateJinyeCommentUseCase(
+      emptyRepo({
+        findById: vi.fn(async () => ({ ...makeJinye(), userId: OWNER })),
+        createComment: vi.fn(async () =>
+          makeComment({ userId: '01COMMENTER00000000000000', body: '' }),
+        ),
+      }),
+      { record: vi.fn() } as never,
+      { listAllActiveWords: vi.fn(async () => []) },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      throwingNotify as never,
+    );
+    await expect(
+      throwNotifyUc.execute({
+        jinyeId: JINYE_ID,
+        userId: '01COMMENTER00000000000000',
+        body: 'x',
+      }),
+    ).resolves.toBeTruthy();
   });
 
 });

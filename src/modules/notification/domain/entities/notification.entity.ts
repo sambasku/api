@@ -272,7 +272,7 @@ export function inboxCopyFor(type: InboxNotificationType): { title: string; body
     case 'jinye_comment':
       return {
         title: 'Balasan Jinye baru',
-        body: 'Ada balasan baru di Jinye kamu.',
+        body: 'Ada balasan baru di Jimu.',
         bodyType: 'plain',
       };
     case 'jinye_mention':
@@ -289,8 +289,8 @@ export function inboxCopyFor(type: InboxNotificationType): { title: string; body
       };
     case 'jinye_react':
       return {
-        title: 'Reaksi baru di Jinye',
-        body: 'Seseorang bereaksi pada Jinye kamu.',
+        title: 'Reaksi baru di Jimu',
+        body: 'Seseorang bereaksi pada Jimu.',
         bodyType: 'plain',
       };
     case 'pantun_react':

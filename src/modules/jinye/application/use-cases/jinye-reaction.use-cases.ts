@@ -26,7 +26,7 @@ const KIND_LABEL: Record<JinyeReactionKind, string> = {
   support: 'dukung',
 };
 
-const REACT_TITLE = 'Reaksi baru di Jinye';
+const REACT_TITLE = 'Reaksi baru di Jimu';
 
 export interface JinyeReactNotifyDeps {
   inbox?: RecordInboxNotificationUseCase;
@@ -164,7 +164,7 @@ export class PutJinyeReactionUseCase {
         if (actor) actorName = actor.displayName?.trim() || actor.username;
       }
       const title = REACT_TITLE;
-      const body = `${actorName} bereaksi ${KIND_LABEL[input.kind]} pada Jinye kamu`;
+      const body = `${actorName} bereaksi ${KIND_LABEL[input.kind]} pada Jimu`;
       if (inbox) {
         await inbox.execute({
           userId: input.ownerId,
@@ -197,6 +197,8 @@ export class PutJinyeReactionUseCase {
             },
           });
           await pushCooldown?.touchAfterSend(input.ownerId);
+        } else {
+          // Cooldown: inbox sudah ditulis, push ditahan.
         }
       }
     } catch (err) {
