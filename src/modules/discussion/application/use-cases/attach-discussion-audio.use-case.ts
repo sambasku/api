@@ -49,7 +49,7 @@ export class AttachDiscussionAudioUseCase {
     if (discussion.status !== 'pending_review' && discussion.status !== 'published') {
       throw new ConflictError(
         'DISCUSSION_NOT_PENDING',
-        'Audio hanya bisa dilampirkan saat diskusi tayang atau menunggu pengecekan',
+        'Audio hanya bisa dilampirkan saat diskusi tayang atau menunggu persetujuan',
       );
     }
 

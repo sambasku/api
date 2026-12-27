@@ -83,9 +83,9 @@ export class RejectCommentImageUseCase {
       targetKind: 'word',
       targetId: existing.wordId,
       actorId: cmd.actorId,
-      title: wasPending ? 'Foto komentar tidak lolos' : 'Foto komentar diturunkan',
+      title: wasPending ? 'Foto komentar belum disetujui' : 'Foto komentar diturunkan',
       body: wasPending
-        ? 'Fotomu di komentar tidak lolos pengecekan. Teks komentar tetap tayang.'
+        ? 'Fotomu di komentar belum disetujui. Teks komentar tetap tayang.'
         : 'Fotomu di komentar diturunkan oleh moderator. Teks komentar tetap tayang.',
       actionKind: 'word',
       actionValue: existing.wordId,

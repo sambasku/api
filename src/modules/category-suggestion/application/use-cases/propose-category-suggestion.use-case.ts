@@ -36,7 +36,7 @@ export class ProposeCategorySuggestionUseCase {
     if (pending) {
       throw new ConflictError(
         'CATEGORY_SUGGESTION_PENDING',
-        `Kategori "${name}" sedang menunggu tinjauan verifikator`,
+        `Kategori "${name}" sedang menunggu persetujuan`,
       );
     }
 

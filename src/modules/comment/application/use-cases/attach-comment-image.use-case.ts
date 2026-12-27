@@ -55,7 +55,7 @@ export class AttachCommentImageUseCase {
     ) {
       throw new ConflictError(
         'COMMENT_IMAGE_EXISTS',
-        'Komentar ini sudah punya foto. Hapus atau tunggu pengecekan dulu.',
+        'Komentar ini sudah punya foto. Hapus atau tunggu persetujuan dulu.',
       );
     }
 
@@ -67,7 +67,7 @@ export class AttachCommentImageUseCase {
     if (!updated) {
       throw new ConflictError(
         'COMMENT_IMAGE_EXISTS',
-        'Komentar ini sudah punya foto. Hapus atau tunggu pengecekan dulu.',
+        'Komentar ini sudah punya foto. Hapus atau tunggu persetujuan dulu.',
       );
     }
 

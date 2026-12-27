@@ -104,7 +104,7 @@ export async function assertLemmaMergeBatchAllowed(
       throw new ConflictError(
         'MERGE_ALREADY_PENDING',
         own
-          ? 'Kamu sudah punya usulan gabung yang menunggu tinjauan untuk salah satu entri ini.'
+          ? 'Kamu sudah punya usulan gabung yang menunggu persetujuan untuk salah satu entri ini.'
           : 'Salah satu entri sedang dalam usulan gabung lain.',
       );
     }

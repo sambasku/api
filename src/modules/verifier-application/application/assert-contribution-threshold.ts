@@ -10,6 +10,6 @@ export async function assertEnoughContributions(
   if (total >= MIN_VERIFIER_SUBMITTED_CONTRIBUTIONS) return;
   throw new ForbiddenError(
     'VERIFIER_SUBMISSIONS_TOO_LOW',
-    `Kamu perlu minimal ${MIN_VERIFIER_SUBMITTED_CONTRIBUTIONS} pengajuan yang sudah dikirim sebelum mengajukan verifikator.`,
+    `Kamu perlu minimal ${MIN_VERIFIER_SUBMITTED_CONTRIBUTIONS} usulan yang sudah dikirim sebelum mendaftar jadi verifikator.`,
   );
 }

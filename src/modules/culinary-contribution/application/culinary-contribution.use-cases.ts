@@ -259,7 +259,7 @@ export class CulinaryContributionUseCases {
     if (row.kind !== input.kind) {
       throw new ConflictError(
         'KIND_MISMATCH',
-        'Jenis usulan tidak cocok dengan pengajuan aslinya',
+        'Jenis usulan tidak cocok dengan usulan aslinya',
       );
     }
     if (row.status !== 'needs_revision') {
@@ -304,7 +304,7 @@ export class CulinaryContributionUseCases {
         if (pending.some((other) => overlaps(locked, other))) {
           throw new ConflictError(
             'PENDING_FIELD_LOCK',
-            'Ada pengajuan lain yang sedang meninjau bagian yang sama. Tunggu keputusannya dulu ya.',
+            'Ada usulan lain yang masih menunggu keputusan untuk bagian yang sama. Tunggu dulu ya.',
           );
         }
       }
@@ -329,7 +329,7 @@ export class CulinaryContributionUseCases {
         if (pending.some((other) => overlaps(locked, other))) {
           throw new ConflictError(
             'PENDING_FIELD_LOCK',
-            'Ada pengajuan lain yang sedang meninjau bagian yang sama. Tunggu keputusannya dulu ya.',
+            'Ada usulan lain yang masih menunggu keputusan untuk bagian yang sama. Tunggu dulu ya.',
           );
         }
       }
@@ -459,7 +459,7 @@ export class CulinaryContributionUseCases {
       return this.maybeAutoApprove(created, userId, actorRoles);
     }
 
-    throw new BadRequestError('KIND_INVALID', 'Jenis pengajuan tidak dikenali');
+    throw new BadRequestError('KIND_INVALID', 'Jenis usulan tidak dikenali');
   }
 
   // ------------------------------------------------------------- admin --
@@ -1082,10 +1082,10 @@ export class CulinaryContributionUseCases {
   private async mustPending(id: string): Promise<CulinaryContribution> {
     const row = await this.contrib.findById(id);
     if (!row) {
-      throw new NotFoundError('CONTRIBUTION_NOT_FOUND', 'Pengajuan tidak ditemukan');
+      throw new NotFoundError('CONTRIBUTION_NOT_FOUND', 'Usulan tidak ditemukan');
     }
     if (row.status !== 'pending') {
-      throw new ConflictError('NOT_PENDING', 'Pengajuan sudah ditinjau');
+      throw new ConflictError('NOT_PENDING', 'Usulan sudah diputuskan');
     }
     return row;
   }
@@ -1107,7 +1107,7 @@ export class CulinaryContributionUseCases {
     ) {
       throw new ConflictError(
         'STALE_DATA',
-        'Data sudah berubah sejak pengajuan dibuat. Minta pengusul mengajukan ulang.',
+        'Data sudah berubah sejak usulan dibuat. Minta pengusul mengusulkan ulang.',
       );
     }
     return target.name;

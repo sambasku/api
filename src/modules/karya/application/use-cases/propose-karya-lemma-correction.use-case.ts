@@ -45,7 +45,7 @@ export class ProposeKaryaLemmaCorrectionUseCase {
     if (link.status === 'pending_correction') {
       throw new ConflictError(
         'CORRECTION_PENDING',
-        'Sudah ada usulan koreksi yang menunggu tinjauan',
+        'Sudah ada usulan koreksi yang menunggu persetujuan',
       );
     }
     if (link.status !== 'active') {

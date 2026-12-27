@@ -169,8 +169,8 @@ export function inboxCopyFor(type: InboxNotificationType): { title: string; body
   switch (type) {
     case 'contribution_approved':
       return {
-        title: 'Kata sudah dicek',
-        body: 'Tim sudah memeriksa usulanmu. Labelnya sekarang Terverifikasi.',
+        title: 'Usulan disetujui',
+        body: 'Usulanmu sudah disetujui. Labelnya sekarang Terverifikasi.',
         bodyType: 'plain',
       };
     case 'contribution_rejected':
@@ -182,13 +182,13 @@ export function inboxCopyFor(type: InboxNotificationType): { title: string; body
     case 'contribution_corrected':
       return {
         title: 'Usulan dikoreksi',
-        body: 'Tim mengoreksi usulanmu. Entri tetap tayang dan sudah dicek.',
+        body: 'Usulanmu disetujui dengan koreksi. Entri tetap tayang.',
         bodyType: 'plain',
       };
     case 'suggestion_approved':
       return {
         title: 'Usulan perubahan selesai',
-        body: 'Usulan perubahanmu selesai diperiksa.',
+        body: 'Usulan perubahanmu sudah disetujui.',
         bodyType: 'plain',
       };
     case 'suggestion_rejected':
@@ -200,7 +200,7 @@ export function inboxCopyFor(type: InboxNotificationType): { title: string; body
     case 'suggestion_corrected':
       return {
         title: 'Usulan perubahan dikoreksi',
-        body: 'Tim mengoreksi usulan perubahanmu dan menerapkannya.',
+        body: 'Usulan perubahanmu disetujui dengan koreksi dan sudah diterapkan.',
         bodyType: 'plain',
       };
     case 'word_taken_down':
@@ -223,14 +223,14 @@ export function inboxCopyFor(type: InboxNotificationType): { title: string; body
       };
     case 'discussion_pending_review':
       return {
-        title: 'Diskusi menunggu tinjauan',
-        body: 'Ada diskusi baru yang menunggu pemeriksaan.',
+        title: 'Diskusi menunggu persetujuan',
+        body: 'Ada diskusi baru yang menunggu persetujuan.',
         bodyType: 'plain',
       };
     case 'discussion_approved':
       return {
         title: 'Diskusi tayang',
-        body: 'Diskusimu sudah diperiksa dan tayang di feed.',
+        body: 'Diskusimu sudah disetujui dan tayang di feed.',
         bodyType: 'plain',
       };
     case 'discussion_rejected':
@@ -361,8 +361,8 @@ export function inboxCopyFor(type: InboxNotificationType): { title: string; body
       };
     case 'comment_image_rejected':
       return {
-        title: 'Foto komentar tidak lolos',
-        body: 'Fotomu di komentar tidak lolos pengecekan. Teks komentar tetap tayang.',
+        title: 'Foto komentar belum disetujui',
+        body: 'Fotomu di komentar belum disetujui. Teks komentar tetap tayang.',
         bodyType: 'plain',
       };
   case 'word_vote':
@@ -385,8 +385,8 @@ export function inboxCopyFor(type: InboxNotificationType): { title: string; body
     };
   case 'meaning_needs_review':
     return {
-      title: 'Makna perlu ditinjau ulang',
-      body: 'Maknamu dapat banyak downvote setelah terverifikasi. Tim kami cek lagi.',
+      title: 'Makna menunggu persetujuan',
+      body: 'Maknamu dapat banyak downvote setelah terverifikasi. Menunggu persetujuan lagi.',
       bodyType: 'plain',
     };
   case 'meaning_auto_rejected':
@@ -432,7 +432,7 @@ bodyType: 'plain',
     case 'place_contribution_rejected':
       return {
         title: 'Usulan wisata ditolak',
-        body: 'Usulanmu belum lolos tinjauan. Buka daftar usulan untuk detailnya.',
+        body: 'Usulanmu belum disetujui. Buka daftar usulan untuk detailnya.',
         bodyType: 'plain',
       };
     case 'event_contribution_approved':
@@ -444,7 +444,7 @@ bodyType: 'plain',
     case 'event_contribution_rejected':
       return {
         title: 'Usulan acara ditolak',
-        body: 'Usulanmu belum lolos tinjauan. Buka daftar usulan untuk detailnya.',
+        body: 'Usulanmu belum disetujui. Buka daftar usulan untuk detailnya.',
         bodyType: 'plain',
       };
     case 'event_contribution_needs_revision':
@@ -465,7 +465,7 @@ bodyType: 'plain',
   case 'usaha_contribution_rejected':
     return {
       title: 'Usulan usaha ditolak',
-      body: 'Usulanmu belum lolos tinjauan. Buka daftar usulan untuk detailnya.',
+      body: 'Usulanmu belum disetujui. Buka daftar usulan untuk detailnya.',
       bodyType: 'plain',
     };
   case 'usaha_contribution_needs_revision':
@@ -495,7 +495,7 @@ bodyType: 'plain',
   case 'culinary_contribution_rejected':
     return {
       title: 'Usulan kuliner ditolak',
-      body: 'Usulanmu belum lolos tinjauan. Buka daftar usulan untuk detailnya.',
+      body: 'Usulanmu belum disetujui. Buka daftar usulan untuk detailnya.',
       bodyType: 'plain',
     };
   case 'culinary_contribution_needs_revision':

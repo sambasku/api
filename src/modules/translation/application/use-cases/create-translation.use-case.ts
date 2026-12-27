@@ -100,7 +100,7 @@ export class CreateTranslationUseCase {
     if (existing) {
       throw new ConflictError(
         'TRANSLATION_PENDING',
-        'Kamu masih punya usulan terjemahan yang menunggu tinjauan.',
+        'Kamu masih punya usulan terjemahan yang menunggu persetujuan.',
       );
     }
 

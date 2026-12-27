@@ -53,7 +53,7 @@ export class UpdateExampleUseCase {
     if (existing.status !== 'pending_review' || existing.isVerified) {
       throw new ConflictError(
         'EXAMPLE_ALREADY_REVIEWED',
-        'Contoh yang sudah direview tidak bisa diedit. Kirim usulan perubahan lewat halaman kata.',
+        'Contoh yang sudah disetujui tidak bisa diedit. Kirim usulan perubahan lewat halaman kata.',
       );
     }
 
@@ -76,7 +76,7 @@ export class UpdateExampleUseCase {
       // Race: direview di antara find dan update - WHERE status masih pending.
       throw new ConflictError(
         'EXAMPLE_ALREADY_REVIEWED',
-        'Contoh yang sudah direview tidak bisa diedit. Kirim usulan perubahan lewat halaman kata.',
+        'Contoh yang sudah disetujui tidak bisa diedit. Kirim usulan perubahan lewat halaman kata.',
       );
     }
     await this.auditRepo.record({

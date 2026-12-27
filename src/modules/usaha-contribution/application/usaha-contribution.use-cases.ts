@@ -93,23 +93,23 @@ function decisionCopy(
 ): { title: string; body: string } {
   if (kind === 'approved') {
     return {
-      title: 'Pengajuan usaha disetujui',
-      body: `Pengajuanmu "${label}" sudah diterapkan. Terima kasih!`,
+      title: 'Usulan usaha disetujui',
+      body: `Usulanmu "${label}" sudah diterapkan. Terima kasih!`,
     };
   }
   if (kind === 'needs_revision') {
     const note = opts?.revisionNote ? ` Catatan: ${opts.revisionNote}.` : '';
     return {
-      title: 'Pengajuan usaha perlu revisi',
-      body: `Pengajuanmu "${label}" perlu diperbaiki dulu.${note} Buka daftar usulan untuk detailnya.`,
+      title: 'Usulan usaha perlu revisi',
+      body: `Usulanmu "${label}" perlu diperbaiki dulu.${note} Buka daftar usulan untuk detailnya.`,
     };
   }
   const reason = opts?.rejectReason
     ? ` Alasan: ${composeUsahaRejectDisplay(opts.rejectReason.code, opts.rejectReason.text)}.`
     : '';
   return {
-    title: 'Pengajuan usaha ditolak',
-    body: `Pengajuanmu "${label}" ditolak.${reason} Buka daftar usulan untuk detailnya.`,
+    title: 'Usulan usaha ditolak',
+    body: `Usulanmu "${label}" ditolak.${reason} Buka daftar usulan untuk detailnya.`,
   };
 }
 
@@ -285,7 +285,7 @@ export class UsahaContributionUseCases {
     if ((await this.contrib.countPending(userId)) >= PENDING_CAP) {
       throw new ConflictError(
         'PENDING_CAP',
-        'Maksimal 10 pengajuan yang masih menunggu',
+        'Maksimal 10 usulan yang masih menunggu',
       );
     }
 
@@ -320,7 +320,7 @@ export class UsahaContributionUseCases {
       if (pending.some((other) => overlaps(locked, other))) {
         throw new ConflictError(
           'PENDING_FIELD_LOCK',
-          'Ada pengajuan lain yang sedang meninjau bagian yang sama. Tunggu keputusannya dulu ya.',
+          'Ada usulan lain yang masih menunggu keputusan untuk bagian yang sama. Tunggu dulu ya.',
         );
       }
     }
@@ -373,7 +373,7 @@ export class UsahaContributionUseCases {
     if ((await this.contrib.countPending(userId)) >= PENDING_CAP) {
       throw new ConflictError(
         'PENDING_CAP',
-        'Maksimal 10 pengajuan yang masih menunggu',
+        'Maksimal 10 usulan yang masih menunggu',
       );
     }
 
@@ -391,7 +391,7 @@ export class UsahaContributionUseCases {
       if (pending.some((other) => overlaps(locked, other))) {
         throw new ConflictError(
           'PENDING_FIELD_LOCK',
-          'Ada pengajuan lain yang sedang meninjau bagian yang sama. Tunggu keputusannya dulu ya.',
+          'Ada usulan lain yang masih menunggu keputusan untuk bagian yang sama. Tunggu dulu ya.',
         );
       }
     }
@@ -502,7 +502,7 @@ export class UsahaContributionUseCases {
     ) {
       throw new ConflictError(
         'STALE_DATA',
-        'Data usaha sudah berubah sejak pengajuan dibuat. Minta pengelola mengajukan ulang.',
+        'Data usaha sudah berubah sejak usulan dibuat. Minta pengelola mengusulkan ulang.',
       );
     }
 
@@ -894,11 +894,11 @@ export class UsahaContributionUseCases {
     if (!row) {
       throw new NotFoundError(
         'CONTRIBUTION_NOT_FOUND',
-        'Pengajuan tidak ditemukan',
+        'Usulan tidak ditemukan',
       );
     }
     if (row.status !== 'pending') {
-      throw new ConflictError('NOT_PENDING', 'Pengajuan sudah ditinjau');
+      throw new ConflictError('NOT_PENDING', 'Usulan sudah diputuskan');
     }
     return row;
   }

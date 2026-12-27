@@ -144,8 +144,8 @@ export class ApplyMeaningVoteTrustUseCase {
       wordId: state.wordId,
       lemma: state.lemma,
       type: 'meaning_needs_review',
-      title: 'Makna kembali menunggu pengecekan',
-      body: `Makna di "${state.lemma}" dapat banyak downvote setelah terverifikasi. Centang dicabut, skor vote di-reset - menunggu pengecekan lagi.`,
+      title: 'Makna kembali menunggu persetujuan',
+      body: `Makna di "${state.lemma}" dapat banyak downvote setelah terverifikasi. Centang dicabut, skor vote di-reset. Menunggu persetujuan lagi.`,
     });
 
     return {
