@@ -9,6 +9,10 @@ import {
 } from "@/modules/photo-comment/presentation/v1/photo-comment.routes";
 import { createPublicPhotoLoveRoutes } from "@/modules/photo-love/presentation/v1/photo-love.routes";
 import { createOpenApiApp } from "@/shared/openapi/openapi-app";
+import { createBejanjangLokRoutes } from "@/modules/bejanjang-lok/presentation/v1/bejanjang-lok.routes";
+import { BejanjangLokController } from "@/modules/bejanjang-lok/presentation/v1/bejanjang-lok.controller";
+import { MintBejanjangTicketUseCase } from "@/modules/bejanjang-lok/application/use-cases/mint-bejanjang-ticket.use-case";
+import { BejanjangTicketSigner } from "@/modules/bejanjang-lok/infrastructure/bejanjang-ticket.signer";
 import {
   createAdminPlaceRoutes,
   createPublicPlaceRoutes,
@@ -911,6 +915,20 @@ app.route(
   app.route(
     "/api/v1/categories",
     createCategoryRoutes({ controller: di.categoryController, authenticate: di.authenticate }),
+  );
+
+  app.route(
+    "/api/v1/bejanjang-lok",
+    createBejanjangLokRoutes({
+      controller: new BejanjangLokController(
+        new MintBejanjangTicketUseCase(
+          di.userRepo,
+          new BejanjangTicketSigner(env.JWT_PRIVATE_KEY),
+          env.bejanjangRelayUrl,
+        ),
+      ),
+      optionalAuthenticate: di.optionalAuthenticate,
+    }),
   );
 
 }

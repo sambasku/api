@@ -200,6 +200,13 @@ const envSchema = z.object({
   LIVEKIT_API_SECRET: z.string().optional(),
   LIVEKIT_ROOM_NAME: z.string().optional(),
 
+  // Relay Bejanjang Lok. Kosong = pakai default flavor. Lokal tanpa default:
+  // POST /bejanjang-lok/ticket → 503, game tetap jalan offline.
+  BEJANJANG_RELAY_URL: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.string().url().optional(),
+  ),
+
   // App URL for the API service (Cloudflare Workers custom domain) - sama
   // dengan APP_URL di atas (legacy). Tidak ada definisi kedua.
 
@@ -253,6 +260,14 @@ export const env = {
   gitShaFull,
   /** Short 7 char - cocok dengan tag GHCR `sha-…`. */
   gitSha: gitShaFull === 'unknown' ? 'unknown' : gitShaFull.slice(0, 7),
+  /** URL wss relay. Bukan secret. Kosong di lokal/test kalau env tidak diisi. */
+  bejanjangRelayUrl:
+    parsed.BEJANJANG_RELAY_URL ??
+    (parsed.NODE_ENV === 'production'
+      ? 'wss://relay.sambasku.com'
+      : parsed.NODE_ENV === 'staging'
+        ? 'wss://relay-sambasku.iamutaki.com'
+        : ''),
 };
 
 // Aplikasi CRASH saat start kalau ada env wajib yang hilang/salah format
