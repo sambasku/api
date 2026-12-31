@@ -18,9 +18,10 @@ const MAX_URL_LEN = 2048;
 export function extractHttpsUrl(raw: string): string | null {
   const trimmed = raw.replace(/\s+/g, ' ').trim();
   if (!trimmed || trimmed.length > MAX_URL_LEN) return null;
-  const match = /https:\/\/[^\s<>"']+/i.exec(trimmed);
+  // `'` boleh di dalam URL (mis. nama "D'tebas"); kutip penutup dibuang di bawah.
+  const match = /https:\/\/[^\s<>"]+/i.exec(trimmed);
   if (!match) return null;
-  let url = match[0].replace(/[.,;)\]]+$/g, '');
+  let url = match[0].replace(/[.,;)\]']+$/g, '');
   if (url.length > MAX_URL_LEN) return null;
   try {
     const u = new URL(url);
@@ -113,8 +114,9 @@ export function extractCoordsFromMapsUrl(urlStr: string): MapsCoords | null {
 }
 
 /**
- * Nama tempat dari path `/maps/place/Nama+Tempat/...`.
- * Dipakai fallback geocode bila short link hanya punya place-id (tanpa !3d/@).
+ * Nama tempat dari path `/maps/place/Nama+Tempat/...`, atau dari `q`/`query`
+ * (share iOS: `/maps?q=<nama, alamat>&ftid=...`).
+ * Dipakai lookup pin bila tautan hanya punya place-id (tanpa !3d/@).
  */
 export function extractPlaceNameFromMapsUrl(urlStr: string): string | null {
   let u: URL;
@@ -124,18 +126,28 @@ export function extractPlaceNameFromMapsUrl(urlStr: string): string | null {
     return null;
   }
   const match = /^\/maps\/place\/([^/]+)/i.exec(u.pathname);
-  if (!match?.[1]) return null;
-  let name: string;
-  try {
-    // Urutan penting: `+` di path = spasi dulu, baru decode `%2B` → `+`
-    // (Plus Code `F6HG%2BCFG` tetap utuh).
-    name = decodeURIComponent(match[1].replace(/\+/g, ' '));
-  } catch {
-    name = match[1].replace(/\+/g, ' ');
+  if (match) {
+    let fromPath: string;
+    try {
+      // Urutan penting: `+` di path = spasi dulu, baru decode `%2B` → `+`
+      // (Plus Code `F6HG%2BCFG` tetap utuh).
+      fromPath = decodeURIComponent(match[1]!.replace(/\+/g, ' '));
+    } catch {
+      fromPath = match[1]!.replace(/\+/g, ' ');
+    }
+    const name = toPlaceName(fromPath);
+    if (name) return name;
   }
-  name = name.replace(/\s+/g, ' ').trim();
+  // `searchParams` sudah men-decode `+` dan `%XX`.
+  return toPlaceName(
+    u.searchParams.get('q') ?? u.searchParams.get('query') ?? '',
+  );
+}
+
+function toPlaceName(raw: string): string | null {
+  const name = raw.replace(/\s+/g, ' ').trim();
   if (name.length < 3 || name.length > 120) return null;
-  // Path kadang hanya "lat,lng" - itu bukan nama.
+  // Kadang hanya "lat,lng" - itu bukan nama.
   if (/^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(name)) return null;
   return name;
 }
@@ -169,7 +181,7 @@ export function extractPlusCodeFromMapsUrl(urlStr: string): string | null {
 }
 
 /**
- * Feature id Google `0x…:0x…` dari path data=`!1s…`.
+ * Feature id Google `0x…:0x…` dari path data=`!1s…` atau query `ftid=`.
  * Dipakai cadangan embed `?cid=` (bagian kanan = decimal cid).
  */
 export function extractMapsFeatureId(urlStr: string): string | null {
@@ -179,8 +191,27 @@ export function extractMapsFeatureId(urlStr: string): string | null {
   } catch {
     // mentah
   }
-  const m = /!1s(0x[0-9a-fA-F]+:0x[0-9a-fA-F]+)/.exec(decoded);
+  const m = /(?:!1s|[?&]ftid=)(0x[0-9a-fA-F]+:0x[0-9a-fA-F]+)/.exec(
+    decoded,
+  );
   return m?.[1]?.toLowerCase() ?? null;
+}
+
+/**
+ * Pin di body `search?tbm=map` yang bersebelahan dengan feature id ini.
+ * Body memuat banyak titik (termasuk tempat lain), jadi pin tanpa id yang
+ * cocok tidak boleh dipakai.
+ */
+export function extractPinForFeatureId(
+  body: string,
+  featureId: string,
+): MapsCoords | null {
+  const pin = String.raw`\[null,null,(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\]`;
+  const id = `"${featureId}"`;
+  const m =
+    new RegExp(`${id},${pin}`, 'i').exec(body) ??
+    new RegExp(`${pin},${id}`, 'i').exec(body);
+  return m ? finitePair(m[1]!, m[2]!) : null;
 }
 
 /** Decimal CID dari feature id `0xhex:0xhex` (bagian kanan). */

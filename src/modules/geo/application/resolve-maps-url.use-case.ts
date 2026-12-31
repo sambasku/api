@@ -6,6 +6,7 @@ import {
   extractCoordsFromMapsUrl,
   extractHttpsUrl,
   extractMapsFeatureId,
+  extractPinForFeatureId,
   extractPlaceNameFromMapsUrl,
   extractPlusCodeFromMapsUrl,
   inSambasBounds,
@@ -72,7 +73,7 @@ export class ResolveMapsUrlUseCase {
     // Share GPS Google: 1 hop HTTP ke place-id (tanpa !3d/@ di Location).
     // Browser JS baru menulis !3d ke address bar - fetch biasa tidak ikut.
     // 1) Plus Code di path (offline)
-    // 2) Google search tbm=map / embed cid → body sering punya @lat,lng / !3d
+    // 2) Google search tbm=map (pin cocok feature id) / embed cid
     // 3) Nominatim nama/desa
     if (!coords) {
       const plus = extractPlusCodeFromMapsUrl(working);
@@ -173,18 +174,18 @@ export class ResolveMapsUrlUseCase {
 
   /**
    * Ambil pin exact yang browser tulis sebagai !3d/@ setelah JS.
-   * Fetch `search?tbm=map&q=nama` (atau embed cid) - body sering memuat @lat,lng.
+   * Fetch `search?tbm=map&q=nama`, lalu cadangan embed cid.
    */
   private async lookupGoogleMapsPin(
     workingUrl: string,
   ): Promise<MapsCoords | null> {
+    const featureId = extractMapsFeatureId(workingUrl);
     const placeName = extractPlaceNameFromMapsUrl(workingUrl);
     if (placeName) {
-      const fromSearch = await this.fetchMapsSearchCoords(placeName);
+      const fromSearch = await this.fetchMapsSearchCoords(placeName, featureId);
       if (fromSearch) return fromSearch;
     }
 
-    const featureId = extractMapsFeatureId(workingUrl);
     const cid = featureId ? mapsFeatureIdToCid(featureId) : null;
     if (cid) {
       const fromEmbed = await this.fetchMapsEmbedCoords(cid);
@@ -195,6 +196,7 @@ export class ResolveMapsUrlUseCase {
 
   private async fetchMapsSearchCoords(
     placeName: string,
+    featureId: string | null,
   ): Promise<MapsCoords | null> {
     const url = new URL('https://www.google.com/search');
     url.searchParams.set('tbm', 'map');
@@ -203,7 +205,10 @@ export class ResolveMapsUrlUseCase {
 
     const html = await this.fetchText(url.toString());
     if (!html) return null;
-    return extractCoordsFromMapsUrl(html);
+    // Feature id diketahui: hanya pin miliknya. !3d/@ hanya untuk tautan tanpa id.
+    return featureId
+      ? extractPinForFeatureId(html, featureId)
+      : extractCoordsFromMapsUrl(html);
   }
 
   private async fetchMapsEmbedCoords(cid: string): Promise<MapsCoords | null> {
