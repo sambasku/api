@@ -312,29 +312,65 @@ describe('ResolveMapsUrlUseCase', () => {
     const URL_FID =
       'https://www.google.com/maps?ftid=0x31e49ebdc83e9ecf:0xf38f2b5fc616466e';
 
+    /** Bentuk asli body embed: pasangan id desimal, /g/, lalu pin E7. */
+    function embed(cid: string, pin: string, gid = '"/g/11n9r2qmgc"') {
+      return `initEmbed([[[127601.4,109.5287979,1.93391195]],[["3595172940494053071","${cid}"],${gid},null,${pin},null]]);`;
+    }
+
     it.each([
-      ['!3d/@', '!3d1.36!4d109.30'],
-      ['[zoom,lng,lat]', '[3988.9,109.30,1.36]'],
-    ])('baca koordinat %s', async (_label, body) => {
+      [
+        'Temajuk: pin, bukan pusat viewport',
+        '0x31e5337401887c35:0x50f63442eed2ad98',
+        '5833907829384326552',
+        embed('5833907829384326552', '[19660264,1095449078]'),
+        { lat: 1.9660264, lng: 109.5449078 },
+      ],
+      [
+        'tanpa /g/, lintang selatan',
+        '0x1:0xff',
+        '255',
+        embed('255', '[-469556,1093438961]', 'null'),
+        { lat: -0.0469556, lng: 109.3438961 },
+      ],
+      [
+        'pilih pin cid yang diminta',
+        '0x1:0xff',
+        '255',
+        embed('256', '[12234849,1091403459]') +
+          embed('255', '[12016838,1091092962]'),
+        { lat: 1.2016838, lng: 109.1092962 },
+      ],
+    ])('%s', async (_label, fid, cid, body, expected) => {
       const fetchMock = vi.fn().mockResolvedValue(new Response(body));
       const uc = new ResolveMapsUrlUseCase({ fetch: fetchMock });
-      await expect(uc.execute(URL_FID)).resolves.toMatchObject({
-        lat: 1.36,
-        lng: 109.3,
-      });
+      await expect(
+        uc.execute(`https://www.google.com/maps?ftid=${fid}`),
+      ).resolves.toMatchObject(expected);
       expect(fetchMock.mock.calls[0]?.[0]).toBe(
-        'https://www.google.com/maps?cid=17550293963231348334&output=embed',
+        `https://www.google.com/maps?cid=${cid}&output=embed`,
       );
     });
 
     it.each([
       ['status error', () => Promise.resolve(new Response('', { status: 500 }))],
       ['fetch gagal', () => Promise.reject(new Error('network'))],
-      ['di luar rentang', () => Promise.resolve(new Response('[1,200.5,1.36]'))],
-      ['lat di luar rentang', () => Promise.resolve(new Response('[1,1.5,95.5]'))],
       [
-        'angka tak hingga',
-        () => Promise.resolve(new Response(`[1,${'9'.repeat(400)}.0,1.5]`)),
+        'cid tidak ada',
+        () =>
+          Promise.resolve(
+            new Response(
+              '"1"],"/g/x",null,[12016838,1091092962] [3988.9,109.3,1.36] !3d1.36!4d109.30 @1.36,109.30',
+            ),
+          ),
+      ],
+      [
+        'pin di luar rentang',
+        () =>
+          Promise.resolve(
+            new Response(
+              '"17550293963231348334"],null,null,[950000000,1091092962]',
+            ),
+          ),
       ],
     ])('NO_COORDS bila embed %s', async (_label, respond) => {
       const uc = new ResolveMapsUrlUseCase({ fetch: vi.fn(respond) });

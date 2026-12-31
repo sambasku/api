@@ -200,8 +200,8 @@ describe('nama tempat dari q/query', () => {
     ).toBe('Pasar Sambas');
   });
 
-  it('null untuk koordinat, terlalu pendek/panjang, atau URL rusak', () => {
-    for (const q of ['1.36,%20109.30', 'ab', 'a'.repeat(121)]) {
+  it('null untuk koordinat, terlalu pendek, atau URL rusak', () => {
+    for (const q of ['1.36,%20109.30', 'ab']) {
       expect(
         extractPlaceNameFromMapsUrl(`https://www.google.com/maps?q=${q}`),
       ).toBeNull();

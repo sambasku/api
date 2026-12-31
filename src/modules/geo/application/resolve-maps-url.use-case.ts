@@ -4,6 +4,7 @@ import {
   buildPlaceGeocodeCandidates,
   cleanCanonicalMapsUrl,
   extractCoordsFromMapsUrl,
+  extractEmbedPinForCid,
   extractHttpsUrl,
   extractMapsFeatureId,
   extractPinForFeatureId,
@@ -201,7 +202,7 @@ export class ResolveMapsUrlUseCase {
     const url = new URL('https://www.google.com/search');
     url.searchParams.set('tbm', 'map');
     url.searchParams.set('hl', 'id');
-    url.searchParams.set('q', placeName.slice(0, 160));
+    url.searchParams.set('q', placeName);
 
     const html = await this.fetchText(url.toString());
     if (!html) return null;
@@ -215,19 +216,7 @@ export class ResolveMapsUrlUseCase {
     const html = await this.fetchText(
       `https://www.google.com/maps?cid=${cid}&output=embed`,
     );
-    if (!html) return null;
-    const fromUrl = extractCoordsFromMapsUrl(html);
-    if (fromUrl) return fromUrl;
-    // Embed pb sering: [zoom,lng,lat]
-    const m =
-      /\[(?:[0-9.]+),(-?\d+\.\d+),(-?\d+\.\d+)\]/.exec(html) ??
-      null;
-    if (!m) return null;
-    const lng = Number(m[1]);
-    const lat = Number(m[2]);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-    if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
-    return { lat, lng };
+    return html ? extractEmbedPinForCid(html, cid) : null;
   }
 
   private async fetchText(url: string): Promise<string | null> {

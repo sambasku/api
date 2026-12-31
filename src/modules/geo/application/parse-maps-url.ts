@@ -13,6 +13,8 @@ export {
 } from '@/shared/constants/sambas-bounds';
 
 const MAX_URL_LEN = 2048;
+/** Nama lebih panjang dipotong, bukan ditolak. */
+const MAX_PLACE_NAME_LEN = 160;
 
 /** Ambil URL https pertama dari teks paste (boleh ada spasi/newline). */
 export function extractHttpsUrl(raw: string): string | null {
@@ -146,10 +148,10 @@ export function extractPlaceNameFromMapsUrl(urlStr: string): string | null {
 
 function toPlaceName(raw: string): string | null {
   const name = raw.replace(/\s+/g, ' ').trim();
-  if (name.length < 3 || name.length > 120) return null;
+  if (name.length < 3) return null;
   // Kadang hanya "lat,lng" - itu bukan nama.
   if (/^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(name)) return null;
-  return name;
+  return name.slice(0, MAX_PLACE_NAME_LEN).trim();
 }
 
 /** Alfabet Open Location Code (Plus Code). */
@@ -212,6 +214,22 @@ export function extractPinForFeatureId(
     new RegExp(`${id},${pin}`, 'i').exec(body) ??
     new RegExp(`${pin},${id}`, 'i').exec(body);
   return m ? finitePair(m[1]!, m[2]!) : null;
+}
+
+/**
+ * Pin di body embed `?cid=`: `"<cid>"],"/g/...",null,[latE7,lngE7]`.
+ * Titik lain di body (pusat viewport, tempat lain) bukan pin tautan ini.
+ */
+export function extractEmbedPinForCid(
+  body: string,
+  cid: string,
+): MapsCoords | null {
+  const m = new RegExp(
+    String.raw`"${cid}"\],(?:"[^"]*"|null),null,\[(-?\d+),(-?\d+)\]`,
+  ).exec(body);
+  return m
+    ? finitePair(String(Number(m[1]) / 1e7), String(Number(m[2]) / 1e7))
+    : null;
 }
 
 /** Decimal CID dari feature id `0xhex:0xhex` (bagian kanan). */

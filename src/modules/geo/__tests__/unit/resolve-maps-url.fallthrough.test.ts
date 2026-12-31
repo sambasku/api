@@ -5,6 +5,7 @@ import { ResolveMapsUrlUseCase } from '../../application/resolve-maps-url.use-ca
 /** Urutan sumber pin untuk tautan `/maps?q=&ftid=` (sambasku/mobile#633). */
 const FID = '0x31e49ebdc83e9ecf:0xf38f2b5fc616466e';
 const LINK = `https://www.google.com/maps?q=Gunian&ftid=${FID}`;
+const EMBED = '"17550293963231348334"],"/g/11n9r2qmgc",null,[13600000,1093000000]';
 
 type Source = () => Promise<Response>;
 
@@ -36,7 +37,7 @@ describe('lookup gagal jatuh ke sumber berikutnya', () => {
     ['pin milik id lain', ok(`"0x1:0x2",[null,null,1.47,109.22] @1.47,109.22`)],
     ['pin tanpa id', ok('[null,null,1.47,109.22] !3d1.47!4d109.22')],
   ])('tbm=map %s: pakai embed cid', async (_label, search) => {
-    const { uc, calls } = sources(search, ok('!3d1.36!4d109.30'), osm);
+    const { uc, calls } = sources(search, ok(EMBED), osm);
     await expect(uc.execute(LINK)).resolves.toMatchObject({
       lat: 1.36,
       lng: 109.3,
@@ -66,7 +67,7 @@ describe('lookup gagal jatuh ke sumber berikutnya', () => {
                 reject(new Error('abort')),
               );
             })
-          : Promise.resolve(new Response('!3d1.36!4d109.30')),
+          : Promise.resolve(new Response(EMBED)),
     );
     const uc = new ResolveMapsUrlUseCase({ fetch: fetchMock, timeoutMs: 1 });
     await expect(uc.execute(LINK)).resolves.toMatchObject({ lat: 1.36 });
@@ -83,11 +84,15 @@ describe('lookup gagal jatuh ke sumber berikutnya', () => {
     ).rejects.toMatchObject({ errorCode: 'MAPS_URL_OUT_OF_BOUNDS' });
   });
 
-  it('nama dari q diterima tepat di batas 3 dan 120 karakter', () => {
-    for (const q of ['abc', 'a'.repeat(120)]) {
-      expect(
-        extractPlaceNameFromMapsUrl(`https://www.google.com/maps?q=${q}`),
-      ).toBe(q);
+  it('nama 160 karakter utuh, 161 dipotong (q dan path)', () => {
+    for (const len of [3, 160, 161]) {
+      const name = 'a'.repeat(len);
+      for (const url of [
+        `https://www.google.com/maps?q=${name}`,
+        `https://www.google.com/maps/place/${name}`,
+      ]) {
+        expect(extractPlaceNameFromMapsUrl(url)).toBe(name.slice(0, 160));
+      }
     }
   });
 });
