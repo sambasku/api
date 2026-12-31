@@ -70,7 +70,7 @@ describe('ResolveMapsUrlUseCase', () => {
   it('MAPS_URL_NO_COORDS bila redirect tanpa angka dan tanpa nama place', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValue(followed('https://www.google.com/maps?q=Pasar+Sambas'));
+      .mockResolvedValue(followed('https://www.google.com/maps?hl=id'));
     const uc = new ResolveMapsUrlUseCase({ fetch: fetchMock });
     await expect(
       uc.execute('https://maps.app.goo.gl/nocoords'),
@@ -104,7 +104,8 @@ describe('ResolveMapsUrlUseCase', () => {
       if (href.includes('maps.app.goo.gl')) return followed(placeUrl);
       if (href.includes('google.com/search') && href.includes('tbm=map')) {
         return new Response(
-          '…marker @1.3181755,109.0488453 !3d1.3181755!4d109.0488453 …',
+          // Bentuk respons asli: pin lalu feature id.
+          '…null,[null,null,1.3181755,109.0488453],"0x31e49148f61ea8ff:0xd6a3bc8e7525a8fb",…',
           { status: 200 },
         );
       }
@@ -251,5 +252,237 @@ describe('ResolveMapsUrlUseCase', () => {
     expect(result.lat).toBe(1.36);
     expect(result.lng).toBe(109.3);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  describe('share iOS /maps?q=...&ftid=...', () => {
+    const FID = '0x31e49ebdc83e9ecf:0xf38f2b5fc616466e';
+    const LONG = `https://www.google.com/maps?q=Gunian+D'tebas,+Pusaka,+Kec.+Tebas,+Kabupaten+Sambas,+Kalimantan+Barat&ftid=${FID}&entry=gps&g_st=ic`;
+    const PIN = '[null,null,1.2016837999999999,109.10929619999999]';
+
+    function fetchWith(searchBody: string) {
+      return vi.fn(async (input: string | Request | URL) => {
+        const href = String(input);
+        if (href.includes('maps.app.goo.gl')) return followed(LONG);
+        if (href.includes('tbm=map')) return new Response(searchBody);
+        return new Response('not found', { status: 404 });
+      });
+    }
+
+    it.each([
+      ['id sebelum pin', `null,"${FID}",${PIN},"Gunian"`],
+      ['pin sebelum id', `null,${PIN},"${FID}","Gunian"`],
+    ])('ambil pin milik feature id (%s)', async (_label, body) => {
+      const other = '"0x1:0x2",[null,null,1.4755646,109.2218248],';
+      const fetchMock = fetchWith(`@0.5,100.5 ${other}${body}`);
+      const uc = new ResolveMapsUrlUseCase({ fetch: fetchMock });
+      const result = await uc.execute(
+        'https://maps.app.goo.gl/9ktY8WiDjVLAM18s6?g_st=ic',
+      );
+      expect(result.lat).toBeCloseTo(1.2016838, 7);
+      expect(result.lng).toBeCloseTo(109.1092962, 7);
+      expect(result.canonical_url).toContain(`ftid=${FID.replace(':', '%3A')}`);
+      const search = new URL(String(fetchMock.mock.calls[1]?.[0]));
+      expect(search.searchParams.get('q')).toBe(
+        "Gunian D'tebas, Pusaka, Kec. Tebas, Kabupaten Sambas, Kalimantan Barat",
+      );
+    });
+
+    it('tolak pin tanpa feature id yang cocok', async () => {
+      const fetchMock = fetchWith(
+        '@1.4755646,109.2218248 "0x31e4c04b13255507:0xf00caa046a1d0da0",[null,null,1.4755646,109.2218248]',
+      );
+      const uc = new ResolveMapsUrlUseCase({ fetch: fetchMock });
+      await expect(uc.execute(LONG)).rejects.toMatchObject({
+        errorCode: 'MAPS_URL_NO_COORDS',
+      });
+    });
+
+    it('tautan tanpa feature id tetap pakai !3d/@ dari tbm=map', async () => {
+      const uc = new ResolveMapsUrlUseCase({
+        fetch: fetchWith('!3d1.36!4d109.30'),
+      });
+      const result = await uc.execute(
+        'https://www.google.com/maps?query=Pasar+Sambas',
+      );
+      expect(result).toMatchObject({ lat: 1.36, lng: 109.3 });
+    });
+  });
+
+  describe('cadangan embed cid', () => {
+    const URL_FID =
+      'https://www.google.com/maps?ftid=0x31e49ebdc83e9ecf:0xf38f2b5fc616466e';
+
+    /** Bentuk asli body embed: pasangan id desimal, /g/, lalu pin E7. */
+    function embed(cid: string, pin: string, gid = '"/g/11n9r2qmgc"') {
+      return `initEmbed([[[127601.4,109.5287979,1.93391195]],[["3595172940494053071","${cid}"],${gid},null,${pin},null]]);`;
+    }
+
+    it.each([
+      [
+        'Temajuk: pin, bukan pusat viewport',
+        '0x31e5337401887c35:0x50f63442eed2ad98',
+        '5833907829384326552',
+        embed('5833907829384326552', '[19660264,1095449078]'),
+        { lat: 1.9660264, lng: 109.5449078 },
+      ],
+      [
+        'tanpa /g/, lintang selatan',
+        '0x1:0xff',
+        '255',
+        embed('255', '[-469556,1093438961]', 'null'),
+        { lat: -0.0469556, lng: 109.3438961 },
+      ],
+      [
+        'pilih pin cid yang diminta',
+        '0x1:0xff',
+        '255',
+        embed('256', '[12234849,1091403459]') +
+          embed('255', '[12016838,1091092962]'),
+        { lat: 1.2016838, lng: 109.1092962 },
+      ],
+    ])('%s', async (_label, fid, cid, body, expected) => {
+      const fetchMock = vi.fn().mockResolvedValue(new Response(body));
+      const uc = new ResolveMapsUrlUseCase({ fetch: fetchMock });
+      await expect(
+        uc.execute(`https://www.google.com/maps?ftid=${fid}`),
+      ).resolves.toMatchObject(expected);
+      expect(fetchMock.mock.calls[0]?.[0]).toBe(
+        `https://www.google.com/maps?cid=${cid}&output=embed`,
+      );
+    });
+
+    it.each([
+      ['status error', () => Promise.resolve(new Response('', { status: 500 }))],
+      ['fetch gagal', () => Promise.reject(new Error('network'))],
+      [
+        'cid tidak ada',
+        () =>
+          Promise.resolve(
+            new Response(
+              '"1"],"/g/x",null,[12016838,1091092962] [3988.9,109.3,1.36] !3d1.36!4d109.30 @1.36,109.30',
+            ),
+          ),
+      ],
+      [
+        'pin di luar rentang',
+        () =>
+          Promise.resolve(
+            new Response(
+              '"17550293963231348334"],null,null,[950000000,1091092962]',
+            ),
+          ),
+      ],
+    ])('NO_COORDS bila embed %s', async (_label, respond) => {
+      const uc = new ResolveMapsUrlUseCase({ fetch: vi.fn(respond) });
+      await expect(uc.execute(URL_FID)).rejects.toMatchObject({
+        errorCode: 'MAPS_URL_NO_COORDS',
+      });
+    });
+  });
+
+  describe('cadangan Nominatim: respons tidak layak', () => {
+    const PLACE = 'https://www.google.com/maps/place/Pasar+Sambas';
+
+    it.each([
+      ['fetch gagal', () => Promise.reject(new Error('network'))],
+      ['status error', () => Promise.resolve(new Response('', { status: 500 }))],
+      ['bukan JSON', () => Promise.resolve(new Response('<html>'))],
+      ['bukan array', () => Promise.resolve(Response.json({}))],
+      ['baris kosong', () => Promise.resolve(Response.json([null]))],
+      ['baris bukan objek', () => Promise.resolve(Response.json(['x']))],
+      ['tanpa angka', () => Promise.resolve(Response.json([{}]))],
+      [
+        'di luar rentang',
+        () => Promise.resolve(Response.json([{ lat: '95', lon: '109' }])),
+      ],
+    ])('NO_COORDS bila %s', async (_label, respond) => {
+      const uc = new ResolveMapsUrlUseCase({ fetch: vi.fn(respond) });
+      await expect(uc.execute(PLACE)).rejects.toMatchObject({
+        errorCode: 'MAPS_URL_NO_COORDS',
+      });
+    });
+  });
+
+  describe('expand short link: cabang gagal', () => {
+    const SHORT = 'https://maps.app.goo.gl/x';
+    /** Follow gagal, lalu hop manual memakai `hops`. */
+    function manual(...hops: Array<() => Promise<Response>>) {
+      const fetchMock = vi.fn().mockRejectedValueOnce(new Error('follow'));
+      for (const hop of hops) fetchMock.mockImplementationOnce(hop);
+      return fetchMock;
+    }
+
+    it.each([
+      ['tanpa Location', 'MAPS_URL_RESOLVE_FAILED', null],
+      ['Location tidak valid', 'MAPS_URL_INVALID', 'https://['],
+      ['host asing', 'MAPS_URL_INVALID', 'https://evil.test/'],
+    ])('hop manual %s', async (_label, errorCode, location) => {
+      const res = new Response(null, {
+        status: 302,
+        headers: location ? { Location: location } : {},
+      });
+      const uc = new ResolveMapsUrlUseCase({
+        fetch: manual(async () => res),
+      });
+      await expect(uc.execute(SHORT)).rejects.toMatchObject({ errorCode });
+    });
+
+    it('hop manual 200: short link dipakai apa adanya', async () => {
+      const uc = new ResolveMapsUrlUseCase({
+        fetch: manual(async () => new Response('')),
+      });
+      await expect(uc.execute(SHORT)).rejects.toMatchObject({
+        errorCode: 'MAPS_URL_NO_COORDS',
+      });
+    });
+
+    it('berhenti setelah maxRedirects', async () => {
+      const uc = new ResolveMapsUrlUseCase({
+        fetch: manual(async () => redirect('https://maps.app.goo.gl/y')),
+        maxRedirects: 1,
+        timeoutMs: 100,
+      });
+      await expect(uc.execute(SHORT)).rejects.toMatchObject({
+        errorCode: 'MAPS_URL_RESOLVE_FAILED',
+      });
+    });
+
+    it('batal setelah timeout', async () => {
+      const hang = (_input: unknown, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('abort')));
+        });
+      const uc = new ResolveMapsUrlUseCase({ fetch: hang, timeoutMs: 1 });
+      await expect(uc.execute(SHORT)).rejects.toMatchObject({
+        errorCode: 'MAPS_URL_RESOLVE_FAILED',
+      });
+      // Embed dan Nominatim juga dibatalkan, bukan menggantung.
+      await expect(
+        uc.execute('https://www.google.com/maps?q=Pasar&ftid=0x1:0x2'),
+      ).rejects.toMatchObject({ errorCode: 'MAPS_URL_NO_COORDS' });
+    });
+
+    it('response.url masih short: pakai pin di HTML', async () => {
+      const res = new Response('!3d1.36!4d109.30');
+      Object.defineProperty(res, 'url', { value: SHORT });
+      const uc = new ResolveMapsUrlUseCase({
+        fetch: vi.fn().mockResolvedValue(res),
+      });
+      await expect(uc.execute(SHORT)).resolves.toMatchObject({ lat: 1.36 });
+    });
+
+    it('body HTML tak terbaca + response.url short → hop manual', async () => {
+      const res = new Response('x');
+      Object.defineProperty(res, 'url', { value: SHORT });
+      Object.defineProperty(res, 'text', {
+        value: () => Promise.reject(new Error('body')),
+      });
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(res)
+        .mockResolvedValueOnce(redirect('https://www.google.com/maps?q=1.36,109.3'));
+      const uc = new ResolveMapsUrlUseCase({ fetch: fetchMock });
+      await expect(uc.execute(SHORT)).resolves.toMatchObject({ lat: 1.36 });
+    });
   });
 });

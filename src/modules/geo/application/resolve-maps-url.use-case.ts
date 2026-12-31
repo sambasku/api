@@ -4,8 +4,10 @@ import {
   buildPlaceGeocodeCandidates,
   cleanCanonicalMapsUrl,
   extractCoordsFromMapsUrl,
+  extractEmbedPinForCid,
   extractHttpsUrl,
   extractMapsFeatureId,
+  extractPinForFeatureId,
   extractPlaceNameFromMapsUrl,
   extractPlusCodeFromMapsUrl,
   inSambasBounds,
@@ -72,7 +74,7 @@ export class ResolveMapsUrlUseCase {
     // Share GPS Google: 1 hop HTTP ke place-id (tanpa !3d/@ di Location).
     // Browser JS baru menulis !3d ke address bar - fetch biasa tidak ikut.
     // 1) Plus Code di path (offline)
-    // 2) Google search tbm=map / embed cid → body sering punya @lat,lng / !3d
+    // 2) Google search tbm=map (pin cocok feature id) / embed cid
     // 3) Nominatim nama/desa
     if (!coords) {
       const plus = extractPlusCodeFromMapsUrl(working);
@@ -173,18 +175,18 @@ export class ResolveMapsUrlUseCase {
 
   /**
    * Ambil pin exact yang browser tulis sebagai !3d/@ setelah JS.
-   * Fetch `search?tbm=map&q=nama` (atau embed cid) - body sering memuat @lat,lng.
+   * Fetch `search?tbm=map&q=nama`, lalu cadangan embed cid.
    */
   private async lookupGoogleMapsPin(
     workingUrl: string,
   ): Promise<MapsCoords | null> {
+    const featureId = extractMapsFeatureId(workingUrl);
     const placeName = extractPlaceNameFromMapsUrl(workingUrl);
     if (placeName) {
-      const fromSearch = await this.fetchMapsSearchCoords(placeName);
+      const fromSearch = await this.fetchMapsSearchCoords(placeName, featureId);
       if (fromSearch) return fromSearch;
     }
 
-    const featureId = extractMapsFeatureId(workingUrl);
     const cid = featureId ? mapsFeatureIdToCid(featureId) : null;
     if (cid) {
       const fromEmbed = await this.fetchMapsEmbedCoords(cid);
@@ -195,34 +197,26 @@ export class ResolveMapsUrlUseCase {
 
   private async fetchMapsSearchCoords(
     placeName: string,
+    featureId: string | null,
   ): Promise<MapsCoords | null> {
     const url = new URL('https://www.google.com/search');
     url.searchParams.set('tbm', 'map');
     url.searchParams.set('hl', 'id');
-    url.searchParams.set('q', placeName.slice(0, 160));
+    url.searchParams.set('q', placeName);
 
     const html = await this.fetchText(url.toString());
     if (!html) return null;
-    return extractCoordsFromMapsUrl(html);
+    // Feature id diketahui: hanya pin miliknya. !3d/@ hanya untuk tautan tanpa id.
+    return featureId
+      ? extractPinForFeatureId(html, featureId)
+      : extractCoordsFromMapsUrl(html);
   }
 
   private async fetchMapsEmbedCoords(cid: string): Promise<MapsCoords | null> {
     const html = await this.fetchText(
       `https://www.google.com/maps?cid=${cid}&output=embed`,
     );
-    if (!html) return null;
-    const fromUrl = extractCoordsFromMapsUrl(html);
-    if (fromUrl) return fromUrl;
-    // Embed pb sering: [zoom,lng,lat]
-    const m =
-      /\[(?:[0-9.]+),(-?\d+\.\d+),(-?\d+\.\d+)\]/.exec(html) ??
-      null;
-    if (!m) return null;
-    const lng = Number(m[1]);
-    const lat = Number(m[2]);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-    if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
-    return { lat, lng };
+    return html ? extractEmbedPinForCid(html, cid) : null;
   }
 
   private async fetchText(url: string): Promise<string | null> {

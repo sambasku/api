@@ -3,6 +3,9 @@ import {
   cleanCanonicalMapsUrl,
   extractCoordsFromMapsUrl,
   extractHttpsUrl,
+  extractMapsFeatureId,
+  extractPinForFeatureId,
+  mapsFeatureIdToCid,
   buildPlaceGeocodeCandidates,
   extractPlaceNameFromMapsUrl,
   extractPlusCodeFromMapsUrl,
@@ -18,6 +21,12 @@ describe('extractHttpsUrl', () => {
     expect(
       extractHttpsUrl('  lihat\nhttps://maps.app.goo.gl/abc123  ya'),
     ).toBe('https://maps.app.goo.gl/abc123');
+  });
+
+  it('tidak memotong di apostrof; kutip penutup dibuang', () => {
+    expect(
+      extractHttpsUrl("'https://www.google.com/maps?q=D'tebas&ftid=0x1:0x2'"),
+    ).toBe('https://www.google.com/maps?q=D%27tebas&ftid=0x1:0x2');
   });
 
   it('null untuk kosong / non-https / terlalu panjang', () => {
@@ -174,5 +183,95 @@ describe('cleanCanonicalMapsUrl', () => {
     expect(cleaned).not.toContain('utm_source');
     expect(cleaned).not.toContain('g_ep');
     expect(cleaned).toContain('q=keep');
+  });
+});
+
+describe('nama tempat dari q/query', () => {
+  it('ambil q atau query bila path tanpa nama', () => {
+    expect(
+      extractPlaceNameFromMapsUrl(
+        'https://www.google.com/maps?q=Gunian+D%27tebas,+Pusaka&ftid=0x1:0x2',
+      ),
+    ).toBe("Gunian D'tebas, Pusaka");
+    expect(
+      extractPlaceNameFromMapsUrl(
+        'https://www.google.com/maps/place/1.36,109.30?query=Pasar+Sambas',
+      ),
+    ).toBe('Pasar Sambas');
+  });
+
+  it('null untuk koordinat, terlalu pendek, atau URL rusak', () => {
+    for (const q of ['1.36,%20109.30', 'ab']) {
+      expect(
+        extractPlaceNameFromMapsUrl(`https://www.google.com/maps?q=${q}`),
+      ).toBeNull();
+    }
+    expect(extractPlaceNameFromMapsUrl('bukan url')).toBeNull();
+  });
+
+  it('path dengan escape rusak dipakai mentah', () => {
+    expect(
+      extractPlaceNameFromMapsUrl('https://www.google.com/maps/place/Toko+%ZZ'),
+    ).toBe('Toko %ZZ');
+  });
+});
+
+describe('feature id', () => {
+  it('dari !1s atau ftid', () => {
+    expect(extractMapsFeatureId('https://x.test/data=!1s0xAB:0xCD')).toBe(
+      '0xab:0xcd',
+    );
+    expect(extractMapsFeatureId('https://x.test/?q=a&ftid=0xab%3A0xcd')).toBe(
+      '0xab:0xcd',
+    );
+    expect(extractMapsFeatureId('https://x.test/%ZZ')).toBeNull();
+  });
+
+  it('CID dari bagian kanan; null bila bukan hex', () => {
+    expect(mapsFeatureIdToCid('0x1:0xff')).toBe('255');
+    expect(mapsFeatureIdToCid('0x1')).toBeNull();
+    expect(mapsFeatureIdToCid('0x1:zz')).toBeNull();
+    expect(mapsFeatureIdToCid('0x1:0x')).toBeNull();
+  });
+
+  it('pin hanya bila bersebelahan dengan id dan dalam rentang', () => {
+    expect(
+      extractPinForFeatureId('"0x1:0x2",[null,null,-1.5,109]', '0x1:0x2'),
+    ).toEqual({ lat: -1.5, lng: 109 });
+    expect(
+      extractPinForFeatureId('"0x1:0x2",null,[null,null,1.5,109]', '0x1:0x2'),
+    ).toBeNull();
+    expect(
+      extractPinForFeatureId('[null,null,95,109],"0x1:0x2"', '0x1:0x2'),
+    ).toBeNull();
+  });
+});
+
+describe('cabang input tidak wajar', () => {
+  it('URL rusak / terlalu panjang', () => {
+    expect(extractHttpsUrl('https://[')).toBeNull();
+    // Lolos batas teks, tapi membengkak setelah di-encode `new URL`.
+    expect(
+      extractHttpsUrl(`https://maps.app.goo.gl/${'é'.repeat(1000)}`),
+    ).not.toBeNull();
+    expect(isAllowedMapsUrl('bukan url')).toBe(false);
+    expect(isShortMapsUrl('bukan url')).toBe(false);
+    expect(cleanCanonicalMapsUrl('bukan url')).toBe('bukan url');
+  });
+
+  it('pasangan di luar rentang atau escape rusak diabaikan', () => {
+    expect(
+      extractCoordsFromMapsUrl('!3d95!4d1 /@95,1 ?q=95,1 %ZZ'),
+    ).toBeNull();
+    expect(extractCoordsFromMapsUrl(`@${'9'.repeat(400)},1`)).toBeNull();
+    expect(extractPlusCodeFromText('F6HG+CFG %ZZ')).toBe('F6HG+CFG');
+    expect(extractPlusCodeFromMapsUrl('bukan url')).toBeNull();
+  });
+
+  it('kandidat geocode: segmen pertama hanya Plus Code', () => {
+    expect(buildPlaceGeocodeCandidates('F6HG+CFG, Sentebang')).toContain(
+      'F6HG+CFG',
+    );
+    expect(buildPlaceGeocodeCandidates('')).toEqual([]);
   });
 });
