@@ -761,6 +761,76 @@ export class JinyeRepositoryImpl implements JinyeRepository {
     return this.findCommentById(updated);
   }
 
+  async updateAskAnswerCommentText(input: {
+    commentId: string;
+    editorId: string;
+    body: string;
+    bodyOriginal: string | null;
+  }): Promise<JinyeComment | null> {
+    const now = new Date();
+    const updated = await this.db.transaction(async (tx) => {
+      const [current] = await tx
+        .select({
+          body: jinyeComments.body,
+          bodyOriginal: jinyeComments.bodyOriginal,
+        })
+        .from(jinyeComments)
+        .where(
+          and(
+            eq(jinyeComments.id, input.commentId),
+            eq(jinyeComments.status, 'published'),
+          ),
+        )
+        .limit(1);
+      if (!current) return null;
+
+      const sameBody = current.body === input.body;
+      const sameOriginal =
+        (current.bodyOriginal ?? null) === (input.bodyOriginal ?? null);
+      if (sameBody && sameOriginal) {
+        return input.commentId;
+      }
+
+      if (!sameBody) {
+        await tx.insert(jinyeCommentRevisions).values({
+          commentId: input.commentId,
+          editorId: input.editorId,
+          body: current.body,
+          createdAt: now,
+        });
+        const revisions = await tx
+          .select({ id: jinyeCommentRevisions.id })
+          .from(jinyeCommentRevisions)
+          .where(eq(jinyeCommentRevisions.commentId, input.commentId))
+          .orderBy(desc(jinyeCommentRevisions.createdAt));
+        const excess = revisions.slice(JINYE_COMMENT_REVISION_CAP);
+        if (excess.length > 0) {
+          await tx
+            .delete(jinyeCommentRevisions)
+            .where(inArray(jinyeCommentRevisions.id, excess.map((r) => r.id)));
+        }
+      }
+
+      const [row] = await tx
+        .update(jinyeComments)
+        .set({
+          body: input.body,
+          bodyOriginal: input.bodyOriginal,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(jinyeComments.id, input.commentId),
+            eq(jinyeComments.status, 'published'),
+          ),
+        )
+        .returning({ id: jinyeComments.id });
+      return row?.id ?? null;
+    });
+    if (!updated) return null;
+    return this.findCommentById(updated);
+  }
+
   async listCommentRevisions(
     commentId: string,
   ): Promise<JinyeCommentRevision[]> {
@@ -1560,6 +1630,7 @@ export class JinyeRepositoryImpl implements JinyeRepository {
   }
 
   async findAskMeaningForComment(commentId: string): Promise<{
+    jinyeId: string;
     meaningId: string;
     wordId: string;
     isVerified: boolean;
@@ -1567,6 +1638,7 @@ export class JinyeRepositoryImpl implements JinyeRepository {
   } | null> {
     const rows = await this.db
       .select({
+        jinyeId: jinyeAskAnswers.jinyeId,
         meaningId: jinyeAskAnswers.meaningId,
         wordId: jinyeAskAnswers.wordId,
         isVerified: meanings.isVerified,

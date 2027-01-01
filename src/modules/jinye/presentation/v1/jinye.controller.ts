@@ -38,6 +38,7 @@ import type { DeleteJinyeLemmaLinkUseCase } from '../../application/use-cases/de
 import type { ListJinyeLemmaLinksUseCase } from '../../application/use-cases/list-jinye-lemma-links.use-case';
 import type { PromoteJinyeImageUseCase } from '../../application/use-cases/promote-jinye-image.use-case';
 import type { PromoteJinyeExampleUseCase } from '../../application/use-cases/promote-jinye-example.use-case';
+import type { PromoteJinyeAskAnswerUseCase } from '../../application/use-cases/promote-jinye-ask-answer.use-case';
 import type { UpdateJinyeUseCase } from '../../application/use-cases/update-jinye.use-case';
 import type { GetJinyeEditHistoryUseCase } from '../../application/use-cases/get-jinye-edit-history.use-case';
 import type { RepostJinyeUseCase } from '../../application/use-cases/repost-jinye.use-case';
@@ -66,6 +67,7 @@ import type {
   ListJinyeQuery,
   PutJinyeReactionBody,
   PromoteJinyeExampleBody,
+  PromoteJinyeAskAnswerBody,
   PromoteJinyeImageBody,
   ProposeJinyeLemmaCorrectionBody,
   QuoteJinyeBody,
@@ -290,6 +292,7 @@ export class JinyeController {
       resolveLemmaCorrection: ResolveJinyeLemmaCorrectionUseCase;
       deleteLemmaLink: DeleteJinyeLemmaLinkUseCase;
       promoteExample: PromoteJinyeExampleUseCase;
+      promoteAskAnswer: PromoteJinyeAskAnswerUseCase;
       promoteImage: PromoteJinyeImageUseCase;
       update: UpdateJinyeUseCase;
       editHistory: GetJinyeEditHistoryUseCase;
@@ -978,6 +981,35 @@ export class JinyeController {
       requestId: c.get('requestId') ?? null,
     });
     return c.json({ data: { ok: true as const } });
+  }
+
+  async promoteAskAnswer(
+    c: Context<{ Variables: AppVariables }>,
+    jinyeId: string,
+    commentId: string,
+    body: PromoteJinyeAskAnswerBody | undefined,
+  ) {
+    const user = requireUser(c);
+    const out = await this.deps.promoteAskAnswer.execute({
+      jinyeId,
+      commentId,
+      actorId: user.user_id,
+      roles: user.roles ?? [],
+      body: body?.body,
+      requestId: c.get('requestId') ?? null,
+    });
+    return c.json(
+      {
+        data: {
+          comment_id: out.commentId,
+          meaning_id: out.meaningId,
+          word_id: out.wordId,
+          body: out.body,
+          is_verified: out.isVerified,
+        },
+      },
+      200,
+    );
   }
 
   async promoteExample(

@@ -479,6 +479,26 @@ export const listJinyeLemmaLinksResponseSchema = z.object({
   data: z.array(jinyeLemmaLinkWireSchema),
 });
 
+export const promoteJinyeAskAnswerBodySchema = z.object({
+  body: z
+    .string({ error: 'Teks tidak valid' })
+    .max(500, 'Teks maksimal 500 karakter')
+    .optional(),
+});
+export type PromoteJinyeAskAnswerBody = z.infer<
+  typeof promoteJinyeAskAnswerBodySchema
+>;
+
+export const promoteJinyeAskAnswerResponseSchema = z.object({
+  data: z.object({
+    comment_id: z.string(),
+    meaning_id: z.string(),
+    word_id: z.string(),
+    body: z.string(),
+    is_verified: z.literal(true),
+  }),
+});
+
 export const promoteJinyeExampleBodySchema = z.object({
   word_id: opaqueId,
   meaning_id: opaqueId.optional(),

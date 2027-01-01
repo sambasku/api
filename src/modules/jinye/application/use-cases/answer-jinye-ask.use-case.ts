@@ -4,7 +4,6 @@ import type {
   Actor,
   CreateWordUseCase,
 } from '@/modules/word/application/use-cases/create-word.use-case';
-import { isVerifierRole } from '@/modules/word/application/utils/resolve-publication';
 
 const ANSWER_CAP = 10;
 
@@ -124,10 +123,11 @@ export class AnswerJinyeAskUseCase {
     body: string;
     requestId?: string | null;
   }): Promise<{ wordId: string; meaningId: string; isVerified: boolean }> {
+    // ponytail: semua jawaban ask masuk antrian, termasuk verifikator.
     const actor: Actor = {
       userId: input.userId,
-      role: input.roles.find((r) => isVerifierRole(r)) ?? input.roles[0] ?? 'contributor',
-      roles: input.roles,
+      role: 'contributor',
+      roles: ['contributor'],
       requestId: input.requestId ?? null,
     };
     const text = input.body.trim();

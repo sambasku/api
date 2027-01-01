@@ -169,6 +169,8 @@ import { ResolveJinyeLemmaCorrectionUseCase } from "@/modules/jinye/application/
 import { DeleteJinyeLemmaLinkUseCase } from "@/modules/jinye/application/use-cases/delete-jinye-lemma-link.use-case";
 import { PromoteJinyeImageUseCase } from "@/modules/jinye/application/use-cases/promote-jinye-image.use-case";
 import { PromoteJinyeExampleUseCase } from "@/modules/jinye/application/use-cases/promote-jinye-example.use-case";
+import { PromoteJinyeAskAnswerUseCase } from "@/modules/jinye/application/use-cases/promote-jinye-ask-answer.use-case";
+import { VerifyMeaningUseCase } from "@/modules/word/application/use-cases/verify-meaning.use-case";
 import { UpdateJinyeUseCase } from "@/modules/jinye/application/use-cases/update-jinye.use-case";
 import { CreateTranslationUseCase } from "@/modules/translation/application/use-cases/create-translation.use-case";
 import { ListTranslationsUseCase } from "@/modules/translation/application/use-cases/list-translations.use-case";
@@ -1003,6 +1005,11 @@ export function registerSocialRoutes(app: OpenAPIHono<{ Variables: AppVariables 
     promoteExample: new PromoteJinyeExampleUseCase(
       jinyeRepo,
       di.wordRepo,
+      di.auditRepo,
+    ),
+    promoteAskAnswer: new PromoteJinyeAskAnswerUseCase(
+      jinyeRepo,
+      new VerifyMeaningUseCase(di.wordRepo, di.auditRepo),
       di.auditRepo,
     ),
     promoteImage: new PromoteJinyeImageUseCase(

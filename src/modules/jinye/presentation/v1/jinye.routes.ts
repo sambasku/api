@@ -38,6 +38,8 @@ import {
   jinyeReactorListResponseSchema,
   putJinyeReactionBodySchema,
   listJinyeResponseSchema,
+  promoteJinyeAskAnswerBodySchema,
+  promoteJinyeAskAnswerResponseSchema,
   promoteJinyeExampleBodySchema,
   promoteJinyeImageBodySchema,
   promoteJinyeImageResponseSchema,
@@ -570,6 +572,28 @@ const deleteLemmaLinkRoute = createRoute({
   },
 });
 
+const promoteAskAnswerRoute = createRoute({
+  method: 'post',
+  path: '/{id}/answers/{commentId}/promote',
+  tags: ['Jinye'],
+  summary: 'Verifikator promote jawaban jinye_ask (boleh sunting teks)',
+  request: {
+    params: jinyeCommentIdParamSchema,
+    body: { content: json(promoteJinyeAskAnswerBodySchema), required: false },
+  },
+  responses: {
+    200: {
+      description: 'OK',
+      content: json(promoteJinyeAskAnswerResponseSchema),
+    },
+    400: { description: 'Validation', content: json(errorResponseSchema) },
+    401: { description: 'Unauthorized', content: json(errorResponseSchema) },
+    403: { description: 'Forbidden', content: json(errorResponseSchema) },
+    404: { description: 'Tidak ditemukan', content: json(errorResponseSchema) },
+    409: { description: 'Sudah terverifikasi', content: json(errorResponseSchema) },
+  },
+});
+
 const promoteExampleRoute = createRoute({
   method: 'post',
   path: '/{id}/promote-example',
@@ -991,6 +1015,30 @@ export function createJinyeRoutes(deps: JinyeRoutesDeps) {
     return writeLimit(c, next);
   });
 
+  routes.use('/:id/answers/:commentId/promote', async (c, next) => {
+    if (c.req.method !== 'POST') return next();
+    return deps.authenticate(c, next);
+  });
+  routes.use('/:id/answers/:commentId/promote', async (c, next) => {
+    if (c.req.method !== 'POST') return next();
+    if (deps.requireApprovedClient) return deps.requireApprovedClient(c, next);
+    return next();
+  });
+  routes.use('/:id/answers/:commentId/promote', async (c, next) => {
+    if (c.req.method !== 'POST') return next();
+    if (deps.requireLegalConsent) return deps.requireLegalConsent(c, next);
+    return next();
+  });
+  routes.use('/:id/answers/:commentId/promote', async (c, next) => {
+    if (c.req.method !== 'POST') return next();
+    return writeLimit(c, next);
+  });
+  routes.use(
+    '/:id/answers/:commentId/promote',
+    deps.authenticate,
+    authorizeRole('root', 'admin', 'reviewer', 'editor'),
+  );
+
   routes.use('/:id/promote-example', async (c, next) => {
     if (c.req.method !== 'POST') return next();
     return deps.authenticate(c, next);
@@ -1143,6 +1191,15 @@ export function createJinyeRoutes(deps: JinyeRoutesDeps) {
   routes.openapi(deleteLemmaLinkRoute, (c) => {
     const p = c.req.valid('param');
     return deps.controller.deleteLemmaLink(c, p.id, p.linkId) as never;
+  });
+  routes.openapi(promoteAskAnswerRoute, (c) => {
+    const p = c.req.valid('param');
+    return deps.controller.promoteAskAnswer(
+      c,
+      p.id,
+      p.commentId,
+      c.req.valid('json'),
+    ) as never;
   });
   routes.openapi(promoteExampleRoute, (c) =>
     deps.controller.promoteExample(

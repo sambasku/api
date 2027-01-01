@@ -76,6 +76,16 @@ export interface JinyeRepository {
     body: string;
     bodyOriginal: string | null;
   }): Promise<JinyeComment | null>;
+  /**
+   * Verifikator sunting jawaban ask. Tidak mengunci ke penulis komentar.
+   * Revisi mencatat editorId = verifikator.
+   */
+  updateAskAnswerCommentText?(input: {
+    commentId: string;
+    editorId: string;
+    body: string;
+    bodyOriginal: string | null;
+  }): Promise<JinyeComment | null>;
   listCommentRevisions(commentId: string): Promise<JinyeCommentRevision[]>;
   markCommentDeletedByAuthor(id: string, actorId: string): Promise<boolean>;
   /** Admin: published → taken_down. */
@@ -159,6 +169,7 @@ export interface JinyeRepository {
     }[]
   >;
   findAskMeaningForComment?(commentId: string): Promise<{
+    jinyeId: string;
     meaningId: string;
     wordId: string;
     isVerified: boolean;

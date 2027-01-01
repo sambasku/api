@@ -203,6 +203,7 @@ describe('UpdateJinyeCommentUseCase', () => {
   it('edit jawaban verified ditolak', async () => {
     const repo = emptyRepo({
       findAskMeaningForComment: vi.fn(async () => ({
+        jinyeId: JINYE_ID,
         meaningId: '01MEANING',
         wordId: '01WORD',
         isVerified: true,
@@ -228,6 +229,7 @@ describe('UpdateJinyeCommentUseCase', () => {
   it('edit ditolak bila makna sudah divote', async () => {
     const repo = emptyRepo({
       findAskMeaningForComment: vi.fn(async () => ({
+        jinyeId: JINYE_ID,
         meaningId: '01MEANING',
         wordId: '01WORD',
         isVerified: false,
@@ -257,6 +259,7 @@ describe('UpdateJinyeCommentUseCase', () => {
     const syncAskMeaningText = vi.fn(async () => undefined);
     const repo = emptyRepo({
       findAskMeaningForComment: vi.fn(async () => ({
+        jinyeId: JINYE_ID,
         meaningId: '01MEANING',
         wordId: '01WORD',
         isVerified: false,

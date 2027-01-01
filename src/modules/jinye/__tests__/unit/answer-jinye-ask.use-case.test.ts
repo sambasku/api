@@ -96,7 +96,11 @@ describe('AnswerJinyeAskUseCase', () => {
       expect.objectContaining({
         meanings: [expect.objectContaining({ definition: 'pohon' })],
       }),
-      expect.anything(),
+      expect.objectContaining({
+        userId: USER,
+        role: 'contributor',
+        roles: ['contributor'],
+      }),
     );
     expect(addMeaning.execute).not.toHaveBeenCalled();
     expect(links.insertAskAnswer).toHaveBeenCalledOnce();
@@ -107,7 +111,7 @@ describe('AnswerJinyeAskUseCase', () => {
     const { uc, lookup, addMeaning, createWord } = harness({
       findActiveByLemma: vi.fn(async () => ({ id: WORD, status: 'rejected' })),
     });
-    addMeaning.execute.mockResolvedValueOnce({ id: MEANING, isVerified: true });
+    addMeaning.execute.mockResolvedValueOnce({ id: MEANING, isVerified: false });
     const out = await uc.commit({
       jinyeId: JINYE,
       commentId: '01JDCOMMENT000000000000001',
@@ -117,9 +121,38 @@ describe('AnswerJinyeAskUseCase', () => {
       body: 'pohon',
     });
     expect(createWord.execute).not.toHaveBeenCalled();
-    expect(addMeaning.execute).toHaveBeenCalledOnce();
+    expect(addMeaning.execute).toHaveBeenCalledWith(
+      WORD,
+      expect.anything(),
+      expect.objectContaining({
+        userId: USER,
+        role: 'contributor',
+        roles: ['contributor'],
+      }),
+    );
     expect(lookup.republishRejected).toHaveBeenCalledWith(WORD);
-    expect(out.isVerified).toBe(true);
+    expect(out.isVerified).toBe(false);
+  });
+
+  it('reviewer answer on a new lemma still queues as contributor', async () => {
+    const { uc, createWord } = harness();
+    const out = await uc.commit({
+      jinyeId: JINYE,
+      commentId: '01JDCOMMENT000000000000001',
+      userId: USER,
+      roles: ['reviewer'],
+      lemma: 'batang',
+      body: 'pohon',
+    });
+    expect(createWord.execute).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        userId: USER,
+        role: 'contributor',
+        roles: ['contributor'],
+      }),
+    );
+    expect(out.isVerified).toBe(false);
   });
 
   it('stops at the tenth answer', async () => {
@@ -293,5 +326,185 @@ describe('AnswerJinyeAskUseCase', () => {
     const out = await uc.preview('batang');
     expect(out.found).toBe(false);
     expect(out.meanings).toEqual([]);
+  });
+
+  it('assertReady rejects a draft word that already exists', async () => {
+    const { uc } = harness({
+      findActiveByLemma: vi.fn(async () => ({ id: WORD, status: 'draft' })),
+    });
+    await expect(
+      uc.assertReady({
+        jinyeId: JINYE,
+        userId: USER,
+        lemma: 'batang',
+        body: 'pohon tinggi',
+        hasSticker: false,
+        hasImages: false,
+      }),
+    ).rejects.toMatchObject({
+      details: [
+        expect.objectContaining({ message: 'Kata ini belum bisa dijawab.' }),
+      ],
+    });
+  });
+
+  it('commit rejects a draft lemma', async () => {
+    const { uc, createWord } = harness({
+      findActiveByLemma: vi.fn(async () => ({ id: WORD, status: 'draft' })),
+    });
+    await expect(
+      uc.commit({
+        jinyeId: JINYE,
+        commentId: '01JDCOMMENT000000000000001',
+        userId: USER,
+        roles: ['contributor'],
+        lemma: 'batang',
+        body: 'pohon',
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(createWord.execute).not.toHaveBeenCalled();
+  });
+
+  it('throws when create succeeds but meaning row is missing', async () => {
+    const { uc } = harness({
+      findMeaningByDefinition: vi.fn(async () => null),
+    });
+    await expect(
+      uc.commit({
+        jinyeId: JINYE,
+        commentId: '01JDCOMMENT000000000000001',
+        userId: USER,
+        roles: ['contributor'],
+        lemma: 'batang',
+        body: 'pohon',
+      }),
+    ).rejects.toMatchObject({
+      details: [
+        expect.objectContaining({ message: 'Makna tidak tersimpan. Coba lagi ya.' }),
+      ],
+    });
+  });
+
+  it('rethrows create race when the lemma is still missing or draft', async () => {
+    const gone = harness({
+      findActiveByLemma: vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(null),
+    });
+    gone.createWord.execute.mockRejectedValueOnce(new Error('dup'));
+    await expect(
+      gone.uc.commit({
+        jinyeId: JINYE,
+        commentId: '01JDCOMMENT000000000000001',
+        userId: USER,
+        roles: ['contributor'],
+        lemma: 'batang',
+        body: 'pohon',
+      }),
+    ).rejects.toThrow('dup');
+
+    const draft = harness({
+      findActiveByLemma: vi
+        .fn()
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: WORD, status: 'draft' }),
+    });
+    draft.createWord.execute.mockRejectedValueOnce(new Error('dup'));
+    await expect(
+      draft.uc.commit({
+        jinyeId: JINYE,
+        commentId: '01JDCOMMENT000000000000001',
+        userId: USER,
+        roles: ['contributor'],
+        lemma: 'batang',
+        body: 'pohon',
+      }),
+    ).rejects.toThrow('dup');
+  });
+
+  it('preview returns empty for blank, long, newline, or missing language', async () => {
+    const { uc, lookup } = harness();
+    expect((await uc.preview('   ')).found).toBe(false);
+    expect((await uc.preview('a'.repeat(81))).found).toBe(false);
+    expect((await uc.preview('ba\ntang')).found).toBe(false);
+    lookup.findLanguageIdByCode.mockResolvedValueOnce(null as never);
+    expect((await uc.preview('batang')).found).toBe(false);
+  });
+
+  it('preview treats missing verified list as empty meanings', async () => {
+    const { uc } = harness({
+      findActiveByLemma: vi.fn(async () => ({ id: WORD, status: 'published' })),
+    });
+    const out = await uc.preview('batang');
+    expect(out.found).toBe(true);
+    expect(out.meanings).toEqual([]);
+  });
+
+  it('commit fails when Sambas or Indonesian language is missing', async () => {
+    const noSbs = harness({
+      findLanguageIdByCode: vi.fn(async () => null),
+    });
+    await expect(
+      noSbs.uc.commit({
+        jinyeId: JINYE,
+        commentId: '01JDCOMMENT000000000000001',
+        userId: USER,
+        roles: ['contributor'],
+        lemma: 'batang',
+        body: 'pohon',
+      }),
+    ).rejects.toMatchObject({
+      details: [
+        expect.objectContaining({ message: 'Bahasa Sambas belum tersedia.' }),
+      ],
+    });
+
+    const noIdn = harness({
+      findActiveByLemma: vi.fn(async () => ({ id: WORD, status: 'published' })),
+      findLanguageIdByCode: vi.fn(async (code: string) =>
+        code === 'SBS' ? 'lang-sbs' : null,
+      ),
+    });
+    await expect(
+      noIdn.uc.commit({
+        jinyeId: JINYE,
+        commentId: '01JDCOMMENT000000000000001',
+        userId: USER,
+        roles: ['contributor'],
+        lemma: 'batang',
+        body: 'pohon',
+        requestId: 'req-1',
+      }),
+    ).rejects.toMatchObject({
+      details: [
+        expect.objectContaining({ message: 'Bahasa Indonesia belum tersedia.' }),
+      ],
+    });
+  });
+
+  it('assertReady allows a lemma that is not in the dictionary yet', async () => {
+    const { uc } = harness();
+    await expect(
+      uc.assertReady({
+        jinyeId: JINYE,
+        userId: USER,
+        lemma: 'batang',
+        body: 'pohon tinggi',
+        hasSticker: false,
+        hasImages: false,
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('rejects a dash-only answer', async () => {
+    const { uc } = harness();
+    await expect(
+      uc.assertReady({
+        jinyeId: JINYE,
+        userId: USER,
+        lemma: 'batang',
+        body: '-',
+        hasSticker: false,
+        hasImages: false,
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
   });
 });
